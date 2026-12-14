@@ -140,8 +140,8 @@ final class TogetherLobbyModel: ObservableObject {
     }
 }
 
-/// The host's friend picker: mutual follows, as an invite requires (ADR
-/// 064), less anyone already in the session.
+/// The host's friend picker: mutual follows, as an invite requires, less
+/// anyone already in the session.
 @MainActor
 final class TogetherFriendPickerModel: ObservableObject {
     @Published private(set) var friends: [PublicProfile] = []

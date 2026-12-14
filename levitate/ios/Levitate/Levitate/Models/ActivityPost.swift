@@ -15,8 +15,8 @@ struct ActivityPost: Codable, Sendable, Identifiable, Hashable {
     var commentCount: Int
     /// The signed-in user's reaction ("fist_bump"), or nil for none.
     var viewerReaction: String?
-    /// Everyone else who saved a log from the same together session (ADR
-    /// 063), as the viewer may see them. Nil from older servers.
+    /// Everyone else who saved a log from the same together session, as the
+    /// viewer may see them. Nil from older servers.
     var trainedWith: [PostAuthor]? = nil
 
     enum CodingKeys: String, CodingKey {

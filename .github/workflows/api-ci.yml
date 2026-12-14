@@ -11,7 +11,6 @@ on:
       - 'release/**'
     paths:
       - 'levitate/api/**'
-      - 'macro-ratio/api/**'
       - 'auth-kit/**'
       - 'go.work'
       - 'go.work.sum'

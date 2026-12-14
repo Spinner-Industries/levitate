@@ -233,8 +233,8 @@ func (s *ExerciseStore) CreateMine(ctx context.Context, userID, name string, mov
 }
 
 // writeExercise runs write, which inserts or updates one exercise and returns
-// its id, then puts that exercise in its family in the same transaction (ADR
-// 040) and returns it as stored.
+// its id, then puts that exercise in its family in the same transaction and
+// returns it as stored.
 func (s *ExerciseStore) writeExercise(ctx context.Context, write func(tx pgx.Tx) (string, error)) (Exercise, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {

@@ -1,10 +1,9 @@
 import Foundation
 
-// Adding mid-session: the same add flow as editing a workout (ADR
-// 042), but what it adds joins the running session only. The row is built
-// here rather than by the server, so a slot carries the options the server
-// would resolve for it, and nothing is saved unless the trainee keeps it when
-// the workout finishes.
+// Adding mid-session: the same add flow as editing a workout, but what it
+// adds joins the running session only. The row is built here rather than by
+// the server, so a slot carries the options the server would resolve for it,
+// and nothing is saved unless the trainee keeps it when the workout finishes.
 
 struct SessionAdd {
     let workoutId: String
