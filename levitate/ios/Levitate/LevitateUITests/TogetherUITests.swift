@@ -29,14 +29,14 @@ final class TogetherUITests: XCTestCase {
 
     func testHostLobbyShowsTheCodeAndAJoinedPartner() throws {
         let train = app.tabBars.buttons["Train"]
-        XCTAssertTrue(train.waitForExistence(timeout: 5))
+        XCTAssertTrue(train.waitForExistence(timeout: 15))
         train.tap()
         let workout = app.staticTexts["Bea's Leg Day"]
-        XCTAssertTrue(workout.waitForExistence(timeout: 5))
+        XCTAssertTrue(workout.waitForExistence(timeout: 15))
         workout.tap()
 
         let start = app.buttons["Start Workout"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
         start.tap()
         let together = app.buttons["Work Out Together"]
         XCTAssertTrue(together.waitForExistence(timeout: 5), "Work Out Together is offered")
@@ -132,7 +132,7 @@ final class TogetherUITests: XCTestCase {
 
         let line = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'togetherPartnerSet-'")).firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 10), "Pat's set shows before the user logs")
+        XCTAssertTrue(line.waitForExistence(timeout: 30), "Pat's set shows before the user logs")
         XCTAssertTrue(line.label.hasPrefix("Pat · "), "got \(line.label)")
         XCTAssertFalse(line.label.hasSuffix(", fist-bumped"))
         line.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()

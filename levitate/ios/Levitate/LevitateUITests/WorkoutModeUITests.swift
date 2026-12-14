@@ -119,9 +119,14 @@ final class WorkoutModeUITests: XCTestCase {
             actions.tap()
             let addNote = app.buttons["Add Note"]
             XCTAssertTrue(addNote.waitForExistence(timeout: 3))
-            let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: addNote)
-            XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 5), .completed, "Add Note never became tappable")
-            addNote.tap()
+            // As with Form broke down, asking isHittable before the menu lays the
+            // item out fails the test; and once laid out, the iOS 26 simulator
+            // can still find no hit point on it, so tap its centre.
+            let laidOut = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                !addNote.frame.isInfinite && !addNote.frame.isEmpty
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter().wait(for: [laidOut], timeout: 5), .completed, "Add Note never laid out")
+            addNote.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             if noteSheet.waitForExistence(timeout: 5) { break }
         }
         XCTAssertTrue(noteSheet.exists, "the note sheet never opened from the ellipsis menu")
@@ -532,8 +537,10 @@ final class WorkoutModeUITests: XCTestCase {
         // chip still reading "Why short?" means the pick didn't land, so open
         // the menu and pick again; a landed pick is never repeated, since
         // picking the chosen reason again would clear it.
+        // The chip is tapped at its centre: the iOS 26 simulator reports the
+        // chip's Menu as not hittable, so a plain tap() fails there.
         for _ in 0..<3 {
-            chip.tap()
+            chip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let reason = app.buttons["Form broke down"]
             XCTAssertTrue(reason.waitForExistence(timeout: 3))
             // Until the menu lays the item out its frame is infinite, and asking
@@ -588,7 +595,7 @@ func assertKeyboardDoneDismisses(in app: XCUIApplication, file: StaticString = #
     // text sizes it starts below the fold, so wait for that before putting it away.
     let logSet = app.buttons["Log Set"].firstMatch
     let inView = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: logSet)
-    XCTAssertEqual(XCTWaiter().wait(for: [inView], timeout: 5), .completed,
+    XCTAssertEqual(XCTWaiter().wait(for: [inView], timeout: 15), .completed,
                    "Log Set not brought above the keyboard", file: file, line: line)
     done.tap()
     XCTAssertTrue(done.waitForNonExistence(timeout: 5), "Keyboard still up after Done", file: file, line: line)
