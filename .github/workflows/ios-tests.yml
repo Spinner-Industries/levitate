@@ -166,9 +166,12 @@ jobs:
 
       - name: Run tests
         if: github.event_name != 'pull_request'
-        # Not yet seen on the hosted runner (pull requests skip it). It runs the
-        # same UI smoke pass as the Staging step below, plus the unit tests, so
-        # it takes that step's cap.
+        # Not yet seen on the hosted runner (pull requests skip it). On release
+        # branch pushes it runs the unit tests and the same UI smoke pass as the
+        # Staging step below, so it takes that step's cap. On the nightly
+        # schedule and full_suite=true it runs the full suite, which has no
+        # hosted timing yet and may not fit in 120 minutes: resize it from the
+        # first nightly run.
         timeout-minutes: 120
         env:
           # Full suite on the nightly schedule and when manually requested with

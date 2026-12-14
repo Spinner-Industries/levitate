@@ -87,16 +87,6 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
         ) -> Bool {
             (other.view as? UIScrollView)?.panGestureRecognizer === other
         }
-
-        /// On the iOS 26 simulator a quick sideways drag still went to the
-        /// scroll pan despite the requirement above, so this pan may also
-        /// recognize alongside it and turn the figure (#2806).
-        func gestureRecognizer(
-            _ recognizer: UIGestureRecognizer,
-            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-        ) -> Bool {
-            (other.view as? UIScrollView)?.panGestureRecognizer === other
-        }
     }
 }
 
