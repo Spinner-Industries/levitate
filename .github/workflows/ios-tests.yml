@@ -51,6 +51,12 @@ permissions:
 
 jobs:
   test:
+    # Step timeouts are sized for the hosted `macos-26` runner, which public
+    # pull requests run on: slower than the dedicated Mac these steps were first
+    # tuned on, and it starts every run with no derived data. Each is roughly
+    # twice the slowest time seen there in the pull request runs of 2026-12-14
+    # (runs 49215623206, 49220152839, 49222665592, 49231721361, 49234047206),
+    # noted on the step. A cap is for a hung step, not a slow one.
     runs-on: ${{ fromJSON(vars.CI_RUNNER_MACOS || ((github.event.repository.private || !github.event.repository) && '["self-hosted","macOS"]' || '"macos-26"')) }}
     env:
       # This Mac's xcode-select points at Command Line Tools, so select Xcode explicitly.
@@ -63,9 +69,12 @@ jobs:
       # any booted sim on this account). Build/test *process* stragglers — the
       # real memory hogs — are reaped per process group by ci-xcodebuild.sh, so
       # the machine-wide sim hammer is no longer needed for OOM avoidance.
+      #
+      # Usually 5-7 s, but the first `simctl` call on a fresh hosted runner can
+      # sit while CoreSimulatorService starts: one run hit the old 2-minute cap.
       - name: Free CI simulators
         if: always()
-        timeout-minutes: 2
+        timeout-minutes: 5
         run: |
           for udid in $(xcrun simctl list devices | grep "CI-iPhone17 (" | grep -oE "[0-9A-F-]{36}"); do
             xcrun simctl shutdown "$udid" 2>/dev/null || true
@@ -110,12 +119,14 @@ jobs:
       # shared Mac can still be settling when the runner is opened, which fails
       # the whole step with "Unknown application display identifier
       # ScotSpinner.LevitateUITests.xctrunner" before any test runs.
+      # Slowest hosted run: 2m36s.
       - name: Boot CI simulator
         timeout-minutes: 5
         run: xcrun simctl bootstatus "$SIM_UDID" -b
 
       - name: Build (Staging)
-        timeout-minutes: 30
+        # Slowest hosted run: 17m17s, a cold build with no derived data.
+        timeout-minutes: 35
         # exec so the wrapper *is* the step process: a job cancellation signal
         # reaches it directly and its trap tree-kills xcodebuild (see the script).
         run: |
@@ -141,7 +152,8 @@ jobs:
       # merge.
       - name: Run unit tests
         if: github.event_name == 'pull_request'
-        timeout-minutes: 20
+        # Slowest hosted run: 5m47s.
+        timeout-minutes: 12
         run: |
           exec bash levitate/ios/scripts/ci-xcodebuild.sh test \
             -project levitate/ios/Levitate/Levitate.xcodeproj \
@@ -154,7 +166,10 @@ jobs:
 
       - name: Run tests
         if: github.event_name != 'pull_request'
-        timeout-minutes: 45
+        # Not yet seen on the hosted runner (pull requests skip it). It runs the
+        # same UI smoke pass as the Staging step below, plus the unit tests, so
+        # it takes that step's cap.
+        timeout-minutes: 120
         env:
           # Full suite on the nightly schedule and when manually requested with
           # full_suite=true; smoke-only on pushes to keep them under an hour.
@@ -229,10 +244,12 @@ jobs:
       # so Staging-specific build settings (e.g. the staging keychain service
       # key) are covered at runtime, not just compiled by Build (Staging) above.
       - name: Run tests (Staging scheme)
-        # ~180 smoke tests at 10-20 s each, one app launch apiece, now run past
-        # 45 minutes on this runner (PR #2667 was cut off twice while tests were
-        # still passing). The cap is for a hung run, not a slow suite.
-        timeout-minutes: 60
+        # ~180 smoke tests at 10-20 s each, one app launch apiece, ran past 45
+        # minutes even on the dedicated Mac (PR #2667 was cut off twice while
+        # tests were still passing). On the hosted runner no run has finished
+        # yet: run 49222665592 was still going when the old 60-minute cap cut
+        # it off, so 60 minutes is a floor and this is twice that.
+        timeout-minutes: 120
         env:
           # Full suite on the nightly schedule and when manually requested with
           # full_suite=true; smoke-only on PRs to keep them fast.
