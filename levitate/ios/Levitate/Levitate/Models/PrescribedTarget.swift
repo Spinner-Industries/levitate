@@ -1,6 +1,6 @@
 import Foundation
 
-/// The prescription shown for a set at the moment it was logged (ADR 031 Task 5).
+/// The prescription shown for a set at the moment it was logged.
 /// Snapshotted onto the set log rather than joined back later, because editing a
 /// workout creates a new version and a join would rewrite history.
 struct PrescribedTarget: Equatable, Codable {

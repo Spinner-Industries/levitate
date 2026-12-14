@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// The Live Activity's content (#2351): which set is being worked, out of how
+/// The Live Activity's content: which set is being worked, out of how
 /// many, and when the running rest ends.
 final class WorkoutLiveActivityTests: XCTestCase {
 

@@ -12,7 +12,7 @@ struct WeightedSetInput: View {
     /// The weight steppers' increment (`SetQuickFill.weightStep`).
     let weightStep: Double
     var repsPlaceholder: String = "Reps"
-    /// Bar weight types get a plate calculator behind the unit label (#2359).
+    /// Bar weight types get a plate calculator behind the unit label.
     var weightType: String? = nil
     let exerciseID: String
     var focus: FocusState<SetInputFocus?>.Binding

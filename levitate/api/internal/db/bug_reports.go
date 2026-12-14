@@ -15,8 +15,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// In-app bug reports (ADR 045). Reports are private: only their author submits
-// them and only admins (and the bug-triager agent, as an admin) read them.
+// In-app bug reports. Reports are private: only their author submits
+// them and only admins (and triage automation, as an admin) read them.
 
 const (
 	BugReportStatusNew       = "new"

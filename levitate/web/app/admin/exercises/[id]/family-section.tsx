@@ -19,7 +19,7 @@ const labelClass = "block text-sm font-medium text-gray-700";
 const emptyForm: VariantForm = { resistanceType: "weight", weightType: "", bandTypeId: "", machineTypeId: "", equipmentId: "" };
 
 /**
- * An exercise's family (ADR 040): its equipment versions, and "Add equipment
+ * An exercise's family: its equipment versions, and "Add equipment
  * version", which creates an approved catalog version with the same name and
  * movement and only the equipment chosen here.
  */

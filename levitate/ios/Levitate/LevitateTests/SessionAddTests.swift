@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// #2205: adding mid-session uses the edit-workout drill-down (ADR 042), but
+/// Adding mid-session uses the edit-workout drill-down, but
 /// each level builds a session-only row instead of saving to the workout.
 final class SessionAddTests: XCTestCase {
     private let session = SessionAdd(workoutId: "workout-1", sectionId: "section-main", sortOrder: 7)
@@ -75,7 +75,7 @@ final class SessionAddTests: XCTestCase {
         XCTAssertNil(added.supersetId)
     }
 
-    // #3360: a hold like Plank was split into L and R sides once added.
+    // A hold like Plank was split into L and R sides once added.
     func testExactExerciseKeepsItsLaterality() throws {
         let plank = session.exercise(try exercise(id: "plank", name: "Plank", movementId: "anti-ext",
                                                   movementName: "Anti-Extension", exerciseType: "timer"))
@@ -87,7 +87,7 @@ final class SessionAddTests: XCTestCase {
         XCTAssertEqual(lunge.laterality, .unilateral)
     }
 
-    // #3361: an added exercise logs as the catalog says, so a bilateral
+    // An added exercise logs as the catalog says, so a bilateral
     // Push-Up takes one reps field, not L and R rows.
     func testAddedBodyweightExerciseKeepsOneSide() throws {
         let pushUp = session.exercise(try exercise(id: "push-up", name: "Push-Up", movementId: "press",

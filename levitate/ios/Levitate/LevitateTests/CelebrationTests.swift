@@ -2,7 +2,7 @@ import XCTest
 import SwiftUI
 @testable import Levitate
 
-/// Set, personal-record and badge celebrations (#2264).
+/// Set, personal-record and badge celebrations.
 final class CelebrationTests: XCTestCase {
 
     func testOnlyTheSetJustLoggedBounces() {

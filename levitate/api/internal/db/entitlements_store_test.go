@@ -254,7 +254,7 @@ func TestEntitlementStore_GetEntitlement_AdminOverridesLowerPurchase(t *testing.
 	if err != nil {
 		t.Fatalf("GetEntitlement: %v", err)
 	}
-	// pro is retired (ADR 064): the admin's implicit features tier is plus.
+	// pro is retired: the admin's implicit features tier is plus.
 	if e == nil || e.Tier != "plus" || e.Source != "admin" {
 		t.Fatalf("admin features: got %+v, want tier plus from admin", e)
 	}
@@ -303,7 +303,7 @@ func TestEntitlementStore_ListEntitlements_AdminOverlay(t *testing.T) {
 	}
 }
 
-// pro is retired (ADR 064): a stray row ranks as plus, never above it.
+// pro is retired: a stray row ranks as plus, never above it.
 func TestTierRank_ProReadsAsPlus(t *testing.T) {
 	if db.TierRank("features", "pro") != db.TierRank("features", "plus") {
 		t.Errorf("pro rank %d, plus rank %d; want equal", db.TierRank("features", "pro"), db.TierRank("features", "plus"))

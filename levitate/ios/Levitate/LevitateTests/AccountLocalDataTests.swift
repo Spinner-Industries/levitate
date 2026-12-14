@@ -3,8 +3,7 @@ import AuthKit
 @testable import Levitate
 
 /// Every change of whose token is in use clears one account's queued reports
-/// and unfinished workout, so the next account never sends or resumes them
-/// (#3107).
+/// and unfinished workout, so the next account never sends or resumes them.
 @MainActor
 final class AccountLocalDataTests: XCTestCase {
     private let directory = FileManager.default.temporaryDirectory

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// #1733: adding a slot to a superset must keep the sets, loads and options the
+/// Adding a slot to a superset must keep the sets, loads and options the
 /// update response leaves out, so a session started straight after still offers
 /// the pick step.
 final class SupersetAssignmentTests: XCTestCase {

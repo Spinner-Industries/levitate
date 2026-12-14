@@ -25,7 +25,7 @@ const (
 	togetherMaxPhaseSeconds = 3600
 )
 
-// TogetherHandler serves together sessions (ADR 063): creating one, joining
+// TogetherHandler serves together sessions: creating one, joining
 // by code or invite, leaving, finishing, and reading its state.
 type TogetherHandler struct {
 	store     *db.TogetherStore
@@ -479,7 +479,7 @@ func (h *TogetherHandler) Events(w http.ResponseWriter, r *http.Request) {
 }
 
 // Invite handles POST /together/{id}/invites with {"invite_user_ids"}: the
-// host invites more friends from the lobby (#2675). 200 with the state; an
+// host invites more friends from the lobby. 200 with the state; an
 // invitee who is not a mutual follow is a 403, as is anyone but the host; an
 // ended session is a 409; none, more than five, or the host is a 400.
 func (h *TogetherHandler) Invite(w http.ResponseWriter, r *http.Request) {

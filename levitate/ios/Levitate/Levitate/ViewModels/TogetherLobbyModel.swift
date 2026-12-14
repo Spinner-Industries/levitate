@@ -2,7 +2,7 @@ import AuthKit
 import Combine
 import Foundation
 
-/// A together session's lobby (ADR 063, #2675), for the host or a joiner.
+/// A together session's lobby, for the host or a joiner.
 /// The host's lobby opens the session from a workout, posting its flat step
 /// list; a joiner's joins by code or invite. Both read the session every two
 /// seconds until it runs, then open App Leads on the participant's own copy
@@ -140,8 +140,8 @@ final class TogetherLobbyModel: ObservableObject {
     }
 }
 
-/// The host's friend picker: mutual follows, as an invite requires (ADR
-/// 064), less anyone already in the session.
+/// The host's friend picker: mutual follows, as an invite requires, less
+/// anyone already in the session.
 @MainActor
 final class TogetherFriendPickerModel: ObservableObject {
     @Published private(set) var friends: [PublicProfile] = []
@@ -188,7 +188,7 @@ final class TogetherFriendPickerModel: ObservableObject {
     }
 }
 
-/// The Home banner (#2675): together sessions the user was invited to, for
+/// The Home banner: together sessions the user was invited to, for
 /// anyone who missed the push.
 @MainActor
 final class TogetherInvitesModel: ObservableObject {

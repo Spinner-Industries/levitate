@@ -76,7 +76,7 @@ func TestCCR_List_Unauthorized(t *testing.T) {
 }
 
 // A client asks a listed coach to connect. Accepting is the coach's, which
-// the free app does not do (ADR 069), so the request stays pending.
+// the free app does not do, so the request stays pending.
 func TestCCR_ClientRequestsApprovedCoachAndStaysPending(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)
@@ -185,7 +185,7 @@ func TestCCR_List_ReturnsBothRoles(t *testing.T) {
 	userID := testutil.UserWithProfile(t, pool, "user")
 	token := testutil.SignedToken(t, userID, testSecret)
 	// userID coaches one person and is coached by another; relationships from
-	// before ADR 069 can have either shape.
+	// before coaching left the free app can have either shape.
 	seedActiveCCR(t, pool, userID, testutil.UserWithProfile(t, pool, "user"))
 	seedActiveCCR(t, pool, testutil.UserWithProfile(t, pool, "user"), userID)
 
@@ -336,7 +336,7 @@ func TestCCR_Update_Decline(t *testing.T) {
 	}
 }
 
-// #3036: once the coach removes the relationship, the client cannot PUT it
+// Once the coach removes the relationship, the client cannot PUT it
 // back to active (or declined) and so cannot reopen the coach's access.
 func TestCCR_Update_CannotReopenRemovedRelationship(t *testing.T) {
 	pool := testutil.Connect(t)
@@ -555,7 +555,7 @@ func TestCCR_Update_Accept_ExpiredInvite(t *testing.T) {
 	}
 }
 
-// ─── #3037: non-parties always get 404 from PUT ──────────────────────────────
+// ─── Non-parties always get 404 from PUT ─────────────────────────────────────
 
 func TestCCR_Update_Accept_NonPartyAlwaysNotFound(t *testing.T) {
 	pool := testutil.Connect(t)
@@ -625,9 +625,9 @@ func TestCCR_Update_Accept_MalformedIDIsNotFound(t *testing.T) {
 	}
 }
 
-// ─── ADR 069: having a coach stays, being one leaves ─────────────────────────
+// ─── Having a coach stays, being one leaves ──────────────────────────────
 
-// A client whose coach assigned a workout before ADR 069 still has the coach,
+// A client whose coach assigned a workout before coaching left the free app still has the coach,
 // the workout on their calendar and in reach, and their end of the thread.
 func TestCCR_ClientKeepsCoachAssignedWorkoutAndThread(t *testing.T) {
 	pool := testutil.Connect(t)

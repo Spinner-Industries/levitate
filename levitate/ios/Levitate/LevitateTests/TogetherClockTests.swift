@@ -2,7 +2,7 @@ import AuthKit
 import XCTest
 @testable import Levitate
 
-/// App Leads on a together session's clock (ADR 063, #2676): the clock
+/// App Leads on a together session's clock: the clock
 /// offset, stale documents, the state → phase mapping, the waiting strip,
 /// the stream's lines, and training solo after leaving or dropping out.
 @MainActor

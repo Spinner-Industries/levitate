@@ -3,7 +3,7 @@ import XCTest
 @testable import Levitate
 
 /// Partner sets, fist bumps, shared records, swaps and skips in a together
-/// session (ADR 063, #2677).
+/// session.
 @MainActor
 final class TogetherSetsTests: XCTestCase {
 

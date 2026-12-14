@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// ADR 057 (#2369): a list row goes only once the API has deleted it, and the
+/// A list row goes only once the API has deleted it, and the
 /// first failure is reported.
 final class ListDeletionTests: XCTestCase {
 

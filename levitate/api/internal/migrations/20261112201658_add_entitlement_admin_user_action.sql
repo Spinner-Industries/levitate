@@ -1,6 +1,6 @@
 -- +goose Up
 -- Admin entitlement grants and revocations are audited like the other admin
--- actions on a user (ADR 060, #2543).
+-- actions on a user.
 ALTER TABLE admin_user_actions DROP CONSTRAINT IF EXISTS admin_user_actions_action_check;
 -- +goose StatementBegin
 DO $$

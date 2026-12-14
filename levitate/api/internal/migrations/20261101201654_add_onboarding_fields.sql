@@ -1,5 +1,5 @@
 -- +goose Up
--- #2364 (ADR 057): onboarding runs once after Terms; training_focus is one of
+-- Onboarding runs once after Terms; training_focus is one of
 -- strength, hypertrophy, general, sport, validated by the handler.
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS onboarding_completed_at TIMESTAMPTZ;
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS training_focus TEXT;

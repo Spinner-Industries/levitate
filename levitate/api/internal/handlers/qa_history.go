@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// QAHistoryHandler lets the staging QA agent seed backdated history for its
+// QAHistoryHandler lets automated QA on staging seed backdated history for its
 // own user (POST /qa/history): sessions, queued weeks and bodyweight entries
 // in the past, which a check about the progress chart or schedule adherence
 // needs and no client can write. Registered only where QA login is (staging,

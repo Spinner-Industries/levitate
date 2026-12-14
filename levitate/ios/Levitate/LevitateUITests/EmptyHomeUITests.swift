@@ -1,6 +1,6 @@
 import XCTest
 
-/// A new account's Home (#2363): nothing scheduled and nothing queued points
+/// A new account's Home: nothing scheduled and nothing queued points
 /// to the Library's programs and to a new workout. Boots the full tab bar
 /// with --ui-testing-empty-home, which serves Home an empty week.
 final class EmptyHomeUITests: XCTestCase {

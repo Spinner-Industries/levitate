@@ -115,7 +115,7 @@ function SuggestionDetail({ suggestionId }: { suggestionId: string }) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [done, setDone] = useState<"approved" | "rejected" | "">("");
-	// A family relink's target movement, to name it (ADR 041).
+	// A family relink's target movement, to name it.
 	const [relinkMovement, setRelinkMovement] = useState<GoMovement | null>(null);
 
 	useEffect(() => {
@@ -232,7 +232,7 @@ function SuggestionDetail({ suggestionId }: { suggestionId: string }) {
 
 		{aliasProposal && <section className="rounded-md border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950">
 			<p>Add to <strong>{aliasProposal.familyName}</strong>: {aliasProposal.aliases.map((alias: string, index: number) => <span key={alias}>{index > 0 && ", "}<strong>{alias}</strong></span>)}.</p>
-			<p className="mt-2 text-xs text-gray-600">{aliasProposal.existing.length ? `Already called ${aliasProposal.existing.join(", ")}; approving keeps those and adds the new ones.` : "Approving adds these names; search and the trainer importer then find the exercise by them."} A name another exercise already has is refused, and the suggestion stays pending.</p>
+			<p className="mt-2 text-xs text-gray-600">{aliasProposal.existing.length ? `Already called ${aliasProposal.existing.join(", ")}; approving keeps those and adds the new ones.` : "Approving adds these names; search and trainer imports then find the exercise by them."} A name another exercise already has is refused, and the suggestion stays pending.</p>
 		</section>}
 
 		{canFlip && <section className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm">

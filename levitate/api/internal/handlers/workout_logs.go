@@ -27,7 +27,7 @@ type WorkoutLogHandler struct {
 }
 
 // BadgeEvaluator records the badge tiers a saved workout log crossed and
-// returns the ones it newly earned (ADR 052); *db.BadgeStore in production.
+// returns the ones it newly earned; *db.BadgeStore in production.
 type BadgeEvaluator interface {
 	Evaluate(ctx context.Context, userID, logID string) ([]db.EarnedBadge, error)
 }
@@ -45,7 +45,7 @@ func (h *WorkoutLogHandler) WithAdaptiveEngine(engine *adaptive.Engine) *Workout
 }
 
 // WithTogetherHub tells a together session's open streams when a log saved
-// from it finishes someone (ADR 063).
+// from it finishes someone.
 func (h *WorkoutLogHandler) WithTogetherHub(hub *TogetherHub) *WorkoutLogHandler {
 	h.hub = hub
 	return h
@@ -70,10 +70,10 @@ type createWorkoutLogRequest struct {
 	Sets               []db.SetLogInput       `json:"sets"`
 	ExerciseNotes      []db.ExerciseNoteInput `json:"exercise_notes"`
 	// ClientLogID is the app's id for this save, the same on every retry of
-	// it, so a retry after a lost response stores no second log (#3102).
+	// it, so a retry after a lost response stores no second log.
 	ClientLogID *string `json:"client_log_id"`
 	// LocalWeekday is the device's weekday, 0 (Sunday) to 6, so a This Week
-	// entry pinned to weekdays settles the day it was done on (#3464).
+	// entry pinned to weekdays settles the day it was done on.
 	LocalWeekday *int `json:"local_weekday"`
 	db.Readiness
 }
@@ -89,7 +89,7 @@ type createWorkoutLogResponse struct {
 }
 
 // List serves the user's logs, newest first. ?workout_root_id= keeps every
-// version of one workout's logs and ?limit= the newest N (ADR 057, #2355);
+// version of one workout's logs and ?limit= the newest N;
 // without them it lists everything, as before.
 func (h *WorkoutLogHandler) List(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)
@@ -153,7 +153,7 @@ func (h *WorkoutLogHandler) ListForWorkout(w http.ResponseWriter, r *http.Reques
 func (h *WorkoutLogHandler) LatestSetsPerExercise(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)
 	// The {id} in the route is no longer used to scope the lookup: history is
-	// per-user across every workout (#768). The path is kept as-is so existing
+	// per-user across every workout. The path is kept as-is so existing
 	// clients need no change, and this same handler is mounted at the
 	// workout-less /latest-sets for free-form sessions, which have no workout
 	// id to put in the path.
@@ -179,7 +179,7 @@ func (h *WorkoutLogHandler) BestSetsPerExercise(w http.ResponseWriter, r *http.R
 	json.NewEncoder(w).Encode(sets)
 }
 
-// Records serves the per-exercise record snapshot (ADR 052). Like best-sets it
+// Records serves the per-exercise record snapshot. Like best-sets it
 // is mounted both at /records and under /my-workouts/{id}, whose id is unused.
 func (h *WorkoutLogHandler) Records(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)

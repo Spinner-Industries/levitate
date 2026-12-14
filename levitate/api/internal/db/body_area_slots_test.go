@@ -7,7 +7,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// ADR 041 Task 4: a body-area slot's muscle groups survive every copy path.
+// A body-area slot's muscle groups survive every copy path.
 
 func TestWorkoutStore_CopiesCarryBodyAreaSlot(t *testing.T) {
 	ff := newFamilyFixture(t)

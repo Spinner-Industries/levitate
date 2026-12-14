@@ -11,8 +11,8 @@ const { trustedAuthor } = require('./trust.js');
 
 // Labels that mean "leave this issue alone". `ready` / `in-progress`: already
 // promoted or being worked. `in-review`: its PR is open, or merged with
-// post-merge human children still open — re-adding `ready` there invites the
-// sprint runner to build the epic a second time (#2246). `parked`: a human deliberately un-readied it, and
+// post-merge human children still open — re-adding `ready` there invites
+// automation to build the epic a second time. `parked`: a human deliberately un-readied it, and
 // the gate must not undo that just because its blockers are closed.
 const SKIP_LABELS = ['ready', 'in-progress', 'in-review', 'parked'];
 
@@ -21,8 +21,8 @@ const labelNames = (issue) =>
 
 const uniq = (nums) => [...new Set(nums)];
 
-// Every "Blocked by:" line counts, not just the first — design-agent children
-// often carry two (one for the data dependency, one for the gating ADR). Every
+// Every "Blocked by:" line counts, not just the first — an issue often carries
+// two (one for the data dependency, one for the design it waits on). Every
 // #N on a matching line is a blocker, trailing prose included: over-reading
 // holds an issue back, under-reading readies it while a blocker is open.
 function parseBlockers(body) {
@@ -45,7 +45,7 @@ function parseDependsOn(body) {
 // `parse` extracts blocker numbers from the body; `isClosed(n)` resolves to a
 // boolean (and should treat unknown issues as open). An outsider's issue is
 // never promoted: its "Blocked by:" line is its author's, and closing a second
-// issue of their own would otherwise hand them `ready` (#3390).
+// issue of their own would otherwise hand them `ready`.
 async function evaluate(issue, { parse, isClosed }) {
   if (issue.pull_request) return { action: 'skip', reason: 'pull request' };
   if (!trustedAuthor(issue)) {

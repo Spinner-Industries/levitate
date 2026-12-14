@@ -4,7 +4,7 @@ import Security
 
 @main
 struct LevitateApp: App {
-    /// The device token and tapped pushes arrive through the app delegate (#2571).
+    /// The device token and tapped pushes arrive through the app delegate.
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
@@ -47,19 +47,19 @@ struct LevitateApp: App {
 
         AuthKit.configure(apiBaseURL: apiBaseURL, keychainKey: keychainKey, additionalHeaders: Pose.requestHeaders)
 
-        // Failed requests go to the diagnostics log a bug report carries (ADR 045).
+        // Failed requests go to the diagnostics log a bug report carries.
         AuthKit.requestFailureObserver = { failure in
             Task { @MainActor in DiagnosticsLog.shared.record(failure) }
         }
 
-        // MetricKit crash, hang and exit reports (ADR 048); subscribe early so
+        // MetricKit crash, hang and exit reports; subscribe early so
         // the last launch's diagnostics arrive promptly.
         CrashReporter.shared.start()
 
-        // UI tests start from a known draft, or none (#2354).
+        // UI tests start from a known draft, or none.
         WorkoutDraftUITestStub.prepare()
 
-        // Staging QA agent: start signed in with a token passed at launch.
+        // Staging automated QA: start signed in with a token passed at launch.
         // Always nil outside the Staging build (see QALaunchToken).
         if let qaToken = QALaunchToken.resolve() {
             AuthManager.shared.storeJWT(qaToken)

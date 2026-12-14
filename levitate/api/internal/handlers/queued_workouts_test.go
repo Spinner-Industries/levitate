@@ -447,7 +447,7 @@ func TestQueuedWorkouts_CompletedCount_IncrementOnLog(t *testing.T) {
 	}
 }
 
-// ─── Weekday pins (#3464) ─────────────────────────────────────────────────────
+// ─── Weekday pins ─────────────────────────────────────────────────────
 
 func TestQueuedWorkouts_Create_PinnedWeekdays(t *testing.T) {
 	pool := testutil.Connect(t)

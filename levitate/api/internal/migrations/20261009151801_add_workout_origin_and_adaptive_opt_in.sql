@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 031 Task 14: where a workout came from, and whether the adaptive engine
+-- Where a workout came from, and whether the adaptive engine
 -- may write new versions of it. adaptive_enabled defaults to true only for
 -- origin = 'ai' (set by the store on insert); everything else is
 -- suggestion-only until the user opts in. source_root_id links a user's copy

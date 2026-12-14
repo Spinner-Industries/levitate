@@ -9,7 +9,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// ADR 068 Task 1: aliases on catalog exercise families, one exercise per name
+// Aliases on catalog exercise families, one exercise per name
 // or alias.
 
 func TestAliasKey(t *testing.T) {

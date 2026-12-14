@@ -35,7 +35,7 @@ struct PillBadge: View {
     }
 }
 
-/// A section's **Guided** or **Self-paced** chip (ADR 062); nothing for the
+/// A section's **Guided** or **Self-paced** chip; nothing for the
 /// athlete's choice.
 struct SectionSessionModeChip: View {
     let mode: String?

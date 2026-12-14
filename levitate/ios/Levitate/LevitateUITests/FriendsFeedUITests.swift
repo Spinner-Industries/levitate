@@ -1,6 +1,6 @@
 import XCTest
 
-/// Progress → Friends and the Home Friends card (#2556), against
+/// Progress → Friends and the Home Friends card, against
 /// `FeedUITestStub`'s seeded posts by the staging personas. Signed in as Bea
 /// Basic, who has a handle, so the pick-a-handle sheet stays away.
 final class FriendsFeedUITests: XCTestCase {

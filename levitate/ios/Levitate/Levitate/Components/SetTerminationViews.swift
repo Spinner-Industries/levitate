@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Why short?" on a working set that fell short of its rep target (#2348). It
+/// "Why short?" on a working set that fell short of its rep target. It
 /// opens a menu of the shortfall reasons; picking the chosen one again clears
 /// it. Replaces the sheet that opened on logging, so logging never presents a modal.
 struct WhyShortChipView: View {

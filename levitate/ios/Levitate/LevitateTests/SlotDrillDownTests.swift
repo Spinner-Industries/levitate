@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// ADR 041 Task 6 and ADR 042: the level-first add flow and tier 1–2 slot editing.
+/// The level-first add flow and tier 1–2 slot editing.
 final class SlotDrillDownTests: XCTestCase {
     private func muscles() throws -> [Muscle] {
         try JSONDecoder().decode([Muscle].self, from: Data(#"""
@@ -88,7 +88,7 @@ final class SlotDrillDownTests: XCTestCase {
         XCTAssertNil(SlotDrillDown.exercise(id: "gone", catalog: catalog, mine: mine))
     }
 
-    // MARK: Level-first add sheet (ADR 042)
+    // MARK: Level-first add sheet
 
     private func families() throws -> [ExerciseFamily] {
         try JSONDecoder().decode([ExerciseFamily].self, from: Data(#"""
@@ -104,7 +104,7 @@ final class SlotDrillDownTests: XCTestCase {
 
     func testEveryLevelIsOfferedIncludingIntoAChooseOneGroup() {
         XCTAssertEqual(SlotDrillDown.levels, [.bodyArea, .movement, .family, .exact],
-                       "a Choose one group takes body-area, movement and family slots too (#1816)")
+                       "a Choose one group takes body-area, movement and family slots too")
     }
 
     func testOpensOnTheLastLevelUsedOrExactExercise() {
@@ -179,7 +179,7 @@ final class SlotDrillDownTests: XCTestCase {
         XCTAssertTrue(SlotDrillDownCopy.all.contains(SlotDrillDownCopy.createExercise))
     }
 
-    // MARK: Movement-less exercises (ADR 042)
+    // MARK: Movement-less exercises
 
     func testMovementFooterStatesWhatNoMovementCosts() {
         XCTAssertEqual(ExerciseMovementCopy.footer(hasMovement: true), ExerciseMovementCopy.footer)

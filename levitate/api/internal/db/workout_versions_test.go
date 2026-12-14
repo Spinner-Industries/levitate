@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ADR 031 Task 15: AI adaptive workouts, engine versions, history and revert.
+// AI adaptive workouts, engine versions, history and revert.
 
 func aiPlanWeeks() []db.FitnessPlanWeek {
 	upper := []db.GeneratedExercise{

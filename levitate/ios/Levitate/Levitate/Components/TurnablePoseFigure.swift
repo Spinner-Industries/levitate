@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The animated exercise figure (ADR 065) the user can turn: a horizontal
+/// The animated exercise figure the user can turn: a horizontal
 /// drag turns it about its vertical axis — one full turn per figure width —
 /// while it keeps moving, and a double tap returns it to the pose's default
 /// view. Every appearance starts from the default. For VoiceOver it is one
@@ -23,7 +23,7 @@ struct TurnablePoseFigure: View {
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .contentShape(Rectangle())
                 // A UIKit pan that only begins sideways, so a vertical drag
-                // fails it and goes to the screen's scroll view (#2803).
+                // fails it and goes to the screen's scroll view.
                 .gesture(
                     SidewaysPan { dx in
                         let start = dragStart ?? turn
@@ -53,7 +53,7 @@ struct TurnablePoseFigure: View {
 /// enclosing List, so a vertical drag over the figure scrolled nothing. The
 /// List's own pan waits for this one to fail: left to race it, the scroll
 /// pan won any drag that didn't start with a hold, so the figure never
-/// turned (#2806).
+/// turned.
 private struct SidewaysPan: UIGestureRecognizerRepresentable {
     var onChanged: (CGFloat) -> Void
     var onEnded: () -> Void
@@ -90,7 +90,7 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
     }
 }
 
-/// How dragging and VoiceOver turn a figure (ADR 065).
+/// How dragging and VoiceOver turn a figure.
 enum PoseTurn {
     /// One VoiceOver adjustment.
     static let step: Double = 45

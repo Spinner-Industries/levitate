@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ADR 031: set-level effort is stored as both RPE and reps in reserve, and the
+// Set-level effort is stored as both RPE and reps in reserve, and the
 // API accepts and emits either vocabulary permanently.
 
 func putExerciseSets(t *testing.T, srvURL, token, workoutID, exerciseID, body string) *http.Response {

@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// AvatarMaxBytes caps an uploaded avatar; clients resize before upload (ADR 060).
+// AvatarMaxBytes caps an uploaded avatar; clients resize before upload.
 const AvatarMaxBytes = 200 * 1024
 
 // AvatarContentTypes are the accepted avatar image types.

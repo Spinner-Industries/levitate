@@ -14,7 +14,7 @@ var (
 	ErrInvalidBodyweightUnit = errors.New("unit must be lb or kg")
 )
 
-// BodyweightEntry is one scale reading (ADR 031 Task 8). Weight is in Unit,
+// BodyweightEntry is one scale reading. Weight is in Unit,
 // the user's weight-unit preference when it was entered; nothing else in the
 // API depends on a user having any entries.
 type BodyweightEntry struct {

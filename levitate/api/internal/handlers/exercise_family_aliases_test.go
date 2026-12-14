@@ -12,7 +12,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// ADR 068 Task 1: aliases through the admin family PATCH, on the family and
+// Aliases through the admin family PATCH, on the family and
 // exercise reads, and from a family modify suggestion.
 
 func aliasList(v any) []string {

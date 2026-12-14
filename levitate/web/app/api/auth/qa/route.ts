@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Staging-only: exchanges the QA secret for a session as the fixed QA user, so
- * the QA agent can get past Sign in with Apple. 404 everywhere but staging.
+ * automated QA can get past Sign in with Apple. 404 everywhere but staging.
  */
 export async function POST(req: Request) {
   if (!qaLoginEnabled()) {

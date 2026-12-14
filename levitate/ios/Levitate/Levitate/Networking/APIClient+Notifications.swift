@@ -1,7 +1,7 @@
 import AuthKit
 import Foundation
 
-// MARK: - Push notifications (#2570, #2571)
+// MARK: - Push notifications
 
 extension APIClient {
     /// `PUT /devices/{token}`: this device gets the signed-in user's pushes,

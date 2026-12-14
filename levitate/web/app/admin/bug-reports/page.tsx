@@ -43,7 +43,7 @@ export default function AdminBugReportsPage() {
   return <div className="space-y-5">
     <div>
       <h1 className="text-3xl font-bold">Bug reports</h1>
-      <p className="mt-1 text-sm text-gray-500">Reports sent from the app&apos;s bug button, newest first. The bug-triager agent works the new ones; open a report to see its screenshot and log or to triage it by hand.</p>
+      <p className="mt-1 text-sm text-gray-500">Reports sent from the app&apos;s bug button, newest first. New ones are triaged automatically; open a report to see its screenshot and log or to triage it by hand.</p>
     </div>
     <div className="flex flex-wrap gap-3">
       <select

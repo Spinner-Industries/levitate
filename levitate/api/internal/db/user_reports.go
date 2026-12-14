@@ -22,7 +22,7 @@ type UserReport struct {
 	ReportedUserID            string  `json:"reported_user_id"`
 	CoachClientRelationshipID *string `json:"coach_client_relationship_id"`
 	// Surface is where the report was made: profile, photo, post, comment
-	// or coaching (#3404).
+	// or coaching.
 	Surface     string  `json:"surface"`
 	ContentType *string `json:"content_type"`
 	ContentID   *string `json:"content_id"`
@@ -40,7 +40,7 @@ type UserReport struct {
 	CreatedAt               time.Time  `json:"created_at"`
 	ResolvedAt              *time.Time `json:"resolved_at"`
 	// ReportedUserBlockCount is how many people have blocked the reported
-	// account (#3403).
+	// account.
 	ReportedUserBlockCount int `json:"reported_user_block_count"`
 }
 
@@ -96,7 +96,7 @@ func (s *UserReportStore) Create(ctx context.Context, reporterUserID, reportedUs
 		return UserReport{}, err
 	}
 	// The push names only the kind of report; the reason stays on the admin
-	// screen (#3403).
+	// screen.
 	reportType := surface
 	if contentType != nil {
 		reportType = *contentType
@@ -112,7 +112,7 @@ func (s *UserReportStore) Create(ctx context.Context, reporterUserID, reportedUs
 }
 
 // OldestOpenAge is how long the oldest open report has waited, or 0 when
-// none is open: the gauge the 24-hour alert watches (#3403).
+// none is open: the gauge the 24-hour alert watches.
 func (s *UserReportStore) OldestOpenAge(ctx context.Context) (time.Duration, error) {
 	var seconds float64
 	err := s.pool.QueryRow(ctx,

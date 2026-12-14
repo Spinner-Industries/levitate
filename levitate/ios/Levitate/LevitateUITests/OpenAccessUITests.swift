@@ -1,6 +1,6 @@
 import XCTest
 
-/// Nothing is locked (ADR 069), against the social stubs: Bea Basic's account,
+/// Nothing is locked, against the social stubs: Bea Basic's account,
 /// which holds no entitlement, sees every section a Plus or Coach used to.
 final class OpenAccessUITests: XCTestCase {
     var app: XCUIApplication!
@@ -75,7 +75,7 @@ final class OpenAccessUITests: XCTestCase {
         XCTAssertTrue(workoutMenuHasSendToAFriend(), "Send to a Friend is for everyone")
     }
 
-    /// Anyone can have a coach; nobody manages clients in the free app (ADR 069).
+    /// Anyone can have a coach; nobody manages clients in the free app.
     func testEveryoneSeesMyCoachesAndNoClients() throws {
         launch(["--ui-testing-coach-load-failure"])
 

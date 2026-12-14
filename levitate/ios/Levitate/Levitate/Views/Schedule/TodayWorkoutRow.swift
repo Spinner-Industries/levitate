@@ -4,7 +4,7 @@ import SwiftUI
 struct TodayWorkoutRow: View {
     let scheduledWorkout: ScheduledWorkout
     let onNavigate: () -> Void
-    /// Set on Home's Today row (#2361): a Start button that opens the session in
+    /// Set on Home's Today row: a Start button that opens the session in
     /// the remembered mode (nil), or in a mode picked from its long-press menu.
     var onStart: ((WorkoutDetailView.StartChoice?) -> Void)? = nil
     var isStarting = false
@@ -13,7 +13,7 @@ struct TodayWorkoutRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// At accessibility sizes the coach badge drops below the name instead of
-    /// squeezing it into a mid-word wrap beside it (#2147).
+    /// squeezing it into a mid-word wrap beside it.
     static func stacksBadge(at size: DynamicTypeSize) -> Bool {
         size.isAccessibilitySize
     }

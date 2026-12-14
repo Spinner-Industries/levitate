@@ -9,7 +9,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// ADR 031 Task 17: the deload signals, spacing and set reduction.
+// The deload signals, spacing and set reduction.
 
 // weeklyLoads spreads each week's total over two sessions, oldest week first,
 // ending with the latest seven complete days before today.
@@ -226,7 +226,7 @@ func TestKeepAndGrowWorkingSets(t *testing.T) {
 	}
 }
 
-// ADR 039: a movement slot's per-equipment loads survive a deload cut and a
+// A movement slot's per-equipment loads survive a deload cut and a
 // volume escalation; an added set carries the last working set's loads.
 func TestKeepAndGrowWorkingSetsKeepSlotLoads(t *testing.T) {
 	loads := func(barbell, dumbbell float64) []db.WorkoutExerciseSetLoad {

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// ADR 031 Task 20: decoding the schedule suggestion and passing the previous dismissal.
+/// Decoding the schedule suggestion and passing the previous dismissal.
 final class ScheduleSuggestionTests: XCTestCase {
     private func decode(_ json: String) throws -> ScheduleSuggestion {
         try JSONDecoder().decode(ScheduleSuggestion.self, from: Data(json.utf8))

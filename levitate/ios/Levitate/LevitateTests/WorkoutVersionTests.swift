@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// ADR 031 Task 15: workout version history.
+/// Workout version history.
 final class WorkoutVersionTests: XCTestCase {
     private let json = """
     [{"id":"v2","version":2,"name":"Upper A","created_at":"2026-10-09T15:30:00Z","author":"engine",

@@ -3,7 +3,7 @@ export const SUGGESTIONS_HREF = {
   movement: "/admin/review/suggestions",
   exercise: "/admin/exercises/suggestions",
   workout: "/admin/workouts/suggestions",
-  // Family relinks onto movement patterns (ADR 041), under Exercises.
+  // Family relinks onto movement patterns, under Exercises.
   family: "/admin/exercises/family-suggestions",
 };
 
@@ -17,7 +17,7 @@ export function pendingCounts(rows) {
 /**
  * The status the review queue opens on. Approved and rejected suggestions stay
  * a filter choice away: rejected ones are kept in the database because the
- * catalog cleaner reads them (?status=rejected) to avoid proposing the same
+ * suggestion automation reads them (?status=rejected) to avoid proposing the same
  * change again, so deleting them would re-post them.
  */
 export const DEFAULT_SUGGESTION_STATUS = "pending";
@@ -101,7 +101,7 @@ export function bulkMessage(verb, doneCount, failures) {
   return failures.length ? `${summary} ${failures.length} failed and stay in the list:` : summary;
 }
 
-/** One line per suggestion a bulk action could not apply, with the API's reason (#3260). */
+/** One line per suggestion a bulk action could not apply, with the API's reason. */
 export function bulkFailures(failures) {
   return failures.map(({ row, reason }) => ({ id: row.id, title: suggestionTitle(row), reason }));
 }

@@ -1,5 +1,5 @@
 -- +goose Up
--- #2565 (ADR 060): a workout sent from one user to another, who accepts it
+-- A workout sent from one user to another, who accepts it
 -- (a copy lands in their routines) or dismisses it. The share points at the
 -- version that was sent; deleting the workout deletes the share. Only one
 -- share of a workout between the same two people is pending at a time.

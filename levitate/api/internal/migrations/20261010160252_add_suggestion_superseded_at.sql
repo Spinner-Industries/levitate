@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 031 (#1660): an open engine suggestion is closed when a newer version of
+-- An open engine suggestion is closed when a newer version of
 -- its workout is written. It points at the old version's exercise, so it can
 -- no longer be shown or answered; superseded_at records that it was closed
 -- without a decision, which keeps it out of the open set and the rates.

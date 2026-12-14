@@ -1,5 +1,5 @@
 -- +goose Up
--- #3404: a report names the surface it was made from (a profile, its photo, a
+-- A report names the surface it was made from (a profile, its photo, a
 -- post, a comment, or coaching), a feed post (activity_posts.id) can be its
 -- content target, and an admin can resolve one by removing the reported
 -- user's profile photo or clearing their bio.

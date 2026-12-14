@@ -10,16 +10,16 @@ import (
 )
 
 // ErrShareNotConnected is returned by WorkoutShareStore.Create unless the two
-// users actively follow each other (ADR 064).
+// users actively follow each other.
 var ErrShareNotConnected = errors.New("workouts can only be sent to people who follow you and whom you follow")
 
 // ShareMessageMaxLen caps a workout share's message, in characters.
 const ShareMessageMaxLen = 500
 
-// WorkoutShare is a workout one user sent another (ADR 060). From is the
+// WorkoutShare is a workout one user sent another. From is the
 // sender as the recipient sees them. CanSend is whether the viewer may send
-// the workout: it is their own and its origin is neither shared (ADR 064)
-// nor together (ADR 063).
+// the workout: it is their own and its origin is neither shared
+// nor together.
 type WorkoutShare struct {
 	ID            string     `json:"id"`
 	WorkoutID     string     `json:"workout_id"`

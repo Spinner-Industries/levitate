@@ -1,5 +1,5 @@
 -- +goose Up
--- #2819: a revision records the movement's content as it stood when the edit
+-- A revision records the movement's content as it stood when the edit
 -- was submitted, so approving it applies only the fields the submitter changed
 -- and refuses a field someone else changed in the meantime. Rows from before
 -- this have base_captured = false and keep the old copy-every-field approval.

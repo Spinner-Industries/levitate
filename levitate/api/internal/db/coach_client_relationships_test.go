@@ -416,7 +416,7 @@ func TestUpdateWithCapacityCheck_RejectsBlockedPair(t *testing.T) {
 	}
 }
 
-// #3036: only a pending relationship can be accepted or declined, so the
+// Only a pending relationship can be accepted or declined, so the
 // non-initiating party cannot reopen one that was removed or declined, or
 // decline one that is already active.
 func TestCCRUpdate_AcceptOrDeclineRequiresPending(t *testing.T) {
@@ -489,7 +489,7 @@ func TestCCRUpdate_RemoveActive(t *testing.T) {
 	}
 }
 
-// ADR 069: only the client accepts, and only a coach's invite. Accepting a
+// Only the client accepts, and only a coach's invite. Accepting a
 // client's request is the coach's, which the free app does not do.
 func TestUpdateWithCapacityCheck_OnlyTheClientAcceptsACoachsInvite(t *testing.T) {
 	pool := testutil.Connect(t)

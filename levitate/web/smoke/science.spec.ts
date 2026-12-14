@@ -1,7 +1,7 @@
 import { expect, test, type Route } from "@playwright/test";
 
-// The admin Science flow (epic #1630) against a stubbed API: feed → draft
-// with AI → edit → publish, and the draft queue's states (ADR 046). Staging
+// The admin Science flow against a stubbed API: feed → draft
+// with AI → edit → publish, and the draft queue's states. Staging
 // runs (PLAYWRIGHT_BASE_URL) can't be stubbed and would call PubMed and queue
 // real drafts, so they skip it.
 test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");

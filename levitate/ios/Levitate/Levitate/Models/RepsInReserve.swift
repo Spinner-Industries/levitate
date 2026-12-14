@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reps in reserve — the only set-level effort scale the app shows (ADR 031).
+/// Reps in reserve — the only set-level effort scale the app shows.
 /// The API also keeps the legacy 1–10 exertion fields for older clients; this
 /// app never reads or sends them.
 enum RepsInReserve {
@@ -33,7 +33,7 @@ enum RepsInReserve {
         }
     }
 
-    /// The inline control's value after tapping `value` (#2348): tapping the
+    /// The inline control's value after tapping `value`: tapping the
     /// selected one clears it, so blank stays a choice and records nothing.
     static func tapped(_ value: Int, current: Int?) -> Int? {
         current == value ? nil : value

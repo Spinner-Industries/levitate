@@ -2,7 +2,7 @@ import XCTest
 @testable import Levitate
 
 /// The empty states' buttons switch tabs and leave a one-shot request for the
-/// tab they open (#2363).
+/// tab they open.
 final class AppNavigationTests: XCTestCase {
     func testStartsOnHomeWithNothingPending() {
         let navigation = AppNavigation()
@@ -36,7 +36,7 @@ final class AppNavigationTests: XCTestCase {
         XCTAssertEqual(TrainView.Tab.allCases, [.workouts, .progressions, .upcoming, .history, .exercises, .movements])
     }
 
-    // SubTabBar names each sub-tab by its raw value (#2372).
+    // SubTabBar names each sub-tab by its raw value.
     func testLibrarySubTabs() {
         XCTAssertEqual(MarketplaceView.Tab.allCases.map(\.rawValue), ["Workouts", "Progressions", "Coaches"])
     }

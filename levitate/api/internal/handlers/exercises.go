@@ -560,8 +560,8 @@ type exerciseVariantRequest struct {
 	Laterality     *string `json:"laterality"`
 }
 
-// CreateVariant adds an equipment version of an exercise to its family (ADR
-// 040): private to the caller, or approved catalog for an admin. 409 names the
+// CreateVariant adds an equipment version of an exercise to its family:
+// private to the caller, or approved catalog for an admin. 409 names the
 // version that already has that equipment, so the client can select it.
 func (h *ExerciseHandler) CreateVariant(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)

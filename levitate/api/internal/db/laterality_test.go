@@ -102,7 +102,7 @@ func TestExerciseStore_LateralityWritesBothColumns(t *testing.T) {
 	}
 	check("AdminPatch other field", e, "unilateral")
 
-	// Only its author may clone a private custom exercise (#3384).
+	// Only its author may clone a private custom exercise.
 	clone, err := store.CloneToMine(ctx, e.ID, userID)
 	if err != nil {
 		t.Fatal(err)

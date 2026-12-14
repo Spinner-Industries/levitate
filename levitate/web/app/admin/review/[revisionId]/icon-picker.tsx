@@ -7,7 +7,7 @@ type IconPickerProps = {
   onChange: (value: string) => void;
 };
 
-// The curated icon grid (#2265) in place of the free-text SF Symbol field:
+// The curated icon grid in place of the free-text SF Symbol field:
 // equipment SVGs, movement-pattern figures and a short symbol list. Symbols
 // can't be drawn on the web, so they show as their names.
 export function IconPicker({ value, onChange }: IconPickerProps) {

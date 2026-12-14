@@ -50,7 +50,7 @@ enum WorkoutGroupAuthoring {
     }
 
     /// Any group takes any exercise, slots included: a Choose one group can
-    /// offer "Any Deadlift or Any Horizontal Pull" (#1816).
+    /// offer "Any Deadlift or Any Horizontal Pull".
     static func canJoin(_ group: Superset, exercise: WorkoutExercise) -> Bool {
         true
     }
@@ -135,7 +135,7 @@ struct WorkoutExerciseSet: Identifiable, Codable {
     let weightHint: String?
     let restAfterSec: Int?
     let notes: String?
-    /// A movement slot set's per-equipment target weights (ADR 039).
+    /// A movement slot set's per-equipment target weights.
     var loads: [WorkoutExerciseSetLoad]? = nil
 
     enum CodingKeys: String, CodingKey {
@@ -299,7 +299,7 @@ struct WorkoutSection: Identifiable, Codable, Hashable {
     let name: String
     let sortOrder: Int
     @DefaultFalse var isOptional: Bool = false
-    /// How the section runs in a session (ADR 062): `guided`, `selfPaced`,
+    /// How the section runs in a session: `guided`, `selfPaced`,
     /// or nil for the athlete's choice. Absent from older responses.
     var sessionMode: String? = nil
 
@@ -461,10 +461,10 @@ struct WorkoutExercise: Identifiable, Codable {
     let interval: WorkoutExerciseInterval?  // non-nil only for exercise_type == "interval"
     let cardio: WorkoutExerciseCardio?      // non-nil only for exercise_type == "cardio"
     /// "exercise"; "movement" for a slot shown as "Any <movement>" whose
-    /// exercise the trainee picks at workout time (ADR 039); or "family" for a
+    /// exercise the trainee picks at workout time; or "family" for a
     /// slot shown as "<Exercise> — any equipment" whose equipment the trainee
-    /// picks (ADR 040); or "body_area" for a slot shown as "Any <groups>" whose
-    /// movement and exercise the trainee picks (ADR 041). Nil from older servers.
+    /// picks; or "body_area" for a slot shown as "Any <groups>" whose
+    /// movement and exercise the trainee picks. Nil from older servers.
     var slotKind: String? = nil
     var familyId: String? = nil
     /// A body-area slot's muscle groups, e.g. ["Hamstrings", "Hips / Glutes"].
@@ -477,7 +477,7 @@ struct WorkoutExercise: Identifiable, Codable {
     /// Session-only: the option picked for a slot. Set by `resolvingSlot`, never
     /// decoded; every set logged against the slot carries it.
     var chosenExerciseId: String? = nil
-    /// The figure (ADR 055): a family slot's family, a catalog exercise's
+    /// The figure: a family slot's family, a catalog exercise's
     /// family, else the movement. Nil draws no figure.
     var pose: Pose? = nil
 
@@ -560,7 +560,7 @@ struct WorkoutExercise: Identifiable, Codable {
         return copy
     }
 
-    /// The set type snapshotted onto the logged set (ADR 031 Task 10), which the
+    /// The set type snapshotted onto the logged set, which the
     /// API's e1RM reads: "warmup" or "cooldown" by section, otherwise the
     /// prescription row's type, or "working" with no row for this set. Agrees
     /// with `isWorkingSet`.
@@ -599,7 +599,7 @@ struct WorkoutExercise: Identifiable, Codable {
     }
 
     /// A YouTube search for this exercise — the fallback shown when no curated
-    /// `videoURL` is attached (#440). Searches the exercise's own name with its
+    /// `videoURL` is attached. Searches the exercise's own name with its
     /// implement, e.g. "Single-Arm Bench Press (Dumbbell)". Movement names are
     /// patterns ("Horizontal Push") since the catalog reset, so a picked slot
     /// searches its exercise, never its movement. Only a slot nothing has been
@@ -618,7 +618,7 @@ struct WorkoutExercise: Identifiable, Codable {
     }
 
     var summaryLine: String {
-        // #223 contract: inside a superset, suggested_sets is nil and the set
+        // Superset contract: inside a superset, suggested_sets is nil and the set
         // count comes from Superset.rounds (shown in the superset header).
         // Omit the sets prefix for grouped exercises so the header is the
         // single source of truth.
@@ -721,11 +721,11 @@ struct Superset: Identifiable, Codable {
     let isOptional: Bool
     let restBetweenExercisesSec: Int
     let restAfterRoundSec: Int
-    /// Seconds counted down once before the group's first exercise (#3284).
+    /// Seconds counted down once before the group's first exercise.
     /// Absent from a response built before it, so it decodes as 0.
     @DefaultZero var setupSec: Int = 0
-    /// Both sides of each exercise in turn, or all left sides then all right
-    /// (#3287). Absent from a response built before it: `perExercise`.
+    /// Both sides of each exercise in turn, or all left sides then all right.
+    /// Absent from a response built before it: `perExercise`.
     @DefaultSideOrder var sideOrder: SupersetSideOrder = .perExercise
 
     enum CodingKeys: String, CodingKey {
@@ -946,7 +946,7 @@ struct GuidedWorkoutSkipState {
         lastSkipped = nil
     }
 
-    /// Skips what a resumed session had skipped (#2354), with nothing to undo.
+    /// Skips what a resumed session had skipped, with nothing to undo.
     mutating func restoreSkips(slotIDs: Set<String>, sectionIDs: Set<String>) {
         skippedSlotIDs = slotIDs
         skippedSectionIDs = sectionIDs
@@ -986,7 +986,7 @@ func guidedExerciseStep(
     // Members already finished within the slot in progress. Only a superset
     // rotates through members — a choice slot performs the picked option alone,
     // so nothing precedes it.
-    // A group running a side at a time (#3288) does every member's left
+    // A group running a side at a time does every member's left
     // before any right.
     if case .superset(let group, let members) = slots[currentSlotIndex] {
         if GroupSideOrder.runsPerSide(group, members: members) {
@@ -1018,7 +1018,7 @@ enum AppLeadsGoBack {
         case previousMember
         /// Move to the previous slot's last member, keeping every set logged on
         /// it — the forward arrow can leave an exercise with all its sets done,
-        /// and going back to look at it must not delete one (#2647).
+        /// and going back to look at it must not delete one.
         case previousSlot
         case nothing
 
@@ -1086,7 +1086,7 @@ enum AppLeadsSessionDuration {
                 total += count * (work + rest)
             case .superset(let superset, let members):
                 guard superset.rounds > 0, !members.isEmpty else { return nil }
-                // A side at a time (#3288), the two sides of a member are no
+                // A side at a time, the two sides of a member are no
                 // longer back to back, so no rest between them; each round
                 // has a second pass, and an after-round rest before it.
                 let perSide = GroupSideOrder.runsPerSide(superset, members: members)
@@ -1154,14 +1154,14 @@ struct WorkoutDetail: Codable {
     var sections: [WorkoutSection]
     var exercises: [WorkoutExercise]
     var supersets: [Superset]
-    /// "user" | "ai" | "marketplace" | "coach" (ADR 031 Task 14), or
-    /// "shared" for a copy of a workout someone sent (ADR 064).
+    /// "user" | "ai" | "marketplace" | "coach", or
+    /// "shared" for a copy of a workout someone sent.
     var origin: String? = nil
     /// Whether the adaptive engine may change this workout; off means suggestions only.
     @DefaultFalse var adaptiveEnabled: Bool = false
     /// The trainer's lineage this copy came from, for a marketplace or coach copy.
     var sourceRootId: String? = nil
-    /// "user" | "engine": who wrote this version, and why (ADR 031 Task 15).
+    /// "user" | "engine": who wrote this version, and why.
     var versionAuthor: String? = nil
     var versionReason: String? = nil
 
@@ -1197,7 +1197,7 @@ struct WorkoutDetail: Codable {
     }
 }
 
-/// The per-workout adaptive opt-in (ADR 031 Task 14). The engine changes a
+/// The per-workout adaptive opt-in. The engine changes a
 /// workout only when this is on; otherwise it offers suggestions.
 enum AdaptiveOptIn {
     /// The user can toggle their own workouts, and opt in a trainer's workout

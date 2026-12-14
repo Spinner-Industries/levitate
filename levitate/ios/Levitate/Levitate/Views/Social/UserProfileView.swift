@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Another user's profile (ADR 060, #2550): avatar, name, `@handle`, bio,
+/// Another user's profile: avatar, name, `@handle`, bio,
 /// follower and following counts, the Follow button, and Report and Block.
 struct UserProfileView: View {
     @EnvironmentObject var userSession: UserSession
@@ -173,7 +173,7 @@ struct PersonRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Accessibility sizes leave the name a sliver beside the avatar, where a
-    /// handle breaks two letters per line, so the avatar goes above it (#2945).
+    /// handle breaks two letters per line, so the avatar goes above it.
     static func stacks(at size: DynamicTypeSize) -> Bool {
         size.isAccessibilitySize
     }
@@ -183,7 +183,7 @@ struct PersonRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 12))
         layout {
-            // The name says who this is; announcing the photo first buries it (#2944).
+            // The name says who this is; announcing the photo first buries it.
             ProfileAvatarView(userID: profile.id, version: profile.avatarUpdatedAt, size: 40)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

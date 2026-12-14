@@ -53,7 +53,7 @@ func (h *UserReportHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A feed post or comment is reported from the feed, not through a
-	// coaching relationship (ADR 060).
+	// coaching relationship.
 	feedContent := req.ContentType == "comment" || req.ContentType == "post"
 	if req.ContentType != "" && !feedContent && req.CoachClientRelationshipID == "" {
 		http.Error(w, "coach_client_relationship_id is required for content reports", http.StatusBadRequest)
@@ -61,7 +61,7 @@ func (h *UserReportHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The surface follows from the content target; without one the client
-	// says whether it reported the profile or its photo (#3404).
+	// says whether it reported the profile or its photo.
 	var surface string
 	switch {
 	case feedContent:

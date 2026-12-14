@@ -10,7 +10,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// ADR 031 Task 15: GET /my-workouts/{id}/versions and POST .../versions/{version}/revert.
+// GET /my-workouts/{id}/versions and POST .../versions/{version}/revert.
 
 // adjustedAIWorkout creates a plan-generated AI workout for userID and one
 // engine adjustment of it, returning the original and adjusted version IDs.

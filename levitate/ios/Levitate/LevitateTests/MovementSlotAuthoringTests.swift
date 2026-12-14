@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// ADR 039 Task 4: authoring movement slots ("Any <movement>").
+/// Authoring movement slots ("Any <movement>").
 final class MovementSlotAuthoringTests: XCTestCase {
     private let slotJSON = #"""
     {

@@ -2,7 +2,7 @@ import AuthKit
 import Combine
 import Foundation
 
-/// Another user's profile (#2550): the profile, its Follow button, and the
+/// Another user's profile: the profile, its Follow button, and the
 /// block and report actions.
 @MainActor
 final class UserProfileModel: ObservableObject {
@@ -127,7 +127,7 @@ final class FollowRequestsModel: ObservableObject {
     }
 }
 
-/// Profile → Blocked (#3406): the people the user has blocked, to unblock.
+/// Profile → Blocked: the people the user has blocked, to unblock.
 @MainActor
 final class BlockedUsersModel: ObservableObject {
     @Published private(set) var blocked: [BlockedUser] = []

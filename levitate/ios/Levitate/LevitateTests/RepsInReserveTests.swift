@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 @testable import Levitate
 
-/// ADR 031: reps in reserve is the only set-level effort scale the app shows.
+/// Reps in reserve is the only set-level effort scale the app shows.
 final class RepsInReserveTests: XCTestCase {
 
     // MARK: - Picker labels
@@ -25,7 +25,7 @@ final class RepsInReserveTests: XCTestCase {
     // MARK: - Input row layout
 
     /// Reps, "@", weight, unit and RIR share one row up to the largest standard size;
-    /// accessibility sizes stack them so nothing overlaps or wraps (#2117).
+    /// accessibility sizes stack them so nothing overlaps or wraps.
     func testWeightedSetInputStacksOnlyAtAccessibilitySizes() {
         for size in [DynamicTypeSize.xSmall, .large, .xxxLarge] {
             XCTAssertFalse(WeightedSetInput.stacksFields(at: size), "\(size)")
@@ -36,14 +36,14 @@ final class RepsInReserveTests: XCTestCase {
     }
 
     /// The Workout Mode toolbar stays at the default size so the trailing buttons never
-    /// cover the elapsed timer at accessibility sizes (#2119).
+    /// cover the elapsed timer at accessibility sizes.
     func testWorkoutModeToolbarCapsAtDefaultSize() {
         XCTAssertEqual(WorkoutModeView.toolbarTypeSizeLimit, .large)
         XCTAssertFalse(WorkoutModeView.toolbarTypeSizeLimit.isAccessibilitySize)
     }
 
     /// A logged set's description sits beside "Set n" up to the largest standard size
-    /// and moves below it at accessibility sizes so it no longer wraps per character (#2128).
+    /// and moves below it at accessibility sizes so it no longer wraps per character.
     func testLoggedSetDescriptionStacksOnlyAtAccessibilitySizes() {
         for size in [DynamicTypeSize.xSmall, .large, .xxxLarge] {
             XCTAssertFalse(workoutLoggedSetStacksDescription(at: size), "\(size)")
@@ -60,7 +60,7 @@ final class RepsInReserveTests: XCTestCase {
         XCTAssertNil(RepsInReserve.summary(left: nil, right: nil))
     }
 
-    // MARK: - Inline control (#2348)
+    // MARK: - Inline control
 
     func testTappingAValueSelectsIt() {
         XCTAssertEqual(RepsInReserve.tapped(2, current: nil), 2)

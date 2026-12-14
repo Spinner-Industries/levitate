@@ -1,6 +1,6 @@
 import Foundation
 
-/// A group's setup time (#3285): seconds to get set up, counted down once
+/// A group's setup time: seconds to get set up, counted down once
 /// before the group's first exercise — before the chosen one in a Choose one
 /// group. It is a rest, not work: it runs on the rest pane and timer as any
 /// other rest does, keyed "setup-<group id>", so the session's rest editor
@@ -18,7 +18,7 @@ enum GroupSetup {
 
     /// Whether a group becoming the row being worked starts its countdown by
     /// itself: only when the session moved on to it from another row. At the
-    /// session's open there is none (#3417) — the countdown would run behind
+    /// session's open there is none — the countdown would run behind
     /// the check-in, so the group's pane waits on its Start button instead.
     static func startsOnItsOwn(previousRowID: String?) -> Bool {
         previousRowID != nil

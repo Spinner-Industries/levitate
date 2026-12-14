@@ -1,6 +1,6 @@
 import XCTest
 
-/// The exercise figure harness (#2252): each pose as a 24 and 40 pt icon and
+/// The exercise figure harness: each pose as a 24 and 40 pt icon and
 /// as a preview, without catalog data.
 final class PoseFigureUITests: XCTestCase {
     var app: XCUIApplication!
@@ -27,7 +27,7 @@ final class PoseFigureUITests: XCTestCase {
         }
     }
 
-    /// #2711: the preview names its view; a sideways drag of a quarter of its
+    /// The preview names its view; a sideways drag of a quarter of its
     /// width turns it a quarter turn, and a double tap returns it to the
     /// default. (XCUITest on iOS can't fire VoiceOver's adjustable action;
     /// PoseTurnTests covers its 45° steps.)
@@ -43,7 +43,7 @@ final class PoseFigureUITests: XCTestCase {
         XCTAssertEqual(figure.value as? String, "side")
     }
 
-    /// #2803: a vertical drag that starts on the figure scrolls the screen
+    /// A vertical drag that starts on the figure scrolls the screen
     /// and leaves the figure's view alone.
     func testAVerticalDragOverThePreviewScrollsTheScreen() throws {
         app.launch()
@@ -56,7 +56,7 @@ final class PoseFigureUITests: XCTestCase {
         XCTAssertEqual(figure.value as? String, "side")
     }
 
-    /// #2806: a quick sideways drag with no hold first turns the figure too;
+    /// A quick sideways drag with no hold first turns the figure too;
     /// the List's scroll pan used to take it. The drag starts with no hold
     /// but at `.slow`: on the iOS 26 simulator a synthesized `.fast` drag
     /// still went to the scroll pan.

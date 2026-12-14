@@ -48,7 +48,7 @@ func RequestIDFrom(ctx context.Context) string {
 }
 
 // Logf is log.Printf with the request's id appended as request_id=…, so an
-// error logged by a handler is found by the same Loki query as its access log.
+// error logged by a handler is found by the same log query as its access log.
 func Logf(ctx context.Context, format string, args ...any) {
 	id := RequestIDFrom(ctx)
 	if id == "" {

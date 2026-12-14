@@ -10,7 +10,7 @@ type Conflict = { message: string; exerciseId: string | null };
 const inputClass = "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none focus:ring-2 focus:ring-gray-500";
 
 /**
- * "Also called" (ADR 068): the other names a catalog exercise is known by. They
+ * "Also called": the other names a catalog exercise is known by. They
  * belong to its family, so every equipment version shares them; saving
  * replaces the family's set.
  */

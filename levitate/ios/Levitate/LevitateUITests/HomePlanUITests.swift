@@ -1,6 +1,6 @@
 import XCTest
 
-/// Home is the plan (#2362): the queued row's actions, moved from the
+/// Home is the plan: the queued row's actions, moved from the
 /// Schedule tab's retired This Week view. Boots with --ui-testing-home-plan:
 /// one workout scheduled today (reported as wrong), and one queued workout,
 /// "Mobility Flow", not repeating, whose repeat and remove calls succeed.
@@ -47,7 +47,7 @@ final class HomePlanUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Assign a Day"].waitForExistence(timeout: 5))
     }
 
-    /// The entry editor chooses the weekdays a queued workout is pinned to (#3464).
+    /// The entry editor chooses the weekdays a queued workout is pinned to.
     func testEditDaysOpensTheWeekdayChoice() throws {
         let edit = app.buttons["Edit days"]
         XCTAssertTrue(edit.waitForExistence(timeout: 10))

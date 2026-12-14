@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ADR 031 Task 15: AI adaptive workouts, engine-written versions, history and revert.
+// AI adaptive workouts, engine-written versions, history and revert.
 
 var (
 	ErrAdjustmentReasonRequired = errors.New("an adaptive adjustment needs a reason")

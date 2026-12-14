@@ -2,8 +2,8 @@ import { expect, type Page } from "@playwright/test";
 
 /**
  * Signs `page` in as the staging QA user through /qa-login and waits until the
- * app has a session — for any smoke test that needs an authenticated page. (The
- * QA agent sets the same session cookie directly; see agents/qa-agent.)
+ * app has a session — for any smoke test that needs an authenticated page. (Other
+ * QA tooling may set the same session cookie directly.)
  *
  * The secret defaults to QA_LOGIN_SECRET. It is typed into a password field and
  * never placed in a URL, so it stays out of traces' navigation history.

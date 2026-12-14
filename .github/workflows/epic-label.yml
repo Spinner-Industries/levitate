@@ -1,11 +1,12 @@
 name: Auto-label epics
 
 # Convention: tracking/umbrella issues are titled "Epic: ...". This applies the
-# `epic` label automatically so the sprint runner reliably skips them (it must
-# never implement an epic) and the dependency gate can treat them specially.
+# `epic` label automatically so automation reliably treats them as epics (an
+# epic is never implemented directly) and the dependency gate can treat them
+# specially.
 #
-# Only for an issue a collaborator or the agents' App wrote (.github/scripts/
-# trust.js, #3390): `epic` is what promote-dependents.yml readies on
+# Only for an issue a collaborator or the project's automation wrote
+# (.github/scripts/trust.js): `epic` is what promote-dependents.yml readies on
 # "Depends on #N", so labelling an outsider's "Epic: …" would hand them `ready`.
 #
 # The job's `if:` skips, without taking a runner, an issue whose title cannot
@@ -29,7 +30,7 @@ jobs:
       !contains(github.event.issue.labels.*.name, 'epic')
       && (startsWith(github.event.issue.title, 'epic:')
           || startsWith(github.event.issue.title, ' '))
-    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

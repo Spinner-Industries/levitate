@@ -328,7 +328,7 @@ final class SocialUITestStub: PublicProfileSource, SocialSource {
     func report(_ userID: UUID, surface: ReportSurface, reason: String) async throws {}
 
     /// Whether `a` and `b` actively follow each other, with no block between
-    /// them: who a workout can be sent to (ADR 064).
+    /// them: who a workout can be sent to.
     func isMutual(_ a: UUID, _ b: UUID) -> Bool {
         !isBlocked(a, b) && [(a, b), (b, a)].allSatisfy { follower, followee in
             edges.contains { $0.status == "active" && $0.follower == follower && $0.followee == followee }
@@ -336,7 +336,7 @@ final class SocialUITestStub: PublicProfileSource, SocialSource {
     }
 }
 
-// MARK: - InviteSource (#2561)
+// MARK: - InviteSource
 
 extension SocialUITestStub: InviteSource {
     /// The one code the stub treats as expired; every other code is an

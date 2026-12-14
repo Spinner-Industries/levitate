@@ -44,7 +44,7 @@ final class APIClientVersionHeadersTests: XCTestCase {
         XCTAssertNotEqual(first, second)
     }
 
-    /// ADR 065: Levitate configures AuthKit to ask for v2 poses on every request.
+    /// Levitate configures AuthKit to ask for v2 poses on every request.
     func testConfiguredHeadersGoOnEveryRequest() async {
         let client = APIClient(baseURL: "https://example.test", session: .shared, appVersion: "1.2.3", appBuild: "456",
                                additionalHeaders: ["X-Pose-Version": "2"])

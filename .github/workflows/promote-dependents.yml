@@ -2,16 +2,16 @@ name: Promote dependent epics
 
 # When an epic closes, find other open epics whose body declares
 # "Depends on #<closed>" and, if every declared dependency is now
-# closed, add the `ready` label so the sprint runner picks them up.
+# closed, add the `ready` label.
 #
 # Issues opt in by adding one or more lines anywhere in their body:
 #
 #     Depends on #238
 #     Depends on #239
 #
-# Only for an issue a collaborator or the agents' App wrote
-# (.github/scripts/trust.js, #3390): an outsider's own "Blocked by:" or
-# "Depends on" line must not earn them `ready`, which starts an agent on it.
+# Only for an issue a collaborator or the project's automation wrote
+# (.github/scripts/trust.js): an outsider's own "Blocked by:" or
+# "Depends on" line must not earn them `ready`, which starts automation on it.
 #
 # Forward-only: adds `ready` when unblocked; never removes labels. Epics
 # labelled `ready`, `in-progress`, `in-review` or `parked` are skipped — add `parked` to hold
@@ -26,18 +26,16 @@ name: Promote dependent epics
 #   "Depends on #N"   (one per line, this workflow)
 #     • For epics only (issues labelled `epic`).
 #     • Multiline — one blocker per line, anywhere in the body.
-#     • The design agent generates this syntax automatically when it creates
-#       implementation epics from an ADR's "Implementation tasks" section.
-#       This is the canonical format for epic-to-epic dependencies.
+#     • The canonical format for epic-to-epic dependencies.
 #
 #   "Blocked by: #N, #M"   (see dependency-gate.yml)
 #     • For any issue type (not restricted to epics).
 #     • Comma-separated, and may repeat — every "Blocked by:" line counts.
-#     • Use for ad-hoc blocking relationships outside the design-agent flow.
+#     • Use for ad-hoc blocking relationships.
 #
 # Both workflows skip issues labelled `ready`, `in-progress`, `in-review` or `parked`.
-# If you're authoring a new epic by hand and want it held until another epic
-# closes, prefer "Depends on #N" so the design-agent tooling stays consistent.
+# If you're authoring an epic and want it held until another epic closes,
+# prefer "Depends on #N".
 # ───────────────────────────────────────────────────────────────────────────
 
 # An issue closing no longer starts this workflow: dependency-gate.yml runs the
@@ -60,7 +58,7 @@ concurrency:
 
 jobs:
   promote:
-    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

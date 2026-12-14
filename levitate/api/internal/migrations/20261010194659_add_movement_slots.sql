@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 039: a movement slot is a workout_exercises row naming only a movement;
+-- A movement slot is a workout_exercises row naming only a movement;
 -- the trainee picks the exercise at workout time.
 ALTER TABLE workout_exercises
   ADD COLUMN IF NOT EXISTS slot_kind TEXT NOT NULL DEFAULT 'exercise';

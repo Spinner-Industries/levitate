@@ -3,7 +3,7 @@ import Foundation
 import AuthKit
 @testable import Levitate
 
-/// #3104: only a network failure tells the user to check their connection.
+/// Only a network failure tells the user to check their connection.
 final class WorkoutSaveFailureTests: XCTestCase {
 
     func testOfflineSaysCheckYourConnection() {

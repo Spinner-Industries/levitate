@@ -1,7 +1,7 @@
 import CoreImage.CIFilterBuiltins
 import SwiftUI
 
-/// A together session's lobby (ADR 063, #2675). The host sees the code, a QR
+/// A together session's lobby. The host sees the code, a QR
 /// of the join link, Invite Friends and Start; a joiner sees who is in and
 /// waits for the host. Once the session runs it opens App Leads on the
 /// participant's own copy of the workout. `onClose` ends the whole flow.

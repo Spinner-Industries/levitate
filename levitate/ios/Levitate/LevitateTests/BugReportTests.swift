@@ -145,7 +145,7 @@ final class BugReportTests: XCTestCase {
         XCTAssertEqual(BugReportSheetPhase.after(.limitReached), .editing(notice: BugReportSheetPhase.limitNotice))
         XCTAssertEqual(BugReportSheetPhase.after(.rejected), .editing(notice: BugReportSheetPhase.rejectedNotice))
         XCTAssertTrue(BugReportSheetPhase.limitNotice.contains("tomorrow"))
-        // The sheet's footer says what the privacy policy says (#1799).
+        // The sheet's footer says what the privacy policy says.
         XCTAssertTrue(BugReportSheetPhase.privacyNote.contains("linked to your account"))
         XCTAssertTrue(BugReportSheetPhase.privacyNote.contains("Anthropic"))
         XCTAssertTrue(BugReportSheetPhase.privacyNote.contains("90 days"))

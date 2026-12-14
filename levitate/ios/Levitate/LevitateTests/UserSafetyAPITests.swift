@@ -168,7 +168,7 @@ final class UserSafetyAPITests: XCTestCase {
     }
 
     /// A retried Save must carry the same id as the attempt that timed out, so
-    /// the server can return that log instead of storing a second one (#3102).
+    /// the server can return that log instead of storing a second one.
     func testCreateWorkoutLogSendsClientLogID() async throws {
         defer { UserSafetyURLProtocolMock.requestHandler = nil }
         let client = makeClient()

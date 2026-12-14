@@ -17,9 +17,8 @@ permissions:
   contents: read
 
 # A new push to a pull request cancels the runs still queued or running for its
-# older commits: their results no longer matter, and on 2026-12-10 they were
-# filling the runners. Any other event gets a group of its own, so nothing
-# else is ever cancelled or made to wait.
+# older commits: their results no longer matter. Any other event gets a group
+# of its own, so nothing else is ever cancelled or made to wait.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ startsWith(github.event_name, 'pull_request') }}
@@ -30,7 +29,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       contains(github.event.pull_request.labels.*.name, 'dependency:major')
-    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     services:

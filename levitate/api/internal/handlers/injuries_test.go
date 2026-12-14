@@ -392,7 +392,7 @@ func TestInjuries_LogPain(t *testing.T) {
 	}
 }
 
-// Regression for #756: pain logged against an exercise added mid-session. That
+// Regression test: pain logged against an exercise added mid-session. That
 // exercise has no workout_exercises row, so the client sends an empty
 // exercise_id; the endpoint used to reject it with 400 (and a real id would
 // have hit the FK and 500'd), which the app showed as "Failed to log pain."

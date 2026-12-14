@@ -12,7 +12,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// testPoseJSON returns a valid v2 pose (ADR 065) with optional edits applied
+// testPoseJSON returns a valid v2 pose with optional edits applied
 // to its decoded form before re-encoding.
 func testPoseJSON(t *testing.T, edit func(p map[string]any)) []byte {
 	t.Helper()
@@ -228,7 +228,7 @@ func jsonEqual(t *testing.T, a, b []byte) bool {
 	return reflect.DeepEqual(av, bv)
 }
 
-// The shared fixture (ADR 065): reading each v1 lifts it to its v2, which is
+// The shared fixture: reading each v1 lifts it to its v2, which is
 // a valid v2 pose, and serving that to an app without v2 projects it back to
 // the v1. The Swift and JS lifts test against the same file.
 func TestPoseLift_Fixture(t *testing.T) {

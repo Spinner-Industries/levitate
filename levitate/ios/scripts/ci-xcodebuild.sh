@@ -43,12 +43,12 @@ if [[ "${1:-}" == "--reap" ]]; then
   exit 0
 fi
 
-# The runner is a laptop, and a sleeping laptop stops heartbeating to GitHub.
+# A self-hosted runner may be a laptop, and a sleeping laptop stops heartbeating
+# to GitHub.
 # Actions then fails the job after ~10 minutes while xcodebuild plods on in the
 # background — so the job lands as a `failure` with no failed step and nothing in
 # its log but "The operation was canceled.". That reads to every consumer as a
-# test failure whose logs are unreadable (see agents_common.github.is_runner_
-# casualty, which exists to recognise the wreckage after the fact). Hold a power
+# test failure whose logs are unreadable. Hold a power
 # assertion for exactly as long as a build or test runs so the machine cannot
 # sleep mid-job; `-w $$` releases it the moment this wrapper exits, so the laptop
 # sleeps normally between runs.

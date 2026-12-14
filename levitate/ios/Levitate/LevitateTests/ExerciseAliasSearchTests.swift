@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-// ADR 068: every name an exercise goes by finds it, and a row found only
+// Every name an exercise goes by finds it, and a row found only
 // through an alias says which.
 final class ExerciseAliasSearchTests: XCTestCase {
     private func exercise(aliases: String?) throws -> Exercise {

@@ -32,7 +32,7 @@ func (s *WorkoutStore) AddExerciseWithSectionAndOptional(ctx context.Context, wo
 }
 
 // AddExerciseWithSlot inserts an exercise, applies its movement slot fields
-// (ADR 039) and, when sets is non-nil, writes its sets, all in one
+// and, when sets is non-nil, writes its sets, all in one
 // transaction, so a write that breaks a slot rule leaves nothing behind.
 func (s *WorkoutStore) AddExerciseWithSlot(ctx context.Context, workoutID, userID string,
 	movementID *string, movementName, exerciseName, exerciseType, section string, sectionID *string,
@@ -158,7 +158,7 @@ func (s *WorkoutStore) UpdateExerciseWithSectionAndOptional(ctx context.Context,
 }
 
 // UpdateExerciseWithSlot is UpdateExerciseWithSectionAndOptional plus the
-// movement slot fields (ADR 039) and, when sets is non-nil, the exercise's
+// movement slot fields and, when sets is non-nil, the exercise's
 // sets, all in one transaction. Omitted slot fields keep their stored values.
 func (s *WorkoutStore) UpdateExerciseWithSlot(ctx context.Context, exerciseID, workoutID, userID string,
 	movementID *string, movementName, exerciseName, exerciseType, section string, sectionID *string,

@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Per-user caps on coach notes (ADR 071). Past CoachSummaryCap the oldest
+// Per-user caps on coach notes. Past CoachSummaryCap the oldest
 // summary is dropped; the other two refuse the write.
 const (
 	CoachMemoryCap     = 200
@@ -36,7 +36,7 @@ var (
 	ErrCoachThreadCap     = errors.New("open thread cap reached: at most 50 open threads; resolve one first")
 )
 
-// CoachNote is something the coach keeps across conversations (ADR 071): a
+// CoachNote is something the coach keeps across conversations: a
 // memory, a thread (open until resolved) or a conversation summary.
 type CoachNote struct {
 	ID         string     `json:"id"`

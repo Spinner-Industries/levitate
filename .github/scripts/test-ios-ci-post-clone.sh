@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests levitate/ios/Levitate/ci_scripts/ci_post_clone.sh (#3515) in a scratch
+# Tests levitate/ios/Levitate/ci_scripts/ci_post_clone.sh in a scratch
 # copy of the project's layout: with every LEVITATE_* value set it writes
 # Owner.xcconfig overriding each key Hosts.xcconfig sets, and the team; with
 # none it writes nothing; with some of the required ones it fails naming the

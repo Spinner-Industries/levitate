@@ -36,7 +36,7 @@ export default function QALoginForm() {
   return (
     <form onSubmit={submit} className="mx-auto max-w-sm space-y-6">
       <h1 className="text-3xl font-bold">QA login</h1>
-      <p className="text-sm text-gray-500">Staging only. Signs in as the QA agent user.</p>
+      <p className="text-sm text-gray-500">Staging only. Signs in as the QA user.</p>
       <label className="block space-y-1 text-sm font-medium">
         <span>QA secret</span>
         <input

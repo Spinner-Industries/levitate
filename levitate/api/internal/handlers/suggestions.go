@@ -17,8 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// SuggestionHandler serves the suggestion surface and its decision telemetry
-// (ADR 031 Task 21).
+// SuggestionHandler serves the suggestion surface and its decision telemetry.
 type SuggestionHandler struct {
 	engine *adaptive.Engine
 	store  *db.SuggestionStore

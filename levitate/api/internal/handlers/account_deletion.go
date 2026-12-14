@@ -32,7 +32,7 @@ func NewAccountDeletionHandler(pool *pgxpool.Pool, revoker appleRevoker, cipher 
 }
 
 // WithSendsOff makes deletion skip Apple revocation, on a copy of the API that
-// sends nothing outward (ADR 073). Its stored tokens are the real users', so a
+// sends nothing outward. Its stored tokens are the real users', so a
 // copy revoking one would sign that person out of production.
 func (h *AccountDeletionHandler) WithSendsOff(off bool) *AccountDeletionHandler {
 	h.sendsOff = off
@@ -69,10 +69,10 @@ var privateTrainingDataDeletes = []struct {
 	 WHERE created_by = $1 AND is_custom AND catalog_status IN ('private', 'rejected')`},
 	{"machine_types", `DELETE FROM machine_types
 	 WHERE created_by = $1 AND is_custom AND catalog_status IN ('private', 'rejected')`},
-	// In-app bug reports (ADR 045). The users cascade would remove them too;
+	// In-app bug reports. The users cascade would remove them too;
 	// deleting them here is what puts their count in the delete preview.
 	{"bug_reports", `DELETE FROM bug_reports WHERE user_id = $1`},
-	// iOS crash reports (ADR 048), likewise.
+	// iOS crash reports, likewise.
 	{"crash_reports", `DELETE FROM crash_reports WHERE user_id = $1`},
 }
 

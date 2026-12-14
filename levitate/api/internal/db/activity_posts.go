@@ -18,13 +18,13 @@ var ErrInvalidPostCursor = errors.New("invalid cursor")
 // CaptionMaxLen caps an activity post's caption, in characters.
 const CaptionMaxLen = 500
 
-// ActivityPost shares one workout log with the author's followers (ADR 060).
+// ActivityPost shares one workout log with the author's followers.
 // Its summary is computed from the log each time it is read.
 type ActivityPost struct {
 	ID           string  `json:"id"`
 	WorkoutLogID string  `json:"workout_log_id"`
 	Caption      *string `json:"caption"`
-	// Private posts exist only for their share-card link (#2568): no one
+	// Private posts exist only for their share-card link: no one
 	// but the author sees them in the app, and they are in no feed.
 	Private   bool        `json:"private"`
 	CreatedAt time.Time   `json:"created_at"`
@@ -36,7 +36,7 @@ type ActivityPost struct {
 	CommentCount   int     `json:"comment_count"`
 	ViewerReaction *string `json:"viewer_reaction"`
 	// TrainedWith is everyone else who saved a log from the same together
-	// session (ADR 063) whom the viewer can see; never null.
+	// session whom the viewer can see; never null.
 	TrainedWith []PostAuthor `json:"trained_with"`
 }
 

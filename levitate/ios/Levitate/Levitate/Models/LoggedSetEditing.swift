@@ -1,6 +1,6 @@
 import Foundation
 
-/// Editing a set already in the session log (#2347). The editor works on the
+/// Editing a set already in the session log. The editor works on the
 /// same `ExerciseInput` the logging row uses, so an edited set is parsed exactly
 /// as a freshly logged one.
 enum LoggedSetEditing {

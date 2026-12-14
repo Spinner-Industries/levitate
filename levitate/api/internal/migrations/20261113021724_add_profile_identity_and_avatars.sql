@@ -1,5 +1,5 @@
 -- +goose Up
--- #2546 (ADR 060): public identity for the social layer. handle is stored
+-- Public identity for the social layer. handle is stored
 -- lower-cased by the handler; the index on lower(handle) makes uniqueness
 -- case-insensitive whatever writes it. follow_approval is on by default so a
 -- new profile's followers must be accepted. activity_visibility is

@@ -2,7 +2,7 @@ package db
 
 import "testing"
 
-// ADR 031 Task 21: per-rule rates from decision counts.
+// Per-rule rates from decision counts.
 
 func TestRuleStatsRates(t *testing.T) {
 	s := RuleStats{Rule: "deload", Accepted: 6, Rejected: 3, Overridden: 1}

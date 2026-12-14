@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Xcode Cloud runs this after cloning (#3515). A build of the public tree has
+# Xcode Cloud runs this after cloning. A build of the public tree has
 # no Owner.xcconfig, so it would build against Hosts.xcconfig's local-stack
 # defaults. The workflow's environment carries the deployment's hosts instead,
 # and this writes them to the Owner.xcconfig that Hosts.xcconfig includes. It
@@ -14,7 +14,7 @@ if [ -f "$owner" ]; then
 fi
 
 # Needed together. The previous hosts (the names a deployment used before its
-# current ones, #3379) are optional: unset, they repeat the current hosts, as
+# current ones) are optional: unset, they repeat the current hosts, as
 # Hosts.xcconfig's own defaults do.
 names="LEVITATE_PRODUCTION_WEB_HOST LEVITATE_STAGING_WEB_HOST LEVITATE_DEVELOPMENT_TEAM"
 present=0

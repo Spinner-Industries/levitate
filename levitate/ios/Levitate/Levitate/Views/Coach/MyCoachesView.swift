@@ -2,7 +2,7 @@ import SwiftUI
 import AuthKit
 
 /// What My Coaches lists: the user's coaches and the invites still open to
-/// them. Being a coach is the paid app's (ADR 069), so rows where the user is
+/// them. Being a coach is the paid app's, so rows where the user is
 /// the coach are left out.
 struct MyCoaches {
     var coaches: [CoachClientRelationship]

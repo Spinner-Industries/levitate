@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// ADR 041 Task 1: relinking an exercise family onto a movement pattern
+// Relinking an exercise family onto a movement pattern
 // carries the movement slots that relied on it, and merges it into a
 // same-named family already on the pattern.
 

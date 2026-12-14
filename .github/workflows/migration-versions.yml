@@ -11,7 +11,7 @@ name: Migration Versions
 # well within the 64-bit signed integer range on any modern Linux runner.
 
 #
-# Path-filtered (#753): a PR that touches no migration, checker, or this file
+# Path-filtered: a PR that touches no migration, checker, or this file
 # has nothing for either job to check, so the workflow does not start. Neither
 # job is a required status check (main has no branch protection), so the
 # absent check does not block merge. `**/migrations/**` matches every directory
@@ -40,7 +40,7 @@ permissions:
 
 jobs:
   unique-versions:
-    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -92,7 +92,7 @@ jobs:
           exit $status
 
   idempotent-up:
-    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # Only meaningful on PRs — we diff against the base branch to find added files.
     if: github.event_name == 'pull_request'
     steps:

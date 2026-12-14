@@ -25,7 +25,7 @@ import (
 const crashReportMaxBody = 300 * 1024
 
 // CrashReportHandler takes MetricKit crash, hang and exit reports from the iOS
-// app (ADR 048) and serves them to admins.
+// app and serves them to admins.
 type CrashReportHandler struct {
 	store *db.CrashReportStore
 }
@@ -64,7 +64,7 @@ type crashReportRequest struct {
 
 // Submit stores the caller's report under the client-generated id in the path:
 // 201 when stored, 200 when that id was already stored, 429 past the daily
-// limit. Each new report gets one summary line in the log for Grafana.
+// limit. Each new report gets one summary line in the log.
 func (h *CrashReportHandler) Submit(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {

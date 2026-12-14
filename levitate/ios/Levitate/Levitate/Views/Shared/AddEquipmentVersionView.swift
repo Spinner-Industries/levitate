@@ -1,7 +1,7 @@
 import SwiftUI
 import AuthKit
 
-/// "Add equipment version…" (ADR 040): a new version of an exercise that
+/// "Add equipment version…": a new version of an exercise that
 /// differs only in equipment. Name and movement come from the source and are
 /// shown read-only; the sheet asks only for the equipment.
 struct AddEquipmentVersionView: View {

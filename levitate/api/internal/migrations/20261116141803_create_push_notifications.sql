@@ -1,5 +1,5 @@
 -- +goose Up
--- #2570 (ADR 060): push notifications. A device token belongs to the user who
+-- Push notifications. A device token belongs to the user who
 -- last registered it, so signing in as someone else on the same phone moves
 -- it. environment says which APNs host the token is good for: 'sandbox' for a
 -- development build, 'production' for TestFlight and the App Store.

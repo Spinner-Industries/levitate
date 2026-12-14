@@ -1,6 +1,6 @@
 import XCTest
 
-/// Sending a workout to a friend and the Train inbox (#2567), against
+/// Sending a workout to a friend and the Train inbox, against
 /// `WorkoutShareUITestStub`: signed in as Bea Basic, Pat Pro's "Pat's Push
 /// Day" waits in her inbox with "Try this one!". Relaunching with
 /// `--ui-testing-social-keep` as another persona stands in for impersonating
@@ -88,7 +88,7 @@ final class WorkoutSendUITests: XCTestCase {
     }
 
     func testSentWorkoutArrivesInTheFriendsInbox() throws {
-        // As Bea: a workout goes to a mutual follow (ADR 064). Pat follows
+        // As Bea: a workout goes to a mutual follow. Pat follows
         // her back; her request to Ada is still pending.
         launch(as: "basic", ["--ui-testing-send-workout"])
         let pat = app.buttons["sendRecipient-persona_pro"]

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The first-run flow after Terms (ADR 057, #2365): a welcome, then units,
-/// experience, focus and a starter program (#2366). Every step has Skip, which
+/// The first-run flow after Terms: a welcome, then units,
+/// experience, focus and a starter program. Every step has Skip, which
 /// ends the flow just as finishing does, so it never shows again.
 struct OnboardingView: View {
     let starter: StarterProgramService

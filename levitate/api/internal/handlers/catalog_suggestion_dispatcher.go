@@ -84,7 +84,7 @@ func (d *CatalogSuggestionDispatcher) Dispatch(r *http.Request, suggestion db.Ca
 		case "workout":
 			handler = d.workoutPatch
 		case "family":
-			// A family relink (ADR 041): {movement_id} moves the family
+			// A family relink: {movement_id} moves the family
 			// onto a movement pattern, merging into a same-named family there.
 			handler = d.familyPatch
 		default:

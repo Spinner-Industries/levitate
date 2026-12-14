@@ -157,7 +157,7 @@ struct MyExercisesView: View {
 // MARK: - Empty state
 
 /// Says why the list is empty: no exercises yet, or a type filter or search
-/// hiding the ones the user has (#2894).
+/// hiding the ones the user has.
 struct MyExercisesEmptyCopy {
     let hasExercises: Bool
     let selectedType: String
@@ -183,7 +183,7 @@ struct MyExercisesEmptyCopy {
 
 private struct MyExerciseRow: View {
     let exercise: Exercise
-    /// The alias the search found this row through (ADR 068).
+    /// The alias the search found this row through.
     let matchedAlias: String?
 
     var body: some View {

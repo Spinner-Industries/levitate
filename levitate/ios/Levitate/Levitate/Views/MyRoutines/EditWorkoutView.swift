@@ -310,7 +310,7 @@ struct WorkoutSectionSettingsSheet: View {
             isOptional: isOptional, sessionMode: sessionMode)
     }
 
-    /// The How it runs choices (ADR 062).
+    /// The How it runs choices.
     static let sessionModes: [(mode: String?, label: String)] = [
         (nil, "Athlete's choice"),
         (WorkoutSection.guided, "Guided"),

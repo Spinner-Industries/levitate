@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Movement slots (ADR 039): a workout_exercises row with slot_kind 'movement'
+// Movement slots: a workout_exercises row with slot_kind 'movement'
 // names a movement, and the trainee picks any exercise of it at workout time.
 
 // SlotRuleError reports a write that breaks one of the movement slot rules.
@@ -32,9 +32,9 @@ type SlotInput struct {
 	SetDefault          bool
 	DefaultExerciseID   *string
 	ExcludedExerciseIDs *[]string
-	// FamilyID names a family slot's family (ADR 040); nil keeps the stored one.
+	// FamilyID names a family slot's family; nil keeps the stored one.
 	FamilyID *string
-	// MuscleGroups names a body-area slot's groups (ADR 041); nil keeps the
+	// MuscleGroups names a body-area slot's groups; nil keeps the
 	// stored ones.
 	MuscleGroups *[]string
 }
@@ -49,7 +49,7 @@ type SlotExerciseRef struct {
 
 // SlotOption is one exercise the trainee may pick for a slot. Options of a
 // movement or body-area slot also name their movement and family, so the
-// client can build the drill-down tree (ADR 041).
+// client can build the drill-down tree.
 type SlotOption struct {
 	ExerciseID     string  `json:"exercise_id"`
 	Name           string  `json:"name"`
@@ -63,7 +63,7 @@ type SlotOption struct {
 	MovementName   *string `json:"movement_name,omitempty"`
 	FamilyID       *string `json:"family_id,omitempty"`
 	FamilyName     *string `json:"family_name,omitempty"`
-	// Pose is the option's figure (ADR 055): its family's, else its
+	// Pose is the option's figure: its family's, else its
 	// movement's unless the family is custom or 'none'. MovementPose, sent with the movement fields, is the
 	// movement's own, for the drill-down's movement rows.
 	Pose         *Pose `json:"pose,omitempty"`
@@ -97,8 +97,8 @@ func EquipmentType(resistanceType, weightType *string) string {
 }
 
 // isSlotKind reports whether kind is a slot whose exercise the trainee picks
-// at workout time: a movement slot (ADR 039), a family slot (ADR 040) or a
-// body-area slot (ADR 041).
+// at workout time: a movement slot, a family slot or a
+// body-area slot.
 func isSlotKind(kind string) bool {
 	return kind == "movement" || kind == "family" || kind == "body_area"
 }
@@ -559,8 +559,8 @@ func selectSlotExercise(options []SlotOption, lastLogged string, defaultID *stri
 
 // populateSlotOptions attaches options and the preselected exercise to every
 // slot in exercises, as seen by userID ("" for no user: catalog options only,
-// no history). A family slot preselects the version last logged (ADR 040); a
-// movement or body-area slot a random, stable suggestion (ADR 041).
+// no history). A family slot preselects the version last logged; a
+// movement or body-area slot a random, stable suggestion.
 func (s *WorkoutStore) populateSlotOptions(ctx context.Context, exercises []WorkoutExercise, userID string) error {
 	var slotIDs, familyIDs []string
 	var suggested []suggestSlot

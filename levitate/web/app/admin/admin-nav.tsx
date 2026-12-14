@@ -16,8 +16,8 @@ const NAV_LINKS: NavLink[] = [
   { href: "/admin/media", label: "Media" },
   { href: POSES_HREF, label: "Poses", poses: true },
   { href: "/admin/review", label: "Movements", suggestions: "movement" },
-  // Family relinks onto movement patterns (ADR 041) and alias suggestions
-  // (ADR 068) are their own queue.
+  // Family relinks onto movement patterns and alias suggestions
+  // are their own queue.
   { href: "/admin/exercises", label: "Exercises", suggestions: "exercise", moreSuggestions: [{ suggestions: "family", label: "Family suggestions" }], flags: true },
   { href: "/admin/workouts", label: "Workouts", suggestions: "workout" },
   { href: "/admin/progressions", label: "Progressions" },

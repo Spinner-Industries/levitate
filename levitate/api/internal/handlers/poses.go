@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// PoseHandler serves the admin pose editor and review queue (ADR 055).
+// PoseHandler serves the admin pose editor and review queue.
 type PoseHandler struct {
 	store *db.PoseStore
 }
@@ -106,7 +106,7 @@ func (h *PoseHandler) PutFamily(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteFamily is "use the movement's figure": it clears any pose of the
-// family's own and marks it reviewed, so it inherits its movement's (#3259).
+// family's own and marks it reviewed, so it inherits its movement's.
 func (h *PoseHandler) DeleteFamily(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	if uuid.Validate(id) != nil {

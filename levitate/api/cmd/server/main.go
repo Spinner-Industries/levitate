@@ -42,8 +42,8 @@ func main() {
 		log.Fatalf("load UGC deny list: %v", err)
 	}
 	port := getEnv("PORT", "8080")
-	// ADR 073: a copy of the API (pre-production) runs with every send that
-	// leaves the cluster or reaches a user turned off, whatever credentials it
+	// a copy of the API (pre-production) runs with every send that
+	// leaves the deployment or reaches a user turned off, whatever credentials it
 	// holds, and needs none of them to start.
 	sendsOff, err := config.OutwardSendsOffFromEnv()
 	if err != nil {
@@ -101,7 +101,7 @@ func main() {
 	appleAllowedAudiences := commaSeparatedEnv("APPLE_ALLOWED_AUDIENCES")
 	// With no allowed audiences every Apple identity token is refused, so a
 	// deployment that forgets the list would have no Apple sign-in at all.
-	// Say so at startup instead (#3389).
+	// Say so at startup instead.
 	if len(appleAllowedAudiences) == 0 && os.Getenv("APP_ENV") != "development" && !sendsOff {
 		log.Fatal("missing required env var: APPLE_ALLOWED_AUDIENCES")
 	}
@@ -169,14 +169,14 @@ func main() {
 	defer pool.Close()
 
 	// Attribute pre-multi-client Apple credentials to the native iOS client,
-	//     which is the only client that could have created them. Without this
-	//     they carry no client ID and account deletion cannot revoke them.
+	// which is the only client that could have created them. Without this
+	// they carry no client ID and account deletion cannot revoke them.
 	if err := authkitdb.BackfillAppleCredentialClientIDs(context.Background(), pool, appleClientID); err != nil {
 		log.Fatalf("backfill Apple credential client IDs: %v", err)
 	}
 
 	// Staging-only seed: create the 5 persona users with real entitlements.
-	//    Not a migration — migrations run in every environment.
+	// Not a migration — migrations run in every environment.
 	if config.IsStaging() {
 		if err := seed.RunStagingPersonas(context.Background(), pool); err != nil {
 			log.Fatalf("staging seed: %v", err)
@@ -200,13 +200,13 @@ func main() {
 	// Archival job: delete declined/removed coach-client relationship rows older than 90 days.
 	go ccrArchivalJob(context.Background(), srv.coachClients)
 
-	// Retention job: drop bug-report screenshots older than 90 days (ADR 045).
+	// Retention job: drop bug-report screenshots older than 90 days.
 	go bugReportScreenshotPurgeJob(context.Background(), srv.bugReports)
 
-	// Retention job: delete crash reports older than 30 days (ADR 048).
+	// Retention job: delete crash reports older than 30 days.
 	go crashReportPruneJob(context.Background(), srv.crashReports)
 
-	// Push (ADR 060): drain the notification outbox to APNs when a key is
+	// Push: drain the notification outbox to APNs when a key is
 	// configured and sends are on. Otherwise the API runs with push disabled,
 	// and only pruning keeps the outbox from growing.
 	apnsSender, pushStatus := pushSender(sendsOff)
@@ -219,7 +219,7 @@ func main() {
 		go push.NewWorker(srv.notifications, apnsSender, 5*time.Second).Run(context.Background())
 	}
 
-	// The alert on a report open more than 24 hours reads this (#3403).
+	// The alert on a report open more than 24 hours reads this.
 	telemetry.RegisterGauge("levitate.user_reports.oldest_open_age_seconds",
 		"Seconds the oldest open user report has waited; 0 when none is open",
 		func(ctx context.Context) (float64, error) {
@@ -370,7 +370,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	togetherHub := handlers.NewTogetherHub(togetherStore)
 	togetherHandler := handlers.NewTogetherHandler(togetherStore, db.NewWorkoutStore(pool), togetherHub)
 	workoutLogHandler.WithTogetherHub(togetherHub)
-	// Staging only: the training partner the QA agent invites (#2673).
+	// Staging only: the training partner the QA user invites.
 	togetherBotUser, err := config.TogetherQABotUserFromEnv()
 	if err != nil {
 		log.Fatalf("together QA bot: %v", err)
@@ -444,24 +444,24 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	// for. Registered before the routes so it wraps every one of them.
 	r.Use(telemetry.Middleware)
 	// Every body is capped, public routes and auth-kit's included; only the
-	// photo and document uploads get more (#3380).
+	// photo and document uploads get more.
 	r.Use(appmiddleware.BodyLimit(appmiddleware.DefaultMaxBody, handlers.BodyLimits))
 
 	r.Route("/levitate", func(r chi.Router) {
 		r.Get("/health", authhandlers.Health)
 
 		r.Route("/v1", func(r chi.Router) {
-			// ADR 065: every payload with a pose serves v2 or the v1
+			// every payload with a pose serves v2 or the v1
 			// projection by the X-Pose-Version header.
 			r.Use(appmiddleware.PoseVersion)
 			// Staging-only routes that mint a session from a shared secret,
-			// so wrong guesses are rate limited per address (#3385).
+			// so wrong guesses are rate limited per address.
 			if config.IsStaging() {
 				r.With(secretLimiter.Limit).Post("/debug/impersonate", debugImpersonateHandler.Impersonate)
 				r.With(secretLimiter.Limit).Get("/debug/users", debugImpersonateHandler.ListUsers)
 			}
 
-			// Staging-only: the QA agent's login. Absent (404) unless
+			// Staging-only: the QA user's login. Absent (404) unless
 			// QA_LOGIN_ENABLED=true with a secret on a staging API.
 			if qaLogin.Enabled {
 				r.With(secretLimiter.Limit).Post("/auth/qa", qaLoginHandler.Login)
@@ -482,7 +482,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 			r.Get("/contributors/{userId}/revisions", contributorReputationHandler.GetRevisions)
 			r.Get("/reference/body-parts", injuryHandler.ListBodyParts)
 			r.Get("/reference/injury-types", injuryHandler.ListInjuryTypes)
-			// The share-card page's post summary (#2565): 404 unless the author
+			// The share-card page's post summary: 404 unless the author
 			// turned public cards on.
 			r.Get("/posts/{id}/public", activityPostHandler.Public)
 
@@ -510,19 +510,19 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Put("/user-profile/training-start", profileHandler.SetTrainingStart)
 				r.Put("/user-profile/onboarding", profileHandler.SetOnboarding)
 				r.Delete("/users/me", accountDeletionHandler.Delete)
-				// Signs the caller out of every session (#3389); an access
+				// Signs the caller out of every session; an access
 				// token is not a session and cannot call it.
 				r.With(appmiddleware.RejectsAccessTokens).Post("/auth/logout-all", authHandler.LogoutEverywhere)
-				// Only for the 1.2 and 1.3 apps (ADR 069); see EntitlementHandler.
+				// Only for the 1.2 and 1.3 apps; see EntitlementHandler.
 				r.Get("/user-entitlements", entitlementHandler.List)
-				// Push (#2570): devices and preferences sit outside the social
+				// Push: devices and preferences sit outside the social
 				// group because coach messages push too.
 				r.Put("/devices/{token}", notificationHandler.PutDevice)
 				r.Delete("/devices/{token}", notificationHandler.DeleteDevice)
 				r.Get("/me/notification-prefs", notificationHandler.GetPrefs)
 				r.Patch("/me/notification-prefs", notificationHandler.PatchPrefs)
-				// Profiles and follows (ADR 060), the feed, comments, the board,
-				// invites and the share inbox are Free (ADR 064). Invite grants
+				// Profiles and follows, the feed, comments, the board,
+				// invites and the share inbox are Free. Invite grants
 				// stay admin-only.
 				r.Patch("/me", profileHandler.Patch)
 				r.Put("/me/avatar", profileHandler.PutAvatar)
@@ -537,29 +537,29 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Get("/follow-requests", userFollowHandler.ListRequests)
 				r.Post("/follow-requests/{id}/accept", userFollowHandler.Accept)
 				r.Post("/follow-requests/{id}/decline", userFollowHandler.Decline)
-				// Activity posts and the feed (#2554).
+				// Activity posts and the feed.
 				r.Post("/workout-logs/{id}/post", activityPostHandler.Create)
 				r.Get("/posts/{id}", activityPostHandler.Get)
 				r.Delete("/posts/{id}", activityPostHandler.Delete)
 				r.Get("/feed", activityPostHandler.Feed)
 				r.Get("/users/{id}/posts", activityPostHandler.ByUser)
-				// Fist bumps and comments (#2555).
+				// Fist bumps and comments.
 				r.Post("/posts/{id}/reaction", activityPostHandler.React)
 				r.Delete("/posts/{id}/reaction", activityPostHandler.Unreact)
 				r.Get("/posts/{id}/comments", activityPostHandler.ListComments)
 				r.Post("/posts/{id}/comments", activityPostHandler.AddComment)
 				r.Delete("/comments/{id}", activityPostHandler.DeleteComment)
-				// The friends-only weekly board (#2573).
+				// The friends-only weekly board.
 				r.Get("/board/weekly", boardHandler.Weekly)
 				r.Post("/invites", inviteHandler.Create)
 				r.Get("/invites", inviteHandler.List)
 				r.Delete("/invites/{code}", inviteHandler.Delete)
-				// Workout shares (#2565).
+				// Workout shares.
 				r.Post("/workouts/{id}/share", workoutShareHandler.Share)
 				r.Get("/shares/inbox", workoutShareHandler.Inbox)
 				r.Post("/shares/{id}/accept", workoutShareHandler.Accept)
 				r.Post("/shares/{id}/dismiss", workoutShareHandler.Dismiss)
-				// Together sessions (#2670, ADR 063).
+				// Together sessions.
 				r.Post("/together", togetherHandler.Create)
 				r.Post("/together/join", togetherHandler.JoinByCode)
 				r.Get("/together/invites", togetherHandler.Invites)
@@ -567,7 +567,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Post("/together/{id}/join", togetherHandler.Join)
 				r.Post("/together/{id}/leave", togetherHandler.Leave)
 				r.Post("/together/{id}/finish", togetherHandler.Finish)
-				// The shared clock (#2671): host controls, set events, the stream.
+				// The shared clock: host controls, set events, the stream.
 				r.Get("/together/{id}/events", togetherHandler.Events)
 				r.Post("/together/{id}/start", togetherHandler.Start)
 				r.Post("/together/{id}/advance", togetherHandler.Advance)
@@ -581,7 +581,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Post("/together/{id}/invites", togetherHandler.Invite)
 				r.Post("/invites/redeem", inviteHandler.Redeem)
 				r.Get("/home", homeHandler.Get)
-				// Staging-only, beside /auth/qa: the QA agent's backdated
+				// Staging-only, beside /auth/qa: the QA user's backdated
 				// history seeding, answered only for the QA user.
 				if qaLogin.Enabled {
 					r.Post("/qa/history", qaHistoryHandler.Seed)
@@ -645,7 +645,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Get("/my-workouts/{id}/records", workoutLogHandler.Records)
 				// Same handler without a workout in the path: a free-form
 				// session has no workout to name, and history is per-user
-				// anyway (#768).
+				// anyway.
 				r.Get("/latest-sets", workoutLogHandler.LatestSetsPerExercise)
 				r.Get("/best-sets", workoutLogHandler.BestSetsPerExercise)
 				r.Get("/records", workoutLogHandler.Records)
@@ -795,7 +795,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Delete("/bodyweight/{id}", bodyweightHandler.Delete)
 				r.Get("/badges", badgeHandler.List)
 
-				// Coach notes (ADR 071)
+				// Coach notes
 				r.Get("/coach/notes", coachNoteHandler.List)
 				r.Post("/coach/notes", coachNoteHandler.Create)
 				r.Put("/coach/notes/{id}", coachNoteHandler.Update)
@@ -807,29 +807,29 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Post("/checkpoints/{id}/result", checkpointHandler.Record)
 				r.Delete("/checkpoints/{id}", checkpointHandler.Cancel)
 
-				// Deloads (ADR 031 Task 17)
+				// Deloads
 				r.Get("/deloads", deloadHandler.List)
 				r.Post("/deloads/{id}/accept", deloadHandler.Accept)
 				r.Post("/deloads/{id}/dismiss", deloadHandler.Dismiss)
 
-				// Pain-triggered substitution suggestions (ADR 031 Task 19)
+				// Pain-triggered substitution suggestions
 				r.Get("/pain-suggestions", painSuggestionHandler.List)
 				r.Post("/pain-suggestions/{id}/dismiss", painSuggestionHandler.Dismiss)
 				r.Post("/pain-suggestions/{id}/accept", painSuggestionHandler.Accept)
 
-				// Suggestion surface and decision telemetry (ADR 031 Task 21)
+				// Suggestion surface and decision telemetry
 				r.Get("/my-workouts/{id}/suggestions", suggestionHandler.ForWorkout)
 				r.Post("/suggestions/{id}/decision", suggestionHandler.Decide)
 				r.Post("/suggestion-decisions", suggestionHandler.RecordDecision)
 
-				// Adherence-driven schedule suggestion (ADR 031 Task 20)
+				// Adherence-driven schedule suggestion
 				r.Get("/schedule-suggestion", scheduleSuggestionHandler.Get)
 
 				// Estimated 1RM (RIR-corrected)
 				r.Get("/e1rm", e1rmHandler.ByMovement)
 				r.Get("/progress", progressHandler.List)
 
-				// History reports (ADR 047)
+				// History reports
 				r.Get("/reports/history", reportHandler.History)
 				r.Get("/reports/history.csv", reportHandler.HistoryCSV)
 				r.Get("/reports/sets.csv", reportHandler.SetsCSV)
@@ -851,7 +851,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Post("/exercises/{id}/flag", catalogFlagHandler.Flag("exercise"))
 				// Admin only
 				r.Group(func(r chi.Router) {
-					// Personal access tokens are never admin credentials (ADR 070).
+					// Personal access tokens are never admin credentials.
 					r.Use(appmiddleware.RejectsAccessTokens)
 					r.Use(appmiddleware.RequiresRole(pool, "admin"))
 					r.Post("/admin/catalog-suggestions", catalogSuggestionHandler.Create)
@@ -868,7 +868,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 					r.Put("/admin/studies/{id}/ai-draft", adminStudyHandler.SubmitDraft)
 					r.Post("/admin/studies/{id}/ai-draft/fail", adminStudyHandler.FailDraft)
 					r.Post("/admin/studies/{id}/ai-draft/release", adminStudyHandler.ReleaseDraft)
-					// Sources and relations are public catalog data (#3388).
+					// Sources and relations are public catalog data.
 					r.Post("/movements/{id}/sources", movementSourceHandler.Create)
 					r.Put("/movements/{id}/sources/{sourceId}/verify", movementSourceHandler.Verify)
 					r.Post("/movements/{id}/relations", movementRelationHandler.Create)

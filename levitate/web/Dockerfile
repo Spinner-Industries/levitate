@@ -1,5 +1,5 @@
 # Build context is the repository root, matching the other service
-# Dockerfiles and deploy.yml's `context: .` — so COPY paths are repo-root-relative.
+# Dockerfiles — so COPY paths are repo-root-relative.
 FROM node:24-alpine AS base
 
 # ── deps ──────────────────────────────────────────────────────────────────────

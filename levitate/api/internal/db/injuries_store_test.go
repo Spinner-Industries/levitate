@@ -282,7 +282,7 @@ func TestInjuryStore_LogPain_HappyPath(t *testing.T) {
 // An exercise added mid-session has a client-generated UUID with no
 // workout_exercises row, so the client sends "" and we must store NULL. This
 // used to be sent as a real id and blew up on the FK, surfacing in the app as
-// "Failed to log pain. Please try again." (#756).
+// "Failed to log pain. Please try again.".
 func TestInjuryStore_LogPain_UnpersistedExercise(t *testing.T) {
 	pool := testutil.Connect(t)
 	ctx := context.Background()

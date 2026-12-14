@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// The shared clock of a together session (ADR 063). The server owns the
+// The shared clock of a together session. The server owns the
 // step and the phase's absolute end time; phones render from them. Time
 // transitions are applied whenever the session is read or changed, so
 // nothing depends on a timer having fired.

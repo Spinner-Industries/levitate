@@ -4,7 +4,7 @@ import UIKit
 @testable import Levitate
 
 /// Badge text against its own 15% tint on a list row clears WCAG 1.4.3's
-/// 4.5:1 in both appearances (#2923: "Strength Milestone" was system orange
+/// 4.5:1 in both appearances ("Strength Milestone" was system orange
 /// on pale orange, about 1.95:1 in light mode).
 final class BadgeContrastTests: XCTestCase {
     private typealias RGB = (red: Double, green: Double, blue: Double)

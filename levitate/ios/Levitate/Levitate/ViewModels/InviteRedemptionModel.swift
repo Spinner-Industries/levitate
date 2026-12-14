@@ -2,8 +2,8 @@ import AuthKit
 import Combine
 import Foundation
 
-/// Carries an invite code from a link or the code field to its redemption
-/// (ADR 060, #2561). A code is captured whenever it arrives and kept in the
+/// Carries an invite code from a link or the code field to its redemption.
+/// A code is captured whenever it arrives and kept in the
 /// keychain; `redeemPending()` runs once the tabs are showing — signed in,
 /// Terms accepted, onboarding done — so the API will take it.
 @MainActor

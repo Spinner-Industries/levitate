@@ -16,12 +16,12 @@ struct AppLeadsModeView: View {
     let initialExercises: [WorkoutExercise]
     let initialSupersets: [Superset]
     var scheduledWorkoutID: String? = nil
-    /// A saved session to pick up where it was (#2354).
+    /// A saved session to pick up where it was.
     var resuming: WorkoutDraft? = nil
-    /// Runs one section of a You Lead session instead of the whole workout
-    /// (ADR 062): `initialExercises` and `initialSupersets` are that section's.
+    /// Runs one section of a You Lead session instead of the whole workout:
+    /// `initialExercises` and `initialSupersets` are that section's.
     var embedded: AppLeadsEmbedding? = nil
-    /// A together session to follow (ADR 063, #2676): its step and rest come
+    /// A together session to follow: its step and rest come
     /// from the group's clock. Whole-session App Leads only; nil runs solo.
     var together: TogetherLaunch? = nil
     var onFinished: () -> Void
@@ -32,13 +32,13 @@ struct AppLeadsModeView: View {
     @State private var handedBack = false
 
     @State private var slots: [WorkoutSlot] = []
-    /// Following a together session (#2676): the client, its task, whether
+    /// Following a together session: the client, its task, whether
     /// this phone still follows the group, and where each step is in `slots`.
     @State private var togetherClient: TogetherSessionClient?
     @State private var togetherTask: Task<Void, Never>?
     @State private var togetherLink = TogetherLink.following
     @State private var togetherPositions: [TogetherStepPosition] = []
-    /// Partners' record sets already celebrated, and the one on show (#2677).
+    /// Partners' record sets already celebrated, and the one on show.
     @State private var togetherSeenRecords: Set<UUID> = []
     @State private var togetherRecordsPrimed = false
     @State private var togetherRecord: TogetherSetEvent?
@@ -46,18 +46,18 @@ struct AppLeadsModeView: View {
     @State private var selectedChoices: [String: String] = [:]
     @State private var lastSkippedIndex: Int? = nil
     @State private var currentSlotIndex = 0
-    /// The family slot "Add equipment version…" was tapped on (ADR 040).
+    /// The family slot "Add equipment version…" was tapped on.
     @State private var addVersionSlot: WorkoutExercise? = nil
     /// A tier 1–2 slot whose Change picker is open, and per slot the
-    /// suggestion Shuffle last returned and what this round has shown (ADR 041).
+    /// suggestion Shuffle last returned and what this round has shown.
     @State private var slotToChange: WorkoutExercise? = nil
     @State private var shuffledSuggestion: [String: String] = [:]
     @State private var shuffleShown: [String: [String]] = [:]
     @State private var shufflingSlotID: String? = nil
     /// The latest sets per exercise, for a picked slot's weight pre-fill.
     @State private var recentSetsMap: [String: [SetLog]] = [:]
-    /// The record snapshot, the session's running bests and the card on show
-    /// (ADR 052), as in You Lead mode.
+    /// The record snapshot, the session's running bests and the card on show,
+    /// as in You Lead mode.
     @State private var recordsMap: [String: ExerciseRecords] = [:]
     @State private var recordTracker = PersonalRecordTracker()
     @State private var personalBestAwardLimiter = PersonalBestAwardLimiter()
@@ -68,10 +68,10 @@ struct AppLeadsModeView: View {
     @State private var slotNotice: String? = nil
     @State private var currentMemberIndex = 0   // position within a superset
     @State private var currentRound = 1         // 1-indexed round within a superset
-    /// On the right pass of a group run a side at a time (#3288).
+    /// On the right pass of a group run a side at a time.
     @State private var isRightPass = false
     /// Sets whose left side a group run a side at a time logged and whose
-    /// right is still to come (#3288) — the same state You Lead keeps, handed
+    /// right is still to come — the same state You Lead keeps, handed
     /// in and back out when this run is embedded.
     @State private var awaitingRightSetIDs: Set<UUID> = []
     @State private var posePreviewExercise: WorkoutExercise?
@@ -80,31 +80,31 @@ struct AppLeadsModeView: View {
     @AppStorage("weightUnit") private var weightUnit = "lb"
     @State private var logs: [String: [LoggedSet]] = [:]
     @State private var inputState: [String: ExerciseInput] = [:]
-    /// The logging field with the keyboard, so Done can put it away (#2345).
+    /// The logging field with the keyboard, so Done can put it away.
     /// Log Set sits in the action bar, which rides above the keyboard on its own.
     /// Done lives in that bar too, not in a `.keyboard` toolbar: the toolbar's
     /// floating pill isn't counted in the keyboard's safe area when the keyboard
-    /// first rises, so it left the bar half under the keys (#2381).
+    /// first rises, so it left the bar half under the keys.
     @FocusState private var focusedInput: SetInputFocus?
     @State private var exerciseNotes: [String: String] = [:]
     @State private var elapsedSeconds = 0
-    /// When the session began, for the saved draft (#2353).
+    /// When the session began, for the saved draft.
     @State private var startedAt = Date()
     @State private var isResting = false
     @State private var restTimeRemaining = 0
     @State private var restTotalSeconds = 0
     @State private var restTask: Task<Void, Never>? = nil
-    /// The running rest's id and saved length, for −15 s / +15 s (#2349).
+    /// The running rest's id and saved length, for −15 s / +15 s.
     @State private var restingFor: (id: String, planned: Int)? = nil
     @State private var restAdjustments = SessionRestAdjustments()
-    /// The setup countdowns (by rest id) that have run this session (#3285).
+    /// The setup countdowns (by rest id) that have run this session.
     @State private var startedGroupSetups: Set<String> = []
     /// Laterality as the session started, so corrections are saved on Finish.
     @State private var correctionBaseline = WorkoutExerciseCorrectionBaseline()
     @AppStorage(RestNotifications.enabledKey) private var restNotificationsEnabled = true
     @ObservedObject private var restNotifications = RestNotifications.shared
     /// When the running, unpaused rest ends — what the notification is set for
-    /// and what the countdown resyncs to after the app returns (#2350).
+    /// and what the countdown resyncs to after the app returns.
     @State private var restEndDate: Date? = nil
     /// Counts rests that ran to their end on screen, for the success haptic.
     @State private var restsEnded = 0
@@ -128,7 +128,7 @@ struct AppLeadsModeView: View {
     @State private var showCompletion = false
     @State private var savedLog: WorkoutLog? = nil
     /// The log's client id, kept across retries so a save that committed
-    /// before timing out is not stored twice (#3102).
+    /// before timing out is not stored twice.
     @State private var clientLogID = UUID().uuidString
     @State private var saveError: String? = nil
     @State private var showBandPicker = false
@@ -166,7 +166,7 @@ struct AppLeadsModeView: View {
     // The most recent working set, kept reachable for its one-tap reasons after
     // the session has moved on to another exercise.
     @State private var lastWorkingSet: LoggedSetRef? = nil
-    /// The logged set open in the inline editor (#2347).
+    /// The logged set open in the inline editor.
     @State private var editingSetID: UUID?
 
     @Environment(\.scenePhase) private var scenePhase
@@ -192,7 +192,7 @@ struct AppLeadsModeView: View {
         case .single(let ex):
             return ex
         case .superset(_, let members):
-            // A side at a time (#3288), the member shows and logs the one side due.
+            // A side at a time, the member shows and logs the one side due.
             return members.indices.contains(currentMemberIndex)
                 ? GroupSideOrder.exercise(members[currentMemberIndex], on: currentGroupSide) : nil
         case .choice(let group, _):
@@ -201,7 +201,7 @@ struct AppLeadsModeView: View {
     }
 
     /// The side the current superset member is on: its left or right in a
-    /// group run a side at a time (#3288), else both in turn.
+    /// group run a side at a time, else both in turn.
     private var currentGroupSide: GroupSideOrder.Side {
         guard case .superset(let group, let members) = currentSlot, members.indices.contains(currentMemberIndex),
               GroupSideOrder.runsPerSide(group, members: members) else { return .both }
@@ -230,7 +230,7 @@ struct AppLeadsModeView: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// The session as the Live Activity shows it (#2351).
+    /// The session as the Live Activity shows it.
     private var liveActivityState: WorkoutActivityAttributes.ContentState {
         .session(
             exerciseName: current?.displayName ?? workout.name,
@@ -574,7 +574,7 @@ struct AppLeadsModeView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
 
-                // A partner's record (#2677): smaller than the user's own card.
+                // A partner's record: smaller than the user's own card.
                 if activePersonalBest == nil, let record = togetherRecord, let session = togetherClient?.session {
                     VStack {
                         Label(TogetherSetLines.recordText(record, in: session), systemImage: "trophy.fill")
@@ -591,7 +591,7 @@ struct AppLeadsModeView: View {
             }
             .animation(Celebration.bannerAnimation(reduceMotion: reduceMotion), value: activePersonalBest?.id)
             .sensoryFeedback(.success, trigger: latestLoggedSetID)
-            // A fist bump on the user's own set plays the set haptic (#2677).
+            // A fist bump on the user's own set plays the set haptic.
             .sensoryFeedback(.success, trigger: togetherOwnBumps) { old, new in new > old }
             .sensoryFeedback(.impact(weight: .light), trigger: restTimeRemaining) { _, remaining in
                 RestHaptics.ticks(remaining: remaining, isResting: isResting)
@@ -992,7 +992,7 @@ struct AppLeadsModeView: View {
 
             // Name + set counter. At accessibility sizes the name drops below
             // the figure and buttons; beside them it had a column too narrow
-            // for one word (#2656).
+            // for one word.
             if SessionLayout.stacksControls(typeSize: dynamicTypeSize) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .top) {
@@ -1063,7 +1063,7 @@ struct AppLeadsModeView: View {
 
             // Logged sets for this exercise
             if let logged = logs[ex.id], !logged.isEmpty {
-                // Tap a set to edit it in place, swipe it away to delete (#2347).
+                // Tap a set to edit it in place, swipe it away to delete.
                 VStack(spacing: 6) {
                     ForEach(Array(logged.enumerated()), id: \.element.id) { i, set in
                         if editingSetID == set.id {
@@ -1281,7 +1281,7 @@ struct AppLeadsModeView: View {
     }
 
     /// The pick step for a slot: a tier 1–2 slot's suggestion with Shuffle
-    /// and Change (ADR 041), or a family slot's equipment with each one's load
+    /// and Change, or a family slot's equipment with each one's load
     /// and a last row that adds an equipment version, the server's
     /// preselection marked.
     private func slotPicker(_ slot: WorkoutExercise) -> some View {
@@ -1311,7 +1311,7 @@ struct AppLeadsModeView: View {
         }
     }
 
-    /// A tier 1–2 slot's pick step (ADR 041): the suggestion, to do as is,
+    /// A tier 1–2 slot's pick step: the suggestion, to do as is,
     /// with Shuffle for the next one and Change to drill down to any option.
     @ViewBuilder
     private func suggestionPick(_ slot: WorkoutExercise) -> some View {
@@ -1507,7 +1507,7 @@ struct AppLeadsModeView: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("loggedSetDescription")
-            // No button trait: it would turn the text into a button for UI tests and the QA agent.
+            // No button trait: it would turn the text into a button for UI tests and automated QA.
             .accessibilityHint("Edits this set")
     }
 
@@ -1684,7 +1684,7 @@ struct AppLeadsModeView: View {
             }
 
             // Reps in reserve (optional, 0–5+), always on screen except while a timer
-            // runs the set (#2348). Cleared after every logged set (#767).
+            // runs the set. Cleared after every logged set.
             if !isTimerWithDuration {
                 VStack(alignment: .leading, spacing: 6) {
                     RIRExplainer()
@@ -1706,7 +1706,7 @@ struct AppLeadsModeView: View {
         let focusKey = { (field: SetInputFocus.Field) in SetInputFocus(exerciseID: exerciseID, field: field) }
         if isUnilateral {
             // At accessibility sizes the stepper drops below each
-            // side's field, which beside it had no width left (#2656).
+            // side's field, which beside it had no width left.
             let sideLayout = SessionLayout.stacksControls(typeSize: dynamicTypeSize)
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
                 : AnyLayout(HStackLayout(spacing: 8))
@@ -1794,7 +1794,7 @@ struct AppLeadsModeView: View {
                     .buttonStyle(.bordered).tint(.secondary).padding(.horizontal).padding(.top, 8)
                 }
                 // At accessibility sizes the middle action takes its own row:
-                // squeezed between three buttons it lost its label (#2656).
+                // squeezed between three buttons it lost its label.
                 if SessionLayout.stacksControls(typeSize: dynamicTypeSize) {
                     VStack(spacing: 10) {
                         actionBarMiddle(isTimerWithDuration: isTimerWithDuration,
@@ -1925,7 +1925,7 @@ struct AppLeadsModeView: View {
     }
 
     /// The rest countdown and its controls: over the session when stacked, in a
-    /// column beside the inputs when side by side (#2360).
+    /// column beside the inputs when side by side.
     private func restPanel(ringSize: CGFloat, spacing: CGFloat) -> some View {
         VStack(spacing: spacing) {
             Text(isInterSideRest ? "Switch Sides" : GroupSetup.isSetupRest(restingFor?.id) ? GroupSetup.title : "Rest")
@@ -2254,7 +2254,7 @@ struct AppLeadsModeView: View {
             suggestedDistance: ex.suggestedDistance
         )
         appendLog(set, for: ex, side: currentGroupSide)
-        // The next set opens on the set just logged, with effort cleared (#767)
+        // The next set opens on the set just logged, with effort cleared
         // and reps following the prescription only where it changes between
         // the two sets (SessionInputPriming.carriedForward).
         inputState[ex.id] = SessionInputPriming.carriedForward(
@@ -2264,7 +2264,7 @@ struct AppLeadsModeView: View {
 
     /// Records a logged set with the prescription it was shown against, so the
     /// snapshot reflects this moment even if the workout is edited later.
-    /// In a group run a side at a time (#3288) `side` is the side just done:
+    /// In a group run a side at a time `side` is the side just done:
     /// a left is written with its right unentered, so a session ended between
     /// the passes keeps it, and the right fills in that same set.
     /// A right only fills in a set whose left is waiting for it; with none
@@ -2306,7 +2306,7 @@ struct AppLeadsModeView: View {
     }
 
     /// Judges the set against the records; answers whether it set one, which
-    /// a together session shares (#2677).
+    /// a together session shares.
     @discardableResult
     private func detectPersonalRecords(_ set: LoggedSet, for exercise: WorkoutExercise) -> Bool {
         if QALaunchToken.isQASession, let held = activePersonalBest {
@@ -2347,7 +2347,7 @@ struct AppLeadsModeView: View {
         withAnimation { activePersonalBest = nil }
     }
 
-    /// Saves the inline editor (#2347); records are re-judged, and the finish
+    /// Saves the inline editor; records are re-judged, and the finish
     /// summary reads `logs`, so it follows.
     private func editSet(_ setID: UUID, input: ExerciseInput, for exercise: WorkoutExercise) {
         guard let sets = logs[exercise.id], let original = sets.first(where: { $0.id == setID }) else { return }
@@ -2445,7 +2445,7 @@ struct AppLeadsModeView: View {
         }
     }
 
-    /// Counts down the current group's setup time (#3285) before its first
+    /// Counts down the current group's setup time before its first
     /// set — the chosen exercise's, in a Choose one group — once a session.
     /// Together, the session's own "Set up" step does it.
     private func startGroupSetupIfOwed() {
@@ -2474,7 +2474,7 @@ struct AppLeadsModeView: View {
     }
 
     /// Runs a rest with `remaining` seconds left of `total`; a resumed one
-    /// (#2354) starts part way through.
+    /// starts part way through.
     private func startRest(remaining: Int, total: Int, restID: String, planned: Int) {
         restingFor = (restID, planned)
         cancelExerciseCountdown()
@@ -2498,7 +2498,7 @@ struct AppLeadsModeView: View {
     }
 
     /// Sets the running rest's end from what is left of it, and the rest-over
-    /// notification with it (#2350).
+    /// notification with it.
     private func scheduleRestEnd() {
         let endDate = Date().addingTimeInterval(TimeInterval(restTimeRemaining))
         restEndDate = endDate
@@ -2510,7 +2510,7 @@ struct AppLeadsModeView: View {
         beginRest(duration: duration, restID: "interside-\(ex.id)")
     }
 
-    /// −15 s / +15 s on the running rest (#2349): changes what is left of it,
+    /// −15 s / +15 s on the running rest: changes what is left of it,
     /// and keeps the new length for the remaining rests of its kind this session.
     private func adjustRest(by delta: Int) {
         if isTogether, !isInterSideRest, let togetherClient {
@@ -2664,7 +2664,7 @@ struct AppLeadsModeView: View {
         isInterSideRest = false
         skipNextCountdownStart = false
 
-        // A group run a side at a time (#3288) steps back through its own
+        // A group run a side at a time steps back through its own
         // order: to the side before, undoing it.
         if case .superset(let ss, let members) = currentSlot, GroupSideOrder.runsPerSide(ss, members: members),
            let previous = GroupSideOrder.previous(before: currentGroupStep, in: GroupSideOrder.steps(ss, members: members)) {
@@ -2941,7 +2941,7 @@ struct AppLeadsModeView: View {
         }
     }
 
-    // MARK: - Together (#2676)
+    // MARK: - Together
 
     private func startTogether(_ launch: TogetherLaunch) {
         togetherPositions = TogetherSteps.positions(slots)
@@ -3019,7 +3019,7 @@ struct AppLeadsModeView: View {
 
     /// Posts a set to the session as it is logged here.
     /// The set carries the exercise actually done — a swap stays on the
-    /// session's step (#2677).
+    /// session's step.
     private func postTogetherSet(_ set: LoggedSet, for exercise: WorkoutExercise, isPR: Bool) {
         guard isTogether, let togetherClient, let session = togetherClient.session else { return }
         let body = TogetherSetBody.forLog(set, exercise: exercise, session: session, isPR: isPR)
@@ -3027,7 +3027,7 @@ struct AppLeadsModeView: View {
     }
 
     /// Skipping the step together posts `skipped`, so nobody waits on the user;
-    /// the session moves everyone on (#2677).
+    /// the session moves everyone on.
     private func skipTogetherSet() {
         guard isTogether, let togetherClient, let step = togetherClient.session?.stepIndex else { return }
         Task { await togetherClient.logSet(.skip(stepIndex: step)) }
@@ -3180,7 +3180,7 @@ struct AppLeadsModeView: View {
                     }
                     // A plain button only hits its drawn parts; without this a
                     // tap on the gap the Spacer leaves (the row's centre, where
-                    // an accessibility tap lands) did nothing (#2700).
+                    // an accessibility tap lands) did nothing.
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -3242,7 +3242,7 @@ struct AppLeadsModeView: View {
 
     // MARK: - Draft
 
-    /// The session as saved after every change (#2353). The slots' members
+    /// The session as saved after every change. The slots' members
     /// carry the slot picks made so far.
     private var currentDraft: WorkoutDraft {
         let planned = Set(initialExercises.map(\.id))
@@ -3285,7 +3285,7 @@ struct AppLeadsModeView: View {
         )
     }
 
-    /// Picks up a saved session where it was (#2354): its sets, notes, picks
+    /// Picks up a saved session where it was: its sets, notes, picks
     /// and place in the workout, and the session clock and any running rest
     /// resynced from the stored dates. Runs once the slots are built.
     private func restore(_ draft: WorkoutDraft) {
@@ -3322,7 +3322,7 @@ struct AppLeadsModeView: View {
         awaitingRightSetIDs = embedded.awaitingRightSetIDs
         elapsedSeconds = embedded.elapsedSeconds
         selectedChoices = AppLeadsSectionRun.loggedChoices(slots: slots, logs: logs)
-        // A left logged in the list resumes on its right pass (#3288).
+        // A left logged in the list resumes on its right pass.
         let start = AppLeadsSectionRun.startPosition(slots: slots, logs: logs, awaitingRight: awaitingRightSetIDs)
         currentSlotIndex = start.slotIndex
         currentMemberIndex = start.memberIndex
@@ -3331,7 +3331,7 @@ struct AppLeadsModeView: View {
     }
 
     /// Embedded, hands back once every set of the section is logged — not
-    /// while a left is still waiting for its right (#3288).
+    /// while a left is still waiting for its right.
     private func returnToListIfSectionDone() {
         if embedded != nil,
            AppLeadsSectionRun.isComplete(slots: slots, logs: logs, awaitingRight: awaitingRightSetIDs) {
@@ -3363,7 +3363,7 @@ struct AppLeadsModeView: View {
     }
 
     /// The together session the log names: one the user took part in and
-    /// did not leave (#2678).
+    /// did not leave.
     private var finishingTogetherSessionID: String? {
         guard embedded == nil, let togetherClient, togetherLink != .left else { return nil }
         return togetherClient.sessionID.uuidString.lowercased()
@@ -3461,7 +3461,7 @@ struct AppLeadsModeView: View {
                     )
                 }
                 // A session followed with the group ties its log to the
-                // others' (#2678); if the session refuses it, the log is
+                // others'; if the session refuses it, the log is
                 // still the user's own and saves without it.
                 let log: WorkoutLog
                 if let sessionID = finishingTogetherSessionID {

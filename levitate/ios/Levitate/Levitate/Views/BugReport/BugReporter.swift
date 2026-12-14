@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Presents the report sheet for the toolbar button (ADR 045).
+/// Presents the report sheet for the toolbar button.
 ///
 /// The sheet is presented in the app's window, over whatever is on top, so its
 /// text field gets the keyboard as usual.

@@ -1,6 +1,6 @@
 import XCTest
 
-/// Resume an unfinished workout from Home (#2354). Boots Home with
+/// Resume an unfinished workout from Home. Boots Home with
 /// --ui-testing-home-plan and seeds a saved You Lead session of the fixture
 /// workout, two sets of Push-Up logged, with --ui-testing-resume-draft.
 final class ResumeWorkoutUITests: XCTestCase {
@@ -38,7 +38,7 @@ final class ResumeWorkoutUITests: XCTestCase {
         XCTAssertTrue(elapsed.label.hasPrefix("20:"), "the session clock picks up from when it started, not \(elapsed.label)")
     }
 
-    /// PR #2667 review: coming back from a section's App Leads run must not
+    /// From review: coming back from a section's App Leads run must not
     /// re-run the session's startup, which would restore the draft over the
     /// sets logged since resuming.
     func testPlayingASectionAfterResumingKeepsEverySet() throws {

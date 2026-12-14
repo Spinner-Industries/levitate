@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The record card shown over a workout when a logged set beats a personal
-/// record (ADR 052), in both workout modes.
+/// record, in both workout modes.
 struct PersonalBestBanner: View {
     let event: PersonalRecordEvent
     let onDismiss: () -> Void
@@ -9,7 +9,7 @@ struct PersonalBestBanner: View {
 
     /// How long the card stays up, or nil to hold it until the next set is
     /// logged or it's tapped. A QA session holds it: the simulator takes longer
-    /// than 3 s to read the screen, so the QA agent never saw the card (#2088).
+    /// than 3 s to read the screen, so automated QA never saw the card.
     static func autoDismissDelay(voiceOver: Bool, qaSession: Bool = QALaunchToken.isQASession) -> Duration? {
         qaSession ? nil : .seconds(voiceOver ? 8 : 3)
     }

@@ -15,7 +15,7 @@ for (const association of ['NONE', 'CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', 'FIR
   });
 }
 
-test("the agents' App is trusted whatever its association", () => {
+test("a GitHub App is trusted whatever its association", () => {
   assert.equal(trustedAuthor({ author_association: 'NONE', user: { type: 'Bot' } }), true);
 });
 

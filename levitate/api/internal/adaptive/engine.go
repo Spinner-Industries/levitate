@@ -73,7 +73,7 @@ type plannedChange struct {
 	unit        *string
 	muscleGroup *string
 	// equipment is set when the change steps one equipment type's loads on
-	// a movement slot (ADR 039); sets then matter only for those loads.
+	// a movement slot; sets then matter only for those loads.
 	equipment *string
 }
 
@@ -179,7 +179,7 @@ func (e *Engine) AfterWorkoutLogged(ctx context.Context, userID, workoutID strin
 // has a complete working-set prescription with a load on steppable equipment
 // and the rule calls for a change. A movement or family slot is decided once per
 // equipment type its final working set carries a load for, so one without
-// loads, and any body-area slot (ADR 041), makes no load step.
+// loads, and any body-area slot, makes no load step.
 func (e *Engine) planExercise(ctx context.Context, userID string, ex db.WorkoutExercise, required int) ([]plannedChange, error) {
 	var final *db.WorkoutExerciseSet
 	for i := range ex.Sets {

@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ADR 031 Task 17: deloads offered after POST /workout-logs, and
+// Deloads offered after POST /workout-logs, and
 // GET /deloads, POST /deloads/{id}/accept and /dismiss.
 
 type deloadFixture struct {

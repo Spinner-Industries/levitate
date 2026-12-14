@@ -8,7 +8,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/progress"
 )
 
-// ADR 031 Task 18: volume escalation on a stalled trend.
+// Volume escalation on a stalled trend.
 
 func stalled() progress.Trend {
 	return progress.Trend{Classification: progress.NoDetectableChange, Observations: 8, SpanDays: 49}

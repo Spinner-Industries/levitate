@@ -8,7 +8,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// ADR 031 Task 20: planned-versus-actual from queued_workouts and workout_logs.
+// Planned-versus-actual from queued_workouts and workout_logs.
 
 func TestQueuedWorkoutStore_ScheduleAdherence(t *testing.T) {
 	f := newEscalationFixture(t)

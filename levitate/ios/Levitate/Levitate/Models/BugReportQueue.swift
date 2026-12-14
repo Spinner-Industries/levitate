@@ -39,7 +39,7 @@ final class BugReportQueue {
     private var inFlight: Set<UUID> = []
     private(set) var pending: [BugReport] = []
     /// The account whose expired session left these reports here. Until that
-    /// account signs back in, nothing is sent (#3106).
+    /// account signs back in, nothing is sent.
     private(set) var heldFor: UUID?
 
     init(fileURL: URL?, send: @escaping (BugReport) async throws -> Void) {

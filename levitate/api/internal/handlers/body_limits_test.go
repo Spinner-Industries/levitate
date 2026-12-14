@@ -20,7 +20,7 @@ func oversizedJSON() string {
 	return `{"identity_token":"` + strings.Repeat("x", appmiddleware.DefaultMaxBody) + `","authorization_code":"code"}`
 }
 
-// #3380: the public sign-in route refuses a body over the cap.
+// The public sign-in route refuses a body over the cap.
 func TestBodyLimit_AppleSignIn(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)
@@ -32,7 +32,7 @@ func TestBodyLimit_AppleSignIn(t *testing.T) {
 	}
 }
 
-// #3380: an authenticated JSON route behind the UGC filter refuses it too.
+// An authenticated JSON route behind the UGC filter refuses it too.
 func TestBodyLimit_AuthenticatedJSONRoute(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)

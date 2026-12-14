@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// #1817: an "Any" option in a Choose one group is picked in two steps — the
+/// An "Any" option in a Choose one group is picked in two steps — the
 /// option, then the slot's exercise — and then runs like a standalone slot.
 final class GuidedChoiceSlotTests: XCTestCase {
     private let groupID = "choice"

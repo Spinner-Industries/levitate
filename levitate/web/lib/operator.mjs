@@ -1,5 +1,5 @@
 /**
- * Who runs this deployment, for the legal and support pages (#3374). Read at
+ * Who runs this deployment, for the legal and support pages. Read at
  * request time because one image runs in both staging and production. Unset,
  * the pages name no one: a placeholder name and no support address.
  * @param {Record<string, string | undefined>} env

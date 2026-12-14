@@ -9,7 +9,7 @@ import (
 	"github.com/Spinner-Industries/levitate/auth-kit/handlers"
 )
 
-// #3380: the public sign-in handlers stop reading a body past their cap, even
+// The public sign-in handlers stop reading a body past their cap, even
 // one sent without a Content-Length, wherever they are mounted.
 func TestAuthHandlersCapBody(t *testing.T) {
 	h := handlers.NewAuthHandler(nil, jwtSecret)

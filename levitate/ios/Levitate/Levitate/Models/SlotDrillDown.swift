@@ -1,9 +1,9 @@
 import Foundation
 
-// The add flow (ADR 042): the author picks a level — Body area, Movement,
+// The add flow: the author picks a level — Body area, Movement,
 // Exercise (any equipment) or Exact exercise — and adds from one list for it.
-// Adding at a body area makes a body-area slot (ADR 041), at a movement a
-// movement slot, at an exercise a family slot (ADR 040), and an exact exercise
+// Adding at a body area makes a body-area slot, at a movement a
+// movement slot, at an exercise a family slot, and an exact exercise
 // a plain row. A movement row drills down to its exercises and an exercise row
 // to its equipment.
 
@@ -28,7 +28,7 @@ enum SlotDrillDown {
     static let lastLevelKey = "slotDrillDown.lastLevel"
 
     /// The levels offered, into any group: a Choose one group can hold slots
-    /// of every kind (#1816).
+    /// of every kind.
     static let levels = Level.allCases
 
     /// The level the sheet opens on: the last one used if it's offered,
@@ -97,13 +97,13 @@ enum SlotDrillDown {
     /// The movements whose muscle links include `region`, or a sub-region the
     /// map draws inside it, most directly working it first: primary on the
     /// region itself, primary on a sub-region, then secondary on each the same
-    /// way (#2428). Within a rank, those linking more of its muscles lead, then
+    /// way. Within a rank, those linking more of its muscles lead, then
     /// those linking more muscles anywhere in the region and its sub-regions
-    /// (#2445: on staging Hip Hinge and Explosive Hinge both link all three
+    /// (on staging Hip Hinge and Explosive Hinge both link all three
     /// hamstring muscles as primary, and only Hip Hinge also works the
-    /// adductors drawn inside them), then the standard patterns (`isPattern`,
-    /// #2448), then those with more exercise families (`familyCounts`), so a
-    /// staple variant beats one linking the same muscles (#2442), then by name.
+    /// adductors drawn inside them), then the standard patterns (`isPattern`),
+    /// then those with more exercise families (`familyCounts`), so a
+    /// staple variant beats one linking the same muscles, then by name.
     /// All of `movements`, as they are, when no region is picked.
     static func movements(_ movements: [Movement], workingRegion region: String?,
                           familyCounts: [String: Int] = [:]) -> [Movement] {
@@ -134,8 +134,8 @@ enum SlotDrillDown {
             .map(\.0)
     }
 
-    /// The standard strength patterns families are relinked onto (ADR 041,
-    /// `seed_movement_patterns`), by lowercased name.
+    /// The standard strength patterns families are relinked onto
+    /// (`seed_movement_patterns`), by lowercased name.
     private static let patterns: Set<String> = [
         "hip hinge", "squat", "lunge", "step-up", "hip extension", "knee flexion", "knee extension",
         "hip abduction", "hip adduction", "calf raise", "horizontal push", "vertical push",

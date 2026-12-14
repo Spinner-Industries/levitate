@@ -8,7 +8,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// ADR 031 Task 13: fixed-load AMRAP checkpoints.
+// Fixed-load AMRAP checkpoints.
 
 var cpNow = time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
 

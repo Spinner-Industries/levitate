@@ -41,7 +41,7 @@ struct FitnessGoal: Identifiable, Codable {
     /// `target_date` is a calendar day, so it is read and written in the
     /// device's time zone: midnight local, which is what `GoalRow` and the
     /// DatePicker compare against. Decoding it as UTC midnight put every goal
-    /// a day early west of UTC (#2938).
+    /// a day early west of UTC.
     static func ymdFormatter(timeZone: TimeZone = .current) -> DateFormatter {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"

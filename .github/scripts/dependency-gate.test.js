@@ -47,7 +47,7 @@ test('promotes only when every blocker on every line is closed', async () => {
 });
 
 test('second-line blocker still open keeps the issue blocked', async () => {
-  // The #1095 / #1096 / #1098 case: the first line's blocker is closed.
+  // The first line's blocker is closed.
   const body = 'Blocked by: #1080\nBlocked by: #1094 — ADR';
   assert.deepEqual(await evaluate(issue(body), gate(closedSet(1080))), {
     action: 'blocked',
@@ -63,7 +63,7 @@ test('mixed open and closed on one line reports the open ones', async () => {
 });
 
 test('parked issues are skipped even when unblocked', async () => {
-  // The #1085 case: a human removed `ready`, the blocker is long closed.
+  // A human removed `ready`, the blocker is long closed.
   const result = await evaluate(issue('Blocked by: #1079', ['parked']), gate(closedSet(1079)));
   assert.deepEqual(result, { action: 'skip', reason: 'labelled parked' });
 });
@@ -95,7 +95,7 @@ test('promote-dependents path: parked epics are skipped too', async () => {
 });
 
 test('promote-dependents path: an in-review epic is not re-readied', async () => {
-  // The #2246 case: its PR merged as `Part of` with a human child open, then
+  // Its PR merged as `Part of` with a human child open, then
   // another close re-ran the gate and put `ready` back on.
   const opts = { parse: parseDependsOn, isClosed: closedSet(2244) };
   assert.deepEqual(await evaluate(issue('Depends on #2244', ['epic', 'in-review']), opts), {
@@ -106,7 +106,7 @@ test('promote-dependents path: an in-review epic is not re-readied', async () =>
 
 for (const association of ['NONE', 'CONTRIBUTOR']) {
   test(`an issue by a ${association} author is skipped even with every blocker closed`, async () => {
-    // #3390: an outsider opens and closes a second issue to fire the gate.
+    // An outsider opens and closes a second issue to fire the gate.
     const result = await evaluate(issue('Blocked by: #2', [], association), gate(closedSet(2)));
     assert.deepEqual(result, { action: 'skip', reason: 'author someone is not a collaborator' });
   });
@@ -117,7 +117,7 @@ test("a collaborator's issue with every blocker closed is promoted", async () =>
   assert.equal(result.action, 'promote');
 });
 
-test("the agents' App's issue is promoted (design-agent epics carry Depends on)", async () => {
+test("a GitHub App's issue is promoted (generated epics carry Depends on)", async () => {
   const epic = { ...issue('Depends on #2', ['epic'], 'NONE'), user: { login: 'agent[bot]', type: 'Bot' } };
   const result = await evaluate(epic, { parse: parseDependsOn, isClosed: closedSet(2) });
   assert.equal(result.action, 'promote');

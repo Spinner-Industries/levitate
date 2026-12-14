@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 040: an exercise family is the exercise ("Deadlift"); each exercises row
+-- An exercise family is the exercise ("Deadlift"); each exercises row
 -- is one equipment version of it. A family slot lets the trainee pick the
 -- equipment at workout time.
 CREATE TABLE IF NOT EXISTS exercise_families (

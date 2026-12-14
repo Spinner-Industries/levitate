@@ -2,14 +2,10 @@ name: iOS CI scripts
 
 # The script Xcode Cloud runs after cloning (ci_scripts/ci_post_clone.sh),
 # which writes Owner.xcconfig from the workflow's environment on a build of
-# the public tree (#3515), and that it keeps up with the keys Hosts.xcconfig
+# the public tree, and that it keeps up with the keys Hosts.xcconfig
 # and the project expect it to set. Plain bash, so it runs on Linux, not the Mac.
 #
-# Every public workflow's runner: the CI_RUNNER variable when set; otherwise
-# a GitHub-hosted one in a public repository, where no self-hosted runner is
-# registered (ADR 069, #3189), and the private repository's own runners in a
-# private one, or when the payload carries no repository (a scheduled run may
-# not), so a private repository never spends hosted minutes by default.
+# Runner: the CI_RUNNER variable when set, otherwise GitHub-hosted.
 
 on:
   pull_request:
@@ -32,9 +28,8 @@ permissions:
   contents: read
 
 # A new push to a pull request cancels the runs still queued or running for its
-# older commits: their results no longer matter, and on 2026-12-10 they were
-# filling the runners. Any other event gets a group of its own, so nothing
-# else is ever cancelled or made to wait.
+# older commits: their results no longer matter. Any other event gets a group
+# of its own, so nothing else is ever cancelled or made to wait.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ startsWith(github.event_name, 'pull_request') }}
@@ -42,7 +37,7 @@ concurrency:
 jobs:
   post-clone:
     name: ci_post_clone.sh
-    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

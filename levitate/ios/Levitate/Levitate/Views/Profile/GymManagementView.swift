@@ -16,7 +16,7 @@ struct GymManagementView: View {
     var body: some View {
         LoadStateView(gyms, failedTitle: "Couldn't Load Gyms", retry: load) { gyms in
             List { Section { ForEach(gyms) { gym in Button { editing = gym } label: { GymRow(gym: gym) }.buttonStyle(.plain)
-                // No destructive role: that animates the row away before the confirmation is answered (#2946).
+                // No destructive role: that animates the row away before the confirmation is answered.
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) { Button { gymToLeave = gym } label: { Label("Leave Gym", systemImage: "rectangle.portrait.and.arrow.right") }.tint(Color.Theme.danger) }
             } } footer: { Text("Personal notes stay private and are never shown in the public gym catalog.") } }
         } empty: {
@@ -29,7 +29,7 @@ struct GymManagementView: View {
         .sheet(isPresented: $showAdd) { AddGymSheet { _ in Task { await load() } } }
         .sheet(item: $editing) { gym in GymNotesSheet(gym: gym) { _ in Task { await load() } } }
         // An alert, not a confirmationDialog: on iOS 26 the dialog opens as a popover from the swipe action
-        // and drops its Cancel button, leaving tap-outside as the only way back (#2957, #2958).
+        // and drops its Cancel button, leaving tap-outside as the only way back.
         .alert(
             GymLeave.title(for: gymToLeave),
             isPresented: Binding(get: { gymToLeave != nil }, set: { if !$0 { gymToLeave = nil } }),

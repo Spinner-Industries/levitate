@@ -1,6 +1,6 @@
 import Foundation
 
-/// The optional pre-session readiness check-in (ADR 031 Task 9): three taps on
+/// The optional pre-session readiness check-in: three taps on
 /// a 1–5 scale when a session starts. Every question is skippable, the whole
 /// check-in can be turned off in Settings, and a skipped answer is sent as nil.
 struct ReadinessCheckIn: Equatable, Codable {

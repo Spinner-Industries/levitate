@@ -11,12 +11,12 @@ extension APIClient {
     }
 
     /// Exercise families the user can see, each with its visible equipment
-    /// versions (ADR 040); only `movementId`'s when given.
+    /// versions; only `movementId`'s when given.
     func fetchExerciseFamilies(movementId: String? = nil) async throws -> [ExerciseFamily] {
         try await get(movementId.map { "/exercise-families?movement_id=\($0)" } ?? "/exercise-families")
     }
 
-    /// Adds an equipment version of `exerciseId` to its family (ADR 040):
+    /// Adds an equipment version of `exerciseId` to its family:
     /// private to the user, or approved catalog for an admin. Throws
     /// `APIError.conflict` when the family already has that equipment.
     func createExerciseVariant(exerciseId: String, resistanceType: String, weightType: String?,

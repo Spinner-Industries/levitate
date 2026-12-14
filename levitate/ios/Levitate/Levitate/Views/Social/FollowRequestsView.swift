@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Profile → Follow Requests (#2550): incoming requests to accept or decline.
+/// Profile → Follow Requests: incoming requests to accept or decline.
 struct FollowRequestsView: View {
     @EnvironmentObject var userSession: UserSession
     @StateObject private var model = FollowRequestsModel()
@@ -8,7 +8,7 @@ struct FollowRequestsView: View {
 
     /// Accessibility sizes leave the handle and both buttons a few letters
     /// wide each, breaking every word mid-word, so the row stacks: the person,
-    /// then Accept and Decline beneath them (#2945).
+    /// then Accept and Decline beneath them.
     static func stacks(at size: DynamicTypeSize) -> Bool {
         size.isAccessibilitySize
     }

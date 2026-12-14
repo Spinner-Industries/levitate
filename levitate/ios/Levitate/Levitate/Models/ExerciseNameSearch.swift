@@ -1,6 +1,6 @@
 import Foundation
 
-/// Name search for exercises and exercise families (ADR 068): a search finds
+/// Name search for exercises and exercise families: a search finds
 /// a row by its display name, its movement's name and any of its aliases. An
 /// alias also matches with its punctuation ignored, so "rdl" finds "R.D.L.".
 enum ExerciseNameSearch {

@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Contributor ${userId} — Levitate` };
 }
 
-// The endpoint returns approved revisions only (#3388).
+// The endpoint returns approved revisions only.
 function statusBadge(status: ContributorRevision["status"]) {
   return (
     <span className="inline-block rounded-full px-2 py-0.5 text-xs font-medium capitalize bg-green-100 text-green-700">

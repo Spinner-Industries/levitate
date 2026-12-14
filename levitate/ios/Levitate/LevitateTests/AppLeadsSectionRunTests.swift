@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// One section of a You Lead session run in App Leads (ADR 062, #2660).
+/// One section of a You Lead session run in App Leads.
 final class AppLeadsSectionRunTests: XCTestCase {
     func testSlotsForOneSectionKeepItsSupersetAndChoiceGroup() throws {
         let slots = try mainSectionSlots()
@@ -91,7 +91,7 @@ final class AppLeadsSectionRunTests: XCTestCase {
         XCTAssertEqual(whole.finishTitle, "Finish")
     }
 
-    // MARK: - The list's play button (#2661)
+    // MARK: - The list's play button
 
     func testSectionPrefersGuidedOnlyWhenMostExercisesAreTimed() throws {
         let detail = try makeDetail()
@@ -147,7 +147,7 @@ final class AppLeadsSectionRunTests: XCTestCase {
         XCTAssertEqual(AppLeadsSectionRun.nextSectionID(after: "gone", in: ids) { open.contains($0) }, "warmup")
     }
 
-    // MARK: - The coach's section mode (#2666)
+    // MARK: - The coach's section mode
 
     private typealias State = AppLeadsSectionRun.SectionState
 

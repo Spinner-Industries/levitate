@@ -137,7 +137,7 @@ func TestCoachMessages_RejectsInactiveRelationshipAndInvalidInput(t *testing.T) 
 	}
 }
 
-// A message body goes through the UGC filter (#3405); the test server's deny
+// A message body goes through the UGC filter; the test server's deny
 // list is "objectionable", matched through spacing and case.
 func TestCoachMessages_RejectsProhibitedText(t *testing.T) {
 	pool := testutil.Connect(t)

@@ -3,7 +3,7 @@ import SwiftUI
 @testable import Levitate
 
 /// The Library's Workouts rows give the name the full card width at
-/// accessibility sizes (#2884).
+/// accessibility sizes.
 final class MarketplaceRowLayoutTests: XCTestCase {
 
     /// The Free badge and exercise count sit beside the name up to the largest

@@ -13,7 +13,7 @@ import {
 } from "./family-slot.mjs";
 import { slotLoadRows } from "./movement-slot.mjs";
 
-// ADR 040 Task 5: the admin workout view renders a family slot read-only, and
+// The admin workout view renders a family slot read-only, and
 // the exercise admin shows the family and adds an approved equipment version.
 
 const workoutPage = readFileSync(new URL("../app/admin/workouts/[id]/page.tsx", import.meta.url), "utf8");

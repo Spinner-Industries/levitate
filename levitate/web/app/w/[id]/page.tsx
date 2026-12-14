@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   };
 }
 
-// The share-card page (ADR 060): where the link on a session's share card
+// The share-card page: where the link on a session's share card
 // lands when the app is not installed. It shows the session only when its
 // author has public cards on; otherwise, or when the post is gone, just the
 // download block.

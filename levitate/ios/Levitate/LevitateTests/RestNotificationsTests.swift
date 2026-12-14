@@ -2,7 +2,7 @@ import XCTest
 import UserNotifications
 @testable import Levitate
 
-/// The rest-over notification (#2350): one request for the rest's end,
+/// The rest-over notification: one request for the rest's end,
 /// cancelled on skip, and nothing at all with the preference off.
 @MainActor
 final class RestNotificationsTests: XCTestCase {
@@ -145,7 +145,7 @@ final class RestNotificationsTests: XCTestCase {
         XCTAssertTrue(center.pending.isEmpty)
     }
 
-    /// #2690: a You Lead list under a section's App Leads run shares this
+    /// A You Lead list under a section's App Leads run shares this
     /// object with the run. Presenting the reason too would take the run's
     /// cover down, so only the screen on top shows it.
     func testOnlyTheScreenOnTopShowsTheReason() async {

@@ -1,4 +1,4 @@
--- The public test set (ADR 069, #3199): a little data, written for testing,
+-- The public test set: a little data, written for testing,
 -- for a database built from the public migrations, which carry schema and a
 -- few lookups but no catalog, programs, figures or accounts. Loaded by the
 -- API tests (testutil), the local stack and `go run ./cmd/load-testset`.

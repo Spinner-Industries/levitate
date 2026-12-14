@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The top of the Train tab when friends have sent workouts (#2567): who sent
+/// The top of the Train tab when friends have sent workouts: who sent
 /// what, with Accept, which copies it into the user's routines and hands the
 /// copy to `onAccepted`, and Dismiss. Nothing shows when the inbox is empty.
 struct ShareInboxBanner: View {

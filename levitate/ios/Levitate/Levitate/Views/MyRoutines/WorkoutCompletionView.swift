@@ -10,18 +10,18 @@ struct WorkoutCompletionView: View {
     let setCount: Int
     /// The session's completed sets by movement, for the "Muscles worked" diagram.
     var work: [MusclesWorked.Work] = []
-    /// Badge tiers the session's logs newly earned (ADR 052).
+    /// Badge tiers the session's logs newly earned.
     var badges: [EarnedBadge] = []
-    /// Volume, sets against the plan and volume by exercise (#2356).
+    /// Volume, sets against the plan and volume by exercise.
     var summary: SessionSummary? = nil
     /// The workout's root, to compare with its last run; nil for a free-form
     /// or combined session, which have no single last run.
     var workoutRootID: String? = nil
     /// The logs this session saved, so the last run is never this one.
     var savedLogIDs: Set<String> = []
-    /// The exercises personal records fell on, for the share card (#2357).
+    /// The exercises personal records fell on, for the share card.
     var records: [String] = []
-    /// The together session the log was saved from (ADR 063, #2678): its
+    /// The together session the log was saved from: its
     /// group summary shows above the rest, and the share card names the others.
     var togetherSessionID: UUID? = nil
     var fetchTogetherSummary: @MainActor (UUID) async throws -> TogetherSummary = {
@@ -42,7 +42,7 @@ struct WorkoutCompletionView: View {
     /// The card and its link, once Share has made the post behind the link.
     @State private var shareSheetItems: ShareSheetItems?
     @State private var isPreparingShare = false
-    /// 'Share to Followers' (#2558); for everyone, like the rest of social.
+    /// 'Share to Followers'; for everyone, like the rest of social.
     @StateObject private var share = WorkoutShareModel()
     @EnvironmentObject private var userSession: UserSession
     @Environment(\.colorScheme) private var colorScheme
@@ -228,7 +228,7 @@ struct WorkoutCompletionView: View {
         }
     }
 
-    /// Shares the card with the session's link (#2568): the
+    /// Shares the card with the session's link: the
     /// post behind the link is made first — to followers when Share to
     /// Followers is on, else privately. Without the post the card goes alone.
     private func presentShareSheet(_ image: UIImage) {

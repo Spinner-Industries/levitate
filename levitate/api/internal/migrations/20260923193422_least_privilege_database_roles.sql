@@ -13,12 +13,11 @@ END
 $$;
 -- +goose StatementEnd
 
--- When migrating as a superuser (a fresh database, before configure-db-roles.sh
--- has run), hand app's objects in public to app_migrate. Not REASSIGN OWNED BY
+-- When migrating as a superuser (a fresh database, before the deployment's
+-- role setup has run), hand app's objects in public to app_migrate. Not REASSIGN OWNED BY
 -- app: with POSTGRES_USER=app, app is the bootstrap superuser and owns system
 -- objects, so REASSIGN fails ("required by the database system"). Same object
--- set as helm/configure-db-roles.sql; not yet applied in any shared
--- environment when it was corrected (2026-09-24).
+-- set as the deployment's role setup.
 -- +goose StatementBegin
 DO $$
 DECLARE

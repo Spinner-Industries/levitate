@@ -78,12 +78,12 @@ struct RootView: View {
     }
 
     /// The finish screen with 'Share to Followers', then the Friends feed it
-    /// posted to (#2558); needs `--ui-testing-social` for the feed stub.
+    /// posted to; needs `--ui-testing-social` for the feed stub.
     private var isUITestingFinishShare: Bool {
         ProcessInfo.processInfo.arguments.contains("--ui-testing-finish-share")
     }
 
-    /// 'Send to a Friend' for the signed-in persona's first workout (#2567);
+    /// 'Send to a Friend' for the signed-in persona's first workout;
     /// needs `--ui-testing-social` for the follow and share stubs.
     private var isUITestingSendWorkout: Bool {
         ProcessInfo.processInfo.arguments.contains("--ui-testing-send-workout")
@@ -109,9 +109,9 @@ struct RootView: View {
                 appContent
             }
         }
-        // The bug reporter screenshots and presents over this window (ADR 045).
+        // The bug reporter screenshots and presents over this window.
         .background(AppWindowReader { BugReporter.shared.attach(to: $0) })
-        // Invite and share-card links (ADR 060): a universal link arrives as
+        // Invite and share-card links: a universal link arrives as
         // a browsing activity; onOpenURL covers a link handed over any other
         // way. An invite code waits in the keychain until MainTabView can
         // redeem it; a post waits in memory until MainTabView can open it.
@@ -449,7 +449,7 @@ private struct LateralityRowUITestHost: View {
 }
 
 /// A session's finish screen for a log the feed stub knows; Done leads to the
-/// Friends feed, where a shared session shows up (#2558).
+/// Friends feed, where a shared session shows up.
 private struct FinishShareUITestHost: View {
     @State private var finished = false
     @StateObject private var feed = FriendsFeedModel()
@@ -467,7 +467,7 @@ private struct FinishShareUITestHost: View {
                     durationSeconds: 3000,
                     setCount: 12,
                     savedLogIDs: [FeedUITestStub.finishLogID],
-                    // With the together stub, a session trained with Pat (#2678).
+                    // With the together stub, a session trained with Pat.
                     togetherSessionID: TogetherUITestStub.isEnabled ? TogetherUITestStub.patSessionID : nil
                 ) {
                     finished = true
@@ -478,8 +478,8 @@ private struct FinishShareUITestHost: View {
 }
 
 /// Home with one You Lead workout scheduled today (reported as wrong), its
-/// detail served from the fixture (#2361), and one queued workout whose repeat
-/// and remove calls succeed (#2362). A mode remembered by an earlier run is
+/// detail served from the fixture, and one queued workout whose repeat
+/// and remove calls succeed. A mode remembered by an earlier run is
 /// cleared first.
 private struct HomePlanUITestHost: View {
     init() {
@@ -585,7 +585,7 @@ extension WorkoutSection {
 
 extension WorkoutExercise {
     /// `--ui-testing-you-lead-guided`: one set of Push-Up in Main, then a
-    /// Guided Finisher of Burpees (ADR 062).
+    /// Guided Finisher of Burpees.
     static let uiTestGuidedFixtures: [WorkoutExercise] = [
         uiTestBodyweight(id: "fx-guided-push-up", name: "Push-Up", sectionId: "fixture-section-main", sets: 1),
         uiTestBodyweight(id: "fx-guided-burpee", name: "Burpee", sectionId: "fixture-section-finisher", sets: 2),
@@ -878,7 +878,7 @@ extension WorkoutLogSummary {
     ]
 }
 
-/// One screen whose first load fails, for the honest-error UI tests (ADR 057).
+/// One screen whose first load fails, for the honest-error UI tests.
 private struct LoadFailureUITestHost: View {
     let screen: LoadFailureUITestStub.Screen
 
@@ -914,7 +914,7 @@ private struct LoadFailureUITestHost: View {
         case .myProgressions:
             MyProgressionsView(fetchLibrary: { try await LoadFailureUITestStub.failOnce(then: MyProgressionsLibrary()) })
         case .myExercises:
-            // Nested in a VStack under Train's sub-tab bar, as Train hosts it (#2901, #2908).
+            // Nested in a VStack under Train's sub-tab bar, as Train hosts it.
             NavigationStack {
                 VStack(spacing: 0) {
                     SubTabBar(selection: .constant(TrainView.Tab.exercises))
@@ -925,7 +925,7 @@ private struct LoadFailureUITestHost: View {
                 .navigationBarTitleDisplayMode(.inline)
             }
         case .myMovements:
-            // Nested in a VStack under Train's sub-tab bar, as Train hosts it (#2901, #2908).
+            // Nested in a VStack under Train's sub-tab bar, as Train hosts it.
             NavigationStack {
                 VStack(spacing: 0) {
                     SubTabBar(selection: .constant(TrainView.Tab.movements))
@@ -1049,7 +1049,7 @@ extension WorkoutLogDetail {
     )
 }
 
-/// Every size and mode of `PoseFigureView` (ADR 055), for QA without catalog data.
+/// Every size and mode of `PoseFigureView`, for QA without catalog data.
 private struct PoseFigureUITestHost: View {
     private struct Item: Identifiable {
         let name: String
@@ -1076,7 +1076,7 @@ private struct PoseFigureUITestHost: View {
                         .frame(height: 200)
                 }
             }
-            // Room to scroll on any screen, for the vertical-drag test (#2803).
+            // Room to scroll on any screen, for the vertical-drag test.
             Section { Color.clear.frame(height: 1000) }
         }
     }

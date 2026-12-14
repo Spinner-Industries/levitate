@@ -1,7 +1,7 @@
 import ActivityKit
 import Foundation
 
-/// The active workout as a Live Activity (#2351). Compiled into both the app,
+/// The active workout as a Live Activity. Compiled into both the app,
 /// which starts and updates it, and the LevitateWidgets extension, which draws
 /// it on the Lock Screen and in the Dynamic Island.
 nonisolated struct WorkoutActivityAttributes: ActivityAttributes {

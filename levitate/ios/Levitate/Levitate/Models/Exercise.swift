@@ -33,13 +33,13 @@ struct Exercise: Identifiable, Codable, Hashable {
     let movementNotes: String?
     var movementCategory: String? = nil
     let equipmentName: String?     // resolved name for equipmentId (e.g. "TRX")
-    /// The exercise family this row is one equipment version of (ADR 040).
+    /// The exercise family this row is one equipment version of.
     /// Nil from older servers.
     var familyId: String? = nil
     var familyName: String? = nil
-    /// The resolved figure (ADR 055): the family's pose, else its movement's.
+    /// The resolved figure: the family's pose, else its movement's.
     var pose: Pose? = nil
-    /// The family's other names (ADR 068); none from older servers.
+    /// The family's other names; none from older servers.
     var aliases: [String] = []
 
     enum CodingKeys: String, CodingKey {

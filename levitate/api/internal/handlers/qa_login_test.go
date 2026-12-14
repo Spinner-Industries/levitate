@@ -191,7 +191,7 @@ func TestQALogin_UnknownUserIs400(t *testing.T) {
 }
 
 // Signing in as the primary makes it a mutual follow of the staging training
-// partner (#2673), when the partner exists, so a together session can invite
+// partner, when the partner exists, so a together session can invite
 // it even if the seed ran before the agent's first sign-in.
 func TestQALogin_PrimaryBefriendsTheTrainingPartner(t *testing.T) {
 	t.Setenv("APP_ENV", "staging")

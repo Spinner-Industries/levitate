@@ -1,7 +1,7 @@
 import XCTest
 
 /// Controls the QA simulator driver couldn't reach because they weren't
-/// accessibility elements of their own (#2087). The driver taps elements,
+/// accessibility elements of their own. The driver taps elements,
 /// never coordinates, so each must be found by itself and be hittable.
 final class AccessibilityReachabilityUITests: XCTestCase {
     var app: XCUIApplication!
@@ -68,7 +68,7 @@ final class AccessibilityReachabilityUITests: XCTestCase {
     }
 
     /// A goal row is one element with the Button trait, not three static
-    /// texts, and activating it opens Edit Goal (#2922).
+    /// texts, and activating it opens Edit Goal.
     func testGoalRowIsOneButtonThatOpensEditGoal() throws {
         app.launchArguments = ["--ui-testing-load-failure"]
         app.launchEnvironment["UI_TEST_LOAD_FAILURE_SCREEN"] = "goals"

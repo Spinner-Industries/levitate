@@ -1,4 +1,4 @@
-// Helpers for the admin Entitlements panel on /admin/users/[id] (ADR 060).
+// Helpers for the admin Entitlements panel on /admin/users/[id].
 
 /** The axes and tiers an admin can grant, matching the API's allow-list. */
 export const ENTITLEMENT_AXES = [

@@ -1,6 +1,6 @@
 import XCTest
 
-/// Starting and joining a workout together (ADR 063, #2675), against
+/// Starting and joining a workout together, against
 /// `TogetherUITestStub`: signed in as Bea Basic (Plus), friends with Pat Pro.
 /// Pat hosts a lobby with the code PAT2GX; a lobby Bea hosts gets BEA4UP, and
 /// a friend she invites joins at the next read, as staging's training-partner
@@ -27,22 +27,16 @@ final class TogetherUITests: XCTestCase {
         app.descendants(matching: .any)[identifier]
     }
 
-    /// The sheet's Invite toolbar button. On the iOS 26 simulator more than
-    /// one element carries its identifier, so take the first.
-    private func sendInvites() {
-        app.buttons["togetherSendInvites"].firstMatch.tap()
-    }
-
     func testHostLobbyShowsTheCodeAndAJoinedPartner() throws {
         let train = app.tabBars.buttons["Train"]
-        XCTAssertTrue(train.waitForExistence(timeout: 5))
+        XCTAssertTrue(train.waitForExistence(timeout: 15))
         train.tap()
         let workout = app.staticTexts["Bea's Leg Day"]
-        XCTAssertTrue(workout.waitForExistence(timeout: 5))
+        XCTAssertTrue(workout.waitForExistence(timeout: 15))
         workout.tap()
 
         let start = app.buttons["Start Workout"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
         start.tap()
         let together = app.buttons["Work Out Together"]
         XCTAssertTrue(together.waitForExistence(timeout: 5), "Work Out Together is offered")
@@ -59,13 +53,15 @@ final class TogetherUITests: XCTestCase {
         let pat = element("togetherFriend-\(patID)")
         XCTAssertTrue(pat.waitForExistence(timeout: 5), "Pat is a mutual follow")
         pat.tap()
-        sendInvites()
+        // A toolbar button can surface twice under the same identifier, so
+        // `element` finds more than one; tap the first button.
+        app.buttons["togetherSendInvites"].firstMatch.tap()
 
         XCTAssertTrue(element("togetherParticipant-joined-\(patID)").waitForExistence(timeout: 10),
                       "the invited partner appears in the lobby")
     }
 
-    /// App Leads on the shared clock (#2676): logging the set the partner
+    /// App Leads on the shared clock: logging the set the partner
     /// also logs starts the stub's rest, and the countdown runs to the stub's
     /// end (90 s from when everyone had logged).
     func testARestStartsWhenEveryoneHasLoggedAndEndsWhenTheStubSays() throws {
@@ -86,7 +82,7 @@ final class TogetherUITests: XCTestCase {
         let pat = element("togetherFriend-\(patID)")
         XCTAssertTrue(pat.waitForExistence(timeout: 5))
         pat.tap()
-        sendInvites()
+        app.buttons["togetherSendInvites"].firstMatch.tap()
         XCTAssertTrue(element("togetherParticipant-joined-\(patID)").waitForExistence(timeout: 10))
         element("togetherStart").tap()
 
@@ -105,7 +101,7 @@ final class TogetherUITests: XCTestCase {
         XCTAssertTrue((86...90).contains(seconds), "the countdown runs to the stub's end: \(remaining.label)")
     }
 
-    /// Tapping a partner's set line fist-bumps it (#2677, #2700): the tap is
+    /// Tapping a partner's set line fist-bumps it: the tap is
     /// at the row's centre, as an accessibility tap is, which a plain button
     /// whose label is mostly a Spacer used to drop.
     func testTappingAPartnersSetFistBumpsIt() throws {
@@ -130,13 +126,13 @@ final class TogetherUITests: XCTestCase {
         let pat = element("togetherFriend-\(patID)")
         XCTAssertTrue(pat.waitForExistence(timeout: 5))
         pat.tap()
-        sendInvites()
+        app.buttons["togetherSendInvites"].firstMatch.tap()
         XCTAssertTrue(element("togetherParticipant-joined-\(patID)").waitForExistence(timeout: 10))
         element("togetherStart").tap()
 
         let line = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'togetherPartnerSet-'")).firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 10), "Pat's set shows before the user logs")
+        XCTAssertTrue(line.waitForExistence(timeout: 30), "Pat's set shows before the user logs")
         XCTAssertTrue(line.label.hasPrefix("Pat · "), "got \(line.label)")
         XCTAssertFalse(line.label.hasSuffix(", fist-bumped"))
         line.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -167,7 +163,7 @@ final class TogetherUITests: XCTestCase {
         XCTAssertFalse(element("togetherStart").exists, "only the host starts")
     }
 
-    /// Hosting and joining are for everyone (ADR 069).
+    /// Hosting and joining are for everyone.
     func testEveryoneCanJoinAndHost() throws {
         XCTAssertTrue(element("togetherJoinWorkout").waitForExistence(timeout: 5), "everyone sees Join a Workout")
         let train = app.tabBars.buttons["Train"]

@@ -35,7 +35,7 @@ func (s *UserBlockStore) Block(ctx context.Context, blockerUserID, blockedUserID
 	}
 
 	// One block is a person's own choice, not a report; the admins hear of
-	// an account once more than one person has blocked it (#3403).
+	// an account once more than one person has blocked it.
 	if tag.RowsAffected() == 1 {
 		var blockCount int
 		if err := tx.QueryRow(ctx,
@@ -63,7 +63,7 @@ func (s *UserBlockStore) Block(ctx context.Context, blockerUserID, blockedUserID
 		return err
 	}
 
-	// A block severs follows and follow requests both ways (ADR 060).
+	// A block severs follows and follow requests both ways.
 	if _, err := tx.Exec(ctx,
 		`DELETE FROM user_follows
 		 WHERE (follower_id = $1 AND followee_id = $2)

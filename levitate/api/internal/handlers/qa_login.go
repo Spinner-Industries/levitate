@@ -16,8 +16,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// The QA agent signs in as one of two fixed users; the route only exists on
-// staging (see config.QALoginFromEnv). The primary is an admin so the agent can
+// Automated QA signs in as one of two fixed users; the route only exists on
+// staging (see config.QALoginFromEnv). The primary is an admin so QA can
 // reach the admin screens that most verification checks cover. The second is a
 // plain member — the other side of a two-person flow (a coach's client, a
 // message's sender) — which the agent drives over the API while it uses the app
@@ -143,7 +143,7 @@ func (h *QALoginHandler) ensureQAUser(r *http.Request, who qaUser) (string, erro
 		return "", err
 	}
 	// The staging training partner is the primary's friend, so a together
-	// session can invite it (#2673).
+	// session can invite it.
 	if who == qaPrimary {
 		if err := seed.BefriendTrainingPartner(ctx, tx, id); err != nil {
 			return "", err

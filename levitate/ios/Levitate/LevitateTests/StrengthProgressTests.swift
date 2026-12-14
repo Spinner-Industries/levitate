@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 @testable import Levitate
 
-/// ADR 031 Task 12: the progress view words the server's classification, shows
+/// The progress view words the server's classification, shows
 /// the trend's slope and qualifying-set count, and overlays bodyweight.
 final class StrengthProgressTests: XCTestCase {
 
@@ -167,7 +167,7 @@ final class StrengthProgressTests: XCTestCase {
         XCTAssertEqual(overlay.position(180), 150, accuracy: 1e-9)
     }
 
-    // MARK: - Chart layout (#2274)
+    // MARK: - Chart layout
 
     func testChartGrowsAtAccessibilitySizes() {
         XCTAssertEqual(StrengthProgress.chartPlotHeight(at: .large), 160)

@@ -2,7 +2,7 @@ import AuthKit
 import XCTest
 @testable import Levitate
 
-/// The share card's link (ADR 060, #2568): building and reading `/w/<id>`
+/// The share card's link: building and reading `/w/<id>`
 /// links, the post Share makes behind the link, opening a linked post, and
 /// the Public Share Cards setting.
 @MainActor
@@ -56,7 +56,7 @@ final class PostLinkTests: XCTestCase {
     private static let hosts: Set<String> = ["levitate.example", "staging.levitate.example"]
 
     func testALinkOnAnyListedHostOpens() {
-        // #3379: links shared on a deployment's previous hosts still open the
+        // Links shared on a deployment's previous hosts still open the
         // app, so every host the build lists is read back.
         for host in WebHost.linkHosts {
             XCTAssertEqual(PostLink.postID(from: PostLink.url(for: Self.postID, host: host)), Self.postID, host)

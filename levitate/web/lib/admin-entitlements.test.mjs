@@ -40,7 +40,7 @@ test("describes entitlement audit rows", () => {
     "AI entitlement removed (was full)");
 });
 
-// No feature waits on a level (ADR 069), so nothing here names or sets one.
+// No feature waits on a level, so nothing here names or sets one.
 test("exports no level helpers", () => {
   for (const name of ["LEVELS", "COACH_CLIENT_COUNTS", "levelLabel", "adminLevel", "levelChange"]) {
     assert.equal(name in entitlements, false, name);

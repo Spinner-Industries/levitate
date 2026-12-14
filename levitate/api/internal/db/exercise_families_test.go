@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ADR 040 Task 1: exercise families, their store, and family slots carried
+// Exercise families, their store, and family slots carried
 // through every workout read and copy path.
 
 type familyFixture struct {
@@ -582,8 +582,8 @@ func TestMovementStore_DeleteMovesExerciseFamilies(t *testing.T) {
 	}
 }
 
-// ADR 055: a family serves its own pose if set, else its movement's once
-// reviewed (#3259), else none, and its exercises and movement serve the same
+// A family serves its own pose if set, else its movement's once
+// reviewed, else none, and its exercises and movement serve the same
 // resolution.
 func TestPoseResolution(t *testing.T) {
 	f := newFamilyFixture(t)
@@ -648,7 +648,7 @@ func TestPoseResolution(t *testing.T) {
 	check("neither", nil, "")
 	checkMovement("neither", false)
 
-	// #3259: a new family has no verdict yet, so it shows nothing, not its
+	// A new family has no verdict yet, so it shows nothing, not its
 	// movement's pose; reviewed, it inherits.
 	if _, err := f.pool.Exec(f.ctx, `UPDATE movements SET pose = $2 WHERE id = $1`, f.movementID, movementPose); err != nil {
 		t.Fatal(err)
@@ -673,7 +673,7 @@ func TestPoseResolution(t *testing.T) {
 	check("family only", familyPose, "family")
 	checkMovement("family only", false)
 
-	// #3134: a family marked none shows nothing, not its movement's pose.
+	// A family marked none shows nothing, not its movement's pose.
 	if _, err := f.pool.Exec(f.ctx, `UPDATE movements SET pose = $2 WHERE id = $1`, f.movementID, movementPose); err != nil {
 		t.Fatal(err)
 	}
@@ -708,7 +708,7 @@ func TestPoseResolution(t *testing.T) {
 	}
 }
 
-// #3133/#3134: a custom family serves its own pose or nothing; it never
+// A custom family serves its own pose or nothing; it never
 // inherits its movement's.
 func TestPoseResolution_CustomFamilyNeverInherits(t *testing.T) {
 	f := newFamilyFixture(t)
@@ -746,7 +746,7 @@ func TestPoseResolution_CustomFamilyNeverInherits(t *testing.T) {
 
 // TestWorkoutExercisePose: a workout row serves its figure — a family slot's
 // family pose, a plain exercise's catalog family pose, else the movement's
-// once the family is reviewed (#3259).
+// once the family is reviewed.
 func TestWorkoutExercisePose(t *testing.T) {
 	f := familySlotWorkout(t)
 	name := "Family Slot RDL " + f.suffix
@@ -812,7 +812,7 @@ func TestWorkoutExercisePose(t *testing.T) {
 	}
 	check("family and movement", familyPose, familyPose)
 
-	// #3134: a family marked none shows nothing on the slot, its options or a
+	// A family marked none shows nothing on the slot, its options or a
 	// row of one of its exercises, though its movement is posed.
 	if _, err := f.pool.Exec(f.ctx, `UPDATE exercise_families SET pose = NULL, pose_status = 'none' WHERE id = $1`, f.familyID); err != nil {
 		t.Fatal(err)
@@ -961,7 +961,7 @@ func TestPoseResolution_CustomFamily(t *testing.T) {
 	if _, err := f.pool.Exec(f.ctx, `UPDATE movements SET pose = $2 WHERE id = $1`, f.movementID, movementPose); err != nil {
 		t.Fatal(err)
 	}
-	// Reviewed, the catalog family inherits (#3259); the custom one still does not.
+	// Reviewed, the catalog family inherits; the custom one still does not.
 	if _, err := f.pool.Exec(f.ctx, `UPDATE exercise_families SET pose_status = 'reviewed' WHERE id = ANY($1)`,
 		[]string{*catalogEx.FamilyID, customID}); err != nil {
 		t.Fatal(err)

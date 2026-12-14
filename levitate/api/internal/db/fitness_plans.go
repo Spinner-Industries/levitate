@@ -21,8 +21,8 @@ type PlanSession struct {
 	Description        string   `json:"description"`
 	DurationMinutes    int      `json:"duration_minutes"`
 	GoalIDs            []string `json:"goal_ids"`
-	// WorkoutRootID is the AI workout created for this session (ADR 031 Task
-	// 15); sessions with the same title share one workout. WorkoutID is its
+	// WorkoutRootID is the AI workout created for this session;
+	// sessions with the same title share one workout. WorkoutID is its
 	// latest version, resolved on read so the engine's adjustments show up.
 	WorkoutRootID string `json:"workout_root_id,omitempty"`
 	WorkoutID     string `json:"workout_id,omitempty"`

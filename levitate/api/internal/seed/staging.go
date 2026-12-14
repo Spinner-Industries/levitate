@@ -30,20 +30,20 @@ const (
 	PendingShareToFree = "20600000-0000-0000-0007-000000000001"
 )
 
-// TrainingPartnerID is the staging training partner (ADR 063, #2673): a
-// mutual follow of the QA agent, played by the partner bot when
+// TrainingPartnerID is the staging training partner: a
+// mutual follow of the primary QA user, played by the partner bot when
 // TOGETHER_QA_BOT_USER names it, so one simulator can run a together
 // session with two people in it.
 const TrainingPartnerID = "00000000-0000-0000-0000-000000000006"
 
-// qaAgentEmail is the QA agent's primary user (handlers/qa_login.go), whose
+// qaAgentEmail is the primary QA user (handlers/qa_login.go), whose
 // id may differ in a database restored from elsewhere.
 const qaAgentEmail = "qa-agent@levitate.internal"
 
 // RunStagingPersonas creates (or updates) the 5 staging persona users, their
 // profiles (with handles and three avatars), their entitlements, and a small
-// follow graph. Free, Basic (Plus) and Coach are one persona per level
-// (ADR 064); Free is social, with a post, mutual follows with Basic and
+// follow graph. Free, Basic (Plus) and Coach are one persona per level;
+// Free is social, with a post, mutual follows with Basic and
 // Coach, and a pending share from Basic. All statements are idempotent. Must
 // only be called when IsStaging() is true — the caller is responsible for the
 // guard.
@@ -117,7 +117,7 @@ func RunStagingPersonas(ctx context.Context, pool *pgxpool.Pool) error {
 		return err
 	}
 
-	// Every persona has a public identity (ADR 060). Pro is the "expert" with
+	// Every persona has a public identity. Pro is the "expert" with
 	// follow approval off; the rest keep the default, approval on. Free,
 	// Basic and Pro are on the weekly board.
 	_, err = tx.Exec(ctx, `
@@ -226,7 +226,7 @@ func RunStagingPersonas(ctx context.Context, pool *pgxpool.Pool) error {
 
 	// One posted session each for Pro, whose public cards are on, and Basic,
 	// whose are off, at fixed ids, so the share-card page /w/<id> can be
-	// checked in both states (ADR 060, #2566): see PublicPostPro and
+	// checked in both states: see PublicPostPro and
 	// PrivatePostBasic. Free posts one too (PostFree).
 	_, err = tx.Exec(ctx, `
 		UPDATE user_profiles SET public_cards = (id = '00000000-0000-0000-0000-000000000003')
@@ -326,7 +326,7 @@ func RunStagingPersonas(ctx context.Context, pool *pgxpool.Pool) error {
 }
 
 // seedTrainingPartner creates (or repairs) the training partner and, if the
-// QA agent has signed in before, makes the two friends. The QA login makes
+// primary QA user has signed in before, makes the two friends. The QA login makes
 // them friends too, for a first sign-in after this ran.
 func seedTrainingPartner(ctx context.Context, tx pgx.Tx) error {
 	if _, err := tx.Exec(ctx, `

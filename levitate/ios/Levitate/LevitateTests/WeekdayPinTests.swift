@@ -3,7 +3,7 @@ import Foundation
 import AuthKit
 @testable import Levitate
 
-/// This Week entries pinned to weekdays (#3464): which day each pinned
+/// This Week entries pinned to weekdays: which day each pinned
 /// workout shows under, what Today offers, and what reaches the API.
 final class WeekdayPinTests: XCTestCase {
 

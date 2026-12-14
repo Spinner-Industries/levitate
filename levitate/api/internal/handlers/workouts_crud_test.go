@@ -203,7 +203,7 @@ func TestWorkouts_MyUpdate(t *testing.T) {
 	}
 }
 
-// TestWorkouts_MyUpdate_ZeroRestDuration is the regression test for #750: a
+// TestWorkouts_MyUpdate_ZeroRestDuration is a regression test: a
 // default_rest_duration of 0 ("no rest between sets") must persist rather than
 // being silently coerced back to the 60s default.
 func TestWorkouts_MyUpdate_ZeroRestDuration(t *testing.T) {
@@ -244,7 +244,7 @@ func TestWorkouts_MyUpdate_ZeroRestDuration(t *testing.T) {
 }
 
 // TestWorkouts_MyUpdate_OmittedRestDuration pins the defaulting behaviour that
-// the #750 fix must preserve: an absent field still yields 60.
+// the zero-rest fix must preserve: an absent field still yields 60.
 func TestWorkouts_MyUpdate_OmittedRestDuration(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)
@@ -293,7 +293,7 @@ func TestWorkouts_MyUpdate_NegativeRestDuration(t *testing.T) {
 }
 
 // TestWorkouts_MyCreate_ZeroRestDuration covers the create path, which shared
-// the same coercion bug as MyUpdate (#750).
+// the same coercion bug as MyUpdate.
 func TestWorkouts_MyCreate_ZeroRestDuration(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)

@@ -1,5 +1,5 @@
-// Package adaptive holds the adaptive engine's rules (ADR 031 Phase 3). This
-// file is the load progression rule (Task 16): raise or reduce a prescribed
+// Package adaptive holds the adaptive engine's rules. This
+// file is the load progression rule: raise or reduce a prescribed
 // load when the final working set's reps in reserve sit outside the target
 // range for enough consecutive qualifying sessions.
 package adaptive
@@ -203,7 +203,7 @@ func (c Config) RequiredSessions(band string) int {
 
 // EquipmentType reduces an exercise's resistance_type / weight_type to the key
 // increments are configured by. It lives in db so movement slot logging and
-// authoring share the vocabulary (ADR 039).
+// authoring share the vocabulary.
 func EquipmentType(resistanceType, weightType *string) string {
 	return db.EquipmentType(resistanceType, weightType)
 }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The session mode last started for each workout, so Start on Home opens
-/// straight into it (ADR 057, #2361). Keyed by the workout's root id, so a new
+/// straight into it. Keyed by the workout's root id, so a new
 /// version of the workout keeps the mode.
 enum SessionModeMemory {
     static let keyPrefix = "lastSessionMode."

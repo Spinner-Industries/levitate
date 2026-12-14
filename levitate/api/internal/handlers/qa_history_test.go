@@ -12,7 +12,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// qaToken signs in through /auth/qa, as the QA agent does.
+// qaToken signs in through /auth/qa, as automated QA does.
 func qaToken(t *testing.T, srvURL string) string {
 	t.Helper()
 	resp := postQALogin(t, srvURL, `{"secret":"`+qaSecret+`"}`)
@@ -65,7 +65,7 @@ func qaHistoryServer(t *testing.T) (string, string, string) {
 	return srv.URL, token, w.ID
 }
 
-// The two checks this exists for (#1592, #1600): an analysed progress trend
+// The two checks this exists for: an analysed progress trend
 // needs 8 sessions over 28+ days, and the schedule card needs four past queued
 // weeks mostly skipped. Neither can be made in one run without backdating.
 func TestQAHistory_SeedsAnAnalysedTrendAndALowAdherenceWindow(t *testing.T) {
