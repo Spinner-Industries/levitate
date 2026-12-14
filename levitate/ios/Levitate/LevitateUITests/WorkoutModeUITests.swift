@@ -544,12 +544,14 @@ final class WorkoutModeUITests: XCTestCase {
             let reason = app.buttons["Form broke down"]
             XCTAssertTrue(reason.waitForExistence(timeout: 3))
             // Until the menu lays the item out its frame is infinite, and asking
-            // isHittable then fails the test instead of answering false.
-            let tappable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                !reason.frame.isInfinite && reason.isHittable
+            // isHittable then fails the test instead of answering false; once
+            // laid out, the iOS 26 simulator can still find no hit point on it
+            // ("Activation point invalid"), so tap its centre, as Add Note does.
+            let laidOut = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                !reason.frame.isInfinite && !reason.frame.isEmpty
             }, object: nil)
-            XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 5), .completed, "Form broke down never became tappable")
-            reason.tap()
+            XCTAssertEqual(XCTWaiter().wait(for: [laidOut], timeout: 5), .completed, "Form broke down never laid out")
+            reason.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             // A menu item's action runs as the menu closes, so the chip relabels a
             // beat after the tap: wait for it rather than reading it at once.
             XCTAssertTrue(chip.waitForExistence(timeout: 3))

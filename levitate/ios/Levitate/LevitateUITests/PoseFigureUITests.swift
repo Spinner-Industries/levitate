@@ -57,7 +57,9 @@ final class PoseFigureUITests: XCTestCase {
     }
 
     /// A quick sideways drag with no hold first turns the figure too;
-    /// the List's scroll pan used to take it.
+    /// the List's scroll pan used to take it. The drag starts with no hold
+    /// but at `.slow`: on the iOS 26 simulator a synthesized `.fast` drag
+    /// still went to the scroll pan.
     func testAQuickSidewaysDragTurnsThePreview() throws {
         app.launch()
         let figure = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Back Squat figure")).firstMatch
@@ -67,7 +69,7 @@ final class PoseFigureUITests: XCTestCase {
         start.press(
             forDuration: 0,
             thenDragTo: start.withOffset(CGVector(dx: figure.frame.width / 3, dy: 0)),
-            withVelocity: .fast,
+            withVelocity: .slow,
             thenHoldForDuration: 0
         )
         XCTAssertNotEqual(figure.value as? String, "side")
