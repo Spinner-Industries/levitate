@@ -27,6 +27,12 @@ final class TogetherUITests: XCTestCase {
         app.descendants(matching: .any)[identifier]
     }
 
+    /// The sheet's Invite toolbar button. On the iOS 26 simulator more than
+    /// one element carries its identifier, so take the first.
+    private func sendInvites() {
+        app.buttons["togetherSendInvites"].firstMatch.tap()
+    }
+
     func testHostLobbyShowsTheCodeAndAJoinedPartner() throws {
         let train = app.tabBars.buttons["Train"]
         XCTAssertTrue(train.waitForExistence(timeout: 5))
@@ -53,7 +59,7 @@ final class TogetherUITests: XCTestCase {
         let pat = element("togetherFriend-\(patID)")
         XCTAssertTrue(pat.waitForExistence(timeout: 5), "Pat is a mutual follow")
         pat.tap()
-        element("togetherSendInvites").tap()
+        sendInvites()
 
         XCTAssertTrue(element("togetherParticipant-joined-\(patID)").waitForExistence(timeout: 10),
                       "the invited partner appears in the lobby")
@@ -80,7 +86,7 @@ final class TogetherUITests: XCTestCase {
         let pat = element("togetherFriend-\(patID)")
         XCTAssertTrue(pat.waitForExistence(timeout: 5))
         pat.tap()
-        element("togetherSendInvites").tap()
+        sendInvites()
         XCTAssertTrue(element("togetherParticipant-joined-\(patID)").waitForExistence(timeout: 10))
         element("togetherStart").tap()
 
@@ -124,7 +130,7 @@ final class TogetherUITests: XCTestCase {
         let pat = element("togetherFriend-\(patID)")
         XCTAssertTrue(pat.waitForExistence(timeout: 5))
         pat.tap()
-        element("togetherSendInvites").tap()
+        sendInvites()
         XCTAssertTrue(element("togetherParticipant-joined-\(patID)").waitForExistence(timeout: 10))
         element("togetherStart").tap()
 

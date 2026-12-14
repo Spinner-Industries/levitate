@@ -526,8 +526,10 @@ final class WorkoutModeUITests: XCTestCase {
         // chip still reading "Why short?" means the pick didn't land, so open
         // the menu and pick again; a landed pick is never repeated, since
         // picking the chosen reason again would clear it.
+        // The chip is tapped at its centre: the iOS 26 simulator reports the
+        // chip's Menu as not hittable, so a plain tap() fails there.
         for _ in 0..<3 {
-            chip.tap()
+            chip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let reason = app.buttons["Form broke down"]
             XCTAssertTrue(reason.waitForExistence(timeout: 3))
             let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: reason)
