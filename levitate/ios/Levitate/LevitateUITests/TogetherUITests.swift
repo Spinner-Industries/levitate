@@ -53,7 +53,9 @@ final class TogetherUITests: XCTestCase {
         let pat = element("togetherFriend-\(patID)")
         XCTAssertTrue(pat.waitForExistence(timeout: 5), "Pat is a mutual follow")
         pat.tap()
-        element("togetherSendInvites").tap()
+        // A toolbar button can surface twice under the same identifier, so
+        // `element` finds more than one; tap the first button.
+        app.buttons["togetherSendInvites"].firstMatch.tap()
 
         XCTAssertTrue(element("togetherParticipant-joined-\(patID)").waitForExistence(timeout: 10),
                       "the invited partner appears in the lobby")
@@ -80,7 +82,7 @@ final class TogetherUITests: XCTestCase {
         let pat = element("togetherFriend-\(patID)")
         XCTAssertTrue(pat.waitForExistence(timeout: 5))
         pat.tap()
-        element("togetherSendInvites").tap()
+        app.buttons["togetherSendInvites"].firstMatch.tap()
         XCTAssertTrue(element("togetherParticipant-joined-\(patID)").waitForExistence(timeout: 10))
         element("togetherStart").tap()
 
@@ -124,7 +126,7 @@ final class TogetherUITests: XCTestCase {
         let pat = element("togetherFriend-\(patID)")
         XCTAssertTrue(pat.waitForExistence(timeout: 5))
         pat.tap()
-        element("togetherSendInvites").tap()
+        app.buttons["togetherSendInvites"].firstMatch.tap()
         XCTAssertTrue(element("togetherParticipant-joined-\(patID)").waitForExistence(timeout: 10))
         element("togetherStart").tap()
 

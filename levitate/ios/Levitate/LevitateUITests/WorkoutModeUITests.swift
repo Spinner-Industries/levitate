@@ -530,7 +530,11 @@ final class WorkoutModeUITests: XCTestCase {
             chip.tap()
             let reason = app.buttons["Form broke down"]
             XCTAssertTrue(reason.waitForExistence(timeout: 3))
-            let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: reason)
+            // Until the menu lays the item out its frame is infinite, and asking
+            // isHittable then fails the test instead of answering false.
+            let tappable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                !reason.frame.isInfinite && reason.isHittable
+            }, object: nil)
             XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 5), .completed, "Form broke down never became tappable")
             reason.tap()
             // A menu item's action runs as the menu closes, so the chip relabels a

@@ -227,10 +227,11 @@ jobs:
       # so Staging-specific build settings (e.g. the staging keychain service
       # key) are covered at runtime, not just compiled by Build (Staging) above.
       - name: Run tests (Staging scheme)
-        # ~180 smoke tests at 10-20 s each, one app launch apiece, now run past
-        # 45 minutes on a slow runner (a run has been cut off while tests were
-        # still passing). The cap is for a hung run, not a slow suite.
-        timeout-minutes: 60
+        # ~180 smoke tests at 10-20 s each, one app launch apiece, run past
+        # 60 minutes on the GitHub-hosted macOS runner (a run has been cut off
+        # while tests were still passing, losing its result bundle). The cap is
+        # for a hung run, not a slow suite.
+        timeout-minutes: 90
         env:
           # Full suite on the nightly schedule and when manually requested with
           # full_suite=true; smoke-only on PRs to keep them fast.
