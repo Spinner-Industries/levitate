@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// History report limits (ADR 047). Exceeding a range limit is a 400, never a
+// History report limits. Exceeding a range limit is a 400, never a
 // silent clamp.
 const (
 	ReportMaxRangeYears = 2
@@ -337,7 +337,7 @@ func (s *ReportStore) resolveReportParams(ctx context.Context, p ReportParams) (
 	return p, shift, days, nil
 }
 
-// History returns the report ADR 047 describes for userID's logs. Invalid
+// History returns the history report for userID's logs. Invalid
 // parameters wrap ErrInvalidReportParams.
 func (s *ReportStore) History(ctx context.Context, userID string, p ReportParams) (*HistoryReport, error) {
 	p, shift, days, err := s.resolveReportParams(ctx, p)

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A list section with the exercise's animated figure (ADR 055), turnable
-/// (ADR 065), for the top of a detail screen. Adds nothing — no section, no
+/// A list section with the exercise's animated figure, turnable,
+/// for the top of a detail screen. Adds nothing — no section, no
 /// space — without a pose.
 struct PoseFigureSection: View {
     let pose: Pose?

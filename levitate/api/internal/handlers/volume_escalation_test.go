@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ADR 031 Task 18: volume escalation, run by the engine after POST /workout-logs.
+// Volume escalation, run by the engine after POST /workout-logs.
 
 type escalationSetup struct {
 	ctx       context.Context
@@ -75,7 +75,7 @@ func newEscalationSetup(t *testing.T, working int) *escalationSetup {
 		t.Fatal(err)
 	}
 
-	// A flat trend: ADR 031 Task 11's no_detectable_change fixture, weekly.
+	// A flat trend: the no_detectable_change fixture, weekly.
 	logs := db.NewWorkoutLogStore(pool)
 	for i, weight := range []float64{100, 102, 98, 101, 99, 102, 98, 100} {
 		log, err := logs.Create(ctx, nil, userID, "youLead", 1800, nil, nil, db.Readiness{}, nil, nil, []db.SetLogInput{

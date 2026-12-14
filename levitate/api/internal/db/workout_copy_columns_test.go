@@ -45,7 +45,7 @@ func workoutWithCopyColumns(t *testing.T) (*db.WorkoutStore, context.Context, st
 		       ($1,'Optional extra','options',$2,NULL,true,2)`, w.ID, sectionID, groupID); err != nil {
 		t.Fatal(err)
 	}
-	// An "Any" slot is a choice member too (#1815).
+	// An "Any" slot is a choice member too.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO workout_exercises (workout_id,movement_id,movement_name,exercise_name,section,section_id,superset_id,sort_order,slot_kind,default_exercise_id)
 		VALUES ($1,$2,'Copy Deadlift','Any Deadlift','options',$3,$4,3,'movement',$5)`, w.ID, movementID, sectionID, groupID, exerciseID); err != nil {

@@ -39,7 +39,7 @@ struct ExercisePickerView: View {
     private let fetchLibrary: () async throws -> ExercisePickerLibrary
     private let dismissOnSelection: Bool
     private let title: String
-    /// Shown above the filters: the add sheet's level picker (ADR 042).
+    /// Shown above the filters: the add sheet's level picker.
     private let accessory: AnyView?
 
     init(publicExercises: [Exercise] = [], myExercises: [Exercise] = [], skipNetworkLoad: Bool = false, dismissOnSelection: Bool = true, title: String = "Select Exercise", accessory: AnyView? = nil, fetchLibrary: @escaping () async throws -> ExercisePickerLibrary = ExercisePickerLibrary.fetch, onCancel: (() -> Void)? = nil, onSelected: @escaping (Exercise) -> Void) {

@@ -3,7 +3,7 @@ import XCTest
 @testable import Levitate
 
 /// When Workout Mode and App Leads go side by side, and which row Workout
-/// Mode's right column shows (#2360).
+/// Mode's right column shows.
 final class SessionLayoutTests: XCTestCase {
 
     // MARK: - Side by side

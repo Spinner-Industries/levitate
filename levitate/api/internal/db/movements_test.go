@@ -493,7 +493,7 @@ func TestMovementStore_Search_WildcardsMatchLiterally(t *testing.T) {
 	}
 }
 
-// #3444: a movement inserted without a slug (a catalog migration, the test
+// A movement inserted without a slug (a catalog migration, the test
 // set) gets one from its name, so its public card links to a detail page.
 func TestMovements_InsertWithoutSlugGetsOneFromName(t *testing.T) {
 	pool := testutil.Connect(t)

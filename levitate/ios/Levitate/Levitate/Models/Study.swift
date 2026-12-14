@@ -1,6 +1,6 @@
 import Foundation
 
-/// A published Science library study (epic #1630): a reviewed, plain-language
+/// A published Science library study: a reviewed, plain-language
 /// summary of one paper. There is no abstract; abstracts are never shown.
 struct Study: Identifiable, Decodable, Hashable {
     let id: String

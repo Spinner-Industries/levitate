@@ -3,7 +3,7 @@ import Foundation
 import AuthKit
 @testable import Levitate
 
-/// #3109: AuthKit's HTTP helpers throw `APIError.invalidURL` for a URL they
+/// AuthKit's HTTP helpers throw `APIError.invalidURL` for a URL they
 /// can't build, rather than trapping on a force-unwrap.
 final class APIClientInvalidURLTests: XCTestCase {
     private struct Empty: Codable {}

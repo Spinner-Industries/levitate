@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// The deload rule (ADR 031 Task 17): offer a week of fewer working sets when
+// The deload rule: offer a week of fewer working sets when
 // training load spikes, a movement keeps missing its targets, or form breaks
 // down on the same movement twice in a short window.
 

@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 055: a pose is two key frames of a side-view figure, validated in Go.
+-- A pose is two key frames of a side-view figure, validated in Go.
 -- Exercises have no pose of their own; they resolve through family, then movement.
 ALTER TABLE movements ADD COLUMN IF NOT EXISTS pose JSONB;
 ALTER TABLE movements ADD COLUMN IF NOT EXISTS pose_status TEXT NOT NULL DEFAULT 'generated'

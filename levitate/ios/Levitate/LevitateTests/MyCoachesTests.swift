@@ -3,8 +3,8 @@ import Foundation
 import AuthKit
 @testable import Levitate
 
-/// ADR 057 (#2370): My Coaches' split of relationships into the user's coaches
-/// and their pending invites. Since ADR 069 it is the client's side only.
+/// My Coaches' split of relationships into the user's coaches
+/// and their pending invites. It is the client's side only.
 final class MyCoachesTests: XCTestCase {
 
     private let me = UUID()
@@ -53,7 +53,7 @@ final class MyCoachesTests: XCTestCase {
         XCTAssertTrue(coaches.invites.isEmpty)
     }
 
-    /// Being a coach is the paid app's (ADR 069): a relationship where the
+    /// Being a coach is the paid app's: a relationship where the
     /// user is the coach is neither a coach nor an invite here.
     func testRelationshipsWhereIAmTheCoachAreLeftOut() {
         let coaches = MyCoaches(relationships: [

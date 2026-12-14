@@ -11,7 +11,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// ADR 031 Task 16: PUT /user-profile/training-start, and the engine running
+// PUT /user-profile/training-start, and the engine running
 // after POST /workout-logs.
 
 func TestTrainingStart_SetAndClear(t *testing.T) {

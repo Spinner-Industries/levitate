@@ -24,7 +24,7 @@ final class ExerciseMuscleDiagramTests: XCTestCase {
         """#.utf8))
     }
 
-    /// The Hip Hinge pattern from `seed_movement_patterns` (ADR 041).
+    /// The Hip Hinge pattern from `seed_movement_patterns`.
     private func hingePattern() throws -> Movement {
         try JSONDecoder().decode(Movement.self, from: Data(#"""
         {"id": "hinge", "name": "Hip Hinge", "category": "Legs", "muscle_targeted": [],
@@ -49,7 +49,7 @@ final class ExerciseMuscleDiagramTests: XCTestCase {
         XCTAssertEqual(movement.muscleRegions.secondary, ["lowerBack"])
     }
 
-    // ADR 041 relinks the catalog Romanian Deadlift onto the Hip Hinge pattern,
+    // The pattern relink moves the catalog Romanian Deadlift onto the Hip Hinge pattern,
     // while the legacy Hip Hinge (Romanian) movement can still be in the
     // catalog. The diagram follows the linked movement, not the closest name.
     func testRelinkedExerciseUsesThePatternsRegions() throws {

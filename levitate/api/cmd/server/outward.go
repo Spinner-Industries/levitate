@@ -6,9 +6,9 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/apns"
 )
 
-// pushSender is the APNs client the push worker drains the outbox through
-// (ADR 060), or nil and the line to log when push is disabled. With sends off
-// (OUTWARD_SENDS_OFF, ADR 073) it is nil whatever key is set, and main's own
+// pushSender is the APNs client the push worker drains the outbox through,
+// or nil and the line to log when push is disabled. With sends off
+// (OUTWARD_SENDS_OFF) it is nil whatever key is set, and main's own
 // line says why.
 func pushSender(sendsOff bool) (apns.Sender, string) {
 	if sendsOff {

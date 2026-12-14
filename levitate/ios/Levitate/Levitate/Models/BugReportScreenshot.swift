@@ -2,7 +2,7 @@ import UIKit
 
 /// The screenshot a bug report carries: a JPEG with its long edge at most
 /// 1280 px, at quality 0.6, and dropped rather than sent if it is still over
-/// 400 KB (ADR 045).
+/// 400 KB.
 enum BugReportScreenshot {
     static let maxLongEdge: CGFloat = 1280
     static let quality: CGFloat = 0.6

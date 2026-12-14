@@ -2,7 +2,7 @@ import AuthKit
 import XCTest
 @testable import Levitate
 
-/// The Friends feed (ADR 060, #2556): decoding a feed page, the post cell's
+/// The Friends feed: decoding a feed page, the post cell's
 /// text, paging, and fist bumps with their rollback.
 @MainActor
 final class FriendsFeedTests: XCTestCase {

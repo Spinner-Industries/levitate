@@ -8,11 +8,11 @@ enum MovementSlotTarget {
     case bodyArea([String])
 }
 
-/// Creates or edits a movement slot — "Any <movement>" (ADR 039): the shared
+/// Creates or edits a movement slot — "Any <movement>": the shared
 /// set ramp, which exercises to offer, and the default. Also a family slot —
-/// "<Exercise> — any equipment" (ADR 040) — over the exercise's equipment
+/// "<Exercise> — any equipment" — over the exercise's equipment
 /// versions, with a weight per set for each equipment; and a body-area slot —
-/// "Any <groups>" (ADR 041) — over the exercises that train those groups.
+/// "Any <groups>" — over the exercises that train those groups.
 /// Tiers 1–2 (body area, movement) take no author weights: a movement slot
 /// shows Loads only to keep or clear ones it already has.
 struct MovementSlotEditorView: View {

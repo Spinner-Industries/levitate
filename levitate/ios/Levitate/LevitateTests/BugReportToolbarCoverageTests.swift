@@ -1,7 +1,7 @@
 import XCTest
 
 /// Toolbar items don't carry down a navigation stack or into sheets, so every
-/// screen adds the bug button itself (#2288). This lint fails on a
+/// screen adds the bug button itself. This lint fails on a
 /// `.navigationTitle` that isn't followed within a few lines by
 /// `.bugReportToolbarItem()`, so a new screen can't silently drop it.
 ///

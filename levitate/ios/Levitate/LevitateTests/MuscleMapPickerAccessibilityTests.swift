@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// #2414: each muscle's VoiceOver element on the muscle map picker sits inside
+/// Each muscle's VoiceOver element on the muscle map picker sits inside
 /// the muscle, so VoiceOver's activation point, and a UI test's tap on the
 /// element, select it. Hamstring's used to be the gap between the legs.
 @MainActor

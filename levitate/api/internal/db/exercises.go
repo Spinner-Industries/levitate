@@ -115,8 +115,8 @@ func exerciseDeletePreview(ctx context.Context, q queryRower, id string) (Exerci
 
 // exerciseCols resolves the movement, equipment, band and machine foreign keys to
 // display labels alongside the raw ids, and the pose through the family, then
-// the movement (ADR 055) unless the family is custom or 'none' (#3134), and the
-// family's aliases (ADR 068). band_types has no name column, so its label is
+// the movement unless the family is custom or 'none', and the
+// family's aliases. band_types has no name column, so its label is
 // composed the same way the equipment pickers compose it.
 const exerciseCols = `id, name, movement_id, movement_name, exercise_type,
 	suggested_sets, suggested_reps, resistance_type, weight_type, band_type_id, machine_type_id, equipment_id, is_bilateral, laterality,
@@ -233,8 +233,8 @@ func (s *ExerciseStore) CreateMine(ctx context.Context, userID, name string, mov
 }
 
 // writeExercise runs write, which inserts or updates one exercise and returns
-// its id, then puts that exercise in its family in the same transaction (ADR
-// 040) and returns it as stored.
+// its id, then puts that exercise in its family in the same transaction and
+// returns it as stored.
 func (s *ExerciseStore) writeExercise(ctx context.Context, write func(tx pgx.Tx) (string, error)) (Exercise, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -480,7 +480,7 @@ func (s *ExerciseStore) AdminUpdate(ctx context.Context, id, name string, moveme
 }
 
 // AdminSoftDelete moves an exercise to the trash and rejects the pending
-// suggestions that target it (#3260); restoring it does not bring them back.
+// suggestions that target it; restoring it does not bring them back.
 func (s *ExerciseStore) AdminSoftDelete(ctx context.Context, id string) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -729,7 +729,7 @@ func (s *ExerciseStore) DeleteMine(ctx context.Context, id, userID string) error
 	return tx.Commit(ctx)
 }
 
-// ExerciseVariantInput is the equipment of a new equipment version (ADR 040).
+// ExerciseVariantInput is the equipment of a new equipment version.
 type ExerciseVariantInput struct {
 	ResistanceType *string
 	WeightType     *string

@@ -1,4 +1,4 @@
-// Family relink suggestions (ADR 041): the catalog cleaner proposes moving an
+// Family relink suggestions: automation proposes moving an
 // exercise family from an exercise-like movement onto a movement pattern, as a
 // family `modify` with payload {movement_id}. The queue names the family and
 // both movements so the admin needn't look ids up.

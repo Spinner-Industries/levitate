@@ -1,5 +1,5 @@
 -- +goose Up
--- #2255: the editor's "revert to generated" needs the generated pose after a
+-- The editor's "revert to generated" needs the generated pose after a
 -- reviewed save has replaced it. Saving a pose as generated also sets this.
 ALTER TABLE movements ADD COLUMN IF NOT EXISTS generated_pose JSONB;
 ALTER TABLE exercise_families ADD COLUMN IF NOT EXISTS generated_pose JSONB;

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Someone's Followers or Following (#2550), a page at a time.
+/// Someone's Followers or Following, a page at a time.
 struct FollowListView: View {
     @StateObject private var model: FollowListModel
 

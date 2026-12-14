@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ADR 031 Task 14: workout origin and the adaptive opt-in flag.
+// Workout origin and the adaptive opt-in flag.
 
 func adaptiveTestUser(t *testing.T) (*db.WorkoutStore, context.Context, string) {
 	t.Helper()

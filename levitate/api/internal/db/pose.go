@@ -9,7 +9,7 @@ import (
 	"slices"
 )
 
-// Pose is an exercise figure (ADR 055, 3D since ADR 065): two key frames of a
+// Pose is an exercise figure (3D since v2): two key frames of a
 // 17-joint skeleton on a 160×160×160 box, mapping joint to [x, y, z], drawn
 // by projecting it at a yaw. Movements and exercise families may carry one;
 // reads serve the resolved pose with its source (family, else movement).
@@ -35,7 +35,7 @@ type Pose struct {
 	servesV1 bool
 }
 
-// poseV1 is the ADR 055 side-view pose: nine joints, [x, y] each.
+// poseV1 is the original side-view pose: nine joints, [x, y] each.
 type poseV1 struct {
 	V      int                      `json:"v"`
 	Frames [2]map[string][2]float64 `json:"frames"`
@@ -221,7 +221,7 @@ func (p Pose) MarshalJSON() ([]byte, error) {
 	return json.Marshal(poseJSON(p))
 }
 
-// liftPose is ADR 065's fixed v1 → v2 lift: x and y copy to both sides, z
+// liftPose is the fixed v1 → v2 lift: x and y copy to both sides, z
 // is the midline ± the half-width, the head and the bar on the midline. A
 // load becomes a barbell.
 func liftPose(v1 poseV1) Pose {

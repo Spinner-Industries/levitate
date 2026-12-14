@@ -35,21 +35,21 @@ struct WorkoutDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     // Scales the Scheduled rows' icon column with Dynamic Type so the icon
-    // never spills into its label at accessibility sizes (#2420).
+    // never spills into its label at accessibility sizes.
     @ScaledMetric(relativeTo: .body) private var scheduledIconWidth: CGFloat = 20
     @EnvironmentObject var userSession: UserSession
 
     /// At accessibility sizes an exercise name squeezed beside its type capsules,
     /// a superset name beside its capsules and buttons, and the Details mode
     /// beside its rest values all wrap mid-word or collide, so each row puts
-    /// those parts on lines of their own (#2114).
+    /// those parts on lines of their own.
     static func stacksRowParts(at size: DynamicTypeSize) -> Bool {
         size.isAccessibilitySize
     }
 
     /// The shape behind an exercise row's type and alternatives tags. A tag can
     /// wrap at accessibility sizes, and a capsule's round ends then cut off the
-    /// first and last letters of its lines ("Sets & Rep", #2218), so it squares
+    /// first and last letters of its lines ("Sets & Rep"), so it squares
     /// off there.
     static func tagShape(at size: DynamicTypeSize) -> AnyShape {
         size.isAccessibilitySize ? AnyShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -65,7 +65,7 @@ struct WorkoutDetailView: View {
     /// At accessibility sizes the Start Workout confirmation dialog opens as a
     /// small popover over the tall Start button, with room for about one choice
     /// and the last one never fully on screen, so the choices open in a
-    /// full-height sheet there instead (#2220).
+    /// full-height sheet there instead.
     static func startChoicesUseSheet(at size: DynamicTypeSize) -> Bool {
         size.isAccessibilitySize
     }
@@ -73,7 +73,7 @@ struct WorkoutDetailView: View {
     enum StartChoice: String, CaseIterable {
         case youLead, appLeads, combine
 
-        /// `lastUsed` is the mode remembered for the workout (#2361); it reads
+        /// `lastUsed` is the mode remembered for the workout; it reads
         /// "(Last Used)" in place of "(Default)".
         func title(defaultMode: String, lastUsed: StartChoice? = nil) -> String {
             let name: String
@@ -103,7 +103,7 @@ struct WorkoutDetailView: View {
     private let onUpdated: (Workout) -> Void
     private let onDeleted: (String) -> Void  // passes rootId
     private let reportContext: ContentReportContext?
-    /// Started once the detail loads — Combine picked from Home's Start (#2361).
+    /// Started once the detail loads — Combine picked from Home's Start.
     private let autoStart: StartChoice?
 
     /// Opened from My Routines / Coach — a workout the user owns or manages.
@@ -209,9 +209,9 @@ struct WorkoutDetailView: View {
     @State private var pendingStartChoice: StartChoice?
     /// "Work Out Together" picked in the start choices sheet, opened on dismiss.
     @State private var pendingTogether = false
-    /// The together lobby this workout hosts (ADR 063, #2675).
+    /// The together lobby this workout hosts.
     @State private var showTogether = false
-    /// A saved session the app was closed in the middle of (#2354). The start
+    /// A saved session the app was closed in the middle of. The start
     /// choices say that starting discards it, and starting does.
     @State private var hasUnfinishedWorkout = false
     @State private var showCombinePicker = false
@@ -242,14 +242,14 @@ struct WorkoutDetailView: View {
     @State private var replacedVersionID: String?
     @State private var showVersionReplaced = false
     @State private var adaptiveCopyCreated = false
-    // Engine suggestions on a workout that is not opted in (ADR 031 Task 21).
+    // Engine suggestions on a workout that is not opted in.
     @State private var suggestions: [EngineSuggestion] = []
     /// The workout's movements, for the combined muscle diagram.
     @State private var movements: [Movement] = []
 
     /// Section items — standalone exercises and supersets interleaved in one
     /// order, so a superset can sit anywhere among the exercises rather than
-    /// always trailing them (#771).
+    /// always trailing them.
     ///
     /// A superset takes the position of its lowest-sorted member. That keeps
     /// exercises and groups in a single ordering space, which is what lets the
@@ -694,7 +694,7 @@ struct WorkoutDetailView: View {
         .presentationDetents([.large])
     }
 
-    /// The start choice that hosts a together session (ADR 063).
+    /// The start choice that hosts a together session.
     static let togetherTitle = "Work Out Together"
 
     static let discardsUnfinishedMessage =
@@ -831,7 +831,7 @@ struct WorkoutDetailView: View {
                 ForEach(itemsBySection, id: \.0) { section, items in
                     Section {
                         // One ForEach over the mixed list so .onMove covers
-                        // exercises and supersets alike (#771).
+                        // exercises and supersets alike.
                         ForEach(items) { item in
                             switch item {
                             case .exercise(let exercise):
@@ -1091,10 +1091,10 @@ struct WorkoutDetailView: View {
             // At accessibility sizes the capsules drop below the name, and the
             // + and trash buttons take a line of their own below both: beside
             // them the name is squeezed into a column too narrow for a long
-            // word, which then hyphenates ("Super-" / "set", #2240).
+            // word, which then hyphenates ("Super-" / "set").
             // At standard sizes the buttons keep their width and the title
             // takes the rest, stacking its capsules under the name when they
-            // don't fit beside it, so nothing runs under the buttons (#2417).
+            // don't fit beside it, so nothing runs under the buttons.
             Group {
                 if Self.stacksRowParts(at: dynamicTypeSize) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -1159,8 +1159,8 @@ struct WorkoutDetailView: View {
                             .padding(.horizontal, 12)
                     }
                     // The whole group is one List row, and List gives a row a
-                    // single context menu and swipe action — the first member's
-                    // (#1859). A Menu per member keeps long-press on the member
+                    // single context menu and swipe action — the first member's.
+                    // A Menu per member keeps long-press on the member
                     // that was pressed; tap still edits via primaryAction.
                     if canEdit {
                         Menu {
@@ -1180,7 +1180,7 @@ struct WorkoutDetailView: View {
                         } label: {
                             // A Menu holds its label to one line, which cut a
                             // long member name to "Bench Pres…" at accessibility
-                            // sizes (#2268); let it wrap like a standalone row.
+                            // sizes; let it wrap like a standalone row.
                             supersetMemberLabel(exercise)
                                 .lineLimit(nil)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -1209,7 +1209,7 @@ struct WorkoutDetailView: View {
 
             // ── Rest after round (display only — edit via header) ────────────
             // Side by side the chip was squeezed to "0s r…" at accessibility
-            // sizes (#2297), so "after round" drops below it when both can't
+            // sizes, so "after round" drops below it when both can't
             // fit at full width.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) {
@@ -1475,7 +1475,7 @@ struct WorkoutDetailView: View {
     /// The video / "Search on YouTube" link for an exercise. Rendered as a
     /// sibling of the row's edit button (not inside exerciseRow) so the link is
     /// tappable on its own — otherwise the enclosing tap-to-edit button swallows
-    /// the tap and just opens the exercise editor (bug #579).
+    /// the tap and just opens the exercise editor (a past bug).
     @ViewBuilder
     private func exerciseVideoLink(_ exercise: WorkoutExercise) -> some View {
         if let videoURL = exercise.videoURL, !videoURL.isEmpty, let url = URL(string: videoURL) {
@@ -1494,7 +1494,7 @@ struct WorkoutDetailView: View {
     }
 
     /// Reorder a section's rows, where a row is either a standalone exercise or
-    /// a whole superset (#771).
+    /// a whole superset.
     ///
     /// The reorder endpoint assigns sort_order = position for exactly the ids it
     /// receives, so — as with `reorderSupersetMembers` — we send the *entire*
@@ -2155,7 +2155,7 @@ struct SuggestedSetsView: View {
 
     /// The columns are fixed widths sized for standard text; at accessibility
     /// sizes "Tempo" and a rep range no longer fit them, so each set becomes
-    /// one wrapping line instead (#2114).
+    /// one wrapping line instead.
     static func usesColumns(at size: DynamicTypeSize) -> Bool {
         !size.isAccessibilitySize
     }

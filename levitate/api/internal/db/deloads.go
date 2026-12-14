@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Deloads (ADR 031 Task 17): a week of fewer working sets the engine offers
+// Deloads: a week of fewer working sets the engine offers
 // when a fatigue signal fires. Each row records the signal, the start and end,
 // and whether the user accepted or dismissed it.
 

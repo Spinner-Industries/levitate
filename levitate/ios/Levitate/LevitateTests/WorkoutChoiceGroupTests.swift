@@ -33,7 +33,7 @@ final class WorkoutChoiceGroupTests: XCTestCase {
         XCTAssertEqual(SupersetGroupKind.superset.defaultName, "Superset")
     }
 
-    // MARK: "Any" exercises as options (#1816)
+    // MARK: "Any" exercises as options
 
     func testEverySlotKindCanJoinAChooseOneGroup() throws {
         for kind in ["movement", "family", "body_area"] {

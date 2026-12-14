@@ -1,7 +1,7 @@
 import Foundation
 
-/// An adaptive-engine decision on a workout the engine may not change (ADR 031
-/// Task 21): shown as a pre-filled value with its reason, accepted in one tap,
+/// An adaptive-engine decision on a workout the engine may not change:
+/// shown as a pre-filled value with its reason, accepted in one tap,
 /// rejected in one tap, or overridden by editing the value.
 struct EngineSuggestion: Identifiable, Decodable, Equatable {
     let id: String

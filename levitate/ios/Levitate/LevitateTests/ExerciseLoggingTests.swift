@@ -163,7 +163,7 @@ final class ExerciseLoggingTests: XCTestCase {
         )
     }
 
-    // #3360: History titles an added exercise's section by the name its sets
+    // History titles an added exercise's section by the name its sets
     // carry, so Plank must not log as its movement, Anti-Extension.
     func testLoggedMovementNameIsTheTitleForAnAddedExercise() {
         XCTAssertEqual(
@@ -213,7 +213,7 @@ final class ExerciseLoggingTests: XCTestCase {
         )
     }
 
-    // #3359: an exercise added mid-session and not kept has no workout
+    // An exercise added mid-session and not kept has no workout
     // exercise row, so its sets carry its name for History to title them.
     func testLoggedExerciseNameNamesAnAddedExercise() {
         XCTAssertEqual(

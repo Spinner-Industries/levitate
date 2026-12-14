@@ -1,6 +1,6 @@
 import Foundation
 
-/// Why a set ended (ADR 031 Task 6), so under-recovery, pain and running out of
+/// Why a set ended, so under-recovery, pain and running out of
 /// time can be told apart. Always optional: nothing downstream requires it.
 enum SetTerminationReason: String, Codable, CaseIterable, Identifiable {
     case hitTarget = "hit_target"
@@ -75,7 +75,7 @@ extension LoggedSet {
         RepOutcome.of(reps: isUnilateral ? [reps, repsRight] : [reps], target: target)
     }
 
-    /// A working set short of its rep target carries the "Why short?" chip (#2348).
+    /// A working set short of its rep target carries the "Why short?" chip.
     var asksWhyShort: Bool { isWorking && repOutcome.asksForShortfall }
 
     /// The reason after the user taps a quick action: tapping the selected one
@@ -92,7 +92,7 @@ struct LoggedSetRef: Identifiable, Equatable {
     var id: UUID { setID }
 }
 
-/// The "Why short?" chip on a short working set's row (#2348). It replaced the
+/// The "Why short?" chip on a short working set's row. It replaced the
 /// sheet that opened on logging, so logging never presents a modal; its menu
 /// offers the same reasons and stores them the same way (`LoggedSet.toggling`).
 enum WhyShortChip {

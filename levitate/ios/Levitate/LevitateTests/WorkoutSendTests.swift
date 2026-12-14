@@ -2,7 +2,7 @@ import AuthKit
 import XCTest
 @testable import Levitate
 
-/// Sending a workout to a friend and the Train inbox (ADR 060, #2567):
+/// Sending a workout to a friend and the Train inbox:
 /// decoding, who can be picked, and the models behind the send sheet and the
 /// inbox banner.
 @MainActor
@@ -129,7 +129,7 @@ final class WorkoutSendTests: XCTestCase {
 
     // MARK: - Who can be picked
 
-    /// A workout goes only to a mutual follow (ADR 064): one-way either
+    /// A workout goes only to a mutual follow: one-way either
     /// way is left out.
     func testConnectionsAreMutualFollowsOnceEachByName() {
         let pat = Self.person(3, name: "Pat Pro", handle: "persona_pro")
@@ -201,7 +201,7 @@ final class WorkoutSendTests: XCTestCase {
 
         XCTAssertEqual(model.state, .loaded)
         XCTAssertEqual(model.connections.map(\.handle), ["u1", "u\(SendWorkoutModel.pageSize + 5)"],
-                       "only mutual follows, from every page of both lists (ADR 064)")
+                       "only mutual follows, from every page of both lists")
         XCTAssertEqual(social.pageCalls.filter { $0.0 == .following }.map { $0.2 }, [0, SendWorkoutModel.pageSize])
     }
 

@@ -1,5 +1,5 @@
 /**
- * The apple-app-site-association file (ADR 060), or null when the deployment
+ * The apple-app-site-association file, or null when the deployment
  * names no app. APPLE_APP_IDS is a comma-separated list of `<team>.<bundle ID>`,
  * read at request time because one image runs in both staging and production.
  * @param {Record<string, string | undefined>} env
@@ -16,9 +16,9 @@ export function appSiteAssociation(env = process.env) {
         {
           appIDs,
           components: [
-            { "/": "/i/*", comment: "Invite links (ADR 060)" },
-            { "/": "/w/*", comment: "Shared sessions (ADR 060)" },
-            { "/": "/t/*", comment: "Together session join codes (ADR 063)" },
+            { "/": "/i/*", comment: "Invite links" },
+            { "/": "/w/*", comment: "Shared sessions" },
+            { "/": "/t/*", comment: "Together session join codes" },
           ],
         },
       ],

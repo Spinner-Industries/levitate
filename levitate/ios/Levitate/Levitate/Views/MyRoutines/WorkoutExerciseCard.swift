@@ -219,7 +219,7 @@ struct ExerciseCard: View {
                 infoBlock
             }
 
-            // Logged sets: tap one to edit it in place, swipe it away to delete (#2347).
+            // Logged sets: tap one to edit it in place, swipe it away to delete.
             if !logs.isEmpty {
                 Divider()
                 ForEach(Array(logs.enumerated()), id: \.element.id) { index, set in
@@ -320,7 +320,7 @@ struct ExerciseCard: View {
     }
 
     /// Reference content — the video or YouTube link, instructions and movement
-    /// notes — folded under one disclosure below the inputs (#2358).
+    /// notes — folded under one disclosure below the inputs.
     @ViewBuilder
     private var details: some View {
         Divider()
@@ -343,7 +343,7 @@ struct ExerciseCard: View {
         .accessibilityValue(showsDetails ? "Expanded" : "Collapsed")
 
         if showsDetails {
-            // "Watch Video" when a curated video is attached, else a YouTube search by name (#440).
+            // "Watch Video" when a curated video is attached, else a YouTube search by name.
             if let videoURL = exercise.videoURL, !videoURL.isEmpty, let url = URL(string: videoURL) {
                 Link(destination: url) {
                     Label("Watch Video", systemImage: "play.circle.fill")
@@ -393,8 +393,8 @@ struct ExerciseCard: View {
     }
 
     // Compact reps-in-reserve selector, sized to sit inline with the reps/weight/duration fields.
-    /// Reps in reserve, always on screen under the inputs (#2348): one row per side
-    /// an exercise logs. Cleared after every logged set (#767, `clearRIR`).
+    /// Reps in reserve, always on screen under the inputs: one row per side
+    /// an exercise logs. Cleared after every logged set (`clearRIR`).
     private var rirControls: some View {
         VStack(alignment: .leading, spacing: 6) {
             RIRExplainer()
@@ -479,7 +479,7 @@ struct ExerciseCard: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("loggedSetDescription")
-            // No button trait: it would turn the text into a button for UI tests and the QA agent.
+            // No button trait: it would turn the text into a button for UI tests and automated QA.
             .accessibilityHint("Edits this set")
     }
 

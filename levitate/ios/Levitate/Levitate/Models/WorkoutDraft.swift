@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The in-progress session, written after every change in Workout Mode and
-/// App Leads so a crash, a force-quit or a flat battery loses nothing (ADR 057,
-/// #2353), and read back by Resume on Home (#2354). Removed once the log is
+/// App Leads so a crash, a force-quit or a flat battery loses nothing,
+/// and read back by Resume on Home. Removed once the log is
 /// saved, or on Cancel. It carries the whole session, so Resume needs no network.
 struct WorkoutDraft: Codable {
     /// Bumped on any change to this shape; a draft from another version is
@@ -31,7 +31,7 @@ struct WorkoutDraft: Codable {
         var round: Int
         var skippedSlotIDs: [String]
         var skippedSectionIDs: [String]
-        /// On the right pass of a group run a side at a time (#3288).
+        /// On the right pass of a group run a side at a time.
         /// Optional so a draft saved before it still loads.
         var isRightPass: Bool? = nil
     }
@@ -47,7 +47,7 @@ struct WorkoutDraft: Codable {
     var mode: String
     var startedAt: Date
     var readiness: ReadinessCheckIn
-    /// Exercises added during the session (#768, #769).
+    /// Exercises added during the session.
     var addedExercises: [WorkoutExercise]
     /// The option picked for each movement slot, by exercise id; an exercise
     /// doesn't encode its pick.
@@ -58,7 +58,7 @@ struct WorkoutDraft: Codable {
     var logs: [String: [LoggedSet]]
     var sessionNotes: String
     var exerciseNotes: [String: String]
-    /// The −15 s / +15 s taps (#2349).
+    /// The −15 s / +15 s taps.
     var restAdjustments: SessionRestAdjustments
     /// Laterality and rest as the session started; the exercises carry the edits.
     var correctionBaseline: WorkoutExerciseCorrectionBaseline
@@ -66,23 +66,23 @@ struct WorkoutDraft: Codable {
     /// App Leads only.
     var guidedPosition: GuidedPosition?
     /// You Lead only: the Guided sections whose card was already shown, so a
-    /// resumed session doesn't offer them again (ADR 062). Optional so a
+    /// resumed session doesn't offer them again. Optional so a
     /// draft saved before it still loads.
     var guidedSectionsOffered: [String]?
-    /// App Leads only: the together session it follows (ADR 063, #2676), so
+    /// App Leads only: the together session it follows, so
     /// Resume rejoins the group. Nil once the user has left it.
     var togetherSessionID: String? = nil
     /// You Lead only: the logs a combined session already saved, by
     /// `WorkoutLogGroup.savedLogKey`, when Save failed partway through, so a
-    /// retry after Resume doesn't post them again (#3103). Optional so a draft
+    /// retry after Resume doesn't post them again. Optional so a draft
     /// saved before it still loads.
     var savedLogs: [String: WorkoutLog]? = nil
-    /// The setup countdowns, by rest id, that already ran (#3285), so a resumed
+    /// The setup countdowns, by rest id, that already ran, so a resumed
     /// session doesn't run it again. Optional so a draft saved before it
     /// still loads.
     var startedGroupSetups: [String]? = nil
     /// The sets whose left side a group run a side at a time logged and
-    /// whose right is still to come (#3288). Optional so a draft saved
+    /// whose right is still to come. Optional so a draft saved
     /// before it still loads.
     var awaitingRightSetIDs: [String]? = nil
 
@@ -143,7 +143,7 @@ struct WorkoutDraft: Codable {
     }
 }
 
-/// A new session waiting on "Discard your unfinished workout?" (#2354).
+/// A new session waiting on "Discard your unfinished workout?".
 struct PendingSessionStart: Identifiable {
     let id = UUID()
     let start: () -> Void
@@ -239,7 +239,7 @@ struct WorkoutDraftStore {
     }
 
     /// Who signed out with the draft unsaved, so an expired token doesn't cost
-    /// them the session (#3105). Only written while signed out.
+    /// them the session. Only written while signed out.
     private var ownerURL: URL? {
         fileURL?.deletingLastPathComponent().appendingPathComponent("workout-draft-owner")
     }

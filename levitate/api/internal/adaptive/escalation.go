@@ -7,7 +7,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/progress"
 )
 
-// Volume escalation (ADR 031 Task 18): when a muscle group's primary movement
+// Volume escalation: when a muscle group's primary movement
 // shows no detectable change over at least four weeks of consistent training,
 // add one working set a week to it, up to a weekly ceiling. This is the dose
 // ladder from Montero & Lundby, and is framed to the user as an experiment in

@@ -1,5 +1,5 @@
 -- +goose Up
--- #2682 (ADR 064): a copy made by accepting a workout share has origin
+-- A copy made by accepting a workout share has origin
 -- 'shared'. It can be edited, run and logged, but never sent on or
 -- published, so it can never be professional.
 ALTER TABLE workouts DROP CONSTRAINT IF EXISTS workouts_origin_check;

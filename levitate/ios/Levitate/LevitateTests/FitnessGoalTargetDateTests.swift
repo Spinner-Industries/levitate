@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-// #2938: target_date is a calendar day. Decoded as UTC midnight, a goal dated
+// Target_date is a calendar day. Decoded as UTC midnight, a goal dated
 // yesterday read "2 days ago" west of UTC.
 final class FitnessGoalTargetDateTests: XCTestCase {
     private let pst = TimeZone(identifier: "America/Los_Angeles")!

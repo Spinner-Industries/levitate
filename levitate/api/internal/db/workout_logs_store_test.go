@@ -236,7 +236,7 @@ func TestWorkoutLogDetail_CarriesTheGym(t *testing.T) {
 
 // An exercise added mid-session and not kept has no workout exercise, so its
 // sets carry the picked exercise's name and keep the order they were logged
-// in, not the movement's name in alphabetical order (#3359).
+// in, not the movement's name in alphabetical order.
 func TestWorkoutLogDetail_NamesAddedExercisesInLogOrder(t *testing.T) {
 	f := newWorkoutLogListFixture(t)
 	workoutID, _ := f.workout("")

@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// CoachNoteHandler serves /coach/notes (ADR 071): the coach's memory, open
+// CoachNoteHandler serves /coach/notes: the coach's memory, open
 // threads and conversation summaries, the caller's own rows only.
 type CoachNoteHandler struct {
 	store *db.CoachNoteStore

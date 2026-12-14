@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// ADR 031 Task 21: engine suggestions — decoding, reasons, labels, and what an entry means.
+/// Engine suggestions — decoding, reasons, labels, and what an entry means.
 final class EngineSuggestionTests: XCTestCase {
     private func suggestion(field: String = "target_weight", current: Double = 50, suggested: Double = 55,
                             unit: String? = "lb", reason: String = "Raised Dumbbell Row from 50 to 55 lb.") throws -> EngineSuggestion {

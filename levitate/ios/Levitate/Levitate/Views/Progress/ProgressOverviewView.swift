@@ -1,10 +1,10 @@
 import SwiftUI
 import Charts
 
-/// The Progress tab (#2373): this week's sessions and volume against the last
+/// The Progress tab: this week's sessions and volume against the last
 /// twelve, the newest records, the bodyweight trend, and the detailed screens
 /// that used to sit under Profile. Everyone also gets a Friends segment,
-/// the feed of workouts the people they follow have shared (#2556).
+/// the feed of workouts the people they follow have shared.
 struct ProgressOverviewView: View {
     enum Segment: String, CaseIterable, Hashable {
         case you, friends
@@ -104,7 +104,7 @@ struct ProgressOverviewView: View {
                     Label("Records & Badges", systemImage: AppIcon.records.systemImage)
                 }
                 .accessibilityIdentifier("progressLink.records")
-                // Reports are free (ADR 047), so not tier-gated.
+                // Reports are free, so not tier-gated.
                 NavigationLink {
                     ReportsView()
                 } label: {
@@ -296,7 +296,7 @@ private struct VolumeSparkline: View {
         .chartYAxis(.hidden)
         .frame(height: height)
         // .accessibilityElement() alone still let Swift Charts expose one
-        // element per range of bars (#2920); a representation replaces them.
+        // element per range of bars; a representation replaces them.
         .accessibilityRepresentation {
             Text("Weekly volume")
                 .accessibilityValue(summary)

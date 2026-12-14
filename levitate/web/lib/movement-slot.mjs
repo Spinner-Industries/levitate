@@ -1,4 +1,4 @@
-// Movement slots (ADR 039): a workout entry that names only a movement, shown
+// Movement slots: a workout entry that names only a movement, shown
 // as "Any <movement>"; the trainee picks the exercise at workout time. Sets
 // and reps are shared, and the target weight is set per equipment type, per
 // set. Formatting for the admin's read-only workout view.
@@ -12,7 +12,7 @@ export function slotTitle(exercise) {
 }
 
 /**
- * Body-area slots (ADR 041) name one or more muscle groups; the trainee picks
+ * Body-area slots name one or more muscle groups; the trainee picks
  * a movement and exercise that trains them, e.g. "Any Hamstrings + Hips / Glutes".
  */
 export function isBodyAreaSlot(exercise) {

@@ -1,6 +1,6 @@
 import XCTest
 
-/// Profile → Admin → Users (#2545) against `AdminUsersUITestStub`: find a
+/// Profile → Admin → Users against `AdminUsersUITestStub`: find a
 /// user, grant features=plus, and the list shows it.
 final class AdminUsersUITests: XCTestCase {
     var app: XCUIApplication!
@@ -106,7 +106,7 @@ final class AdminUsersUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Ada Lifter"].waitForExistence(timeout: 5))
     }
 
-    /// No Level picker or effective level (ADR 069): only the per-axis
+    /// No Level picker or effective level: only the per-axis
     /// grant editors.
     func testDetailHasNoLevelPicker() throws {
         openAda()

@@ -2,7 +2,7 @@ import XCTest
 import UserNotifications
 @testable import Levitate
 
-/// Push (#2571): permission asked once after a social action, the token
+/// Push: permission asked once after a social action, the token
 /// uploaded while signed in and removed on sign-out, a tapped payload turned
 /// into a route, and the preferences' wire format.
 @MainActor
@@ -216,7 +216,7 @@ final class PushNotificationsTests: XCTestCase {
         XCTAssertTrue(prefs[.follows])
     }
 
-    /// Every push group shows for everyone, coach messages included (ADR 069).
+    /// Every push group shows for everyone, coach messages included.
     func testEveryGroupIsOffered() {
         XCTAssertEqual(NotificationPrefs.Group.allCases, [.follows, .fistBumps, .comments, .shares, .coachMessages])
     }

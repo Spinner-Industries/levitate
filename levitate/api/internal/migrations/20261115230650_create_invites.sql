@@ -1,5 +1,5 @@
 -- +goose Up
--- #2559 (ADR 060): invite codes. Anyone with features >= plus can invite;
+-- Invite codes. Anyone with features >= plus can invite;
 -- only an admin's invite carries grants, which redemption writes as
 -- user_entitlements rows with source 'invite'. Redeeming also makes the
 -- inviter and the invitee follow each other. Deleting an invite deletes its

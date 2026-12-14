@@ -6,7 +6,7 @@ import (
 )
 
 // ScheduleAdherence is planned-versus-actual over the last complete queued
-// weeks (ADR 031 Task 20), read from queued_workouts and workout_logs alone.
+// weeks, read from queued_workouts and workout_logs alone.
 type ScheduleAdherence struct {
 	// [WindowStart, WindowStart + weeks) is the observed run of whole weeks.
 	WindowStart time.Time

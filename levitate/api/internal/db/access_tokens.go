@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Personal access tokens (ADR 070) let a non-interactive client, such as the
+// Personal access tokens let a non-interactive client, such as the
 // data MCP server, call the API as a user. Only a token's SHA-256 is stored.
 
 // AccessTokenPrefix starts every personal access token, which is how the auth
@@ -25,7 +25,7 @@ const (
 	// accessTokenTouchInterval is how stale last_used_at may get before a use
 	// writes it again, so a busy client does not write on every request.
 	accessTokenTouchInterval = time.Minute
-	// AccessTokenLifetime is how long a token made by Create lasts (#3389).
+	// AccessTokenLifetime is how long a token made by Create lasts.
 	AccessTokenLifetime = 365 * 24 * time.Hour
 )
 

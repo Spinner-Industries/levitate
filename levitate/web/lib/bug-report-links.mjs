@@ -1,7 +1,7 @@
 /**
  * Where a deployment's logs and issues live, for the admin bug-report page.
- * Read on the server at request time and handed to an admin only (#3394): the
- * Grafana host is private, so it must never be built into a browser bundle.
+ * Read on the server at request time and handed to an admin only: the
+ * log viewer's host is private, so it must never be built into a browser bundle.
  * Unset, as on a local stack, the page shows request IDs and issue numbers
  * without links.
  * @param {boolean} isAdmin

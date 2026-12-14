@@ -1,4 +1,4 @@
-// Exercise families (ADR 040): an exercise ("Deadlift") and its equipment
+// Exercise families: an exercise ("Deadlift") and its equipment
 // versions. A family slot is shown as "<Exercise> — any equipment"; the
 // trainee picks the equipment at workout time. Formatting for the admin's
 // read-only workout view, and the exercise admin's "Add equipment version".

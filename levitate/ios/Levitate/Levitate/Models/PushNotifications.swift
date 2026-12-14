@@ -4,18 +4,18 @@ import Foundation
 import UIKit
 import UserNotifications
 
-/// Where a tapped push opens (#2571), from the kind and ids the API's worker
-/// puts beside the alert (#2570).
+/// Where a tapped push opens, from the kind and ids the API's worker
+/// puts beside the alert.
 enum NotificationRoute: Identifiable, Equatable {
     case post(UUID)
     case profile(UUID)
     case followRequests
     case shareInbox
     case coachConversation(String)
-    /// A together-session invite (#2675): the session to join.
+    /// A together-session invite: the session to join.
     case together(UUID)
     /// An admin's push about a new user report, or an account blocked by
-    /// more than one person (#3403): the User Reports queue.
+    /// more than one person: the User Reports queue.
     case userReports
 
     var id: String {
@@ -85,7 +85,7 @@ protocol PushNotificationCenter: AnyObject {
 
 extension UNUserNotificationCenter: PushNotificationCenter {}
 
-/// Push notifications (ADR 060): permission asked once, after the user's
+/// Push notifications: permission asked once, after the user's
 /// first social action; the device token uploaded whenever iOS hands one over
 /// while someone is signed in, and removed on sign-out; and a tapped push
 /// turned into `pendingRoute` for the tabs to open.

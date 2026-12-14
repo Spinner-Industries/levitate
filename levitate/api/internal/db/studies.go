@@ -16,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Science library (epic #1630): curated, human-reviewed summaries of research.
+// Science library: curated, human-reviewed summaries of research.
 // Only published studies are ever shown to users.
 
 const (
@@ -25,7 +25,7 @@ const (
 	StudyStatusArchived  = "archived"
 )
 
-// Draft queue states (ADR 046). A nil draft_state means nothing is pending.
+// Draft queue states. A nil draft_state means nothing is pending.
 const (
 	DraftStateQueued   = "queued"
 	DraftStateDrafting = "drafting"

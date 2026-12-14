@@ -42,7 +42,7 @@ export default function AdminPosesPage() {
   return <div className="max-w-4xl space-y-6">
     <div>
       <h1 className="text-3xl font-bold">Poses</h1>
-      <p className="mt-1 text-sm text-gray-500">Exercise figures (ADR 055). Poses and families without a verdict wait under Needs review until someone, in the editor, saves a pose as reviewed, uses the movement&apos;s figure for a family, or marks it as having no figure.</p>
+      <p className="mt-1 text-sm text-gray-500">Exercise figures. Poses and families without a verdict wait under Needs review until someone, in the editor, saves a pose as reviewed, uses the movement&apos;s figure for a family, or marks it as having no figure.</p>
     </div>
     <div className="flex flex-wrap items-center gap-3 text-sm">
       <label className="flex items-center gap-2">Status

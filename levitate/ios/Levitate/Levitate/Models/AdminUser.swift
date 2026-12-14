@@ -1,7 +1,7 @@
 import Foundation
 
 /// One `user_entitlements` row, or an effective tier, as the admin user
-/// endpoints return it (ADR 060).
+/// endpoints return it.
 struct AdminEntitlement: Codable, Hashable {
     var axis: String
     var tier: String
@@ -36,7 +36,7 @@ struct AdminUser: Codable, Identifiable, Hashable {
     }
 
     /// The list row's line: "Features plus · Coaching seats 10", in axis
-    /// order, or "No grants". Grants unlock nothing (ADR 069).
+    /// order, or "No grants". Grants unlock nothing.
     var tierSummary: String {
         let parts = EntitlementAxis.all.compactMap { axis in
             effectiveEntitlements.first { $0.axis == axis.id }.map { "\(axis.label) \($0.tier)" }

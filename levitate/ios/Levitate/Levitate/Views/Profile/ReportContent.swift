@@ -1,7 +1,7 @@
 import SwiftUI
 import Charts
 
-/// A history report's summary strip, chart and table (ADR 047). Plain stacks,
+/// A history report's summary strip, chart and table. Plain stacks,
 /// no List; `ReportDocument` lays the same pieces out on PDF pages.
 struct ReportContent: View {
     let report: HistoryReport

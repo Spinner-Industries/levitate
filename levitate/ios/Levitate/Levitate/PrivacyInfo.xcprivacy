@@ -136,7 +136,7 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeCrashData</string>
-			<!-- Linked (1.1.0, ADR 048): the app itself uploads MetricKit crash
+			<!-- Linked (1.1.0): the app itself uploads MetricKit crash
 			     and hang diagnostics and app-exit counts to PUT /crash-reports,
 			     authenticated, so each report is stored against the account.
 			     Kept 30 days and deleted with the account. CPU and disk

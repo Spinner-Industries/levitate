@@ -7,7 +7,7 @@ struct StudyTypeBadge: View {
     var body: some View {
         if let label = study.typeLabel, let level = study.evidence {
             PillBadge(text: label, color: level.color)
-                // Shrinks rather than breaking "Meta-analysis" mid-word (#2148).
+                // Shrinks rather than breaking "Meta-analysis" mid-word.
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .accessibilityLabel("\(label), \(level.label.lowercased()) evidence")
@@ -36,7 +36,7 @@ struct StudyRow: View {
 
     /// Accessibility sizes leave the source a word beside the badge, and the
     /// badge itself breaks mid-word, so the source wraps below the badge
-    /// instead of truncating beside it (#2148).
+    /// instead of truncating beside it.
     static func sourceStacksBelowBadge(at size: DynamicTypeSize) -> Bool {
         size.isAccessibilitySize
     }

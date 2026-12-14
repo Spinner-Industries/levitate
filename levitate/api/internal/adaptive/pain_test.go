@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// ADR 031 Task 19: pain-triggered exercise substitution.
+// Pain-triggered exercise substitution.
 
 func TestPainTriggered_Window(t *testing.T) {
 	cfg := DefaultPainConfig()

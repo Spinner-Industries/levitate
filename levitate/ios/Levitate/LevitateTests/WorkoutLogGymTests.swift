@@ -2,7 +2,7 @@ import XCTest
 import Foundation
 @testable import Levitate
 
-/// #2644: the gym picked during a session shows on the saved log's detail.
+/// The gym picked during a session shows on the saved log's detail.
 final class WorkoutLogGymTests: XCTestCase {
 
     func testDetailDecodesTheGym() throws {

@@ -14,7 +14,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// ADR 047: per-bucket history reports.
+// Per-bucket history reports.
 
 type reportFixture struct {
 	t      *testing.T

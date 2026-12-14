@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// Finishing together (ADR 063, #2678): `trained_with` on posts, the "with"
+/// Finishing together: `trained_with` on posts, the "with"
 /// line, the group summary, and the log's session.
 final class TogetherFinishTests: XCTestCase {
 

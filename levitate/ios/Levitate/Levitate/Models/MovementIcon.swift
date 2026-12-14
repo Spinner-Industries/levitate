@@ -1,9 +1,9 @@
 import Foundation
 import UIKit
 
-/// A movement's or progression's icon (#2265). The stored value stays a
+/// A movement's or progression's icon. The stored value stays a
 /// string: `equipment:<asset>` for one of the equipment SVGs,
-/// `pattern:<template>` for a movement-pattern figure (ADR 055), and anything
+/// `pattern:<template>` for a movement-pattern figure, and anything
 /// else is an SF Symbol name, so names saved before the picker keep rendering
 /// as they did.
 enum MovementIcon: Hashable {

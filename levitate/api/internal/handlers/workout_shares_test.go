@@ -132,7 +132,7 @@ func TestWorkoutShares_Unauthorized(t *testing.T) {
 	}
 }
 
-// Sending a workout and the inbox are free (ADR 069).
+// Sending a workout and the inbox are free.
 func TestWorkoutShares_FreeUserCanSend(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)
@@ -184,7 +184,7 @@ func TestWorkoutShares_OnlyToAMutualFollow(t *testing.T) {
 	}
 
 	// A one-way follow either way, no follow, or a pending request is not
-	// enough (ADR 064).
+	// enough.
 	shareWorkout(t, srv.URL, senderToken, workoutID, toUser(followingID), http.StatusForbidden)
 	shareWorkout(t, srv.URL, senderToken, workoutID, toUser(followerID), http.StatusForbidden)
 	shareWorkout(t, srv.URL, senderToken, workoutID, toUser(strangerID), http.StatusForbidden)
@@ -456,7 +456,7 @@ func TestWorkoutShares_AcceptCopiesSectionSessionMode(t *testing.T) {
 	}
 }
 
-// ── A received workout cannot be passed on (ADR 064) ─────────────────────────
+// ── A received workout cannot be passed on ─────────────────────────
 
 func TestWorkoutShares_SharedCopyCannotBeSentOnOrPublished(t *testing.T) {
 	pool := testutil.Connect(t)

@@ -1,6 +1,6 @@
 import XCTest
 
-/// The Science library (epic #1630) against `ScienceUITestStub`'s fixtures:
+/// The Science library against `ScienceUITestStub`'s fixtures:
 /// Home's Science section → See all → search → a study's detail.
 final class ScienceUITests: XCTestCase {
     var app: XCUIApplication!

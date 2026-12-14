@@ -1,7 +1,7 @@
 import Foundation
 import AuthKit
 
-/// This week's queue and scheduled workouts, loaded together by Home. Either fetch failing fails the load (ADR 057).
+/// This week's queue and scheduled workouts, loaded together by Home. Either fetch failing fails the load.
 struct WeekPlan {
     var queued: [QueuedWorkout]
     var scheduled: [ScheduledWorkout]

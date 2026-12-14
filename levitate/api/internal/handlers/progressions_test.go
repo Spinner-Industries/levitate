@@ -115,7 +115,7 @@ func TestProgressions_GetByID(t *testing.T) {
 
 // TestProgressions_GetByID_OtherUsers shows another user's progression only
 // when it is a Marketplace listing or one they were enrolled in, finished
-// enrollments included: My Progressions fetches each enrollment's (#3384).
+// enrollments included: My Progressions fetches each enrollment's.
 func TestProgressions_GetByID_OtherUsers(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)

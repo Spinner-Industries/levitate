@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 031 Task 6: why a set ended, so under-recovery, pain and running out of
+-- Why a set ended, so under-recovery, pain and running out of
 -- time can be told apart. Nullable: older clients and sets with no prescription
 -- record none, and nothing downstream requires it.
 ALTER TABLE set_logs ADD COLUMN IF NOT EXISTS termination_reason TEXT

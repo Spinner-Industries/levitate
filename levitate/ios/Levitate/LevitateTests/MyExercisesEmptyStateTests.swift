@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-// #2894: the empty state says why the list is empty — no exercises yet, or a
+// The empty state says why the list is empty — no exercises yet, or a
 // type filter or search hiding the ones the user has.
 final class MyExercisesEmptyStateTests: XCTestCase {
     func testNoExercisesInvitesCreatingTheFirst() {
@@ -23,7 +23,7 @@ final class MyExercisesEmptyStateTests: XCTestCase {
         XCTAssertEqual(copy.description, "No results for \"squat\".")
     }
 
-    // #2915: the title stays "No Matching Exercises" while a search hides
+    // The title stays "No Matching Exercises" while a search hides
     // the user's exercises — "No Exercises" would say they have none.
     func testZeroHitSearchTitleIsNoMatchingExercises() {
         let copy = MyExercisesEmptyCopy(hasExercises: true, selectedType: "All", searchText: "zzqx")

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The optional pre-session readiness check-in (ADR 031 Task 9). One tap per
+/// The optional pre-session readiness check-in. One tap per
 /// question; Start with nothing selected skips it, and "Don't ask again" turns
 /// it off for good (it can be turned back on in Settings).
 struct ReadinessCheckInSheet: View {

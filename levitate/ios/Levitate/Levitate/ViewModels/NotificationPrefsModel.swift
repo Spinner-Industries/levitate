@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// Profile → Notifications (#2571): each toggle saves at once; a failure puts
+/// Profile → Notifications: each toggle saves at once; a failure puts
 /// it back and says so.
 @MainActor
 final class NotificationPrefsModel: ObservableObject {

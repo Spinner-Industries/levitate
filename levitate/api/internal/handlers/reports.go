@@ -22,7 +22,7 @@ func NewReportHandler(store *db.ReportStore) *ReportHandler {
 	return &ReportHandler{store: store}
 }
 
-// History serves the per-bucket history report (ADR 047). Every parameter is
+// History serves the per-bucket history report. Every parameter is
 // optional; see db.ReportParams for the defaults.
 func (h *ReportHandler) History(w http.ResponseWriter, r *http.Request) {
 	report, ok := h.history(w, r)

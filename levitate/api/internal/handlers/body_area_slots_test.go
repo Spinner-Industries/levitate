@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// ADR 041 Task 4: body-area slots, their rules, their options and the
+// Body-area slots, their rules, their options and the
 // option tree fields.
 
 type bodyAreaFixture struct {

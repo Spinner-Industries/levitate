@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The public Science library (epic #1630) against a stubbed API. Staging runs
+// The public Science library against a stubbed API. Staging runs
 // (PLAYWRIGHT_BASE_URL) have no stub and no guaranteed published studies.
 test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
 

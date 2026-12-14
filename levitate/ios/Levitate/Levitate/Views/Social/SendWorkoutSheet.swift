@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 'Send to a Friend' from a workout's menu (#2567): one of the people the
+/// 'Send to a Friend' from a workout's menu: one of the people the
 /// user follows or who follows them, an optional message, then Send. The
 /// workout lands in their Train inbox.
 struct SendWorkoutSheet: View {

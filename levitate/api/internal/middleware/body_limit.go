@@ -6,8 +6,8 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-// DefaultMaxBody caps a request body on every route without a larger limit
-// (#3380). The pod has 256Mi, so a body is never trusted to be small.
+// DefaultMaxBody caps a request body on every route without a larger limit.
+// The pod has 256Mi, so a body is never trusted to be small.
 const DefaultMaxBody = 1 << 20
 
 // BodyLimit caps every request body at max, or at limits["METHOD pattern"]

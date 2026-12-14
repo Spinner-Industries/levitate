@@ -2,7 +2,7 @@ import XCTest
 import AuthKit
 @testable import Levitate
 
-/// ADR 041 Task 7: the suggestion card, Shuffle, and the drill-down picker in
+/// The suggestion card, Shuffle, and the drill-down picker in
 /// workout mode.
 final class SlotSuggestionSessionTests: XCTestCase {
     private func slot(kind: String = "body_area") throws -> WorkoutExercise {

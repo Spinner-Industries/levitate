@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ADR 040 Task 2: authoring family slots, their options and selection,
+// Authoring family slots, their options and selection,
 // logging a family slot set, adding equipment versions, and the family
 // endpoints.
 
@@ -483,7 +483,7 @@ func TestExerciseFamilies_List(t *testing.T) {
 	}
 }
 
-// ADR 042 Task 1: the unfiltered listing includes families with no movement,
+// The unfiltered listing includes families with no movement,
 // and ?movement_id= still filters.
 func TestExerciseFamilies_ListIncludesMovementless(t *testing.T) {
 	f := setupFamilySlotFixture(t)

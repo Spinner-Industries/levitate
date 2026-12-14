@@ -92,7 +92,7 @@ enum ScheduleWeek {
     }
 }
 
-// MARK: - Pinned weekdays (#3464)
+// MARK: - Pinned weekdays
 
 /// A later day of this week and the workouts pinned to it that are still to
 /// do there.

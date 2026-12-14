@@ -1,7 +1,7 @@
 import AuthKit
 import Foundation
 
-/// A workout one user sent another (ADR 060, #2565), as `GET /shares/inbox`
+/// A workout one user sent another, as `GET /shares/inbox`
 /// and `POST /workouts/{id}/share` return it. `from` is the sender.
 struct WorkoutShare: Codable, Sendable, Identifiable, Hashable {
     var id: UUID
@@ -36,7 +36,7 @@ enum WorkoutShareRules {
     }
 
     /// The people a workout can go to: those the user follows who follow
-    /// them back (the API wants a mutual follow, ADR 064), by name.
+    /// them back (the API wants a mutual follow), by name.
     static func connections(following: [PublicProfile], followers: [PublicProfile]) -> [PublicProfile] {
         let followerIDs = Set(followers.map(\.id))
         var seen = Set<UUID>()
@@ -46,7 +46,7 @@ enum WorkoutShareRules {
     }
 
     /// Whether a workout can be sent on: not one that was itself sent to the
-    /// user, whose origin is "shared" — the API's `can_send` rule (ADR 064).
+    /// user, whose origin is "shared" — the API's `can_send` rule.
     static func canSend(_ detail: WorkoutDetail) -> Bool {
         detail.origin != "shared"
     }

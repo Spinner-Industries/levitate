@@ -4,12 +4,10 @@ on:
   push:
     branches:
       # Not main. A push to main gates nothing — every change reached it
-      # through a PR that already ran this suite — and with the agents merging
-      # an iOS PR every half hour, each main run cancelled the previous one:
-      # on 2026-11-02 six main runs were cancelled after 69–225 minutes each,
-      # about nine hours of the single macOS runner's time, while approved PRs
-      # queued behind them for hours. Main is covered by the nightly schedule
-      # below, which also archives both configurations.
+      # through a PR that already ran this suite — and frequent merges made
+      # each main run cancel the previous one, wasting hours of runner time
+      # while approved PRs queued behind them. Main is covered by the nightly
+      # schedule below, which also archives both configurations.
       #
       # Fixes to a shipped version land on its release branch, which needs
       # the gate — an unchecked patch of the build users already have is the
@@ -51,7 +49,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_MACOS || ((github.event.repository.private || !github.event.repository) && '["self-hosted","macOS"]' || '"macos-26"')) }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MACOS || '"macos-26"') }}
     env:
       # This Mac's xcode-select points at Command Line Tools, so select Xcode explicitly.
       DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
@@ -132,7 +130,7 @@ jobs:
       # each .xcscheme). The UI smoke pass is the expensive part, ~45 minutes on
       # the one serial macOS runner, and running it under both schemes on every
       # PR doubled the gate to over an hour and queued PRs for most of a day
-      # when the agents opened several at once (2026-11-01).
+      # when several were opened at once.
       #
       # So pull requests run the unit tests here (seconds) and the UI smoke pass
       # once, under the Staging scheme below. Pushes to main and the release
@@ -199,7 +197,7 @@ jobs:
           # immediately can push the runner into OOM and sever the GitHub
           # connection.  Poll memory_pressure; fall through after 600 s regardless.
           # The budget was raised to 600 s (threshold 50 %) after a runner-lost-comms OOM
-          # during the Staging scheme test run on the impersonation PR (#673).
+          # during the Staging scheme test run on the impersonation PR.
           #
           # `memory_pressure` on this runner emits
           #   "System-wide memory free percentage: N%"
@@ -229,10 +227,11 @@ jobs:
       # so Staging-specific build settings (e.g. the staging keychain service
       # key) are covered at runtime, not just compiled by Build (Staging) above.
       - name: Run tests (Staging scheme)
-        # ~180 smoke tests at 10-20 s each, one app launch apiece, now run past
-        # 45 minutes on this runner (PR #2667 was cut off twice while tests were
-        # still passing). The cap is for a hung run, not a slow suite.
-        timeout-minutes: 60
+        # ~180 smoke tests at 10-20 s each, one app launch apiece, run past
+        # 60 minutes on the GitHub-hosted macOS runner (a run has been cut off
+        # while tests were still passing, losing its result bundle). The cap is
+        # for a hung run, not a slow suite.
+        timeout-minutes: 90
         env:
           # Full suite on the nightly schedule and when manually requested with
           # full_suite=true; smoke-only on PRs to keep them fast.
@@ -327,7 +326,7 @@ jobs:
     needs: test
     # Release-branch pushes and the nightly run (main's only full pass now).
     if: github.event_name == 'push' || github.event_name == 'schedule'
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_MACOS || ((github.event.repository.private || !github.event.repository) && '["self-hosted","macOS"]' || '"macos-26"')) }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MACOS || '"macos-26"') }}
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -358,7 +357,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee "build/${{ matrix.configuration }}-archive.log"
 
-      # The Live Activity extension (#2351) must be embedded in both apps under
+      # The Live Activity extension must be embedded in both apps under
       # the app's own bundle ID (ScotSpinner.Levitate[.staging].widgets) — App
       # Store Connect rejects an extension whose ID isn't prefixed by its app's.
       - name: Verify widget extension
@@ -396,7 +395,7 @@ jobs:
           fi
           echo "No Missing Required Reason API warning found in the Release archive log"
 
-      # The staging QA agent's launch-token sign-in (QALaunchToken) compiles only
+      # Automated QA's staging launch-token sign-in (QALaunchToken) compiles only
       # under QA_LOGIN, which Staging.xcconfig alone sets. Fail if it ever leaks
       # into Release, either as a build setting or as code in the binary.
       - name: Verify Release has no QA login

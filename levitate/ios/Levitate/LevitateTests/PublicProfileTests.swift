@@ -3,7 +3,7 @@ import UIKit
 import XCTest
 @testable import Levitate
 
-/// The public profile (ADR 060, #2549): handle rules, the PATCH /me body, the
+/// The public profile: handle rules, the PATCH /me body, the
 /// avatar resize, decoding, and the edit form's model.
 @MainActor
 final class PublicProfileTests: XCTestCase {
@@ -203,7 +203,7 @@ final class PublicProfileTests: XCTestCase {
         }
     }
 
-    /// #2943: the handle problem shows under the field, not again at the bottom.
+    /// The handle problem shows under the field, not again at the bottom.
     func testHandleProblemIsNotRepeatedAtTheBottom() async {
         let model = EditPublicProfileModel(profile: Self.profile(handle: "bea"), source: FakeSource(profile: Self.profile()))
         model.handle = "bad handle!"
@@ -294,7 +294,7 @@ final class PublicProfileTests: XCTestCase {
         XCTAssertEqual(model.errorMessage, HandleAvailability.taken.message)
     }
 
-    /// Social is for every level (ADR 064), so anyone without a handle is asked.
+    /// Social is for every level, so anyone without a handle is asked.
     func testHandlePromptForAnyoneWithoutAHandle() {
         XCTAssertTrue(EditPublicProfileModel.needsHandlePrompt(profile: Self.profile()))
         XCTAssertFalse(EditPublicProfileModel.needsHandlePrompt(profile: Self.profile(handle: "bea")))

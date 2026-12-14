@@ -17,7 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// iOS crash reports from MetricKit (ADR 048). Like bug reports they are
+// iOS crash reports from MetricKit. Like bug reports they are
 // private: only their author submits them and only admins read them.
 
 const (

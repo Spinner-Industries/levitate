@@ -18,9 +18,9 @@ const (
 	togetherBotLogDelay = 3 * time.Second
 )
 
-// TogetherBot is the staging training partner (ADR 063, #2673): the user
+// TogetherBot is the staging training partner: the user
 // TOGETHER_QA_BOT_USER names joins every together session it is invited to
-// and logs a plausible set on each rep step, so the QA agent's one simulator
+// and logs a plausible set on each rep step, so automated QA's one simulator
 // can test a two-person session. It never hosts and never uses a control.
 // It runs in the background and is created only when the variable is set,
 // so no request ever reaches it.
@@ -80,7 +80,7 @@ func (b *TogetherBot) Run(ctx context.Context) {
 // invited to, logs a rep step it has been in for three seconds, and
 // finishes one the clock has finished, which takes its session copy out of
 // its library. It finishes by saving a log of its sets, as a person does, so
-// it is named on the others' posts (#2701); with no sets it saves none.
+// it is named on the others' posts; with no sets it saves none.
 func (b *TogetherBot) Step(ctx context.Context) error {
 	memberships, err := b.store.Memberships(ctx, b.userID)
 	if err != nil {

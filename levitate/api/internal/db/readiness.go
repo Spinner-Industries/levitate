@@ -4,7 +4,7 @@ import "errors"
 
 var ErrReadinessOutOfRange = errors.New("readiness values must be between 1 and 5")
 
-// Readiness is the optional pre-session check-in (ADR 031 Task 9), each a 1–5
+// Readiness is the optional pre-session check-in, each a 1–5
 // ordinal: sleep quality (5 great), soreness of the muscles being trained
 // (5 very sore) and energy (5 great). Any field may be nil — skipped, turned
 // off, or an older client — and nothing derived from a log depends on them.

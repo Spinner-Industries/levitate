@@ -1,6 +1,6 @@
 import Foundation
 
-/// Lets the staging QA agent start the app already signed in, past Sign in with
+/// Lets automated QA on staging start the app already signed in, past Sign in with
 /// Apple. The QA workflow mints a JWT for the fixed QA user from the API's
 /// staging-only `POST /auth/qa` and launches the simulator build with
 /// `-qaToken <jwt>` or `LEVITATE_QA_TOKEN=<jwt>`; the app never sees the secret.
@@ -21,7 +21,7 @@ enum QALaunchToken {
     #endif
 
     /// Whether this launch was signed in through QA login, so the session is
-    /// the QA agent's. Always false outside the Staging build.
+    /// automated QA's. Always false outside the Staging build.
     static let isQASession = resolve() != nil
 
     /// The token from the launch argument (preferred) or the environment, or

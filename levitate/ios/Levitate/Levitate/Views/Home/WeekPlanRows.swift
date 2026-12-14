@@ -49,7 +49,7 @@ struct CombinedQueueSource: Identifiable {
 // MARK: - Queued row
 
 /// A queued workout with its repeat-weekly, assign-to-a-day and remove actions,
-/// on Home's This Week section (#2362).
+/// on Home's This Week section.
 struct QueuedWorkoutRow: View {
     let item: QueuedWorkout
     let isSelecting: Bool
@@ -59,13 +59,13 @@ struct QueuedWorkoutRow: View {
     let onAssign: () -> Void
     /// Opens the linked workout; nil when the item has no workout behind it.
     var onOpen: (() -> Void)? = nil
-    /// Opens the entry's editor, where its weekdays are chosen (#3464).
+    /// Opens the entry's editor, where its weekdays are chosen.
     var onEdit: (() -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Accessibility sizes leave a queued row's name a sliver beside its three
     /// buttons, where it breaks mid-word, so the row stacks instead: name and
-    /// status, then the caption, then the buttons on their own line (#2149).
+    /// status, then the caption, then the buttons on their own line.
     static func stacks(at size: DynamicTypeSize) -> Bool {
         size.isAccessibilitySize
     }
@@ -186,7 +186,7 @@ struct QueuedWorkoutRow: View {
 
 // MARK: - Pinned row
 
-/// A workout pinned to a weekday (#3464), under its day in This Week or on
+/// A workout pinned to a weekday, under its day in This Week or on
 /// Home's Today, where it can be skipped for the day.
 struct PinnedWorkoutRow: View {
     let item: QueuedWorkout
@@ -237,7 +237,7 @@ struct PinnedWorkoutRow: View {
 // MARK: - Weekday choice
 
 /// Seven toggles, Sunday to Saturday like the app's week, choosing the days a
-/// This Week entry is pinned to (#3464). Each day is its own element.
+/// This Week entry is pinned to. Each day is its own element.
 struct WeekdayPicker: View {
     @Binding var selection: Set<Int>
 
@@ -298,7 +298,7 @@ private struct WeekdaysSection: View {
 // MARK: - Editor
 
 /// Edits a This Week entry: its weekly repeat, the weekdays it is pinned to,
-/// and, unpinned, how many times a week it runs (#3464).
+/// and, unpinned, how many times a week it runs.
 struct QueuedWorkoutEditor: View {
     let item: QueuedWorkout
     let onSaved: (QueuedWorkout) -> Void

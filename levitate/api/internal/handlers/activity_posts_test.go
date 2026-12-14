@@ -149,7 +149,7 @@ func TestActivityPosts_Unauthorized(t *testing.T) {
 	}
 }
 
-// The feed and posting are Free (ADR 064).
+// The feed and posting are Free.
 func TestActivityPosts_FreeUserAllowed(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)
@@ -506,7 +506,7 @@ func TestPatchMe_ShareWorkoutsByDefault(t *testing.T) {
 	}
 }
 
-// ── Private posts (#2568) ────────────────────────────────────────────────────
+// ── Private posts ────────────────────────────────────────────────────
 
 func TestActivityPosts_PrivatePostIsTheAuthorsAlone(t *testing.T) {
 	pool := testutil.Connect(t)

@@ -1,4 +1,4 @@
-// Exercise figures from pose data (ADR 055, 3D since ADR 065): the
+// Exercise figures from pose data (3D since v2): the
 // "technical" style — hairline limbs with round caps, hollow joint dots, the
 // far-side arm and leg offset and dashed, an outlined head and the load as an
 // accent. A v2 pose is a 3D skeleton drawn by projecting it at a yaw; a v1
@@ -15,7 +15,7 @@ export const JOINTS = [
   "rs", "re", "rw", "rp", "rk", "ra", "rhl", "rt",
   "ls", "le", "lw", "lp", "lk", "la", "lhl", "lt",
 ];
-/** The v1 side-view joints (ADR 055), which the editor still edits. */
+/** The v1 side-view joints, which the editor still edits. */
 export const JOINTS_V1 = ["h", "s", "e", "w", "p", "k", "a", "hl", "t"];
 export const LOAD_KINDS = ["none", "barbell", "dumbbells", "single"];
 export const HEAD_RADIUS = 8;
@@ -57,7 +57,7 @@ export function interpolateFrame(a, b, t) {
   return out;
 }
 
-/** ADR 065's fixed v1 → v2 lift; a v2 pose is returned as it is. */
+/** The fixed v1 → v2 lift; a v2 pose is returned as it is. */
 export function liftPose(pose) {
   if (pose.v !== 1) return pose;
   const lifted = {

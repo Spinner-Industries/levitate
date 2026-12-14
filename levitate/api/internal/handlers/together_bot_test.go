@@ -163,7 +163,7 @@ func TestTogetherBot_FinishesWithTheSession(t *testing.T) {
 }
 
 // A bot that logged sets saves a log of them when the session finishes, so
-// the host's post names it (#2701).
+// the host's post names it.
 func TestTogetherBot_SavesALogSoPostsNameIt(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)

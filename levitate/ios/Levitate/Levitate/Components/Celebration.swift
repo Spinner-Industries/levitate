@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Motion for the moments a workout celebrates (#2264): a logged set, a
+/// Motion for the moments a workout celebrates: a logged set, a
 /// personal record, and badges earned. Under Reduce Motion everything is
 /// static; haptics are unaffected, and each event plays one.
 enum Celebration {

@@ -3,7 +3,7 @@ import XCTest
 @testable import Levitate
 
 /// The finish screen's 'Share to Followers' and the Share Workouts by Default
-/// setting (ADR 060, #2558).
+/// setting.
 @MainActor
 final class WorkoutShareTests: XCTestCase {
 

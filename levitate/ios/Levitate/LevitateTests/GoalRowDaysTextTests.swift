@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-// #2921: a goal one day past its target date reads "1 day ago", not "1 days ago".
+// A goal one day past its target date reads "1 day ago", not "1 days ago".
 final class GoalRowDaysTextTests: XCTestCase {
     private let cal: Calendar = {
         var c = Calendar(identifier: .gregorian)

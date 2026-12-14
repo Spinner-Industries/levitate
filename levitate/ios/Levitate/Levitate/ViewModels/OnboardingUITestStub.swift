@@ -18,7 +18,7 @@ import Foundation
 ///
 /// What the app saves is kept, so a reload on foreground sees it as the API would.
 ///
-/// The starter step (#2366) gets two Marketplace progressions — "Starter
+/// The starter step gets two Marketplace progressions — "Starter
 /// Strength" (strength) and "Muscle Builder" (hypertrophy) — and one workout,
 /// "Sprint Session", for the no-match fallback. Week one scheduled and
 /// workouts added here are what Home's plan shows (`weekPlan()`).

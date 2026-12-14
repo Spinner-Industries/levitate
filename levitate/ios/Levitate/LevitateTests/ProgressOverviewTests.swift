@@ -2,7 +2,7 @@ import XCTest
 import Foundation
 @testable import Levitate
 
-/// The Progress tab's overview (#2373): weekly sessions and volume from the
+/// The Progress tab's overview: weekly sessions and volume from the
 /// history report, the newest records, and the bodyweight trend.
 @MainActor
 final class ProgressOverviewTests: XCTestCase {

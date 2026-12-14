@@ -56,7 +56,7 @@ for (const route of routes) {
 // Next.js prefetches every <Link> in view. When a prefetch comes back 404, the
 // router's `!res.ok` branch drops the response without reading or cancelling
 // its body, so Chromium never finishes the request and "/" never reaches
-// networkidle (#2011). A dead link on "/" therefore hangs the test above.
+// networkidle. A dead link on "/" therefore hangs the test above.
 test("/ links only to routes that exist", async ({ page }) => {
   await page.goto("/", { waitUntil: "load" });
   const hrefs = await page.locator('a[href^="/"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")));

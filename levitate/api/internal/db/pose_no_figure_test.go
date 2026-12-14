@@ -11,7 +11,7 @@ import (
 
 const noMovementMigration = "../migrations/20261204010213_no_figure_for_families_without_movement.sql"
 
-// The no_figure_for_families_without_movement migration (#3156), run twice: a
+// The no_figure_for_families_without_movement migration, run twice: a
 // catalog family with no movement, or only a deleted one, and no figure of its
 // own ("Rest and Reflect") gets no figure; one with its own figure, one under
 // a movement, a reviewed one and a custom one are left alone.

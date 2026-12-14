@@ -3,7 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 import AuthKit
 
-/// The report as a US Letter PDF (ADR 047): the first page carries the title,
+/// The report as a US Letter PDF: the first page carries the title,
 /// range and settings, the summary and the chart; the table follows, a slice
 /// of buckets per page. Every page names the app and the generation date.
 enum ReportDocument {

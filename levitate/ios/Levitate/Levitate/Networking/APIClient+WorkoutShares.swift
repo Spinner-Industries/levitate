@@ -1,7 +1,7 @@
 import AuthKit
 import Foundation
 
-// MARK: - Workout shares (#2565, #2567)
+// MARK: - Workout shares
 
 extension APIClient {
     /// `POST /workouts/{id}/share`: 201 with the share, or 200 with the one

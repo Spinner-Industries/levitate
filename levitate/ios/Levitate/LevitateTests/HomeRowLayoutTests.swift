@@ -3,7 +3,7 @@ import SwiftUI
 @testable import Levitate
 
 /// Home's Today and This Week rows keep each element in its own space at
-/// accessibility sizes (#2147).
+/// accessibility sizes.
 final class HomeRowLayoutTests: XCTestCase {
 
     /// A scheduled row's coach badge sits beside the name up to the largest standard

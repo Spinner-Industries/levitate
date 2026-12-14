@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// The finish screen's totals and its comparison with the last run (#2356).
+/// The finish screen's totals and its comparison with the last run.
 final class SessionSummaryTests: XCTestCase {
     private func exercise(_ id: String, name: String? = nil, workoutId: String = "w", suggestedSets: Int? = 3,
                           supersetId: String? = nil, isOptional: Bool = false) -> WorkoutExercise {

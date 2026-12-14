@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// − and + beside a set's reps or weight field (#2346). Each press steps once on
+/// − and + beside a set's reps or weight field. Each press steps once on
 /// touch-down, like `UIStepper`; held, it keeps stepping, faster the longer it's held.
 struct QuickStepper: View {
     @Binding var text: String

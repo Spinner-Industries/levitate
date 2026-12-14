@@ -4,7 +4,7 @@ import test from "node:test";
 import { FRONT, BACK } from "./muscle-map/paths.mjs";
 import { BODY_REGIONS, diagramLabel, partShade, regionShades, shownParts } from "./muscle-map/index.mjs";
 
-// #2261: the public exercise page's static muscle diagram — front and back
+// The public exercise page's static muscle diagram — front and back
 // outlines keyed by body_region, primary regions solid, secondary tinted.
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");

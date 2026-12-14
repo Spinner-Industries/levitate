@@ -26,12 +26,12 @@ type UserProfile struct {
 	TermsAcceptedAt  *time.Time `json:"terms_accepted_at"`
 	SuspendedAt      *time.Time `json:"suspended_at"`
 	SuspensionReason *string    `json:"suspension_reason"`
-	// ResistanceTrainingStartedOn is "YYYY-MM-DD", user-supplied (ADR 031 Task 16).
+	// ResistanceTrainingStartedOn is "YYYY-MM-DD", user-supplied.
 	ResistanceTrainingStartedOn *string `json:"resistance_training_started_on"`
-	// OnboardingCompletedAt and TrainingFocus are set by onboarding (ADR 057, #2364).
+	// OnboardingCompletedAt and TrainingFocus are set by onboarding.
 	OnboardingCompletedAt *time.Time `json:"onboarding_completed_at"`
 	TrainingFocus         *string    `json:"training_focus"`
-	// Public identity for the social layer (ADR 060, #2546).
+	// Public identity for the social layer.
 	Handle             *string    `json:"handle"`
 	DisplayName        *string    `json:"display_name"`
 	Bio                *string    `json:"bio"`
@@ -39,12 +39,12 @@ type UserProfile struct {
 	ActivityVisibility string     `json:"activity_visibility"`
 	AvatarUpdatedAt    *time.Time `json:"avatar_updated_at"`
 	// ShareWorkoutsByDefault is where the finish screen's 'Share to followers'
-	// toggle starts (ADR 060, #2554).
+	// toggle starts.
 	ShareWorkoutsByDefault bool `json:"share_workouts_by_default"`
 	// PublicCards lets anyone with a post's link see its summary on the
-	// share-card page (ADR 060, #2565).
+	// share-card page.
 	PublicCards bool `json:"public_cards"`
-	// BoardOptIn puts the user on their friends' weekly board (ADR 060, #2573).
+	// BoardOptIn puts the user on their friends' weekly board.
 	BoardOptIn bool `json:"board_opt_in"`
 }
 

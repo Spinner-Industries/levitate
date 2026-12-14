@@ -2,7 +2,7 @@ import AuthKit
 import Combine
 import Foundation
 
-/// One post's detail and its comments (#2557): the full card, the comment
+/// One post's detail and its comments: the full card, the comment
 /// list and composer, deleting a comment (one's own, or any on one's own
 /// post), and reporting or blocking from the post.
 @MainActor

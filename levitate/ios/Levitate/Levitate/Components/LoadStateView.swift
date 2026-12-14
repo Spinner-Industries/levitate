@@ -1,7 +1,7 @@
 import SwiftUI
 import AuthKit
 
-/// What a screen's load has produced (ADR 057). Keeping `empty` and `failed`
+/// What a screen's load has produced. Keeping `empty` and `failed`
 /// apart is the point: a network failure must not read as "nothing here yet".
 enum LoadState<Value> {
     case loading

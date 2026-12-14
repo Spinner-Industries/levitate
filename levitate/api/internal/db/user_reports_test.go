@@ -159,7 +159,7 @@ func TestUserReportStore_ResolveSuspendUserRemovesAllActiveRelationships(t *test
 	if !suspended || reason != "repeated harassment" {
 		t.Fatalf("suspension: suspended=%v reason=%q", suspended, reason)
 	}
-	// The suspension revokes the offender's sessions (#3389).
+	// The suspension revokes the offender's sessions.
 	var generation int64
 	if err := pool.QueryRow(ctx, `SELECT token_generation FROM users WHERE id=$1`, offenderID).Scan(&generation); err != nil || generation != 1 {
 		t.Fatalf("token_generation = %d, %v; want 1", generation, err)

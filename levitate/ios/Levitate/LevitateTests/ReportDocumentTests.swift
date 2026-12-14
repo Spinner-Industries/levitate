@@ -3,7 +3,7 @@ import PDFKit
 import UIKit
 @testable import Levitate
 
-/// ADR 047: the report's PDF export and the CSV export paths.
+/// The report's PDF export and the CSV export paths.
 @MainActor
 final class ReportDocumentTests: XCTestCase {
 

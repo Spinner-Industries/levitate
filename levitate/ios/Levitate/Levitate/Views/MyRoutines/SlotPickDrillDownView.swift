@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Change, for a tier 1–2 slot (ADR 041): drill down from the slot's tier —
+/// Change, for a tier 1–2 slot: drill down from the slot's tier —
 /// a body-area slot's movements, a movement slot's exercises — to equipment,
 /// and pick an option. Built from the slot's options, so it needs no requests.
 struct SlotPickDrillDownView: View {

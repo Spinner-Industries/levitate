@@ -22,7 +22,7 @@ type WorkoutLog struct {
 	SessionRPE         *int      `json:"session_rpe"`
 	SessionLoad        *float64  `json:"session_load"`
 	CreatedAt          time.Time `json:"created_at"`
-	// TogetherSessionID ties the log to a together session (ADR 063).
+	// TogetherSessionID ties the log to a together session.
 	TogetherSessionID *string `json:"together_session_id"`
 	Readiness
 }
@@ -84,7 +84,7 @@ type SetLog struct {
 	// Why the set ended (see TerminationReasons); nil when not recorded.
 	TerminationReason *string `json:"termination_reason"`
 	// The exercise performed, and its equipment, when the set belonged to a
-	// movement slot (ADR 039); nil otherwise.
+	// movement slot; nil otherwise.
 	ChosenExerciseID *string `json:"chosen_exercise_id"`
 	EquipmentType    *string `json:"equipment_type"`
 
@@ -126,7 +126,7 @@ type WorkoutLogDetail struct {
 	// The gym the session was logged at; both nil when none was picked.
 	GymID   *string `json:"gym_id"`
 	GymName *string `json:"gym_name"`
-	// The together session the log was saved from (ADR 063), if any.
+	// The together session the log was saved from, if any.
 	TogetherSessionID *string `json:"together_session_id"`
 	Readiness
 }
@@ -161,7 +161,7 @@ type SetLogInput struct {
 	TerminationReason *string `json:"termination_reason"`
 	// The kind of set it was when logged (see SetTypes); nil when not recorded.
 	SetType *string `json:"set_type"`
-	// The exercise performed for a movement slot set (ADR 039), validated
+	// The exercise performed for a movement slot set, validated
 	// against the slot's options; EquipmentType is snapshotted from it by the
 	// server and never decoded from the client.
 	ChosenExerciseID *string `json:"chosen_exercise_id"`
@@ -209,7 +209,7 @@ func (s *WorkoutLogStore) CreateInSession(ctx context.Context, togetherSessionID
 }
 
 // CreateOnce is CreateInSession keyed by clientLogID, an id the client
-// generated for this save (#3102). If userID already saved a log under that id
+// generated for this save. If userID already saved a log under that id
 // — a retry after the first attempt committed but its response was lost — it
 // returns that log with created false and stores nothing. A nil clientLogID
 // always creates.
@@ -390,7 +390,7 @@ func (s *WorkoutLogStore) create(ctx context.Context, clientLogID *string, toget
 	}
 
 	// Auto-increment completed_count for any matching queued workout this week.
-	// A workout pinned to weekdays also settles one pinned day (#3464): the
+	// A workout pinned to weekdays also settles one pinned day: the
 	// device's weekday when it is pinned and open, else the week's first open
 	// pinned day, so one done off its day still counts once.
 	if workoutID != nil && *workoutID != "" {
@@ -588,7 +588,7 @@ const movementNameSQL = `COALESCE(
 // LatestSetsPerExercise returns the most recent logged sets for every movement
 // the user has ever performed, keyed by stable movement identity when available.
 //
-// History deliberately spans all of the user's workouts (#768). It used to be
+// History deliberately spans all of the user's workouts. It used to be
 // confined to the current workout's lineage via `w.root_id`, which meant an
 // exercise newly added to a workout showed no previous weights even when the
 // user had done that exact movement days earlier somewhere else. Dropping the
@@ -738,8 +738,8 @@ func (s *WorkoutLogStore) GetDetail(ctx context.Context, id, userID string) (Wor
 		        sl.target_weight, sl.target_reps_lo, sl.target_reps_hi, sl.target_rir_lo, sl.target_rir_hi, sl.termination_reason,
 		        sl.chosen_exercise_id::text, sl.equipment_type,
 		        -- A slot is titled after its movement or family; the set's own
-		        -- name is the exercise picked for it (ADRs 039, 040).
-		        -- A set with no workout exercise names its own (#3359).
+		        -- name is the exercise picked for it.
+		        -- A set with no workout exercise names its own.
 		        CASE WHEN we.slot_kind IN ('movement', 'family', 'body_area') THEN NULLIF(BTRIM(sl.movement_name), '')
 		             ELSE COALESCE(NULLIF(BTRIM(we.exercise_name), ''), sl.exercise_name) END,
 		        we.laterality

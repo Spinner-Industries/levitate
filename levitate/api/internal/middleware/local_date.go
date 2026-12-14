@@ -8,7 +8,7 @@ import (
 )
 
 // LocalDateHeader carries the client's local date (YYYY-MM-DD). Slot
-// suggestions are seeded by it (ADR 041) so they change at the trainee's
+// suggestions are seeded by it so they change at the trainee's
 // midnight, not UTC's; without it, or with a malformed one, UTC's date is used.
 const LocalDateHeader = "X-Local-Date"
 

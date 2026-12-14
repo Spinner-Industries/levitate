@@ -1,6 +1,6 @@
 import Foundation
 
-// Movement slots (ADR 039): a workout entry that names only a movement — shown
+// Movement slots: a workout entry that names only a movement — shown
 // as "Any <movement>" — so the trainee picks the exercise at workout time.
 // Sets, reps and reps in reserve are shared; the target weight is set per
 // equipment type, per set.
@@ -28,12 +28,12 @@ struct MovementSlotOption: Codable, Hashable, Identifiable {
     let laterality: Laterality
     let isCustom: Bool
     /// The option's movement and family, sent for movement and body-area
-    /// slots so the drill-down picker needs no more requests (ADR 041).
+    /// slots so the drill-down picker needs no more requests.
     var movementId: String? = nil
     var movementName: String? = nil
     var familyId: String? = nil
     var familyName: String? = nil
-    /// The option's figure (ADR 055): its family's, else its movement's.
+    /// The option's figure: its family's, else its movement's.
     var pose: Pose? = nil
     /// The movement's own figure, sent with the movement fields.
     var movementPose: Pose? = nil
@@ -84,11 +84,11 @@ extension MovementSlotOption {
 extension WorkoutExercise {
     var isMovementSlot: Bool { slotKind == "movement" }
 
-    /// "<Exercise> — any equipment" (ADR 040): the trainee picks the
+    /// "<Exercise> — any equipment": the trainee picks the
     /// equipment version at workout time.
     var isFamilySlot: Bool { slotKind == "family" }
 
-    /// "Any <muscle groups>" (ADR 041): the trainee picks the movement,
+    /// "Any <muscle groups>": the trainee picks the movement,
     /// exercise and equipment at workout time.
     var isBodyAreaSlot: Bool { slotKind == "body_area" }
 
@@ -410,7 +410,7 @@ struct MovementSlotDraft: Equatable {
     }
 
     /// Whether the editor shows Loads for a slot of `slotKind`. Tiers 1–2
-    /// take no author weights (ADR 041): a body-area slot never, a movement
+    /// take no author weights: a body-area slot never, a movement
     /// slot only to keep or clear loads it already has. A family slot (tier 3)
     /// keeps its per-equipment loads.
     func showsLoads(slotKind: String) -> Bool {
@@ -465,14 +465,14 @@ struct MovementSlotSetBody: Encodable, Equatable {
 }
 
 /// Create/update body for a movement slot, or for a family slot when
-/// `familyId` is set (ADR 040). The server names the slot after the movement
+/// `familyId` is set. The server names the slot after the movement
 /// or family and clears any equipment of its own.
 struct MovementSlotBody: Encodable {
     let movementId: String?
     let movementName: String
     var familyId: String? = nil
     var familyName: String? = nil
-    /// Set for a body-area slot (ADR 041), which names no movement.
+    /// Set for a body-area slot, which names no movement.
     var muscleGroups: [String]? = nil
     let section: String
     let sectionId: String?
@@ -603,7 +603,7 @@ enum FamilySlotHistory {
     /// and pre-fill its weight. Equipment versions share their family's name,
     /// so name-keyed history mixes equipment; only the picked exercise's sets,
     /// or sets logged on its equipment, count — for any slot, since a movement
-    /// or body-area slot's options are versions too (ADR 041). Any other
+    /// or body-area slot's options are versions too. Any other
     /// exercise's history is returned as is.
     static func sets(_ history: [SetLog], for exercise: WorkoutExercise) -> [SetLog] {
         guard exercise.isSlot, let chosen = exercise.chosenExerciseId else { return history }
@@ -684,7 +684,7 @@ enum EquipmentVersionMatch {
     }
 }
 
-/// User-facing copy for family slots (ADR 040). A family is an "exercise" and
+/// User-facing copy for family slots. A family is an "exercise" and
 /// a version is its "equipment"; never a variant, alternative or choice.
 enum FamilySlotCopy {
     static let chooseEquipmentToggle = "Choose equipment during the workout"

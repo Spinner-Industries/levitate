@@ -2,7 +2,7 @@ import AuthKit
 import Combine
 import Foundation
 
-/// Profile → Invite Friends (#2562): the user's invites with their uses, a new
+/// Profile → Invite Friends: the user's invites with their uses, a new
 /// one on demand, and removing one so its code stops working.
 @MainActor
 final class InviteFriendsModel: ObservableObject {

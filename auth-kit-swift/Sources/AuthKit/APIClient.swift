@@ -190,7 +190,7 @@ public actor APIClient {
         // Levitate's slot suggestions) turns over at the user's midnight.
         request.setValue(Self.localDate(Date(), timeZone: .current), forHTTPHeaderField: "X-Local-Date")
         // Fresh per request; the API echoes it and logs it as request_id, so a
-        // failure the app saw can be found in Loki.
+        // failure the app saw can be found in the server logs.
         request.setValue(UUID().uuidString, forHTTPHeaderField: "X-Request-Id")
         for (field, value) in additionalHeaders {
             request.setValue(value, forHTTPHeaderField: field)

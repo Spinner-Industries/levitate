@@ -16,12 +16,12 @@ struct MainTabView: View {
     @EnvironmentObject var push: PushNotifications
     @Environment(\.scenePhase) private var scenePhase
     @State private var navigation = AppNavigation()
-    /// A tapped push's screen that opens in a sheet (#2571).
+    /// A tapped push's screen that opens in a sheet.
     @State private var notificationSheet: NotificationRoute?
 
-    /// An empty week under --ui-testing-empty-home, for the new-account Home
-    /// (#2363), and what onboarding's starter step scheduled under the
-    /// onboarding stub (#2366).
+    /// An empty week under --ui-testing-empty-home, for the new-account Home,
+    /// and what onboarding's starter step scheduled under the
+    /// onboarding stub.
     private static var homeFetchPlan: () async throws -> WeekPlan {
         if OnboardingUITestStub.isEnabled {
             return { OnboardingUITestStub.shared.weekPlan() }
@@ -34,7 +34,7 @@ struct MainTabView: View {
     }
 
     /// The Progress overview from a fixture under --ui-testing-progress, or a
-    /// new account's under --ui-testing-empty-progress (#2373).
+    /// new account's under --ui-testing-empty-progress.
     private static var progressFetch: (String, ReportWeekStart) async throws -> ProgressOverviewData {
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("--ui-testing-empty-progress") {
@@ -97,7 +97,7 @@ struct MainTabView: View {
         .environment(navigation)
         .task { await userSession.loadPendingFollowRequestCount() }
         // The tabs show only once the user is signed in with Terms accepted
-        // and onboarding done, so this is when the API takes an invite (#2561).
+        // and onboarding done, so this is when the API takes an invite.
         .task(id: invites.pendingCode) { await redeemPendingInvite() }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
@@ -114,15 +114,15 @@ struct MainTabView: View {
         } message: { message in
             Text(message)
         }
-        // A share-card link (#2568) opens its post over whatever tab is showing.
+        // A share-card link opens its post over whatever tab is showing.
         .sheet(item: $postLinks.pending) { link in
             LinkedPostView(postID: link.id)
         }
-        // A together join link or invite push (#2675) opens the lobby.
+        // A together join link or invite push opens the lobby.
         .sheet(item: $postLinks.pendingTogether) { target in
             TogetherFlowView(target: target)
         }
-        // Push (#2571): the tabs show only once someone is signed in, so this
+        // Push: the tabs show only once someone is signed in, so this
         // is when a token reaches the API, and when a tapped push can open.
         .task { await push.registerIfAuthorized() }
         .onChange(of: push.pendingRoute, initial: true) { _, route in
@@ -203,7 +203,7 @@ private struct ProfileView: View {
     @AppStorage(MuscleMapView.Gender.storageKey) private var muscleMapBody: MuscleMapView.Gender = .male
 
     /// My Coaches' first load fails under --ui-testing-coach-load-failure
-    /// and its retry succeeds (ADR 057), reached through this row.
+    /// and its retry succeeds, reached through this row.
     private static var coachFetch: (UUID?) async throws -> MyCoaches {
         guard ProcessInfo.processInfo.arguments.contains("--ui-testing-coach-load-failure") else {
             return MyCoaches.fetch
@@ -216,7 +216,7 @@ private struct ProfileView: View {
     var body: some View {
         List {
                 if let profile = userSession.profile {
-                    // The social layer is for everyone (ADR 064).
+                    // The social layer is for everyone.
                     Section("Public Profile") {
                         PublicProfileHeader(profile: profile)
                         NavigationLink {
@@ -294,7 +294,7 @@ private struct ProfileView: View {
                         Toggle("Pre-Workout Check-In", isOn: $readinessCheckInEnabled)
                         Toggle("Rest Notifications", isOn: $restNotificationsEnabled)
                             .accessibilityIdentifier("restNotificationsToggle")
-                        // Social pushes are for everyone (ADR 064).
+                        // Social pushes are for everyone.
                         NavigationLink {
                             NotificationSettingsView()
                         } label: {
@@ -329,7 +329,7 @@ private struct ProfileView: View {
                         }
                     }
 
-                    // Anyone can have a coach; being one is the paid app's (ADR 069).
+                    // Anyone can have a coach; being one is the paid app's.
                     Section("Coaching") {
                         NavigationLink {
                             MyCoachesView(fetchCoaches: Self.coachFetch)

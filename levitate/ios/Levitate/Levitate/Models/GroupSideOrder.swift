@@ -1,6 +1,6 @@
 import Foundation
 
-/// How a group runs the sides of its one-sided members (#3287): both sides of
+/// How a group runs the sides of its one-sided members: both sides of
 /// each exercise in turn, or every left side and then every right side.
 enum SupersetSideOrder: String, Codable, CaseIterable, Hashable {
     case perExercise = "per_exercise"
@@ -43,7 +43,7 @@ extension KeyedDecodingContainer {
     }
 }
 
-/// The order a superset runs in, step by step (#3288). With `perExercise` a
+/// The order a superset runs in, step by step. With `perExercise` a
 /// round is every member in turn, each doing both of its sides. With
 /// `perSide` a round is two passes: every member's left side (a member with
 /// no sides does all of it here, once), then the right side of each member

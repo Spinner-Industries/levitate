@@ -31,7 +31,7 @@ export default async function ExercisePage({ params }: Props) {
   const { movement, sources, relations, voteScore } = data;
   const token = await getSessionToken();
   const signedIn = Boolean(token);
-  // Adding and verifying sources is admin only (#3388).
+  // Adding and verifying sources is admin only.
   const isAdmin = token
     ? await api.getOwnRole(token).then((role) => role === "admin", () => false)
     : false;

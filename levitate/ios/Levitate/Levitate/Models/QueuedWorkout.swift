@@ -10,7 +10,7 @@ struct QueuedWorkout: Identifiable, Codable, Hashable {
     let timesPerWeek: Int
     let completedCount: Int
     /// The weekdays the entry is pinned to, 0 (Sunday) to 6; empty when it is
-    /// not pinned (#3464). `doneWeekdays` and `skippedWeekdays` are this
+    /// not pinned. `doneWeekdays` and `skippedWeekdays` are this
     /// week's pinned days already done or skipped.
     let weekdays: [Int]
     let doneWeekdays: [Int]

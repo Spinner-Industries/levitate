@@ -96,7 +96,7 @@ func (h *CatalogReviewHandler) Create(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "entity_type must be movement, exercise, workout, family, movement_figure, or family_figure", http.StatusBadRequest)
 		return
 	}
-	// A figure review (#3261) records the figure pass's verdict; the others
+	// A figure review records the figure pass's verdict; the others
 	// record what the review pass did.
 	figure := review.EntityType == "movement_figure" || review.EntityType == "family_figure"
 	switch review.Outcome {

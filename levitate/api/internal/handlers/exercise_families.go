@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ExerciseFamilyHandler serves exercise families (ADR 040): an exercise and
+// ExerciseFamilyHandler serves exercise families: an exercise and
 // its equipment versions.
 type ExerciseFamilyHandler struct {
 	store *db.ExerciseFamilyStore
@@ -78,7 +78,7 @@ type exerciseFamilyPatchRequest struct {
 }
 
 // writeAliasConflict answers a *db.FamilyAliasConflictError with a 409 naming
-// the family that already has the name or alias (ADR 068), and reports
+// the family that already has the name or alias, and reports
 // whether err was one.
 func writeAliasConflict(w http.ResponseWriter, err error) bool {
 	var conflict *db.FamilyAliasConflictError
@@ -93,7 +93,7 @@ func writeAliasConflict(w http.ResponseWriter, err error) bool {
 
 // AdminPatch edits a family; omitted fields keep their stored values. A
 // movement change moves the family's exercises with it. aliases replaces a
-// catalog family's aliases and add_aliases adds to them (ADR 068). Requires
+// catalog family's aliases and add_aliases adds to them. Requires
 // admin role.
 func (h *ExerciseFamilyHandler) AdminPatch(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)

@@ -301,7 +301,7 @@ func TestAppleSignInFailureLogsAreSafeAndDiagnostic(t *testing.T) {
 }
 
 // A victim's identity token paired with an authorization code from another
-// Apple account (#3389) signs no one in and creates no user.
+// Apple account signs no one in and creates no user.
 func TestAppleSignInRejectsCodeFromAnotherAccount(t *testing.T) {
 	pool := testutil.Connect(t)
 	testutil.Truncate(t, pool, "apple_credentials", "users")

@@ -1,7 +1,7 @@
 import Foundation
 
-/// A substitution suggestion after repeated pain on one exercise (ADR 031
-/// Task 19). Only ever a suggestion: nothing changes a workout. `message` is
+/// A substitution suggestion after repeated pain on one exercise.
+/// Only ever a suggestion: nothing changes a workout. `message` is
 /// the server's copy, shown verbatim so no client adds interpretation.
 struct PainSuggestion: Identifiable, Decodable, Equatable {
     let id: String

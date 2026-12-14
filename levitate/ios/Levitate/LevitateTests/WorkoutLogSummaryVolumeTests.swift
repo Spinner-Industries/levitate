@@ -2,7 +2,7 @@ import XCTest
 import AuthKit
 @testable import Levitate
 
-/// The workout-log list's root filter and total volume (#2355).
+/// The workout-log list's root filter and total volume.
 final class WorkoutLogSummaryVolumeTests: XCTestCase {
     func testDecodesTotalVolume() throws {
         let json = """

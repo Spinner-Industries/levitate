@@ -46,7 +46,7 @@ final class AppLeadsGoBackTests: XCTestCase {
         XCTAssertFalse(AppLeadsGoBack.Step.nothing.undoesSet)
     }
 
-    /// #2647: Bench Press 3 sets logged, forward arrow to Goblet Squat, Back.
+    /// Bench Press 3 sets logged, forward arrow to Goblet Squat, Back.
     /// Bench Press comes back with all 3 sets.
     func testBackToPreviousExerciseKeepsItsSets() {
         var logs: [String: [Int]] = ["bench": [1, 2, 3]]
@@ -161,7 +161,7 @@ final class AppLeadsGoBackTests: XCTestCase {
         XCTAssertNil(commit(set(105), bench, &tracker), "the 110 kg set was never undone")
     }
 
-    /// The finish screen's share card lists where records fell (#2357).
+    /// The finish screen's share card lists where records fell.
     func testRecordExerciseNamesListEachExerciseOnceInOrder() {
         var tracker = PersonalRecordTracker()
         let bench = exercise(id: "bench", name: "Bench")

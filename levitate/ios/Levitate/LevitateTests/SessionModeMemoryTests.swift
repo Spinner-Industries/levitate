@@ -2,7 +2,7 @@ import XCTest
 @testable import Levitate
 
 /// Start on Home opens the mode last used for a workout's lineage, else the
-/// workout's default mode (#2361).
+/// workout's default mode.
 final class SessionModeMemoryTests: XCTestCase {
     private var defaults: UserDefaults!
     private let suiteName = "SessionModeMemoryTests"

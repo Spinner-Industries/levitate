@@ -2,7 +2,7 @@ import XCTest
 import SwiftUI
 @testable import Levitate
 
-/// The rest timer ring (#2263): how much of the ring is left, and when it
+/// The rest timer ring: how much of the ring is left, and when it
 /// turns to the warning colour.
 final class RestRingTests: XCTestCase {
 

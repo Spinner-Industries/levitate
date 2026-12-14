@@ -14,7 +14,7 @@ function sources(dir) {
 
 // Removing the outline and only darkening a 1 px border from gray-300 to
 // gray-500 is ~2.9:1, under WCAG 1.4.11's 3:1, so keyboard focus is
-// near-invisible (#2988). A control that drops the outline must draw a ring.
+// near-invisible. A control that drops the outline must draw a ring.
 test("no control removes the focus outline without a focus ring", () => {
   const offenders = [];
   for (const [path, source] of sources(appRoot)) {

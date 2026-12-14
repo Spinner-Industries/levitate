@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// QA history seeding (staging only): lets the QA agent create the *past* a
+// QA history seeding (staging only): lets automated QA create the *past* a
 // verification check needs — a movement with weeks of sessions for the
 // progress chart, queued weeks it mostly skipped for the schedule card — which
 // no client can write, because every log is stamped with the time it is saved.

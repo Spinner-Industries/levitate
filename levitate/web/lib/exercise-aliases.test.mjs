@@ -14,7 +14,7 @@ import {
   removeAlias,
 } from "./exercise-aliases.mjs";
 
-// ADR 068 Task 3: the admin edits an exercise's aliases, finds exercises by
+// The admin edits an exercise's aliases, finds exercises by
 // alias, and reviews alias suggestions.
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");

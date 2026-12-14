@@ -1,4 +1,4 @@
-// Package push drains the notification outbox to APNs (ADR 060).
+// Package push drains the notification outbox to APNs.
 package push
 
 import (

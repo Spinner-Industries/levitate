@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// ADR 031 Task 17: decoding a deload and choosing the one Home shows.
+/// Decoding a deload and choosing the one Home shows.
 final class DeloadTests: XCTestCase {
     private func deload(id: String = "d1", signal: String = "load_spike", status: String, disposition: String? = nil) throws -> Deload {
         let disp = disposition.map { "\"\($0)\"" } ?? "null"

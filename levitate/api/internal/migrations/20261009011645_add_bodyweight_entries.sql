@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 031 Task 8: scale bodyweight logged over time. Each entry keeps the unit
+-- Scale bodyweight logged over time. Each entry keeps the unit
 -- it was entered in (the client's weight-unit preference at the time) so a
 -- later preference change never rewrites history. Cascades with the user, so
 -- account deletion removes every entry.

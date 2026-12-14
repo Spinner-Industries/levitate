@@ -1,6 +1,6 @@
 import Foundation
 
-/// A deload the adaptive engine offered (ADR 031 Task 17): a week of fewer
+/// A deload the adaptive engine offered: a week of fewer
 /// working sets after a fatigue signal fired. `reason` is the server's sentence
 /// saying which signal fired; the user accepts or dismisses the offer.
 struct Deload: Identifiable, Decodable, Equatable {

@@ -2,7 +2,7 @@ import XCTest
 import UIKit
 @testable import Levitate
 
-/// One icon per concept (ADR 057, #2376).
+/// One icon per concept.
 final class AppIconTests: XCTestCase {
 
     func testNoTwoConceptsShareASymbol() {

@@ -46,7 +46,7 @@ func TestExerciseStore_CloneToMine_NewIDSameFields(t *testing.T) {
 	pool := testutil.Connect(t)
 	ctx := context.Background()
 	ownerID := testutil.User(t, pool)
-	// Only its author may clone a private custom exercise (#3384).
+	// Only its author may clone a private custom exercise.
 	cloneUserID := ownerID
 	t.Cleanup(func() {
 		pool.Exec(ctx, `DELETE FROM exercises WHERE created_by=$1`, ownerID)

@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// A tier an admin's invite gives whoever redeems it (ADR 060).
+/// A tier an admin's invite gives whoever redeems it.
 struct InviteGrant: Codable, Sendable, Equatable {
     var axis: String
     var tier: String
@@ -9,7 +9,7 @@ struct InviteGrant: Codable, Sendable, Equatable {
     /// How the admin invite list names a grant.
     var title: String {
         switch axis {
-        // pro is retired and reads as Plus (ADR 064).
+        // pro is retired and reads as Plus.
         case "features": return "Levitate Plus"
         case "ai": return tier == "full" ? "AI Coach (Full)" : "AI Coach (Limited)"
         case "coaching": return "Coaching (\(tier) clients)"
@@ -97,7 +97,7 @@ struct KeychainPendingInviteStore: PendingInviteStore {
     }
 }
 
-/// One of the user's invites from `GET /invites` (#2562).
+/// One of the user's invites from `GET /invites`.
 struct Invite: Codable, Sendable, Identifiable, Equatable {
     var code: String
     var grants: [InviteGrant]

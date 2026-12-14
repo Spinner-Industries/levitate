@@ -1,4 +1,4 @@
-// The admin pose editor (#2255, ADR 055; 3D since #2709, ADR 065): edits a
+// The admin pose editor (3D since v2): edits a
 // v2 pose in place of the JSON — each frame in a side pane (x, y) and a front
 // pane (z, y), a joint's counterpart mirrored with it, limb lengths held, the
 // load type and traces — and builds the requests that save it, revert it to
@@ -24,7 +24,7 @@ export const DEFAULT_POSE = liftPose({
   trace: ["hip"],
 });
 
-/** The preview's views: the side, front three-quarter and front (ADR 065). */
+/** The preview's views: the side, front three-quarter and front. */
 export const VIEWS = [
   { label: "Side", yaw: 0 },
   { label: "Three-quarter", yaw: 35 },
@@ -456,7 +456,7 @@ export function poseRevertRequest(entry) {
 }
 
 /**
- * Marks the entry as having no honest figure (#3134): the API clears its pose,
+ * Marks the entry as having no honest figure: the API clears its pose,
  * keeps the generated one, and a family stops inheriting its movement's.
  * @returns {PoseRequest}
  */
@@ -465,7 +465,7 @@ export function poseNoneRequest(entry) {
 }
 
 /**
- * "Use the movement's figure" (#3259): clears any pose of the family's own
+ * "Use the movement's figure": clears any pose of the family's own
  * and marks it reviewed, so it inherits its movement's pose.
  * @returns {PoseRequest}
  */

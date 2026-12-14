@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-/// An in-app bug report (ADR 045), as queued on the device and sent to
+/// An in-app bug report, as queued on the device and sent to
 /// `PUT /bug-reports/{id}`. The id is generated here so a retry can never
 /// store the report twice.
 struct BugReport: Codable, Equatable, Identifiable {

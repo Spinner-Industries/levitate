@@ -10,7 +10,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// ADR 031 Task 11: per-movement e1RM trends, gated on the user's own typical
+// Per-movement e1RM trends, gated on the user's own typical
 // error. A change figure only ever appears inside a fully described trend.
 
 func TestProgress_Unauthorized(t *testing.T) {

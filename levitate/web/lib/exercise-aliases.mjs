@@ -1,6 +1,6 @@
-// Exercise aliases (ADR 068): other names a catalog exercise family is known
+// Exercise aliases: other names a catalog exercise family is known
 // by. The admin edits them on the exercise page, finds exercises by them, and
-// reviews the catalog cleaner's family `modify` suggestions with
+// reviews automated family `modify` suggestions with
 // {add_aliases}.
 
 export const MAX_ALIAS_LENGTH = 40;

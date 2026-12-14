@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 031 Task 13: fixed-load AMRAP checkpoints, kept apart from set_logs so a
+-- Fixed-load AMRAP checkpoints, kept apart from set_logs so a
 -- checkpoint is never mistaken for (or averaged into) an ordinary set. One row
 -- per checkpoint: scheduled, then completed with the reps achieved. Each slot
 -- (lower, upper push, upper pull) holds its movement, load, equipment setting

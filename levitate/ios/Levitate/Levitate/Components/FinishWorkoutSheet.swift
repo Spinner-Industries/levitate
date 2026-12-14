@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Replaces the "Finish workout?" confirmation. Rating the session is the one
-/// optional extra tap (ADR 031 Task 7): Save & Finish without a rating skips it,
+/// optional extra tap: Save & Finish without a rating skips it,
 /// and tapping the selected rating again clears it.
 struct FinishWorkoutSheet: View {
     @Binding var sessionRPE: Int?

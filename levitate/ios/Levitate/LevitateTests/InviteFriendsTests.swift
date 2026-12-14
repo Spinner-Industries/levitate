@@ -2,7 +2,7 @@ import AuthKit
 import XCTest
 @testable import Levitate
 
-/// Invite Friends (ADR 060, #2562): decoding the list, the link and its
+/// Invite Friends: decoding the list, the link and its
 /// message, the new-invite body, and the model behind the screen.
 @MainActor
 final class InviteFriendsTests: XCTestCase {

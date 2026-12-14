@@ -1,5 +1,5 @@
 // Package apns sends push notifications through Apple's HTTP/2 provider API
-// with token (.p8 key) authentication (ADR 060).
+// with token (.p8 key) authentication.
 package apns
 
 import (

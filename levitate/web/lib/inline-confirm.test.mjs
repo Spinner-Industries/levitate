@@ -16,7 +16,7 @@ function sources(dir) {
 }
 
 // window.confirm returns false without asking where native dialogs are
-// suppressed, so the action silently never runs (#1609, #1610).
+// suppressed, so the action silently never runs.
 test("no page gates an action on window.confirm", () => {
   for (const [path, source] of sources(appRoot)) {
     assert.doesNotMatch(source, /\bconfirm\(/, `${path} still calls confirm()`);

@@ -1,4 +1,4 @@
-// The public Science library (epic #1630): /science and /science/[id].
+// The public Science library: /science and /science/[id].
 import { studyTypeLabel } from "./science.mjs";
 
 /**

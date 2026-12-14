@@ -58,7 +58,7 @@ struct Movement: Identifiable, Codable, Hashable {
     let cues: String?
     /// The usual faults, separated by semicolons.
     let commonMistakes: String?
-    /// The movement's figure (ADR 055); nil draws today's icon.
+    /// The movement's figure; nil draws today's icon.
     let pose: Pose?
 
     enum CodingKeys: String, CodingKey {
@@ -166,7 +166,7 @@ struct Movement: Identifiable, Codable, Hashable {
     }
 
     /// A YouTube search for this movement's name — the fallback shown when no
-    /// curated `videoURL` is attached (#440). Mirrors `Exercise.youtubeSearchURL`.
+    /// curated `videoURL` is attached. Mirrors `Exercise.youtubeSearchURL`.
     var youtubeSearchURL: URL? {
         var components = URLComponents(string: "https://www.youtube.com/results")
         components?.queryItems = [URLQueryItem(name: "search_query", value: name)]

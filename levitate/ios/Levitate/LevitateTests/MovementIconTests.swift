@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// The curated movement icon (#2265): stored strings, and the fallback for
+/// The curated movement icon: stored strings, and the fallback for
 /// names saved before the picker.
 final class MovementIconTests: XCTestCase {
 
@@ -29,7 +29,7 @@ final class MovementIconTests: XCTestCase {
     }
 
     func testThePickerOffersTheFullPublishedPatternSet() {
-        // #3375: the ~50 generic pattern templates are public, not a stub.
+        // The ~50 generic pattern templates are public, not a stub.
         XCTAssertGreaterThanOrEqual(MovementIcon.patternPoses.count, 50)
         let patterns = MovementIcon.pickerGroups.first { $0.title == "Patterns" }?.values ?? []
         XCTAssertEqual(patterns.count, MovementIcon.patternPoses.count)

@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ADR 031 Task 17: deload offers, decisions and the evidence the rule reads.
+// Deload offers, decisions and the evidence the rule reads.
 
 func deloadUser(t *testing.T) (*pgxpool.Pool, *db.DeloadStore, string) {
 	t.Helper()

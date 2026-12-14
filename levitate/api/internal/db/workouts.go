@@ -162,7 +162,7 @@ type Workout struct {
 
 // WorkoutExercise is one exercise slot in a workout.
 //
-// # Superset contract (#223 — Option A)
+// # Superset contract (Option A)
 //
 // When SupersetID is non-nil, this exercise belongs to a Superset group.
 // In that case SuggestedSets MUST be nil and is ignored by all read paths;
@@ -205,14 +205,14 @@ type WorkoutExercise struct {
 	HasPhoto             bool            `json:"has_photo"`
 	MovementInstructions json.RawMessage `json:"movement_instructions"`
 	CatalogExerciseID    *string         `json:"catalog_exercise_id"`
-	// Pose is the figure (ADR 055): the slot's family, else the catalog
+	// Pose is the figure: the slot's family, else the catalog
 	// exercise's family, else the movement unless that family is custom or
-	// 'none' (#3134). A custom exercise is matched only for the workout's owner.
+	// 'none'. A custom exercise is matched only for the workout's owner.
 	Pose *Pose `json:"pose"`
 	// SlotKind is "exercise" for a concrete exercise, "movement" for a
-	// movement slot whose exercise the trainee picks at workout time (ADR 039),
-	// "family" for a family slot whose equipment they pick (ADR 040), or
-	// "body_area" for a body-area slot naming muscle groups (ADR 041).
+	// movement slot whose exercise the trainee picks at workout time,
+	// "family" for a family slot whose equipment they pick, or
+	// "body_area" for a body-area slot naming muscle groups.
 	SlotKind            string   `json:"slot_kind"`
 	FamilyID            *string  `json:"family_id"`
 	MuscleGroups        []string `json:"muscle_groups"`
@@ -343,7 +343,7 @@ type WorkoutExerciseCardioInput struct {
 // Superset groups two or more WorkoutExercise rows that are performed together
 // in rotation.
 //
-// # Superset contract (#223 — Option A)
+// # Superset contract (Option A)
 //
 // Rounds is the authoritative set count for every exercise in this group.
 // WorkoutExercise.SuggestedSets MUST be nil for grouped exercises; all read

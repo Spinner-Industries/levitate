@@ -649,8 +649,8 @@ func TestAdminUsersListShowsTiers(t *testing.T) {
 	}
 }
 
-// Neither the list nor the detail names a level: no feature waits on one
-// (ADR 069), whatever the rows hold.
+// Neither the list nor the detail names a level: no feature waits on one,
+// whatever the rows hold.
 func TestAdminUsersShowNoLevel(t *testing.T) {
 	pool := testutil.Connect(t)
 	testutil.Truncate(t, pool, "admin_user_actions", "users")
@@ -678,7 +678,7 @@ func TestAdminUsersShowNoLevel(t *testing.T) {
 	}
 }
 
-// With sends off (ADR 073), an admin deletion of an Apple user with a stored
+// With sends off, an admin deletion of an Apple user with a stored
 // credential and a configured client still makes no Apple call: the preview
 // says so and the audit row records the skip.
 func TestAdminDeleteAppleUserWithSendsOffSkipsRevocation(t *testing.T) {

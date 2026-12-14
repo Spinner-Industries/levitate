@@ -2,7 +2,7 @@
 //  AccessibilityTargets.swift
 //  MuscleMap
 //
-//  A local change to the vendored library (#2414); see README.md.
+//  A local change to the vendored library; see README.md.
 //
 
 import SwiftUI

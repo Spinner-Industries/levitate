@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// RIR-corrected estimated 1RM (ADR 031 Task 10), computed only here so every
+// RIR-corrected estimated 1RM, computed only here so every
 // client shares one definition. Effective reps = reps + rir, and
 // e1RM = weight × (1 + effective_reps / 30). Correcting for closeness to failure
 // is the point: an uncorrected estimate is biased by how hard a set was pushed,

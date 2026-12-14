@@ -15,10 +15,10 @@ struct OnboardingAnswers: Codable, Equatable {
     }
 }
 
-/// The steps of the first-run flow after Terms (ADR 057). Units are written
+/// The steps of the first-run flow after Terms. Units are written
 /// straight to @AppStorage by the view; the rest is collected here. The
 /// starter step ends the flow by enrolling, adding a workout, or "I'll build
-/// my own" (#2366).
+/// my own".
 @MainActor
 final class OnboardingModel: ObservableObject {
     enum Step: Int, CaseIterable {

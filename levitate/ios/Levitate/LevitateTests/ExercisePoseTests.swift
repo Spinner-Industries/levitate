@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// #2253: the figure reaches the workout cards — on the API's workout rows,
+/// The figure reaches the workout cards — on the API's workout rows,
 /// and on the rows built mid-session — and the detail screens add nothing
 /// without one.
 @MainActor
@@ -84,7 +84,7 @@ final class ExercisePoseTests: XCTestCase {
         XCTAssertEqual(PoseFigureCopy.showPreviewLabel("Romanian Deadlift"), "Show how Romanian Deadlift moves")
     }
 
-    // MARK: #2254 — list and picker rows
+    // MARK: List and picker rows
 
     private func option(id: String, familyId: String?, pose: Pose?, movementPose: Pose? = nil) -> MovementSlotOption {
         MovementSlotOption(exerciseId: id, name: "Romanian Deadlift", equipmentType: "barbell", resistanceType: "weight",

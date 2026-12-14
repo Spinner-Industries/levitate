@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// ADR 031 Task 20: adherence-driven schedule reshaping.
+// Adherence-driven schedule reshaping.
 
 func scheduleInput(completed, scheduled int) ScheduleInput {
 	windowStart := date(2026, 9, 6)

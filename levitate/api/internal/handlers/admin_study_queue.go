@@ -13,7 +13,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/science"
 )
 
-// The draft-queue worker endpoints (ADR 046). The catalog-cleaner's science
+// The draft-queue worker endpoints. The science drafting
 // worker claims a queued study, drafts it with Claude, and submits, fails or
 // releases it. Only a study a worker holds (draft_state 'drafting') accepts
 // any of the three.

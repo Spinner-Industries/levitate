@@ -26,7 +26,7 @@ struct WorkoutHistoryView: View {
     var body: some View {
         LoadStateView(state, failedTitle: "Couldn't Load History", retry: load) { logs in
             List {
-                // Reports live with the history they summarise (ADR 047).
+                // Reports live with the history they summarise.
                 Section {
                     NavigationLink {
                         ReportsView()

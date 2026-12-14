@@ -70,7 +70,7 @@ export default function AppleSignIn({
 
     // Apple matches redirect_uri exactly, and matches it twice: once here and
     // again when the API exchanges the authorization code. The deployed value
-    // comes from APPLE_REDIRECT_URI, which Helm feeds to the web and the API
+    // comes from APPLE_REDIRECT_URI, which the deployment sets for the web and the API
     // from one source, so the two can't drift. A trailing slash breaks the
     // match, so the value is the bare origin. Local dev, which has no such env
     // var, falls back to the current origin.

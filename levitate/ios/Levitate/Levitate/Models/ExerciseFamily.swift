@@ -1,18 +1,18 @@
 import Foundation
 
-// Exercise families (ADR 040): an exercise ("Deadlift") and its equipment
+// Exercise families: an exercise ("Deadlift") and its equipment
 // versions (barbell, dumbbell, …), as GET /exercise-families returns them.
 
 struct ExerciseFamily: Codable, Hashable, Identifiable {
     let id: String
     let name: String
     let movementId: String?
-    /// Nil for a family with no movement (ADR 042).
+    /// Nil for a family with no movement.
     let movementName: String?
     let versions: [ExerciseFamilyVersion]
-    /// The resolved figure (ADR 055): the family's pose, else its movement's.
+    /// The resolved figure: the family's pose, else its movement's.
     var pose: Pose? = nil
-    /// Other names for the exercise (ADR 068); none from older servers.
+    /// Other names for the exercise; none from older servers.
     var aliases: [String] = []
 
     enum CodingKeys: String, CodingKey {

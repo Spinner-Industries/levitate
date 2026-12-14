@@ -1,6 +1,6 @@
 /**
  * Compare against the browser-facing origin, not Next's internal request.url.
- * The ingress preserves Host and overwrites X-Forwarded-Proto on TLS termination.
+ * The reverse proxy preserves Host and overwrites X-Forwarded-Proto on TLS termination.
  * Do not trust X-Forwarded-Host: browsers cannot choose Host, but can attempt to
  * supply arbitrary forwarding headers. Local development has no forwarded proto.
  * @param {Request} request

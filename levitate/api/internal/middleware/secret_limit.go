@@ -15,7 +15,7 @@ import (
 // SecretAttemptsPerMinute is how many wrong secrets one client address may
 // send to the staging routes that mint a session from a shared secret
 // (/debug/impersonate, /debug/users, /auth/qa) before the rest of its minute
-// is refused (#3385).
+// is refused.
 const SecretAttemptsPerMinute = 10
 
 // SecretLimiter counts the 401s a client address gets from the routes it
@@ -86,7 +86,7 @@ func (l *SecretLimiter) fail(ip string, now time.Time) int {
 	return f.count
 }
 
-// secretClientIP is the address the ingress saw: the last X-Forwarded-For
+// secretClientIP is the address the reverse proxy saw: the last X-Forwarded-For
 // entry, which it adds itself, so a client cannot pick a fresh key per
 // request by sending its own header. Without one it is the peer address.
 func secretClientIP(r *http.Request) string {

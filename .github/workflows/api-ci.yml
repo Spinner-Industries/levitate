@@ -11,7 +11,6 @@ on:
       - 'release/**'
     paths:
       - 'levitate/api/**'
-      - 'macro-ratio/api/**'
       - 'auth-kit/**'
       - 'go.work'
       - 'go.work.sum'
@@ -23,16 +22,15 @@ permissions:
   contents: read
 
 # A new push to a pull request cancels the runs still queued or running for its
-# older commits: their results no longer matter, and on 2026-12-10 they were
-# filling the runners. Any other event gets a group of its own, so nothing
-# else is ever cancelled or made to wait.
+# older commits: their results no longer matter. Any other event gets a group
+# of its own, so nothing else is ever cancelled or made to wait.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ startsWith(github.event_name, 'pull_request') }}
 
 jobs:
   build-and-test:
-    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
 
     services:
       postgres:
@@ -45,10 +43,10 @@ jobs:
           POSTGRES_INITDB_ARGS: --no-sync
         ports:
           - 5432:5432
-        # The data directory lives in memory. On 2026-10-29 writes to the CI
-        # node's disk stalled for minutes: initdb hung shutting down its
-        # bootstrap server ("Failed to initialize container"), and the runs
-        # that did start took ~20x longer in every DB-bound package.
+        # The data directory lives in memory. On a slow CI disk, writes can
+        # stall for minutes: initdb hangs shutting down its bootstrap server
+        # ("Failed to initialize container"), and DB-bound packages run many
+        # times slower.
         options: >-
           --tmpfs /var/lib/postgresql/data
           --health-cmd "pg_isready -U postgres"
@@ -63,15 +61,12 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.26'
-          # A glob, so the public tree, which has no macro-ratio, still caches.
           cache-dependency-path: |
             levitate/api/go.sum
-            macro-ratio/*/go.sum
             auth-kit/go.sum
 
-      # The ARC runner image (ghcr.io/actions/actions-runner) is minimal and ships
-      # no C compiler, unlike the GitHub-hosted ubuntu-latest image a fork's run
-      # uses (#752, #3189). Without one, Go silently falls back to CGO_ENABLED=0 and the
+      # A minimal self-hosted runner image may ship no C compiler, unlike the
+      # GitHub-hosted ubuntu-latest image. Without one, Go silently falls back to CGO_ENABLED=0 and the
       # `go test -race` step below fails with "-race requires cgo".
       # Guarded so it's a no-op on any runner that already has a working gcc.
       - name: Install C toolchain for the race detector
@@ -81,12 +76,10 @@ jobs:
             sudo apt-get install -y --no-install-recommends build-essential
           fi
 
-      # The public tree has neither go.work nor macro-ratio (#3189), so make a
-      # workspace of the modules there are, and test what is present.
+      # The repository has no go.work, so make a workspace of its modules.
       - name: Workspace
         run: |
           pkgs="./levitate/api/... ./auth-kit/..."
-          if [ -d macro-ratio/api ]; then pkgs="$pkgs ./macro-ratio/api/..."; fi
           if [ ! -f go.work ]; then go work init ./levitate/api ./auth-kit; fi
           echo "GO_PACKAGES=$pkgs" >> "$GITHUB_ENV"
 
@@ -99,9 +92,8 @@ jobs:
       - name: Test
         run: |
           set -o pipefail
-          # -race with atomic coverage slows macro-ratio's planner package
-          # several-fold (260 s on a dev container), and on the shared laptop
-          # node it has run past go test's default 10-minute per-package
+          # -race with atomic coverage slows some packages several-fold, and on
+          # a slow runner one can pass go test's default 10-minute per-package
           # timeout. 30 minutes leaves room without hiding a real hang.
           go test -race -count=1 -p 1 -timeout 30m \
             -coverprofile=coverage.out \

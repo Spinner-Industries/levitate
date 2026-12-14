@@ -1,4 +1,4 @@
-// The pending movement edits queue on /admin/review (#2816): member-submitted
+// The pending movement edits queue on /admin/review: member-submitted
 // revisions waiting for an admin, each linking to its diff view.
 
 const FIELDS = [

@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ADR 031 Task 19: pain reports, substitutes and suggestion state.
+// Pain reports, substitutes and suggestion state.
 
 func painSet(movement, reason string) db.SetLogInput {
 	s := db.SetLogInput{MovementName: movement, SetNumber: 1, Weight: f64(100), WeightUnit: "lb", Reps: intPtr(5), RIR: intPtr(2)}

@@ -1,4 +1,4 @@
--- A This Week entry pinned to weekdays (#3464), each 0 (Sunday) to 6
+-- A This Week entry pinned to weekdays, each 0 (Sunday) to 6
 -- (Saturday) like the Sunday-anchored week_start. done_weekdays and
 -- skipped_weekdays are the pinned days of this week's entry already settled;
 -- a weekly repeat copies weekdays and starts the next week with both empty.

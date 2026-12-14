@@ -1,6 +1,6 @@
 import XCTest
 
-/// The Progress tab's overview (#2373). --ui-testing-progress serves a fixture
+/// The Progress tab's overview. --ui-testing-progress serves a fixture
 /// with every section filled; --ui-testing-empty-progress a new account's.
 final class ProgressOverviewUITests: XCTestCase {
     var app: XCUIApplication!
@@ -60,7 +60,7 @@ final class ProgressOverviewUITests: XCTestCase {
         XCTAssertTrue(bodyweight.label.contains("−3 lb"))
     }
 
-    /// WCAG 1.1.1 (#2920): the volume chart is one summarised element, not
+    /// WCAG 1.1.1: the volume chart is one summarised element, not
     /// one Swift Charts element per range of bars.
     func testVolumeChartIsOneSummarisedElement() throws {
         app.launchArguments = ["--ui-testing", "--ui-testing-progress"]

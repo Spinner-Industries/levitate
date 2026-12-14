@@ -2,7 +2,7 @@ import XCTest
 import Foundation
 @testable import Levitate
 
-/// ADR 031 Task 6: why a set ended.
+/// Why a set ended.
 final class SetTerminationTests: XCTestCase {
 
     private let range = PrescribedTarget(repsLo: 5, repsHi: 8)
@@ -73,7 +73,7 @@ final class SetTerminationTests: XCTestCase {
         XCTAssertEqual(loggedSet(reps: 6, repsRight: 3).repOutcome, .belowRange)
     }
 
-    // MARK: - "Why short?" chip (#2348)
+    // MARK: - "Why short?" chip
 
     func testAShortWorkingSetShowsTheChip() {
         XCTAssertTrue(loggedSet(reps: 3).asksWhyShort)

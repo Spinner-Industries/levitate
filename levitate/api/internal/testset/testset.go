@@ -1,4 +1,4 @@
-// Package testset is the public test set (ADR 069, #3199): a few users,
+// Package testset is the public test set: a few users,
 // movements, exercises, two workouts and one program, written for testing.
 // The public migrations carry schema and a few lookups but no catalog, so a
 // fresh database holds only this. The real catalog is not public.
@@ -37,7 +37,7 @@ type Querier interface {
 
 // CheckTestDatabase refuses a database holding users outside the test set
 // unless the test set is already there: that is a real deployment, and the
-// test set's admin, under a published id, must never reach one (#3241). A
+// test set's admin, under a published id, must never reach one. A
 // local stack that has loaded the test set may gain users of its own.
 func CheckTestDatabase(ctx context.Context, db Querier) error {
 	var real bool

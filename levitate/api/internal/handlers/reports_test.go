@@ -14,7 +14,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// ADR 047: GET /reports/history.
+// GET /reports/history.
 
 func TestReports_History_Unauthorized(t *testing.T) {
 	pool := testutil.Connect(t)

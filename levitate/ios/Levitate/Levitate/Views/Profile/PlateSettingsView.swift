@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The bar weight and plate set the plate calculator loads from (#2359), kept
+/// The bar weight and plate set the plate calculator loads from, kept
 /// per weight unit on this device.
 struct PlateSettingsView: View {
     @AppStorage("weightUnit") private var weightUnit = "lb"

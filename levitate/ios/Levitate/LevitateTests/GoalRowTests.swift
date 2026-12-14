@@ -14,7 +14,7 @@ final class GoalRowTests: XCTestCase {
         return GoalRow.daysUntilText(target, now: now, calendar: calendar)
     }
 
-    /// The row read "1 days ago" to QA (#2922); one day either side is singular.
+    /// The row read "1 days ago" to QA; one day either side is singular.
     func testDaysUntilTextIsSingularForOneDay() {
         XCTAssertEqual(text(daysFromNow: -1), "1 day ago")
         XCTAssertEqual(text(daysFromNow: 1), "1 day away")

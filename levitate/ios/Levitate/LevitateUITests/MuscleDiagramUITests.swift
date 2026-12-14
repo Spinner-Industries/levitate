@@ -1,6 +1,6 @@
 import XCTest
 
-/// The movement muscle diagram's accessibility (#1865): VoiceOver reads it as
+/// The movement muscle diagram's accessibility: VoiceOver reads it as
 /// one labelled element, not one "Not selected" button per body region.
 final class MuscleDiagramUITests: XCTestCase {
     var app: XCUIApplication!

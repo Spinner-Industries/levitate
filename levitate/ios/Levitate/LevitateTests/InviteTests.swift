@@ -2,7 +2,7 @@ import AuthKit
 import XCTest
 @testable import Levitate
 
-/// Invites on iOS (ADR 060, #2561): codes and links, decoding the
+/// Invites on iOS: codes and links, decoding the
 /// redemption, and when a pending code is kept or dropped.
 @MainActor
 final class InviteTests: XCTestCase {

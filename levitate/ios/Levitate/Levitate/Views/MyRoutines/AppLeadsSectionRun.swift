@@ -1,6 +1,6 @@
 import Foundation
 
-/// One section of a You Lead session run in App Leads (ADR 062). The list
+/// One section of a You Lead session run in App Leads. The list
 /// owns the session: its clock, draft, Live Activity and workout log. The
 /// embedded run only logs sets and hands them back.
 struct AppLeadsEmbedding {
@@ -9,7 +9,7 @@ struct AppLeadsEmbedding {
     /// The session clock, so the header carries on from the list's.
     var elapsedSeconds = 0
     /// The sets whose left side a group run a side at a time logged and
-    /// whose right is still to come (#3288). One set of IDs, handed in and
+    /// whose right is still to come. One set of IDs, handed in and
     /// back out with the logs, so neither view loses a right side.
     var awaitingRightSetIDs: Set<UUID> = []
     /// Called on every change to the run's sets, so the list's draft keeps
@@ -55,7 +55,7 @@ enum AppLeadsSectionRun {
         var slotIndex: Int
         var memberIndex = 0
         var round = 1
-        /// On the right pass of a group run a side at a time (#3288).
+        /// On the right pass of a group run a side at a time.
         var isRightPass = false
     }
 
@@ -130,7 +130,7 @@ enum AppLeadsSectionRun {
     }
 
     /// The list's waiting right sides with a run's taken for the section's
-    /// exercises (#3288): the run started from the list's, so a right it did
+    /// exercises: the run started from the list's, so a right it did
     /// is no longer waiting, and a left it did is.
     static func mergingAwaitingRight(
         _ returned: Set<UUID>, into awaiting: Set<UUID>, logs: [String: [LoggedSet]], sectionExerciseIDs: Set<String>
@@ -161,7 +161,7 @@ enum AppLeadsSectionRun {
     }
 
     /// How a section header's play button is drawn, or nil for none: the
-    /// coach's choice of mode wins over the timer-heavy hint (ADR 062).
+    /// coach's choice of mode wins over the timer-heavy hint.
     enum PlayButtonStyle: Equatable {
         case outlined, filled, guided
     }

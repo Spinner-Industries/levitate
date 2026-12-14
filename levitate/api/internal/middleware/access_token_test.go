@@ -137,7 +137,7 @@ func TestAuthenticates_RejectsJWTAfterGenerationBump(t *testing.T) {
 }
 
 // A JWT naming another app is refused; one naming none, as every token minted
-// before #3389 does, is not.
+// before app scoping does, is not.
 func TestAuthenticates_ChecksIssuerAndAudience(t *testing.T) {
 	pool := testutil.Connect(t)
 	ctx := context.Background()

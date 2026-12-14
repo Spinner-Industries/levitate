@@ -5,7 +5,7 @@ import UIKit
 // MARK: - Data Structures
 
 struct LoggedSet: Identifiable, Codable, Equatable {
-    // var so a saved draft (#2353) keeps each set's id.
+    // var so a saved draft keeps each set's id.
     var id = UUID()
     var reps: Int?
     var weight: Double?
@@ -277,7 +277,7 @@ func workoutInfoDefaultPage(hasHistory: Bool) -> Int {
 
 /// At accessibility sizes a logged set's description gets its own line below
 /// "Set n" and the row's buttons; squeezed between them it wraps a character
-/// or two per line (#2128).
+/// or two per line.
 func workoutLoggedSetStacksDescription(at size: DynamicTypeSize) -> Bool {
     size.isAccessibilitySize
 }
@@ -308,7 +308,7 @@ func showsExerciseOptionalControls(
 /// `workout_exercises` row doesn't exist — so this name is the only identity
 /// the server can key history on or title its History section by. It logs
 /// under its title, as a picked slot does: "Plank", not its movement
-/// "Anti-Extension" (#3360), and a custom exercise, whose `movementName` is
+/// "Anti-Extension", and a custom exercise, whose `movementName` is
 /// blank, still shows up as history in the next free-form session.
 ///
 /// A persisted exercise keeps sending `movementName` verbatim: the server
@@ -330,7 +330,7 @@ func loggedMovementName(
 /// The `exercise_name` a logged set carries: the exercise picked, for a set
 /// whose `workout_exercises` row doesn't exist (added mid-session and not
 /// kept), so History can title it "Bulgarian Split Squat" rather than its
-/// movement, "Lunge" (#3359). Nil for a persisted exercise, which the server
+/// movement, "Lunge". Nil for a persisted exercise, which the server
 /// names itself, and when a choice already names the set.
 func loggedExerciseName(chosen: String?, exerciseName: String, isPersisted: Bool) -> String? {
     guard !isPersisted, chosen == nil else { return nil }

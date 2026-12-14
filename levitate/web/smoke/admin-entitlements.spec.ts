@@ -1,6 +1,6 @@
 import { expect, test, type Route } from "@playwright/test";
 
-// The admin Entitlements panel (#2544) against a stubbed API that applies
+// The admin Entitlements panel against a stubbed API that applies
 // PUT and DELETE the way the Go handlers do: admin rows are upserted or
 // removed, purchase rows are left alone, and every change is audited.
 // Staging runs (PLAYWRIGHT_BASE_URL) can't be stubbed, so they skip it.
@@ -68,7 +68,7 @@ test("set and remove a tier, with no level control, as admin", async ({ page }) 
 
   await page.goto("/admin/users/u1");
 
-  // No level to read or set (ADR 069); the per-axis rows show directly.
+  // No level to read or set; the per-axis rows show directly.
   await expect(page.getByRole("region", { name: "Entitlements" })).toBeVisible();
   await expect(page.getByRole("group", { name: "Level" })).toHaveCount(0);
   await expect(page.getByLabel("Choose level")).toHaveCount(0);

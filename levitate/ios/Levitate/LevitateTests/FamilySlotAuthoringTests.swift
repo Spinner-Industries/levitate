@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// ADR 040 Task 3: authoring family slots ("<Exercise> — any equipment").
+/// Authoring family slots ("<Exercise> — any equipment").
 final class FamilySlotAuthoringTests: XCTestCase {
     private let slotJSON = #"""
     {
@@ -90,7 +90,7 @@ final class FamilySlotAuthoringTests: XCTestCase {
     func testTheToggleIsOfferedOnlyForAFamilyWithMoreThanOneVersion() throws {
         let ex = try exercise(id: "ex-1", familyId: "family-deadlift")
         XCTAssertTrue(FamilySlotAuthoring.offersEquipmentChoice(for: ex, families: try families(versions: 2)),
-                      "into any group, a Choose one group included (#1816)")
+                      "into any group, a Choose one group included")
         XCTAssertFalse(FamilySlotAuthoring.offersEquipmentChoice(for: ex, families: try families(versions: 1)),
                        "one version adds a plain exercise as today")
         XCTAssertFalse(FamilySlotAuthoring.offersEquipmentChoice(for: ex, families: []),

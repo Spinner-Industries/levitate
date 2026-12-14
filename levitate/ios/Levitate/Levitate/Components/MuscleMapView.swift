@@ -246,7 +246,7 @@ struct MuscleMapPicker: View {
         let tapped: String?
     }
 
-    /// The elements VoiceOver and UI tests reach the muscles by (#2414).
+    /// The elements VoiceOver and UI tests reach the muscles by.
     static func accessibilityTargets(gender: MuscleMapView.Gender, side: Side, size: CGSize) -> [AccessibilityTarget] {
         BodyView.accessibilityTargets(gender: gender.bodyGender, side: side.bodySide, size: size).map { target in
             let tapped = BodyView.muscle(at: target.activationPoint, gender: gender.bodyGender, side: side.bodySide, size: size)

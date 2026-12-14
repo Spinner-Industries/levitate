@@ -4,7 +4,7 @@
 // angles, so every base pose has the same limb lengths as the generated ones.
 // The figure faces right throughout: lying back puts the head on the left,
 // prone puts it on the right. Each bench pose brings its bench. Built in the
-// side view, then lifted to 3D (ADR 065): shoulders, elbows and hands 14 and
+// side view, then lifted to 3D: shoulders, elbows and hands 14 and
 // hips, knees and feet 8 either side of the midline, the head on it.
 
 import { BOX, GROUND, HEAD_RADIUS, liftPose } from "./pose-figure.mjs";

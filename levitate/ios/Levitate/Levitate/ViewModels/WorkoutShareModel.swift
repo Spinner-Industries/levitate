@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// The finish screen's 'Share to Followers' (#2558): the toggle, which starts
+/// The finish screen's 'Share to Followers': the toggle, which starts
 /// from the user's Share Workouts by Default, an optional caption, and posting
 /// the session's logs when the user taps Done.
 @MainActor
@@ -64,7 +64,7 @@ final class WorkoutShareModel: ObservableObject {
         return true
     }
 
-    /// The post behind the share card's link (#2568), made when the user taps
+    /// The post behind the share card's link, made when the user taps
     /// Share: posted to followers, with the caption, when sharing is on —
     /// so Done doesn't post it again — and otherwise a private post only the
     /// link reaches. Nil when it didn't go through, with `failure` saying why;

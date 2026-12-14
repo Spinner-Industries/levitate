@@ -482,8 +482,8 @@ func TestWorkoutStore_AdminPatch(t *testing.T) {
 	}
 }
 
-// A professional workout claims its name only once it is in the catalog
-// (#3238): pending, rejected and private ones must not block anyone else.
+// A professional workout claims its name only once it is in the catalog:
+// pending, rejected and private ones must not block anyone else.
 func TestWorkoutStore_ProfessionalNameUniqueness_CountsOnlyApproved(t *testing.T) {
 	pool := testutil.Connect(t)
 	ctx := context.Background()
@@ -538,7 +538,7 @@ func TestWorkoutStore_ProfessionalNameUniqueness_CountsOnlyApproved(t *testing.T
 }
 
 // Two pending workouts may share a name, so approval is where the catalog's
-// names stay unique (#3238).
+// names stay unique.
 func TestWorkoutStore_AdminApprove_RefusesNameAlreadyInCatalog(t *testing.T) {
 	pool := testutil.Connect(t)
 	ctx := context.Background()

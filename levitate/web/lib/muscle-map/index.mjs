@@ -1,4 +1,4 @@
-// The muscle diagram's shading (#2261): each outline region drawn as primary
+// The muscle diagram's shading: each outline region drawn as primary
 // (solid), secondary (tinted) or plain body, from a movement's muscle_links.
 // Mirrors the iOS MuscleMapView; app/muscle-map.tsx draws what this computes.
 

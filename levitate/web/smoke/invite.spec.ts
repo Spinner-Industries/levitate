@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 
 const external = Boolean(process.env.PLAYWRIGHT_BASE_URL);
 
-// ADR 060, #2560: the universal-link file and the invite landing page.
+// The universal-link file and the invite landing page.
 
-// The app IDs come from the deployment's APPLE_APP_IDS (#3373); the local run
+// The app IDs come from the deployment's APPLE_APP_IDS; the local run
 // sets placeholders in playwright.config.ts.
 test("apple-app-site-association is JSON listing the configured app IDs", async ({ request }) => {
   const response = await request.get("/.well-known/apple-app-site-association", { maxRedirects: 0 });

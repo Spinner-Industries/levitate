@@ -1,5 +1,5 @@
 {
-  "about": "ADR 065's v1 -> v2 pose lift. Each v2 is its v1 lifted; each v1 is its v2 projected back. The Go (levitate/api/internal/db), Swift and JS lifts are all tested against this file.",
+  "about": "The v1 -> v2 pose lift. Each v2 is its v1 lifted; each v1 is its v2 projected back. The Go (levitate/api/internal/db), Swift and JS lifts are all tested against this file.",
   "pairs": [
     {
       "name": "unloaded",

@@ -96,7 +96,7 @@ export default function CatalogTable<T extends { id: string }>({
     const query = search.trim().toLowerCase();
     const sortColumn = columns.find((column) => column.key === sortKey) ?? columns[0];
     return rows
-      // A row with aliases (an exercise, ADR 068) is found by any of them too.
+      // A row with aliases (an exercise) is found by any of them too.
       .filter((row) => !query || searchText(row).toLowerCase().includes(query) || aliasesMatch((row as { aliases?: string[] }).aliases, query))
       .filter((row) => filters.every((filter) => !activeFilters[filter.key] || filter.value(row) === activeFilters[filter.key]))
       .filter((row) => !missingOnly || (rowGaps.get(row.id)?.length ?? 0) > 0)

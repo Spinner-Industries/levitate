@@ -269,7 +269,7 @@ func TestMovementRevisions_GetRevision_NoAuthRequired(t *testing.T) {
 }
 
 // The snapshot's approved_at is when the admin approved it, not when the
-// revision was submitted (#2820).
+// revision was submitted.
 func TestMovementRevisions_GetRevision_ApprovedAtIsReviewTime(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)
@@ -800,7 +800,7 @@ func createRevision(t *testing.T, srvURL, movID, token, body string) string {
 }
 
 // Two stale edits that each repeat the fields they did not change: approving
-// the second must not revert the first's approved change (#2819).
+// the second must not revert the first's approved change.
 func TestMovementRevisions_Approve_StaleEditKeepsEarlierApprovedChange(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)
@@ -900,7 +900,7 @@ func TestMovementRevisions_Approve_ConflictingEditRefused(t *testing.T) {
 }
 
 // A queued revision must not be applied to a movement that is a user's custom
-// movement or has been soft-deleted since it was submitted (#3018).
+// movement or has been soft-deleted since it was submitted.
 func TestMovementRevisions_Approve_RefusesCustomOrDeletedMovement(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)

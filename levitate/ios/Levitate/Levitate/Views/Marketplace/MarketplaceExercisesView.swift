@@ -142,7 +142,7 @@ struct MarketplaceExercisesView: View {
 
 struct ExerciseMarketRow: View {
     let exercise: Exercise
-    /// The alias the search found this row through (ADR 068).
+    /// The alias the search found this row through.
     var matchedAlias: String? = nil
 
     var body: some View {

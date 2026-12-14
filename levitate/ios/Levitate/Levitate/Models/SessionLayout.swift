@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The side-by-side layout of Workout Mode and App Leads (#2360): on a regular
+/// The side-by-side layout of Workout Mode and App Leads: on a regular
 /// width or a phone in landscape, the session splits into two columns.
 enum SessionLayout {
     /// Accessibility text sizes keep the stacked layout: two columns would
@@ -13,7 +13,7 @@ enum SessionLayout {
 
     /// Accessibility text sizes stack App Leads' side-by-side controls — the
     /// action bar, the exercise header, the rest buttons — so no label is
-    /// squeezed into a column too narrow for one word (#2656).
+    /// squeezed into a column too narrow for one word.
     static func stacksControls(typeSize: DynamicTypeSize) -> Bool {
         typeSize.isAccessibilitySize
     }

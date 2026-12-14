@@ -5,14 +5,14 @@ struct UserReport: Decodable, Identifiable {
     let reporterUserId: String
     let reportedUserId: String
     let coachClientRelationshipId: String?
-    /// Where the report was made: profile, photo, post, comment or coaching
-    /// (#3404); nil from an API that predates it.
+    /// Where the report was made: profile, photo, post, comment or coaching;
+    /// nil from an API that predates it.
     let surface: String?
     let contentType: String?
     let contentId: String?
-    /// The reported comment's text or post's caption, while it exists (ADR 060).
+    /// The reported comment's text or post's caption, while it exists.
     let contentText: String?
-    /// The reported user's bio and photo version as they stand now (#3404).
+    /// The reported user's bio and photo version as they stand now.
     let reportedBio: String?
     let reportedAvatarUpdatedAt: String?
     let reason: String
@@ -20,7 +20,7 @@ struct UserReport: Decodable, Identifiable {
     let resolutionAction: String?
     let createdAt: String
     let resolvedAt: String?
-    /// How many people have blocked the reported account (#3403).
+    /// How many people have blocked the reported account.
     let reportedUserBlockCount: Int?
 
     enum CodingKeys: String, CodingKey {
@@ -41,7 +41,7 @@ struct UserReport: Decodable, Identifiable {
     }
 }
 
-/// An account and the blocks against it, newest first (#3403): listed in the
+/// An account and the blocks against it, newest first: listed in the
 /// admin queue once more than one person has blocked it, and beside its
 /// reports.
 struct BlockedAccount: Decodable, Identifiable {
@@ -71,7 +71,7 @@ struct BlockedAccount: Decodable, Identifiable {
 }
 
 /// What a report without a content target is about: the whole profile, or
-/// only its photo (#3404).
+/// only its photo.
 enum ReportSurface: String, Identifiable {
     case profile
     case photo

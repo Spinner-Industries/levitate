@@ -6,7 +6,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// PoseVersionHeader asks for 3D (v2) poses (ADR 065). Apps from before v2 do
+// PoseVersionHeader asks for 3D (v2) poses. Apps from before v2 do
 // not send it and are served each pose's v1 projection, which they can draw.
 const PoseVersionHeader = "X-Pose-Version"
 

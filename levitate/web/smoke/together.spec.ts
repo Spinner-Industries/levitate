@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// ADR 063, #2674: the together-session join page. It makes no API call, so
+// The together-session join page. It makes no API call, so
 // the same assertions hold locally and on staging.
 
 test("/t/<code> renders the code and both links, with no API call", async ({ page }) => {

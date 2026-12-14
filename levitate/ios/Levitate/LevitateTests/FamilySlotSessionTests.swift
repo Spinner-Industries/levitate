@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// ADR 040 Task 4: picking a family slot's equipment in a session, adding an
+/// Picking a family slot's equipment in a session, adding an
 /// equipment version mid-workout, and history by equipment.
 final class FamilySlotSessionTests: XCTestCase {
     private let slotJSON = #"""

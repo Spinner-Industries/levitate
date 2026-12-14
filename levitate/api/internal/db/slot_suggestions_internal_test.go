@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// ADR 041 Task 5: the pure suggestion rules.
+// The pure suggestion rules.
 
 func option(id, family string) SlotOption {
 	o := SlotOption{ExerciseID: id}

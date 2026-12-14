@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// Editing a set already in the session log (#2347).
+/// Editing a set already in the session log.
 final class LoggedSetEditingTests: XCTestCase {
 
     // MARK: - Applying an edit

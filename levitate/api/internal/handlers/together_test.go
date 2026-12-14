@@ -221,7 +221,7 @@ func TestTogether_Unauthorized(t *testing.T) {
 	}
 }
 
-// Hosting, joining and taking part are free (ADR 069).
+// Hosting, joining and taking part are free.
 func TestTogether_FreeUserCanHostAndJoin(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)
@@ -689,7 +689,7 @@ func TestTogether_StaleSessionAbandonedOnRead(t *testing.T) {
 	joinByCode(t, srv.URL, lateToken, session.Code, http.StatusNotFound)
 }
 
-// ── The shared clock (#2671) ─────────────────────────────────────────────────
+// ── The shared clock ─────────────────────────────────────────────────
 
 // clockStepsBody is two untimed steps with rests of rest seconds; one
 // second lets a test watch the hub's timer end a rest.
@@ -1010,7 +1010,7 @@ func TestTogetherClock_StateSurvivesARebuiltHub(t *testing.T) {
 	}
 }
 
-// The host invites more friends from the lobby (#2675).
+// The host invites more friends from the lobby.
 func TestTogether_InviteFromTheLobby(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)

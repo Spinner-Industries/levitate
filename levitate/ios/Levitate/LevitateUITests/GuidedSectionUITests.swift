@@ -1,6 +1,6 @@
 import XCTest
 
-/// A section the coach set to Guided (ADR 062, #2666), on WorkoutModeView with
+/// A section the coach set to Guided, on WorkoutModeView with
 /// `--ui-testing-you-lead-guided`: Main holds one set of Push-Up, then the
 /// Guided Finisher two sets of Burpees.
 final class GuidedSectionUITests: XCTestCase {

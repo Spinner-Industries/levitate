@@ -6,7 +6,7 @@ import { api, BugReport, BugReportStatus } from "@/lib/api";
 import { BUG_REPORT_STATUSES, issueURL, logRow, lokiExploreURL, parseIssue } from "@/lib/bug-reports.mjs";
 import { BugReportStatusBadge } from "@/app/admin/bug-reports/status-badge";
 
-// The links come from the server page, and only for an admin (#3394).
+// The links come from the server page, and only for an admin.
 export default function BugReportDetail({ id, grafanaURL, issuesURL }: { id: string; grafanaURL: string; issuesURL: string }) {
   const [report, setReport] = useState<BugReport | null>(null);
   const [status, setStatus] = useState<BugReportStatus>("new");

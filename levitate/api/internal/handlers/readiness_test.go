@@ -7,7 +7,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// ADR 031 Task 9: an optional pre-session readiness check-in stored on the
+// An optional pre-session readiness check-in stored on the
 // workout log. Every field is nullable; skipping it changes nothing else.
 
 var readinessKeys = []string{"readiness_sleep", "readiness_soreness", "readiness_energy"}

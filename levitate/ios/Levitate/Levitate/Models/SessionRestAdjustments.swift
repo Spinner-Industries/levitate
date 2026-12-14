@@ -1,6 +1,6 @@
 import Foundation
 
-/// The −15 s / +15 s buttons on a running rest (#2349). A tap moves the
+/// The −15 s / +15 s buttons on a running rest. A tap moves the
 /// running rest's end and becomes that rest's length for the remaining sets of
 /// this session; the saved workout is untouched.
 ///

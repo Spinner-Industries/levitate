@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// #2262: the body shown on muscle maps, chosen in Profile.
+/// The body shown on muscle maps, chosen in Profile.
 @MainActor
 final class MuscleMapBodyTests: XCTestCase {
     func testTheChoiceIsStoredByItsRawValue() {

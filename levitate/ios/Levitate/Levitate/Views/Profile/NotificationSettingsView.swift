@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-/// Profile → Notifications (#2571): a toggle per kind of push, every kind
-/// for everyone (ADR 069).
+/// Profile → Notifications: a toggle per kind of push, every kind
+/// for everyone.
 struct NotificationSettingsView: View {
     @StateObject private var model = NotificationPrefsModel()
     @State private var systemDenied = false

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The adherence-driven schedule suggestion (ADR 031 Task 20). The server
+/// The adherence-driven schedule suggestion. The server
 /// stores nothing: the device keeps when the user last dismissed one and sends
 /// it as `previous_at`, and the server suppresses repeats for 30 days after it.
 struct ScheduleSuggestion: Decodable, Equatable {

@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 031 Task 19: substitution suggestions made after repeated pain reports
+-- Substitution suggestions made after repeated pain reports
 -- on one movement. Only ever a suggestion: nothing here changes a workout.
 -- movement_key matches the movement as the engine does (movement id, else
 -- name). An open suggestion has dismissed_at NULL, and at most one is open per

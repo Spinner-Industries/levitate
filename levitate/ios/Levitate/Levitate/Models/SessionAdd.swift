@@ -1,10 +1,9 @@
 import Foundation
 
-// Adding mid-session (#2205): the same add flow as editing a workout (ADR
-// 042), but what it adds joins the running session only. The row is built
-// here rather than by the server, so a slot carries the options the server
-// would resolve for it, and nothing is saved unless the trainee keeps it when
-// the workout finishes.
+// Adding mid-session: the same add flow as editing a workout, but what it
+// adds joins the running session only. The row is built here rather than by
+// the server, so a slot carries the options the server would resolve for it,
+// and nothing is saved unless the trainee keeps it when the workout finishes.
 
 struct SessionAdd {
     let workoutId: String
@@ -169,7 +168,7 @@ enum SessionGrouping {
         return result
     }
 
-    /// `exercises` with `exerciseID` taken out of its group (#3282): a
+    /// `exercises` with `exerciseID` taken out of its group: a
     /// standalone exercise again, placed straight after the group's last
     /// remaining member, so it runs its own sets after the group's rounds.
     /// A group left with one member keeps running as a group of one.

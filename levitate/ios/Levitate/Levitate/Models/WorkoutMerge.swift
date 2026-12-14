@@ -16,7 +16,7 @@ enum WorkoutAdditionPolicy {
 
 /// Each exercise's laterality, rest and group as the session started, so the
 /// edits made during it can be saved to the workout on Finish. Saved with the
-/// draft, so a resumed session still knows what changed (#2354).
+/// draft, so a resumed session still knows what changed.
 struct WorkoutExerciseCorrectionBaseline: Codable, Equatable {
     private struct Value: Codable, Equatable {
         var laterality: Laterality
@@ -37,7 +37,7 @@ struct WorkoutExerciseCorrectionBaseline: Codable, Equatable {
 
     /// The group saved alongside a laterality or rest edit: the one the
     /// exercise started in, since a mid-session regroup is for the session
-    /// only (#3282). An older draft's exercise keeps the session's.
+    /// only. An older draft's exercise keeps the session's.
     func savedSupersetId(for exercise: WorkoutExercise) -> String? {
         guard let value = values[exercise.id], value.recordsGroup == true else { return exercise.supersetId }
         return value.supersetId

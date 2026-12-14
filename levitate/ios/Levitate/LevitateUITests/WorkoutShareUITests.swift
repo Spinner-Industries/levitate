@@ -1,6 +1,6 @@
 import XCTest
 
-/// The finish screen's 'Share to Followers' (#2558). `--ui-testing-finish-share`
+/// The finish screen's 'Share to Followers'. `--ui-testing-finish-share`
 /// shows the finish screen for a log `FeedUITestStub` knows; Done leads to the
 /// Friends feed, so a shared session shows up there. Signed in as Bea Basic.
 final class WorkoutShareUITests: XCTestCase {

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Copy for an exercise's Movement in the custom-exercise forms. An exercise
-/// may have no movement (ADR 042); the footer states what that costs.
+/// may have no movement; the footer states what that costs.
 enum ExerciseMovementCopy {
     static let none = "None"
     static let footer = "The movement this exercise is based on (e.g. Bench Press, Squat)."

@@ -137,7 +137,7 @@ func TestProgressionEnrollments_Create(t *testing.T) {
 }
 
 // A second Start for a program the user is already active in returns the
-// existing enrollment rather than listing the program twice (#3211). Once that
+// existing enrollment rather than listing the program twice. Once that
 // enrollment is completed, starting again creates a fresh one.
 func TestProgressionEnrollments_Create_ReusesActiveEnrollment(t *testing.T) {
 	pool := testutil.Connect(t)
@@ -218,7 +218,7 @@ func TestProgressionEnrollments_Create_RejectsObjectionableProgression(t *testin
 	}
 }
 
-// #3239: a user can enroll only in their own or a marketplace progression.
+// A user can enroll only in their own or a marketplace progression.
 // Enrolling in another user's private progression is a 404, and must not then
 // expose it through GET /my-progressions/{id}.
 func TestProgressionEnrollments_Create_OtherUsersPrivateProgression(t *testing.T) {
@@ -510,7 +510,7 @@ func TestProgressionEnrollments_ScheduleWeek(t *testing.T) {
 	}
 }
 
-// #2553: the same assignment checks as the coach's route.
+// The same assignment checks as the coach's route.
 func TestProgressionEnrollments_ScheduleWeek_InvalidAssignments(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)
@@ -553,7 +553,7 @@ func TestProgressionEnrollments_ScheduleWeek_InvalidAssignments(t *testing.T) {
 	}
 }
 
-// #2829: scheduling a week that is already scheduled moves its workouts rather
+// Scheduling a week that is already scheduled moves its workouts rather
 // than adding a second copy, and leaves a row a workout log points at alone.
 func TestProgressionEnrollments_ScheduleWeek_RescheduleReplacesWeek(t *testing.T) {
 	pool := testutil.Connect(t)
@@ -632,7 +632,7 @@ func TestProgressionEnrollments_ScheduleWeek_RescheduleReplacesWeek(t *testing.T
 	before := ids()
 	schedule("2026-11-26", "2026-11-28")
 	assertListed([]string{"A 2026-11-26", "B 2026-11-28"})
-	// #2853: the original rows move; new ones beside them were the staging failure.
+	// The original rows move; new ones beside them were the staging failure.
 	if after := ids(); fmt.Sprint(after) != fmt.Sprint(before) {
 		t.Errorf("rescheduled ids: got %v, want the original rows %v", after, before)
 	}

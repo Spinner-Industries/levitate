@@ -1273,7 +1273,7 @@ var hotTableIndexRE = regexp.MustCompile(`(?is)^CREATE\s+(UNIQUE\s+)?INDEX\b.*?\
 // TestHotTableIndexesBuildConcurrently fails when a timestamped migration
 // builds an index on set_logs or workout_logs without CONCURRENTLY in a
 // `-- +goose NO TRANSACTION` file. A plain build takes a SHARE lock that
-// blocks every insert and update on the table until it finishes (#3089).
+// blocks every insert and update on the table until it finishes.
 func TestHotTableIndexesBuildConcurrently(t *testing.T) {
 	paths, err := filepath.Glob("[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_*.sql")
 	if err != nil {

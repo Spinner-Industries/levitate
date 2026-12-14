@@ -1,7 +1,7 @@
 import SwiftUI
 import AuthKit
 
-/// Bodyweight history (ADR 031 Task 8): see, add, edit and delete scale
+/// Bodyweight history: see, add, edit and delete scale
 /// readings, always shown in the current weight-unit preference.
 struct BodyweightView: View {
     @AppStorage("weightUnit") private var weightUnit = "lb"
