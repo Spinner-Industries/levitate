@@ -1,10 +1,13 @@
 # Docs
 
-| Document | Description |
-|---|---|
-| [architecture.md](architecture.md) | Overview of the repo's components and how they relate |
-| [features.md](features.md) | What the app does today, feature by feature |
-| [local-stack.md](local-stack.md) | Run the API, web app and a test database locally with one command, and point the iOS simulator at them |
-| [spec_and_model.md](spec_and_model.md) | Full feature spec and data models |
-| [testing.md](testing.md) | iOS performance test baseline reset procedure |
-| [memory-profiling-baseline.md](memory-profiling-baseline.md) | iOS memory profiling findings behind the performance tests |
+| Document | What it covers |
+| --- | --- |
+| [architecture.md](architecture.md) | The API, the iOS and web apps and auth-kit, and how they fit together |
+| [features.md](features.md) | What the app does, area by area |
+| [api.md](api.md) | The API reference ([`openapi.yaml`](../levitate/api/openapi.yaml)): reading it, auth, errors, pagination, and the test that keeps it current |
+| [data-model.md](data-model.md) | The database tables and how they relate |
+| [local-stack.md](local-stack.md) | Running the API, the web app and a test database locally, and pointing the iOS simulator at them |
+| [testing.md](testing.md) | The test suites, what CI runs, and the iOS performance baselines |
+
+Elsewhere: [`levitate/web/docs/local-apple-auth.md`](../levitate/web/docs/local-apple-auth.md)
+covers Sign in with Apple on the web, locally and deployed.

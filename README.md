@@ -13,15 +13,16 @@ host your own.
 
 | Path | What it is |
 | --- | --- |
-| [`levitate/ios/`](levitate/ios/) | The iOS app: SwiftUI, offline-first with Core Data, Sign in with Apple |
+| [`levitate/ios/`](levitate/ios/) | The iOS app: SwiftUI, Sign in with Apple |
 | [`levitate/web/`](levitate/web/) | The web app: Next.js, the exercise encyclopedia and your account |
 | [`levitate/api/`](levitate/api/) | The API both apps use: Go, Chi, PostgreSQL, goose migrations |
 | [`auth-kit/`](auth-kit/), [`auth-kit-swift/`](auth-kit-swift/) | Sign-in, server side (Go) and app side (Swift) |
-| [`docs/`](docs/README.md) | Architecture, the feature spec and data model, and how-tos |
+| [`docs/`](docs/README.md) | Architecture, features, the API reference and data model, and how-tos |
 
 The code calls the app Levitate, in its directories, bundle identifiers and
 API paths. [`docs/architecture.md`](docs/architecture.md) explains how the
-parts fit together.
+parts fit together, and [`docs/api.md`](docs/api.md) introduces the API
+reference, [`levitate/api/openapi.yaml`](levitate/api/openapi.yaml).
 
 ## Run it
 

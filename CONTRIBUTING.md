@@ -69,6 +69,11 @@ and the same three commands from `auth-kit/`. `-p 1` runs one package at a
 time, because the packages share the database. Without `DATABASE_URL` the
 integration tests skip, and only the unit tests run.
 
+A change to a route (adding, removing or re-guarding one, or changing what
+it reads or returns) updates [`levitate/api/openapi.yaml`](levitate/api/openapi.yaml)
+in the same pull request; `TestOpenAPIMatchesRouter` fails when the routes
+and the spec disagree. [`docs/api.md`](docs/api.md) has the details.
+
 A schema change needs a migration. Create it with
 `levitate/scripts/new-migration.sh` and follow the rules in
 [`CLAUDE.md`](CLAUDE.md) → *Migrations*: timestamped versions, guarded
