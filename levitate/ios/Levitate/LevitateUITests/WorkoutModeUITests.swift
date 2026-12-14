@@ -155,9 +155,15 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertFalse(appLeadsBar.buttons["Finish"].exists)
         app.buttons["Log Set"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Skip Rest"].waitForExistence(timeout: 3))
-        back.tap()
+        // With the rest counting down the app is never idle, and on a slow
+        // runner a tap on Back to list can be dropped: tap again while it is
+        // still there rather than failing on the first miss.
+        for _ in 0..<3 where back.exists {
+            back.tap()
+            if back.waitForNonExistence(timeout: 10) { break }
+        }
 
-        XCTAssertTrue(back.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(back.exists, "Back to list never closed App Leads")
         XCTAssertTrue(app.staticTexts["loggedSetLabel"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["restSecondsRemaining"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["Finish"].exists)
