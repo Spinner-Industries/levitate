@@ -5,8 +5,8 @@ import Combine
 
 @MainActor
 class UserSession: ObservableObject {
-    /// The seeded staging personas. Their names come from the retired levels
-    /// (ADR 064); every one now sees the whole app (ADR 069).
+    /// The seeded staging personas. Their names come from the retired levels;
+    /// every one now sees the whole app.
     static let reviewPersonas = ["free", "plus", "coach"]
     static let stagingDebugPersonas = ["free", "plus", "coach", "pro", "admin"]
     /// Recreated by the staging API on every login, so it always starts at first launch.
@@ -19,13 +19,13 @@ class UserSession: ObservableObject {
     @Published var profile: UserProfile?
     @Published var pendingCoachInviteCount: Int = 0
     @Published var pendingAdminReviewCount: Int = 0
-    /// Incoming follow requests, for the Profile tab's badge (#2550).
+    /// Incoming follow requests, for the Profile tab's badge.
     @Published var pendingFollowRequestCount: Int = 0
     @Published var isImpersonating: Bool = false
     /// Set once `promptsForSocialHandle()` has asked for a handle this launch.
     var hasPromptedForHandle = false
 
-    /// The one role check views make; no feature waits on a level (ADR 069).
+    /// The one role check views make; no feature waits on a level.
     var isAdmin: Bool { profile?.role == .admin }
 
     private let defaultsKey = "userProfile_v3"
@@ -63,7 +63,7 @@ class UserSession: ObservableObject {
                 )
             }
             // Profile's sections only render with a profile, so the My Coaches
-            // row needs one (#2537); the coach persona is a plain user.
+            // row needs one; the coach persona is a plain user.
             let arguments = ProcessInfo.processInfo.arguments
             if arguments.contains("--ui-testing-coach") || arguments.contains("--ui-testing-coach-load-failure") {
                 profile = UserProfile(
@@ -168,7 +168,7 @@ class UserSession: ObservableObject {
         return updated
     }
 
-    /// Takes a profile the public-profile screens already saved (ADR 060).
+    /// Takes a profile the public-profile screens already saved.
     func applyProfile(_ updated: UserProfile) {
         profile = updated
         persist()
@@ -238,10 +238,10 @@ class UserSession: ObservableObject {
 
     /// `sessionExpired` is a 401's sign-out: the account's queued reports are
     /// held for it rather than dropped, since signing back in is what they
-    /// were kept for (#3106). `keepingWorkoutDraft` is false when the account
+    /// were kept for. `keepingWorkoutDraft` is false when the account
     /// is deleted: there is no one left to resume it.
     func signOut(authManager: AuthManager, sessionExpired: Bool = false, keepingWorkoutDraft: Bool = true) async {
-        // While the session can still say whose token it is (#2571).
+        // While the session can still say whose token it is.
         await PushNotifications.shared.unregister()
         let ownerID = profile?.id
         let owner = sessionExpired ? ownerID : nil
@@ -257,9 +257,9 @@ class UserSession: ObservableObject {
     }
 
     /// Run before every change of whose token is in use: signing out, and
-    /// starting or stopping impersonation (#3107).
-    /// An `owner`'s reports are held for them rather than deleted (#3106),
-    /// and a `draftOwner`'s unfinished workout likewise (#3105).
+    /// starting or stopping impersonation.
+    /// An `owner`'s reports are held for them rather than deleted,
+    /// and a `draftOwner`'s unfinished workout likewise.
     static func clearAccountLocalData(
         owner: UUID? = nil,
         draftOwner: UUID? = nil,
@@ -277,7 +277,7 @@ class UserSession: ObservableObject {
             crashReports.removeAll()
         }
         // Nor is an unfinished workout ever offered to the next account to
-        // resume; a `draftOwner` gets it back on signing in again (#3105).
+        // resume; a `draftOwner` gets it back on signing in again.
         draftStore.holdForSignedOutUser(draftOwner)
     }
 

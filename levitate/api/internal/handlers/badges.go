@@ -22,7 +22,7 @@ type badgesResponse struct {
 	Progress []db.BadgeProgress `json:"progress"`
 }
 
-// List serves the Records & Badges screen (ADR 052): every earned tier, and
+// List serves the Records & Badges screen: every earned tier, and
 // progress toward each family's next one.
 func (h *BadgeHandler) List(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)

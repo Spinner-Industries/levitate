@@ -5,27 +5,27 @@ struct HomeView: View {
     @EnvironmentObject var userSession: UserSession
 
     @State private var plan = LoadState<WeekPlan>()
-    /// Together sessions the user was invited to, and a join opened from one (#2675).
+    /// Together sessions the user was invited to, and a join opened from one.
     @StateObject private var togetherInvites = TogetherInvitesModel()
     @State private var togetherTarget: TogetherJoinTarget?
     @State private var showJoinWorkout = false
     @State private var selectedScheduledWorkout: ScheduledWorkout?
     @State private var selectedQueuedWorkout: QueuedWorkout?
     @State private var showFreeForm = false
-    // Start on a Today row (#2361): the row being fetched, the session it
+    // Start on a Today row: the row being fetched, the session it
     // opened, and the workout to open in its detail screen for Combine.
     @State private var startingWorkoutID: String?
     @State private var homeSession: HomeSession?
     @State private var combineStart: ScheduledWorkout?
     // The week's queue and combine selection, moved from the old Schedule tab's
-    // This Week view (#2362).
+    // This Week view.
     @State private var showAddSheet = false
     @State private var itemToAssign: QueuedWorkout?
-    /// The This Week entry whose days are being edited (#3464).
+    /// The This Week entry whose days are being edited.
     @State private var itemToEdit: QueuedWorkout?
     @State private var selection = WorkoutMultiSelection()
     @State private var combinedSession: WorkoutSessionLaunch?
-    // The session the app was closed in the middle of (#2354), read from its
+    // The session the app was closed in the middle of, read from its
     // saved draft; a new start waits on "Discard your unfinished workout?".
     @State private var unfinished: WorkoutDraft?
     @State private var resumedSession: ResumedSession?
@@ -35,29 +35,29 @@ struct HomeView: View {
     @State private var removeError: Error?
     @State private var repeatError: Error?
     @State private var skipError: Error?
-    // The weekly bodyweight prompt (ADR 031 Task 8). Hidden until the entries
+    // The weekly bodyweight prompt. Hidden until the entries
     // load, and on any failure, so it can never block or delay Home.
     @State private var lastBodyweightAt: Date?
     @State private var bodyweightLoaded = false
     @State private var showLogBodyweight = false
     @AppStorage(BodyweightPrompt.dismissedAtKey) private var bodyweightPromptDismissedAt = 0.0
-    // AMRAP checkpoint reminders (ADR 031 Task 13); hidden on any load failure.
+    // AMRAP checkpoint reminders; hidden on any load failure.
     @State private var checkpointSlots: [CheckpointSlot] = []
     @State private var showCheckpoints = false
     @AppStorage(CheckpointReminder.offerDismissedAtKey) private var checkpointOfferDismissedAt = 0.0
-    // The open or active deload (ADR 031 Task 17); hidden on any load failure.
+    // The open or active deload; hidden on any load failure.
     @State private var deload: Deload?
     @State private var isDecidingDeload = false
-    // Pain-substitution suggestions (ADR 031 Task 19); hidden on any load failure.
+    // Pain-substitution suggestions; hidden on any load failure.
     @State private var painSuggestions: [PainSuggestion] = []
     @State private var dismissedPainSuggestions: Set<String> = []
-    // The schedule suggestion (ADR 031 Task 20); hidden on any load failure.
+    // The schedule suggestion; hidden on any load failure.
     @State private var scheduleSuggestion: ScheduleSuggestion?
     @AppStorage(ScheduleSuggestion.dismissedAtKey) private var scheduleSuggestionDismissedAt = 0.0
-    // The newest published studies (epic #1630); hidden when there are none
+    // The newest published studies; hidden when there are none
     // or on any load failure.
     @State private var latestStudies: [Study] = []
-    /// The newest feed posts for the Friends card; for everyone (ADR 064).
+    /// The newest feed posts for the Friends card; for everyone.
     @State private var friendsPosts: [ActivityPost] = []
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(AppNavigation.self) private var navigation: AppNavigation?
@@ -304,7 +304,7 @@ struct HomeView: View {
 
     /// Accessibility sizes leave the text a sliver between the icon and the
     /// card's buttons, where it breaks mid-word, so the card stacks instead:
-    /// icon and ×, then the text, then the buttons, each at full width (#2146).
+    /// icon and ×, then the text, then the buttons, each at full width.
     static func promptCardStacks(at size: DynamicTypeSize) -> Bool {
         size.isAccessibilitySize
     }
@@ -361,8 +361,8 @@ struct HomeView: View {
         .cardStyle()
     }
 
-    /// "Workout in progress": the session the app was closed in the middle of
-    /// (#2354), with how long ago it started and the sets logged so far.
+    /// "Workout in progress": the session the app was closed in the middle of,
+    /// with how long ago it started and the sets logged so far.
     private func unfinishedWorkoutCard(_ draft: WorkoutDraft) -> some View {
         promptCard(systemImage: AppIcon.train.systemImage, alignment: .top) {
             Text("Workout in progress")
@@ -400,7 +400,7 @@ struct HomeView: View {
                 initialSupersets: draft.supersets,
                 scheduledWorkoutID: draft.scheduledWorkoutID,
                 resuming: draft,
-                // A session saved while following a group rejoins it (#2676).
+                // A session saved while following a group rejoins it.
                 together: draft.togetherSessionID.flatMap(UUID.init(uuidString:)).map {
                     TogetherLaunch(sessionID: $0, ownID: userSession.profile?.id, initial: nil)
                 }
@@ -588,8 +588,7 @@ struct HomeView: View {
     }
 
     /// Nothing today, later this week or in the queue: one empty state says so
-    /// and points somewhere, rather than an empty line under each section
-    /// (#2362, #2363).
+    /// and points somewhere, rather than an empty line under each section.
     private func isWeekEmpty(_ plan: WeekPlan) -> Bool {
         ScheduleWeek.isWeekEmpty(scheduled: plan.scheduled, queuedCount: plan.queued.count)
     }
@@ -601,7 +600,7 @@ struct HomeView: View {
         // of feed.todayScheduled, which the server computes in UTC (they
         // disagree near midnight for non-UTC users).
         let today = ScheduleWeek.today(plan.scheduled)
-        // Workouts pinned to today's weekday and not yet done or skipped (#3464).
+        // Workouts pinned to today's weekday and not yet done or skipped.
         let pinned = ScheduleWeek.pinnedToday(plan.queued)
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader("Today", systemImage: "calendar.day.timeline.left")
@@ -652,7 +651,7 @@ struct HomeView: View {
         }
     }
 
-    /// A new account's Home: somewhere to go rather than a blank week (#2363).
+    /// A new account's Home: somewhere to go rather than a blank week.
     private var emptyWeek: some View {
         ContentUnavailableView {
             Label("Nothing scheduled this week", systemImage: "calendar.badge.plus")
@@ -708,7 +707,7 @@ struct HomeView: View {
                         Divider()
                     }
                 }
-                // Each later day's pinned workouts, under that day (#3464).
+                // Each later day's pinned workouts, under that day.
                 ForEach(pinnedDays) { day in
                     ForEach(day.items) { item in
                         if !scheduled.isEmpty || day.id != pinnedDays.first?.id || item.id != day.items.first?.id {
@@ -871,7 +870,7 @@ struct HomeView: View {
     // MARK: - Start
 
     /// Opens the session straight from Home in `picked`, or else the mode last
-    /// used for the workout, or else its default (#2361). Combine needs a
+    /// used for the workout, or else its default. Combine needs a
     /// second workout, so it opens the detail screen's picker. A workout that
     /// won't load, has no exercises, or was already done today opens its detail
     /// screen, which explains why.
@@ -947,7 +946,7 @@ struct HomeView: View {
     }
 }
 
-/// A saved session reopened from Home's "Workout in progress" card (#2354).
+/// A saved session reopened from Home's "Workout in progress" card.
 private struct ResumedSession: Identifiable {
     let id = UUID()
     let draft: WorkoutDraft

@@ -204,8 +204,8 @@ func TestRunStagingPersonas_HandleHeldByAnotherUser(t *testing.T) {
 	}
 }
 
-// The share-card page needs one public and one private post on staging
-// (#2566); a second run restores a post QA deleted.
+// The share-card page needs one public and one private post on staging;
+// a second run restores a post QA deleted.
 func TestRunStagingPersonas_PublicAndPrivatePosts(t *testing.T) {
 	pool := testutil.Connect(t)
 	ctx := context.Background()
@@ -248,7 +248,7 @@ func TestRunStagingPersonas_PublicAndPrivatePosts(t *testing.T) {
 	}
 }
 
-// One persona per level (ADR 064): Free, Basic (Plus) and Coach, whatever QA
+// One persona per level: Free, Basic (Plus) and Coach, whatever QA
 // granted them since the last run.
 func TestRunStagingPersonas_Levels(t *testing.T) {
 	pool := testutil.Connect(t)
@@ -299,7 +299,7 @@ func TestRunStagingPersonas_Levels(t *testing.T) {
 	}
 }
 
-// Free is social (ADR 064): a post on its friends' feeds and a workout Basic
+// Free is social: a post on its friends' feeds and a workout Basic
 // sent it, pending again after QA accepts it.
 func TestRunStagingPersonas_FreeIsSocial(t *testing.T) {
 	pool := testutil.Connect(t)
@@ -336,7 +336,7 @@ func TestRunStagingPersonas_FreeIsSocial(t *testing.T) {
 	}
 }
 
-// The training partner (#2673) is a mutual follow of the QA agent, so a
+// The training partner is a mutual follow of the primary QA user, so a
 // together session can invite it; a reseed repairs an unfollow or a block.
 func TestRunStagingPersonas_TrainingPartnerBefriendsTheQAAgent(t *testing.T) {
 	pool := testutil.Connect(t)

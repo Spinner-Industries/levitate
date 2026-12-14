@@ -19,7 +19,7 @@ type QueuedWorkout struct {
 	TimesPerWeek   int     `json:"times_per_week"`
 	CompletedCount int     `json:"completed_count"`
 	// Weekdays are the days the entry is pinned to, 0 (Sunday) to 6; empty
-	// leaves it unpinned (#3464). DoneWeekdays and SkippedWeekdays are the
+	// leaves it unpinned. DoneWeekdays and SkippedWeekdays are the
 	// pinned days of this week already done or skipped.
 	Weekdays        []int     `json:"weekdays"`
 	DoneWeekdays    []int     `json:"done_weekdays"`

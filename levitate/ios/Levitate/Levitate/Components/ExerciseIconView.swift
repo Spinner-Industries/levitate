@@ -19,7 +19,7 @@ func weightTypeImageName(for exercise: Exercise) -> String? {
     }
 }
 
-/// A list row's leading icon (ADR 055): the still figure, 40 pt, when there is
+/// A list row's leading icon: the still figure, 40 pt, when there is
 /// a pose; `fallback` (today's icon, or nothing) otherwise.
 struct PoseFigureIcon<Fallback: View>: View {
     let pose: Pose?
@@ -44,7 +44,7 @@ extension PoseFigureIcon where Fallback == EmptyView {
 }
 
 /// Leading icon for an exercise list row.
-/// - An exercise with a pose shows its figure (ADR 055).
+/// - An exercise with a pose shows its figure.
 /// - Weight-type exercises show a custom SVG icon keyed on `weightType`.
 /// - Timer/distance exercises use SF Symbols.
 /// - Falls back to the SF Symbol "dumbbell" when no specific icon is available.

@@ -1,30 +1,28 @@
 name: Auto-ready bugs
 
-# A bug is standalone repair work the sprint runner takes ahead of epics, but it
-# only picks up issues labelled `ready`, and hand-filed bugs kept arriving
-# without it (#1849 sat unworked). So an issue gets `ready` when it is opened
-# with `bug` or `bug` is added later.
+# A bug is standalone repair work, and only issues labelled `ready` are picked
+# up, but hand-filed bugs kept arriving without it. So an issue gets `ready`
+# when it is opened with `bug` or `bug` is added later.
 #
 # Left alone:
-# - An issue a collaborator or the agents' App did not write, and a `bug` added
-#   by someone without write access (.github/scripts/trust.js, #3390). An issue
-#   template can label an outsider's report `bug` as it opens, and on a public
-#   repository `ready` is what starts an agent on it.
-# - `user-reported` — in-app reports from the public. ADR 045 keeps those behind
-#   a person (`autoReady: false` on the bug triager); this must not route
-#   around that.
-# - `epic`, `human-work`, assigned issues — not one-off agent work.
+# - An issue a collaborator or the project's automation did not write, and a
+#   `bug` added by someone without write access (.github/scripts/trust.js). An
+#   issue template can label an outsider's report `bug` as it opens, and on a
+#   public repository `ready` is what starts automation on it.
+# - `user-reported` — in-app reports from the public. Those stay behind a
+#   person; this must not route around that.
+# - `epic`, `human-work`, assigned issues — not one-off work.
 # - Anything already in flight or parked (`in-review`, `complete`,
 #   `needs human review`), and closed issues.
 #
-# It fires only on `bug` arriving, never on `ready` leaving, so the runner
-# removing `ready` when it starts a bug can't re-trigger it.
+# It fires only on `bug` arriving, never on `ready` leaving, so removing
+# `ready` when work on a bug starts can't re-trigger it.
 #
 # The job's `if:` repeats the script's first checks so that an event with
 # nothing to do is skipped without taking a runner. Every label added to any
-# issue fires `labeled`, and on 2026-12-10 those no-op jobs were over half of a
-# 170-run queue on four runners. The `if:` only narrows: the script still makes
-# every decision, the trust checks included.
+# issue fires `labeled`, and those no-op jobs can crowd a queue. The `if:`
+# only narrows: the script still makes every decision, the trust checks
+# included.
 
 on:
   issues:
@@ -41,7 +39,7 @@ jobs:
       && contains(github.event.issue.labels.*.name, 'bug')
       && !contains(github.event.issue.labels.*.name, 'ready')
       && (github.event.action != 'labeled' || github.event.label.name == 'bug')
-    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

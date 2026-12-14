@@ -6,7 +6,7 @@ import UIKit
 
 struct WorkoutModeView: View {
     /// The toolbar holds Cancel and the bug button, the elapsed timer and four trailing controls; past the
-    /// default size the trailing group covers the timer (#2119). Like system bar
+    /// default size the trailing group covers the timer. Like system bar
     /// buttons, they stay at this size and offer the large content viewer instead.
     static let toolbarTypeSizeLimit: DynamicTypeSize = .large
 
@@ -16,7 +16,7 @@ struct WorkoutModeView: View {
     var initialSupersets: [Superset] = []
     var scheduledWorkoutID: String? = nil
     var scheduledWorkoutIDsByWorkoutID: [String: String] = [:]
-    /// A saved session to pick up where it was (#2354).
+    /// A saved session to pick up where it was.
     var resuming: WorkoutDraft? = nil
 
     var onFinished: () -> Void
@@ -46,7 +46,7 @@ struct WorkoutModeView: View {
     /// still in flight can wait for recent sets before seeding its inputs.
     @State private var recentSetsLoad: Task<Void, Never>?
     @State private var elapsedSeconds: Int = 0
-    /// When the session began, for the saved draft (#2353).
+    /// When the session began, for the saved draft.
     @State private var startedAt = Date()
     @State private var gymId: String? = UserDefaults.standard.string(forKey: "lastGymId")
 	@State private var gymInventory: GymInventory?
@@ -69,17 +69,17 @@ struct WorkoutModeView: View {
     @State private var savedLog: WorkoutLog?
     /// Successful per-workout saves retained across retries after a partial
     /// failure, by `WorkoutLogGroup.savedLogKey`; kept in the draft too, so a
-    /// retry after Resume skips them as well (#3103).
+    /// retry after Resume skips them as well.
     @State private var savedLogsByWorkoutID: [String: WorkoutLog] = [:]
     /// Each log's client id by `WorkoutLogGroup.savedLogKey`, kept across
-    /// retries so a save that committed before timing out is not stored twice (#3102).
+    /// retries so a save that committed before timing out is not stored twice.
     @State private var clientLogIDsByWorkoutID: [String: String] = [:]
     @State private var showAddExercise = false
     @State private var showAddWorkout = false
     @State private var workoutAdditionError: String?
     @State private var saveError: String?
 
-    // "Keep these exercises?" prompt shown after the log saves (#769)
+    // "Keep these exercises?" prompt shown after the log saves
     @State private var pendingNewExercises: [WorkoutExercise] = []
     @State private var showKeepExercisesPrompt = false
     @State private var newWorkoutName: String = ""
@@ -95,9 +95,9 @@ struct WorkoutModeView: View {
     @State private var sessionInjuries: [Injury] = []
     @State private var painLogExercise: WorkoutExercise? = nil
     @State private var flaggingExercise: WorkoutExercise? = nil
-    /// The family slot "Add equipment version…" was tapped on (ADR 040).
+    /// The family slot "Add equipment version…" was tapped on.
     @State private var addVersionSlot: WorkoutExercise? = nil
-    /// A tier 1–2 slot whose Change picker is open (ADR 041).
+    /// A tier 1–2 slot whose Change picker is open.
     @State private var slotToChange: WorkoutExercise? = nil
     /// Per slot, the suggestions Shuffle has shown this round.
     @State private var shuffleShown: [String: [String]] = [:]
@@ -119,7 +119,7 @@ struct WorkoutModeView: View {
     @State private var expandedDetails: Set<String> = []
     /// The row picked in the side-by-side layout's exercise column; nil follows the current row.
     @State private var sideBySideRowID: String?
-    /// The section running in App Leads from its header's play button (ADR 062).
+    /// The section running in App Leads from its header's play button.
     @State private var playingSection: WorkoutSection?
     /// The first row of the next section with sets to log, scrolled to once
     /// the section's App Leads run closes.
@@ -130,7 +130,7 @@ struct WorkoutModeView: View {
     /// The startup work has run. The task re-runs when the screen comes back
     /// from under a section's App Leads run; only the clock restarts then.
     @State private var sessionStarted = false
-    /// The Guided section whose "Guided section" card is showing (ADR 062).
+    /// The Guided section whose "Guided section" card is showing.
     @State private var guidedCard: WorkoutSection?
     @State private var guidedCountdown = 3
     /// Guided sections whose card was shown, at most once each per session.
@@ -144,16 +144,16 @@ struct WorkoutModeView: View {
     @State private var editingRestExercise: WorkoutExercise? = nil
     /// A superset rest being edited for this session.
     @State private var editingGroupRest: GroupRestEdit? = nil
-    /// −15 s / +15 s taps, kept for the rest of the session (#2349).
+    /// −15 s / +15 s taps, kept for the rest of the session.
     @State private var restAdjustments = SessionRestAdjustments()
-    /// The setup countdowns (by rest id) that have run this session (#3285).
+    /// The setup countdowns (by rest id) that have run this session.
     @State private var startedGroupSetups: Set<String> = []
     /// Sets whose left side a group run a side at a time logged and whose
-    /// right side is still to come (#3288).
+    /// right side is still to come.
     @State private var awaitingRightSetIDs: Set<UUID> = []
     @AppStorage(RestNotifications.enabledKey) private var restNotificationsEnabled = true
     @ObservedObject private var restNotifications = RestNotifications.shared
-    /// Counts rests that ran to their end on screen, for the success haptic (#2350).
+    /// Counts rests that ran to their end on screen, for the success haptic.
     @State private var restsEnded = 0
 
     // Exercise countdown timer (single active timer at a time)
@@ -173,7 +173,7 @@ struct WorkoutModeView: View {
     @State private var restTimerEndDate: Date? = nil
     @State private var restingForExerciseID: String? = nil
 
-    /// The logging field with the keyboard, so Done can put it away (#2345).
+    /// The logging field with the keyboard, so Done can put it away.
     @FocusState private var focusedInput: SetInputFocus?
 
     @Environment(\.scenePhase) private var scenePhase
@@ -285,7 +285,7 @@ struct WorkoutModeView: View {
             }
             .sensoryFeedback(.success, trigger: restsEnded)
             // A section's App Leads run asks for itself; the list presenting
-            // the reason under it would close the run (#2690).
+            // the reason under it would close the run.
             .restNotificationPermissionAlert(restNotifications, presents: playingSection == nil)
         }
     }
@@ -367,7 +367,7 @@ struct WorkoutModeView: View {
                 // "End workout?" never presented while a free-form session was still
                 // empty, so Cancel did nothing.
                 // An icon, not "Cancel": with the bug button beside it the text
-                // pushed the trailing group over the timer (#2288).
+                // pushed the trailing group over the timer.
                 Button { showCancelConfirm = true } label: {
                     Image(systemName: "xmark")
                 }
@@ -553,8 +553,8 @@ struct WorkoutModeView: View {
             )
         }
         // Finishing the current row brings the next one up on the right.
-        // A group first in line when the session opens waits on its Start
-        // (#3417); one reached by finishing the row before it counts down.
+        // A group first in line when the session opens waits on its Start;
+        // one reached by finishing the row before it counts down.
         .onChange(of: currentRowID) { oldID, newID in
             sideBySideRowID = nil
             if GroupSetup.startsOnItsOwn(previousRowID: oldID) { startGroupSetupIfOwed(currentRowID: newID) }
@@ -649,8 +649,8 @@ struct WorkoutModeView: View {
         if resuming == nil, ReadinessCheckIn.shouldAsk(enabled: readinessCheckInEnabled) { showReadinessCheckIn = true }
     }
 
-    /// The edit-workout add flow (ADR 042), adding to this session only: in
-    /// the main section, after everything else (#2205).
+    /// The edit-workout add flow, adding to this session only: in
+    /// the main section, after everything else.
     private var exercisePickerSheet: some View {
         SlotDrillDownView(session: SessionAdd(
             workoutId: workout.id,
@@ -747,7 +747,7 @@ struct WorkoutModeView: View {
 
     // MARK: - Draft
 
-    /// The session as saved after every change (#2353).
+    /// The session as saved after every change.
     private var currentDraft: WorkoutDraft {
         WorkoutDraft(
             workout: workout,
@@ -777,7 +777,7 @@ struct WorkoutModeView: View {
         )
     }
 
-    /// Picks up a saved session where it was (#2354): its sets, notes and
+    /// Picks up a saved session where it was: its sets, notes and
     /// picks, and the session clock and any running rest resynced from the
     /// stored dates.
     private func restore(_ draft: WorkoutDraft) {
@@ -843,7 +843,7 @@ struct WorkoutModeView: View {
         sessionList.rows(for: section)
     }
 
-    // MARK: - Side by side (#2360)
+    // MARK: - Side by side
 
     private func isExerciseRow(_ row: ListRow) -> Bool {
         if case .restPane = row { return false }
@@ -989,8 +989,8 @@ struct WorkoutModeView: View {
         )
     }
 
-    /// Sets logged per exercise, less a left side still waiting for its right
-    /// (#3288): a round of a group run a side at a time is done once both
+    /// Sets logged per exercise, less a left side still waiting for its right:
+    /// a round of a group run a side at a time is done once both
     /// passes are.
     private var doneSetCounts: [String: Int] {
         logs.mapValues { sets in sets.filter { !awaitingRightSetIDs.contains($0.id) }.count }
@@ -1026,7 +1026,7 @@ struct WorkoutModeView: View {
         )
     }
 
-    /// Takes a member out of its group for this session only (#3282): it
+    /// Takes a member out of its group for this session only: it
     /// becomes its own card after the group, keeping the sets logged for it.
     private func removeFromGroup(_ exercise: WorkoutExercise) {
         withAnimation {
@@ -1040,7 +1040,7 @@ struct WorkoutModeView: View {
 
     // MARK: - Live Activity
 
-    /// The session as the Live Activity shows it (#2351).
+    /// The session as the Live Activity shows it.
     private var liveActivityState: WorkoutActivityAttributes.ContentState {
         let exercise = liveActivityExercise
         return .session(
@@ -1324,7 +1324,7 @@ struct WorkoutModeView: View {
         }
     }
 
-    // MARK: - Play a section (ADR 062)
+    // MARK: - Play a section
 
     /// What a section's App Leads run is given: its exercises and groups, less
     /// any skipped in the list.
@@ -1350,7 +1350,7 @@ struct WorkoutModeView: View {
     }
 
     /// The Guided section reached and not yet offered, while nothing else is
-    /// in front of the list (ADR 062).
+    /// in front of the list.
     private var guidedSectionDue: String? {
         guard guidedCard == nil, playingSection == nil, !showReadinessCheckIn, !showFinishConfirm,
               savedLog == nil, !isSaving else { return nil }
@@ -1576,7 +1576,7 @@ struct WorkoutModeView: View {
         .cardStyle(isActive ? .emphasised(Color.Theme.rest) : .standard)
     }
 
-    /// The group's setup countdown (#3285) above its first exercise, while
+    /// The group's setup countdown above its first exercise, while
     /// the group still owes it or it is running.
     @ViewBuilder
     private func groupSetupPane(_ superset: Superset) -> some View {
@@ -1755,7 +1755,7 @@ struct WorkoutModeView: View {
                 VStack(spacing: 8) {
                     groupSetupPane(superset)
                     ForEach(Array(members.enumerated()), id: \.element.id) { index, exercise in
-                        // A side at a time (#3288), the card asks for the one side due.
+                        // A side at a time, the card asks for the one side due.
                         exerciseCard(for: GroupSideOrder.exercise(exercise, on: groupSide(of: exercise)),
                                      currentRowID: currentRowID, isGroupMember: true)
 
@@ -1864,7 +1864,7 @@ struct WorkoutModeView: View {
         .accessibilityIdentifier("slot-switcher-\(exercise.id)")
     }
 
-    /// A tier 1–2 slot (ADR 041): the suggested exercise and equipment under
+    /// A tier 1–2 slot: the suggested exercise and equipment under
     /// the slot's scope, with Shuffle for the next suggestion and Change to
     /// drill down to any option.
     private func slotSuggestionCard(for exercise: WorkoutExercise) -> some View {
@@ -2149,7 +2149,7 @@ struct WorkoutModeView: View {
     private func loadRecentSets() async {
         do {
             // A free-form session has no workout id; history is per-user either
-            // way, so it still gets the same lookup (#768).
+            // way, so it still gets the same lookup.
             let sets = try await APIClient.shared.fetchLatestSetsPerExercise(
                 workoutId: workout.id.isEmpty ? nil : workout.id
             )
@@ -2235,7 +2235,7 @@ struct WorkoutModeView: View {
 
     /// Records a logged set with the prescription it was shown against, so the
     /// snapshot reflects this moment even if the workout is edited later.
-    /// In a group run a side at a time (#3288) `side` is the side just done:
+    /// In a group run a side at a time `side` is the side just done:
     /// a left is written with its right unentered and waits for it; a right
     /// fills in the set its left wrote. Answers whether a set was added — a
     /// right side adds none, and judges records on the set it completes.
@@ -2321,7 +2321,7 @@ struct WorkoutModeView: View {
 
     /// Resets the RIR pickers after a set is logged. Effort changes
     /// set to set, so it must never carry over — it's only ever recorded when the
-    /// user picks it deliberately for that set (#767). Applies to both sides so a
+    /// user picks it deliberately for that set. Applies to both sides so a
     /// unilateral exercise doesn't retain a stale left/right rating.
     private func clearRIR(for exerciseID: String) {
         inputState[exerciseID]?.rir = nil
@@ -2344,12 +2344,12 @@ struct WorkoutModeView: View {
         awaitingRightSetIDs.remove(setID)
     }
 
-    /// Saves the inline editor (#2347). The finish summary and the collapsed
+    /// Saves the inline editor. The finish summary and the collapsed
     /// row read `logs`, so they follow; records are re-judged.
     private func editSet(_ setID: UUID, input: ExerciseInput, for exercise: WorkoutExercise) {
         guard let sets = logs[exercise.id], let original = sets.first(where: { $0.id == setID }) else { return }
-        // The member's own laterality, not a side its card is pinned to
-        // (#3288), so an edit keeps both sides of the set.
+        // The member's own laterality, not a side its card is pinned to,
+        // so an edit keeps both sides of the set.
         let laterality = (sessionExercises.first { $0.id == exercise.id } ?? exercise).laterality
         let edited = LoggedSetEditing.applying(input, to: original, exerciseType: exercise.exerciseType,
                                                laterality: laterality)
@@ -2373,7 +2373,7 @@ struct WorkoutModeView: View {
         runRestCountdown(until: Date().addingTimeInterval(TimeInterval(duration)))
     }
 
-    /// −15 s / +15 s on the running rest (#2349): moves its end date, which the
+    /// −15 s / +15 s on the running rest: moves its end date, which the
     /// foreground resync reads, and keeps the new length for this exercise's
     /// remaining sets in the session.
     private func adjustRest(by delta: Int, planned: Int) {
@@ -2722,7 +2722,7 @@ struct WorkoutModeView: View {
                     WorkoutDraftStore.shared.remove()
                     savedLog = logGroups.first.flatMap { savedLogsByWorkoutID[$0.savedLogKey] }
                     // The log is safely stored at this point. Offer to keep any
-                    // exercises added mid-session (#769) before the completion
+                    // exercises added mid-session before the completion
                     // screen; declining, or any failure below, still finishes.
                     let added = sessionExercises.filter { !persistedExerciseIDs.contains($0.id) }
                     if !added.isEmpty && (workout.id.isEmpty || workout.canAddRemoveExercises) {
@@ -2743,7 +2743,7 @@ struct WorkoutModeView: View {
         }
     }
 
-    // MARK: - Keep session-added exercises (#769)
+    // MARK: - Keep session-added exercises
 
     /// Free-form sessions have no workout behind them, so keeping the exercises
     /// means creating one. Seeded with the date so the field is never empty.
@@ -2864,7 +2864,7 @@ struct WorkoutModeView: View {
                     &targetWorkoutID,
                     resolve: { try await APIClient.shared.fetchLatestWorkoutVersionID(workoutId: $0) }
                 ) { (workoutId: String) -> WorkoutExercise in
-                    // A slot added mid-session is kept as the slot (#2205).
+                    // A slot added mid-session is kept as the slot.
                     if ex.isSlot {
                         return try await APIClient.shared.addMovementSlot(workoutId: workoutId,
                                                                           body: SessionAdd.keepBody(for: ex))

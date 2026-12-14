@@ -58,7 +58,7 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertTrue(elapsed.waitForExistence(timeout: 5))
     }
 
-    /// #2253: tapping the figure beside the name opens its preview in a
+    /// Tapping the figure beside the name opens its preview in a
     /// sheet, and the workout clock keeps running underneath.
     func testFigureOpensPreviewSheetAndTimerKeepsRunning() throws {
         let elapsed = app.staticTexts.matching(identifier: "elapsedTime").firstMatch
@@ -77,7 +77,7 @@ final class WorkoutModeUITests: XCTestCase {
         wait(for: [advanced], timeout: 5)
     }
 
-    // MARK: - Details disclosure (#2358)
+    // MARK: - Details disclosure
 
     private var youTubeLink: XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search on YouTube'")).firstMatch
@@ -137,9 +137,9 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Skip Rest"].exists)
     }
 
-    // MARK: - Play a section (ADR 062)
+    // MARK: - Play a section
 
-    /// #2661: Main's play button runs it in App Leads; a set logged there and
+    /// Main's play button runs it in App Leads; a set logged there and
     /// Back to list bring the set, and the rest it started, into the list.
     func testPlayingASectionBringsItsSetsBackToTheList() throws {
         let play = app.buttons["sectionPlay-fixture-section-main"]
@@ -174,7 +174,7 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Rest"].waitForExistence(timeout: 2))
     }
 
-    /// #2349: tapping +15 s during a rest grows the countdown.
+    /// Tapping +15 s during a rest grows the countdown.
     func testPlusFifteenGrowsTheRestCountdown() throws {
         XCTAssertTrue(app.buttons["Log Set"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["Log Set"].firstMatch.tap()
@@ -365,7 +365,7 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["End Without Saving"].waitForExistence(timeout: 3))
     }
 
-    /// The ladybug sits in the workout's top bar and opens the report sheet (#2288).
+    /// The ladybug sits in the workout's top bar and opens the report sheet.
     func testBugButtonInToolbarOpensReportSheet() throws {
         let bug = app.navigationBars.firstMatch.buttons["bugReportButton"]
         XCTAssertTrue(bug.waitForExistence(timeout: 5))
@@ -375,14 +375,14 @@ final class WorkoutModeUITests: XCTestCase {
 
     // MARK: - Keyboard
 
-    /// #2345: the keyboard's Done button puts it away, leaving Log Set tappable.
+    /// The keyboard's Done button puts it away, leaving Log Set tappable.
     func testKeyboardDoneDismissesKeyboardAndLeavesLogSetTappable() throws {
         assertKeyboardDoneDismisses(in: app)
     }
 
     // MARK: - Quick fill
 
-    /// #2346: the reps steppers move the field by one, and never below zero.
+    /// The reps steppers move the field by one, and never below zero.
     func testRepsSteppersStepByOne() throws {
         let reps = app.textFields["repsField"].firstMatch
         XCTAssertTrue(reps.waitForExistence(timeout: 5))
@@ -399,7 +399,7 @@ final class WorkoutModeUITests: XCTestCase {
 
     // MARK: - Editing a logged set
 
-    /// #2347: tapping a logged set opens it in place; a saved edit shows in its row.
+    /// Tapping a logged set opens it in place; a saved edit shows in its row.
     func testEditingTheFirstSetsRepsChangesItsRow() throws {
         let reps = app.textFields["repsField"].firstMatch
         XCTAssertTrue(reps.waitForExistence(timeout: 5))
@@ -425,7 +425,7 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(identifier: "loggedSetLabel").count, 1, "the edit added or lost a set")
     }
 
-    /// #2347: Cancel leaves the set as it was.
+    /// Cancel leaves the set as it was.
     func testCancellingAnEditKeepsTheSet() throws {
         logSetAndSkipRest()
         let description = app.staticTexts.matching(identifier: "loggedSetDescription").firstMatch
@@ -442,7 +442,7 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(identifier: "loggedSetDescription").firstMatch.label, before)
     }
 
-    /// #2347: swiping a set away deletes it, with no confirmation.
+    /// Swiping a set away deletes it, with no confirmation.
     func testSwipingASetAwayDeletesIt() throws {
         logSetAndSkipRest()
         let description = app.staticTexts.matching(identifier: "loggedSetDescription").firstMatch
@@ -460,7 +460,7 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertEqual(app.sheets.count, 0)
     }
 
-    /// #2347: the editor's Delete removes the set, with no confirmation.
+    /// The editor's Delete removes the set, with no confirmation.
     func testDeletingFromTheEditorRemovesTheSet() throws {
         logSetAndSkipRest()
         let description = app.staticTexts.matching(identifier: "loggedSetDescription").firstMatch
@@ -474,7 +474,7 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertEqual(app.alerts.count, 0)
     }
 
-    // MARK: - RIR and "Why short?" (#2348)
+    // MARK: - RIR and "Why short?"
 
     /// The final working set with RIR blank logs straight away: no sheet asks for effort.
     func testFinalWorkingSetWithBlankRIRLogsWithoutASheet() throws {
@@ -488,7 +488,7 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertEqual(app.navigationBars.count, 1, "a sheet opened over the workout")
     }
 
-    /// RIR is picked inline and cleared after the set is logged (#767).
+    /// RIR is picked inline and cleared after the set is logged.
     func testInlineRIRIsClearedAfterEachSet() throws {
         let two = app.buttons["rirL-2"].firstMatch
         XCTAssertTrue(two.waitForExistence(timeout: 5))
@@ -574,7 +574,7 @@ func assertKeyboardDoneDismisses(in app: XCUIApplication, file: StaticString = #
     reps.tap()
     let done = app.buttons["keyboardDone"].firstMatch
     XCTAssertTrue(done.waitForExistence(timeout: 5), "No Done button over the keyboard", file: file, line: line)
-    // Focusing the field brings Log Set up above the keyboard (#2345); at the largest
+    // Focusing the field brings Log Set up above the keyboard; at the largest
     // text sizes it starts below the fold, so wait for that before putting it away.
     let logSet = app.buttons["Log Set"].firstMatch
     let inView = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: logSet)
@@ -589,8 +589,8 @@ func assertKeyboardDoneDismisses(in app: XCUIApplication, file: StaticString = #
 // MARK: - Toolbar at Largest Text
 
 /// The You Lead toolbar at accessibility-extra-extra-extra-large: the trailing
-/// gym / notes / + / Finish group must not cover the elapsed timer (#2119),
-/// and neither may the leading bug button (#2288).
+/// gym / notes / + / Finish group must not cover the elapsed timer,
+/// and neither may the leading bug button.
 final class WorkoutModeLargeTextUITests: XCTestCase {
 
     var app: XCUIApplication!
@@ -628,7 +628,7 @@ final class WorkoutModeLargeTextUITests: XCTestCase {
         }
     }
 
-    /// #2345 at accessibility sizes, where the reps field stacks above the weight.
+    /// The keyboard's Done at accessibility sizes, where the reps field stacks above the weight.
     func testKeyboardDoneDismissesKeyboardAtLargestText() throws {
         assertKeyboardDoneDismisses(in: app)
     }

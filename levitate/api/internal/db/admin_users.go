@@ -20,7 +20,7 @@ var (
 )
 
 // adminGrantableTiers are the tiers an admin may grant on each axis. features
-// stops at plus: pro is retired (ADR 064).
+// stops at plus: pro is retired.
 var adminGrantableTiers = map[string][]string{
 	"features": {"plus"},
 	"ai":       {"limited", "full"},
@@ -447,8 +447,8 @@ func (s *AdminUserStore) Update(ctx context.Context, actorID, targetUserID strin
 		if err := InsertAdminUserAction(ctx, tx, actorID, targetUserID, current.Email, c.action, c.details); err != nil {
 			return err
 		}
-		// A suspension or a role change signs the user out everywhere
-		// (#3389), so no session outlives the decision.
+		// A suspension or a role change signs the user out everywhere,
+		// so no session outlives the decision.
 		if c.action == "suspend" || c.action == "role_change" {
 			if err := authkitdb.BumpTokenGeneration(ctx, tx, targetUserID); err != nil {
 				return err

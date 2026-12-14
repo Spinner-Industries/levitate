@@ -2,7 +2,7 @@ import AuthKit
 import Combine
 import Foundation
 
-/// 'Send to a Friend' on a workout (#2567): pick one of the people the user
+/// 'Send to a Friend' on a workout: pick one of the people the user
 /// follows or who follows them, add a message, send.
 @MainActor
 final class SendWorkoutModel: ObservableObject {
@@ -89,7 +89,7 @@ final class SendWorkoutModel: ObservableObject {
     }
 }
 
-/// The Train tab's inbox banner (#2567): workouts friends sent, each accepted
+/// The Train tab's inbox banner: workouts friends sent, each accepted
 /// into the user's routines or dismissed.
 @MainActor
 final class ShareInboxModel: ObservableObject {

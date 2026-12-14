@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Adherence-driven schedule reshaping (ADR 031 Task 20): when the user
+// Adherence-driven schedule reshaping: when the user
 // completes too few of their scheduled sessions, suggest fewer or shorter
 // sessions. Frequency is a scheduling and adherence knob, not a growth knob, so
 // the copy is about protecting consistency. It reads only queued_workouts and

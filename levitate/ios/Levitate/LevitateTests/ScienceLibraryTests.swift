@@ -239,7 +239,7 @@ final class ScienceLibraryTests: XCTestCase {
 
     /// A study row keeps its badge and source on one line up to the largest
     /// standard size; accessibility sizes put the source below the badge so it
-    /// wraps instead of truncating to "Journal…" (#2148).
+    /// wraps instead of truncating to "Journal…".
     func testStudyRowSourceStacksOnlyAtAccessibilitySizes() {
         for size in [DynamicTypeSize.xSmall, .large, .xxxLarge] {
             XCTAssertFalse(StudyRow.sourceStacksBelowBadge(at: size), "\(size)")

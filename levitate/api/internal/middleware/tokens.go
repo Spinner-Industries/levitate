@@ -6,7 +6,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// The issuer and audience every Levitate JWT carries (#3389), so a token
+// The issuer and audience every Levitate JWT carries, so a token
 // another app signed with the same secret is refused.
 const (
 	TokenIssuer   = "levitate-api"
@@ -17,9 +17,9 @@ const (
 // issuer, the audience, and each user's token generation, which a sign-out
 // everywhere, a suspension or a role change bumps to revoke their sessions.
 //
-// Unscoped tokens are still accepted: every session signed before #3389, and
-// the ten-year service tokens provision-admin-token.sh and
-// provision-catalog-cleaner-secret.sh minted, carry neither claim. They are
+// Unscoped tokens are still accepted: every session signed before app scoping, and
+// the long-lived service tokens minted for automation,
+// carry neither claim. They are
 // still subject to the generation, and the scripts now mint scoped tokens, so
 // AcceptUnscoped can go once those are re-minted.
 func Tokens(pool *pgxpool.Pool) authmiddleware.TokenConfig {

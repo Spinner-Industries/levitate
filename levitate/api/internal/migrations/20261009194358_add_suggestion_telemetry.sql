@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 031 Task 21: the suggestion surface and its decision telemetry.
+-- The suggestion surface and its decision telemetry.
 --
 -- engine_suggestions holds the engine's decisions on workouts it may not write
 -- to (not opted in): the proposed prescription for one exercise, with the

@@ -40,7 +40,7 @@ func QALoginFromEnv(getenv func(string) string) (QALogin, error) {
 }
 
 // QALoginHandler exchanges the shared QA secret for a session as one fixed QA
-// user, so the staging QA agent can get past Sign in with Apple. Register it
+// user, so automated QA on staging can get past Sign in with Apple. Register it
 // only when QALoginFromEnv says it is enabled.
 type QALoginHandler struct {
 	pool      *pgxpool.Pool

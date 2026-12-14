@@ -1,6 +1,6 @@
 import XCTest
 
-/// Follows (#2550) against `SocialUITestStub`'s copy of the staging seed's
+/// Follows against `SocialUITestStub`'s copy of the staging seed's
 /// persona graph. Relaunching with `--ui-testing-social-user=<persona>` and
 /// `--ui-testing-social-keep` stands in for impersonating another persona:
 /// the graph carries over, the signed-in user changes.
@@ -104,7 +104,7 @@ final class FollowsUITests: XCTestCase {
     }
 
     func testFindPeopleRowsLeadWithTheName() throws {
-        // VoiceOver reads who the person is before anything else (#2944).
+        // VoiceOver reads who the person is before anything else.
         launch(as: "basic", keep: false)
         let findPeople = element("findPeopleLink")
         XCTAssertTrue(findPeople.waitForExistence(timeout: 5))
@@ -123,7 +123,7 @@ final class FollowsUITests: XCTestCase {
     }
 
     func testBlockedPersonIsListedAndCanBeUnblocked() throws {
-        // Bea blocks Ada from her profile (#3406).
+        // Bea blocks Ada from her profile.
         launch(as: "basic", keep: false)
         openProfile(handle: "persona_admin")
         element("profileActionsMenu").tap()

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// One user's account and an entitlement editor: the effective tier per axis
-/// with Save or Remove for the admin grant. No feature waits on a grant
-/// (ADR 069). Purchases and invites are never edited here.
+/// with Save or Remove for the admin grant. No feature waits on a grant.
+/// Purchases and invites are never edited here.
 struct AdminUserDetailView: View {
     let userID: String
     let source: AdminUserSource

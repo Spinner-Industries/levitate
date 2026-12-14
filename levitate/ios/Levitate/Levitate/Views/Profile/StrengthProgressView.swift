@@ -2,7 +2,7 @@ import SwiftUI
 import Charts
 import AuthKit
 
-/// Strength progress (ADR 031 Task 12): each movement's fitted e1RM trend with
+/// Strength progress: each movement's fitted e1RM trend with
 /// its 95% confidence band, the server's change classification in words, and
 /// the qualifying-set count behind it. It shows the trend's slope, never
 /// week-over-week deltas, which at a 4%-plus CV are mostly noise.

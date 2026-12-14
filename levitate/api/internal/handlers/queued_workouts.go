@@ -215,7 +215,7 @@ type queuedWorkoutSkipRequest struct {
 	Weekday *int `json:"weekday"` // 0 (Sunday) to 6
 }
 
-// Skip skips one pinned weekday of this week's entry (#3464); its other
+// Skip skips one pinned weekday of this week's entry; its other
 // pinned days stay to do.
 func (h *QueuedWorkoutHandler) Skip(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")

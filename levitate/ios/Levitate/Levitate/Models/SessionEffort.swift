@@ -1,9 +1,9 @@
 import Foundation
 
-/// A whole-session effort rating (ADR 031 Task 7), asked once on the finish
+/// A whole-session effort rating, asked once on the finish
 /// screen. It is a 0–10 scale, not reps in reserve, because it describes the
 /// whole session rather than closeness to failure on a set. The API stores it
-/// as session_rpe, but the app never says "RPE" (#1584). Always skippable.
+/// as session_rpe, but the app never says "RPE". Always skippable.
 enum SessionEffort {
     static let values = Array(0...10)
 

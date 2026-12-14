@@ -1,5 +1,5 @@
 -- +goose Up
--- #2554 (ADR 060): an activity post shares one workout log with the author's
+-- An activity post shares one workout log with the author's
 -- followers. Its numbers are computed from the log at read time, so the post
 -- holds only the caption; deleting the log deletes the post.
 CREATE TABLE IF NOT EXISTS activity_posts (
@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS activity_posts (
 CREATE INDEX IF NOT EXISTS activity_posts_user_created_idx ON activity_posts (user_id, created_at DESC, id DESC);
 
 -- Fist bumps (one per user per post) and comments. Each post carries their
--- counts and the viewer's reaction; #2555 adds the endpoints that write them.
+-- counts and the viewer's reaction; a later change adds the endpoints that write them.
 CREATE TABLE IF NOT EXISTS activity_post_reactions (
     post_id    UUID        NOT NULL REFERENCES activity_posts(id) ON DELETE CASCADE,
     user_id    UUID        NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,

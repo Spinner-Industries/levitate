@@ -19,7 +19,7 @@ extension UNUserNotificationCenter: RestNotificationCenter {
     }
 }
 
-/// "Rest is over" as a local notification (#2350), so a rest can run with the
+/// "Rest is over" as a local notification, so a rest can run with the
 /// phone in a pocket. One request at a time: a rest schedules it for its end,
 /// an adjustment replaces it, and a skip or a rest that ends on screen
 /// cancels it. Permission is asked the first time, after a short reason; if it
@@ -91,7 +91,7 @@ final class RestNotifications: ObservableObject {
     /// Whether the reason is on screen in a view that shows it only when
     /// `here`. One object serves every session screen, and a You Lead list
     /// under a section's App Leads run that presented it too would take the
-    /// run's cover down with it (#2690).
+    /// run's cover down with it.
     func reasonIsPresented(here: Bool) -> Binding<Bool> {
         Binding(
             get: { here && self.isExplainingPermission },
@@ -116,8 +116,8 @@ final class RestNotifications: ObservableObject {
     }
 }
 
-/// When a rest's last seconds and its end are felt (#2350). Haptics play
-/// under Reduce Motion, as the workout celebrations do (#2264).
+/// When a rest's last seconds and its end are felt. Haptics play
+/// under Reduce Motion, as the workout celebrations do.
 enum RestHaptics {
     /// A tap on each of the last three seconds of a running rest.
     static func ticks(remaining: Int, isResting: Bool) -> Bool {

@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// The suggestion surface (ADR 031 Task 21). On a workout the engine may not
+// The suggestion surface. On a workout the engine may not
 // write to, load progression and volume escalation become suggestions the user
 // accepts, rejects or overrides; every answer to any rule's suggestion is
 // recorded so each rule's accept, reject and override rates can be read, and a
@@ -102,7 +102,7 @@ func OverrideSets(field string, current []db.WorkoutExerciseSet, chosen float64)
 }
 
 // OverrideLoadSets is OverrideSets for one equipment type's loads on a
-// movement slot (ADR 039): every working set's load for equipment moves by the
+// movement slot: every working set's load for equipment moves by the
 // same amount so the final one carries chosen; nothing else changes.
 func OverrideLoadSets(current []db.WorkoutExerciseSet, equipment string, chosen float64) ([]db.WorkoutExerciseSetInput, error) {
 	var final *float64

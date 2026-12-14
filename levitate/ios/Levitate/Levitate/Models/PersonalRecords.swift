@@ -1,6 +1,6 @@
 import Foundation
 
-/// One best from `GET /records` (ADR 052): kg for weights, `s` for durations,
+/// One best from `GET /records`: kg for weights, `s` for durations,
 /// `m` for distances. Set records name their set; volume names its workout log.
 struct PersonalRecordValue: Decodable, Equatable {
     let value: Double
@@ -106,7 +106,7 @@ enum PersonalRecordKind: Int, CaseIterable, Comparable {
 }
 
 /// The RIR-corrected estimated 1RM, mirroring the server's `db/e1rm.go`
-/// exactly so a record always matches the number Progress shows (ADR 031).
+/// exactly so a record always matches the number Progress shows.
 enum EstimatedOneRepMax {
     static let maxRIR = 4
     static let maxEffectiveReps = 12
@@ -392,7 +392,7 @@ struct PersonalRecordTracker {
         _ = rebuild(hitsFor: nil)
     }
 
-    /// Re-judges a set edited in place (#2347): its entry takes the new values
+    /// Re-judges a set edited in place: its entry takes the new values
     /// and the running bests are rebuilt in log order. Returns a card only for
     /// what the edit beat that the set hadn't already.
     mutating func revise(_ set: LoggedSet) -> PersonalRecordEvent? {
@@ -407,7 +407,7 @@ struct PersonalRecordTracker {
     }
 
     /// The exercises a record fell on this session, each once, in the order
-    /// their first record fell; for the finish screen's share card (#2357).
+    /// their first record fell; for the finish screen's share card.
     var recordExerciseNames: [String] {
         var state = PersonalRecordSessionState()
         var names: [String] = []

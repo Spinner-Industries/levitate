@@ -1,5 +1,5 @@
 -- +goose Up
--- #3287: a group runs both sides of each exercise in turn (per_exercise), or
+-- A group runs both sides of each exercise in turn (per_exercise), or
 -- every left side and then every right side (per_side).
 ALTER TABLE workout_supersets
   ADD COLUMN IF NOT EXISTS side_order TEXT NOT NULL DEFAULT 'per_exercise';

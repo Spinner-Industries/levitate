@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app's one card treatment (ADR 057, #2375): Home's prompt cards,
+/// The app's one card treatment: Home's prompt cards,
 /// Workout Mode's exercise cards, the Library's rows and badge tiles all draw
 /// their background through `cardStyle(_:)`, so they match side by side in
 /// light and dark.

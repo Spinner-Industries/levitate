@@ -10,7 +10,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// ADR 031 Task 6: each logged set may record why it ended.
+// Each logged set may record why it ended.
 
 func TestTermination_EveryReasonRoundTrips(t *testing.T) {
 	srvURL, token, _ := setupRIRLogs(t)

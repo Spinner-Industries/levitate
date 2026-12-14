@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ReactionFistBump is the one reaction kind (ADR 060).
+// ReactionFistBump is the one reaction kind.
 const ReactionFistBump = "fist_bump"
 
 // CommentMaxLen caps a comment's body, in characters.

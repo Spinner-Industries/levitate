@@ -2,17 +2,12 @@ name: DCO
 
 # Every commit in a pull request carries a Signed-off-by line for its author:
 # the Developer Certificate of Origin, which CONTRIBUTING.md asks for in place
-# of a contributor agreement (ADR 069). Merge commits are not checked.
+# of a contributor agreement. Merge commits are not checked.
 #
-# The rule is the public repository's (ADR 069): it is skipped in a private
-# one, whose agent commits carry no sign-off. A public repository can also
-# skip it by setting the variable DCO_REQUIRED to `false`.
+# The check is skipped in a private repository (a private fork, say), and a
+# public one can skip it by setting the variable DCO_REQUIRED to `false`.
 #
-# Every public workflow's runner: the CI_RUNNER variable when set; otherwise
-# a GitHub-hosted one in a public repository, where no self-hosted runner is
-# registered (ADR 069, #3189), and the private repository's own runners in a
-# private one, or when the payload carries no repository (a scheduled run may
-# not), so a private repository never spends hosted minutes by default.
+# Runner: the CI_RUNNER variable when set, otherwise GitHub-hosted.
 
 on:
   pull_request:
@@ -21,9 +16,8 @@ permissions:
   contents: read
 
 # A new push to a pull request cancels the runs still queued or running for its
-# older commits: their results no longer matter, and on 2026-12-10 they were
-# filling the runners. Any other event gets a group of its own, so nothing
-# else is ever cancelled or made to wait.
+# older commits: their results no longer matter. Any other event gets a group
+# of its own, so nothing else is ever cancelled or made to wait.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ startsWith(github.event_name, 'pull_request') }}
@@ -32,7 +26,7 @@ jobs:
   dco:
     name: every commit is signed off
     if: ${{ !github.event.repository.private && vars.DCO_REQUIRED != 'false' }}
-    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

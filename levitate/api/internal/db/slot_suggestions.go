@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Random, stable suggestions for movement and body-area slots (ADR 041): the
+// Random, stable suggestions for movement and body-area slots: the
 // preselected exercise is a seeded random pick that respects the trainee's gym
 // inventory and avoids the family they did last time in the slot. The seed
 // covers user, slot and the trainee's local date, so a suggestion holds for the
@@ -73,7 +73,7 @@ func optionFamily(o SlotOption) string {
 	return o.ExerciseID
 }
 
-// suggestSlotExercise runs ADR 041's suggestion over a slot's options:
+// suggestSlotExercise runs the slot suggestion over a slot's options:
 // leave out exclude (all options when that leaves none), the versions the
 // inventory lacks, and lastFamily, each unless it empties the list; pick a
 // family by seed; then the version of it in recent, else its first. The

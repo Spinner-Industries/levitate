@@ -1,7 +1,7 @@
 import Foundation
 import MetricKit
 
-/// Turns MetricKit's deliveries into crash reports (ADR 048). MetricKit holds
+/// Turns MetricKit's deliveries into crash reports. MetricKit holds
 /// a diagnostic until a subscriber exists and hands it over on a later launch,
 /// so `start()` runs once, as early in launch as possible.
 ///

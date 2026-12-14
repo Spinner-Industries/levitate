@@ -2,7 +2,7 @@ import AuthKit
 import Foundation
 
 /// A completed workout shared to followers, as `GET /feed`, `/posts/{id}` and
-/// `/users/{id}/posts` return it (ADR 060). The summary is computed from the
+/// `/users/{id}/posts` return it. The summary is computed from the
 /// workout log each time it's read.
 struct ActivityPost: Codable, Sendable, Identifiable, Hashable {
     var id: UUID
@@ -16,7 +16,7 @@ struct ActivityPost: Codable, Sendable, Identifiable, Hashable {
     /// The signed-in user's reaction ("fist_bump"), or nil for none.
     var viewerReaction: String?
     /// Everyone else who saved a log from the same together session (ADR
-    /// 063, #2678), as the viewer may see them. Nil from older servers.
+    /// 063), as the viewer may see them. Nil from older servers.
     var trainedWith: [PostAuthor]? = nil
 
     enum CodingKeys: String, CodingKey {

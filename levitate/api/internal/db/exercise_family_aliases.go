@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Exercise family aliases (ADR 068): other names for a catalog family. A name
+// Exercise family aliases: other names for a catalog family. A name
 // or alias key names at most one family: an alias never shares a key with
 // another catalog family's name or with any other alias, and a catalog family
 // is never given a name that is another family's alias.

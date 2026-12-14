@@ -79,7 +79,7 @@ type AuthHandlerConfig struct {
 	Tokens middleware.TokenConfig
 	// SendsOff refuses Apple and Google sign-in with a 503 before Apple or
 	// Google is reached, whatever clients are configured: a copy of the API
-	// that sends nothing outward (ADR 073). The local SDK stub still works.
+	// that sends nothing outward. The local SDK stub still works.
 	SendsOff bool
 }
 

@@ -7,7 +7,7 @@ struct LinkedPost: Identifiable, Equatable {
     let id: UUID
 }
 
-/// Carries a share-card link (`/w/<post id>`, #2568) from wherever it arrived
+/// Carries a share-card link (`/w/<post id>`) from wherever it arrived
 /// to the tabs, which open the post once someone is signed in.
 @MainActor
 final class PostLinkModel: ObservableObject {
@@ -17,7 +17,7 @@ final class PostLinkModel: ObservableObject {
 
     @Published var pending: LinkedPost?
     /// A together session to join, from a join link (`/t/<code>`) or a
-    /// tapped invite push (#2675).
+    /// tapped invite push.
     @Published var pendingTogether: TogetherJoinTarget?
 
     /// Keeps the post in a share-card link, or the code in a together join

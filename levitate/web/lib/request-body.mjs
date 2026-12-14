@@ -1,5 +1,5 @@
 /**
- * Reads a request's JSON body, refusing one over maxBytes (#3380): a declared
+ * Reads a request's JSON body, refusing one over maxBytes: a declared
  * Content-Length over the cap is refused unread, and an undeclared one stops
  * being read at the cap. `req.json()` would buffer whatever arrives.
  * @param {Request} req

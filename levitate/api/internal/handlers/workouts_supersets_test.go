@@ -293,9 +293,9 @@ func TestWorkouts_CreateSuperset_DefaultRounds(t *testing.T) {
 	}
 }
 
-// ─── Superset contract (#223) ────────────────────────────────────────────────
+// ─── Superset contract ────────────────────────────────────────────────
 
-// TestWorkouts_Superset_Contract documents the #223 Option-A contract:
+// TestWorkouts_Superset_Contract documents the superset contract:
 // exercises inside a superset carry suggested_sets=null; the superset's
 // rounds field is the authoritative set count.
 func TestWorkouts_Superset_Contract(t *testing.T) {

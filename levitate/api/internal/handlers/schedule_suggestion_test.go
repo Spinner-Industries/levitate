@@ -12,7 +12,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// ADR 031 Task 20: GET /schedule-suggestion, from queued_workouts and
+// GET /schedule-suggestion, from queued_workouts and
 // workout_logs alone.
 
 // scheduleWeeks queues the fixture's workout timesPerWeek times in each of the

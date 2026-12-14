@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// TestEveryServerErrorLogsItsCause keeps a 500 from reaching Loki as nothing
+// TestEveryServerErrorLogsItsCause keeps a 500 from reaching the logs as nothing
 // but its access log line. The response body ("database error") says nothing
 // about what failed, so every http.Error(…, 500) in this package must come
 // straight after a telemetry.Logf (or log.Printf) of the cause, in the same

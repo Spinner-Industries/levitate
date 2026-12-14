@@ -464,9 +464,9 @@ func TestCatalogSuggestions_ApproveStaleSuggestionExplainsAndRemainsPending(t *t
 	}
 }
 
-// The catalog cleaner's mechanical muscle mapping is a movement `modify`
+// An automated mechanical muscle mapping is a movement `modify`
 // carrying muscle_links. Approving it must replace the movement's links; before
-// #1641 the PATCH it dispatches to ignored the field and returned 200.
+// Once, the PATCH it dispatches to ignored the field and returned 200.
 func TestCatalogSuggestions_ApproveMovementMuscleLinks(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)
@@ -591,7 +591,7 @@ func TestCatalogSuggestions_ApproveAdviseDispatchesNothing(t *testing.T) {
 	}
 }
 
-// #3260: trashing a movement from the admin rejects the pending suggestions
+// Trashing a movement from the admin rejects the pending suggestions
 // that point at it, with the reason, and leaves the rest pending.
 func TestCatalogSuggestions_TrashingMovementRejectsItsSuggestions(t *testing.T) {
 	pool := testutil.Connect(t)
@@ -640,7 +640,7 @@ func TestCatalogSuggestions_TrashingMovementRejectsItsSuggestions(t *testing.T) 
 	}
 }
 
-// #3260: approving a suggestion that points at a trashed movement is a 409
+// Approving a suggestion that points at a trashed movement is a 409
 // naming it, and writes nothing.
 func TestCatalogSuggestions_ApproveTrashedMovementConflicts(t *testing.T) {
 	pool := testutil.Connect(t)

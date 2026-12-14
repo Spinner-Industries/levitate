@@ -1,12 +1,12 @@
 import SwiftUI
 import AuthKit
 
-/// The add flow (ADR 042): an "Add by" picker chooses the level — Body area,
+/// The add flow: an "Add by" picker chooses the level — Body area,
 /// Movement, Exercise (any equipment) or Exact exercise — and one searchable
 /// list for it adds at that level. A movement row's arrow opens its exercises
 /// and an exercise row's its equipment; picking equipment adds that exact
 /// exercise. The sheet opens on the last level used. In a running workout it
-/// adds to the session only (#2205): each pick is built by `session` and
+/// adds to the session only: each pick is built by `session` and
 /// returned at once, and nothing is saved to the workout.
 struct SlotDrillDownView: View {
     @Environment(\.dismiss) private var dismiss
@@ -233,7 +233,7 @@ struct SlotDrillDownView: View {
     private var muscleFilterSection: some View {
         Section {
             HStack {
-                // The label spans the row, so a tap anywhere but the chip opens the map (#2428).
+                // The label spans the row, so a tap anywhere but the chip opens the map.
                 Button { showMuscleMap = true } label: {
                     HStack {
                         Label(SlotDrillDownCopy.byMuscle, systemImage: AppIcon.muscle.systemImage)

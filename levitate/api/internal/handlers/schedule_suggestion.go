@@ -11,8 +11,8 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/telemetry"
 )
 
-// ScheduleSuggestionHandler serves the adherence-driven schedule suggestion
-// (ADR 031 Task 20). It stores nothing: the client passes when it last showed
+// ScheduleSuggestionHandler serves the adherence-driven schedule suggestion.
+// It stores nothing: the client passes when it last showed
 // a suggestion as ?previous_at=, and the server applies the suppression.
 type ScheduleSuggestionHandler struct {
 	store   *db.QueuedWorkoutStore

@@ -30,8 +30,8 @@ func NewActivityPostHandler(store *db.ActivityPostStore, filter *ugc.Filter) *Ac
 // Create handles POST /workout-logs/{id}/post with an optional
 // {"caption": "...", "private": true}: 201 with the new post, or 200 with the
 // existing one when the log is already posted (made public, if it was
-// private and this post is not). A private post is the share card's link
-// (#2568), seen by no one else in the app. A log that is not the caller's is a 404; a
+// private and this post is not). A private post is the share card's link,
+// seen by no one else in the app. A log that is not the caller's is a 404; a
 // caption over 500 characters is a 400, and an empty one is none.
 func (h *ActivityPostHandler) Create(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)

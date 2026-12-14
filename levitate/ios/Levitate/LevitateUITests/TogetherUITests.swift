@@ -1,6 +1,6 @@
 import XCTest
 
-/// Starting and joining a workout together (ADR 063, #2675), against
+/// Starting and joining a workout together, against
 /// `TogetherUITestStub`: signed in as Bea Basic (Plus), friends with Pat Pro.
 /// Pat hosts a lobby with the code PAT2GX; a lobby Bea hosts gets BEA4UP, and
 /// a friend she invites joins at the next read, as staging's training-partner
@@ -59,7 +59,7 @@ final class TogetherUITests: XCTestCase {
                       "the invited partner appears in the lobby")
     }
 
-    /// App Leads on the shared clock (#2676): logging the set the partner
+    /// App Leads on the shared clock: logging the set the partner
     /// also logs starts the stub's rest, and the countdown runs to the stub's
     /// end (90 s from when everyone had logged).
     func testARestStartsWhenEveryoneHasLoggedAndEndsWhenTheStubSays() throws {
@@ -99,7 +99,7 @@ final class TogetherUITests: XCTestCase {
         XCTAssertTrue((86...90).contains(seconds), "the countdown runs to the stub's end: \(remaining.label)")
     }
 
-    /// Tapping a partner's set line fist-bumps it (#2677, #2700): the tap is
+    /// Tapping a partner's set line fist-bumps it: the tap is
     /// at the row's centre, as an accessibility tap is, which a plain button
     /// whose label is mostly a Spacer used to drop.
     func testTappingAPartnersSetFistBumpsIt() throws {
@@ -161,7 +161,7 @@ final class TogetherUITests: XCTestCase {
         XCTAssertFalse(element("togetherStart").exists, "only the host starts")
     }
 
-    /// Hosting and joining are for everyone (ADR 069).
+    /// Hosting and joining are for everyone.
     func testEveryoneCanJoinAndHost() throws {
         XCTAssertTrue(element("togetherJoinWorkout").waitForExistence(timeout: 5), "everyone sees Join a Workout")
         let train = app.tabBars.buttons["Train"]

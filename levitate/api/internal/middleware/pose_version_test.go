@@ -9,7 +9,7 @@ import (
 	appmiddleware "github.com/Spinner-Industries/levitate/levitate/api/internal/middleware"
 )
 
-// ADR 065: only X-Pose-Version: 2 asks for v2 poses, and every response
+// Only X-Pose-Version: 2 asks for v2 poses, and every response
 // varies by the header.
 func TestPoseVersion(t *testing.T) {
 	for header, want := range map[string]int{"": 1, "1": 1, "3": 1, "two": 1, "2": 2} {

@@ -35,7 +35,7 @@ import {
 import { JOINTS, benchParts, liftPose, projectPose } from "./pose-figure.mjs";
 import { BASE_POSES, basePose, basePoseGroups } from "./pose-presets.mjs";
 
-// #2255 (ADR 055), 3D since #2709 (ADR 065): the admin pose editor. Dragging
+// The admin pose editor, 3D since v2. Dragging
 // or nudging a joint in a frame's side or front pane edits the pose JSON,
 // saving sends the validated v2 pose as reviewed, and inheriting deletes a
 // family's override.
@@ -338,7 +338,7 @@ test("inherit deletes a family's override; a movement has none", () => {
   assert.throws(() => poseInheritRequest(movement), /family/);
 });
 
-test("no figure sends status none and no pose, for a movement or a family (#3134)", () => {
+test("no figure sends status none and no pose, for a movement or a family", () => {
   assert.deepEqual(poseNoneRequest(family), {
     url: "/session-api/admin/exercise-families/f-1/pose",
     method: "PUT",
@@ -365,7 +365,7 @@ test("editing starts from the entry's own pose, else what it inherits, else stan
   assert.deepEqual(editablePose({ ...family, resolved_pose: projectPose(DEFAULT_POSE) }), DEFAULT_POSE, "a v1 pose is lifted");
   assert.equal(editablePose({ ...family, pose: { ...DEFAULT_POSE, yaw: 35 } }).yaw, 35);
   const movementPose = { ...DEFAULT_POSE, yaw: 90 };
-  assert.equal(editablePose({ ...family, inherits: false, resolved_pose: null, movement_pose: movementPose }).yaw, 90, "an unreviewed family starts from its movement's (#3259)");
+  assert.equal(editablePose({ ...family, inherits: false, resolved_pose: null, movement_pose: movementPose }).yaw, 90, "an unreviewed family starts from its movement's");
 });
 
 test("copy from movement takes the movement's pose and keeps the family's load", () => {

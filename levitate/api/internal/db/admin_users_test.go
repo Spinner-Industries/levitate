@@ -120,7 +120,7 @@ func TestAdminUserStore_UpdateWritesOneAuditRowPerChange(t *testing.T) {
 	}
 }
 
-// A suspension or a role change revokes the user's sessions (#3389); a rename
+// A suspension or a role change revokes the user's sessions; a rename
 // or a lifted suspension leaves them alone.
 func TestAdminUserStore_UpdateBumpsTokenGeneration(t *testing.T) {
 	pool := testutil.Connect(t)

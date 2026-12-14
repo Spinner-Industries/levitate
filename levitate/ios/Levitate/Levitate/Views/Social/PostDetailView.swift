@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A post opened from the feed (#2557): the full card, then its comments.
+/// A post opened from the feed: the full card, then its comments.
 /// The comment count (or Add a Comment) opens the comments sheet. The menu
 /// reports the post or blocks its author; a comment's own menu deletes it (the
 /// commenter's, or any on the user's own post), reports it, or blocks its
@@ -180,7 +180,7 @@ struct CommentsSheet: View {
     }
 }
 
-/// What a report from a post is about: the post itself (#3404), or one comment.
+/// What a report from a post is about: the post itself, or one comment.
 enum PostReportTarget: Identifiable {
     case post(ActivityPost)
     case comment(PostComment)

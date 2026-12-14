@@ -1,7 +1,7 @@
 import AuthKit
 import Foundation
 
-// MARK: - Workout together (ADR 063, #2675)
+// MARK: - Workout together
 
 /// One step of the flat list the host's client builds from the workout and
 /// posts with the session: what to show, the rest after it, and for a timed
@@ -25,7 +25,7 @@ struct TogetherParticipant: Codable, Equatable, Sendable, Identifiable {
     /// "invited", "joined", "left" or "finished".
     var status: String
     var isHost: Bool
-    /// Whether they have logged (or skipped) the current step (#2676).
+    /// Whether they have logged (or skipped) the current step.
     var loggedStep: Bool? = nil
 
     var id: UUID { user.id }
@@ -39,7 +39,7 @@ struct TogetherParticipant: Codable, Equatable, Sendable, Identifiable {
 
 /// `GET /together/{id}`, and each event on its stream: the session's state
 /// document. `myWorkoutID` is the workout the signed-in user runs in it. The
-/// clock (#2676): the step, its phase and when the phase ends on the server's
+/// clock: the step, its phase and when the phase ends on the server's
 /// clock, which `serverNow` lets a phone translate to its own.
 struct TogetherSession: Codable, Equatable, Sendable, Identifiable {
     var id: UUID
@@ -60,7 +60,7 @@ struct TogetherSession: Codable, Equatable, Sendable, Identifiable {
     var pausedRemainingSeconds: Int? = nil
     var pausedAt: String? = nil
     var serverNow: String? = nil
-    /// The last 20 set events, newest first (#2677).
+    /// The last 20 set events, newest first.
     var recentSets: [TogetherSetEvent]? = nil
 
     enum CodingKeys: String, CodingKey {
@@ -185,7 +185,7 @@ enum TogetherSteps {
     }
 
     /// Where each step is in `slots`, in the same order `build` lists them, so
-    /// App Leads can go to the step the session is on (#2676). The slots must
+    /// App Leads can go to the step the session is on. The slots must
     /// be built as `build` builds them, as App Leads' are.
     static func positions(_ slots: [WorkoutSlot]) -> [TogetherStepPosition] {
         Array(walk(slots, defaultRest: 0).map(\.position).prefix(maxSteps))
@@ -205,7 +205,7 @@ enum TogetherSteps {
             case .superset(let group, let members):
                 guard !members.isEmpty else { continue }
                 steps += setupStep(group, slotIndex: slotIndex)
-                // In the group's own order (#3288): a side at a time, a
+                // In the group's own order: a side at a time, a
                 // member's left and right are steps of their own.
                 let order = GroupSideOrder.steps(group, members: members)
                 for groupStep in order {
@@ -230,7 +230,7 @@ enum TogetherSteps {
         return steps
     }
 
-    /// A group's setup time (#3285) as the step before its first: a
+    /// A group's setup time as the step before its first: a
     /// one-second work phase nobody logs, so the session's clock moves it
     /// straight into the setup countdown as the step's rest. None at 0.
     private static func setupStep(_ group: Superset, slotIndex: Int) -> [(step: TogetherStep, position: TogetherStepPosition)] {
@@ -272,11 +272,11 @@ struct TogetherStepPosition: Equatable, Sendable {
     var slotIndex: Int
     var memberIndex: Int
     var round: Int
-    /// The member's side, in a group running a side at a time (#3288).
+    /// The member's side, in a group running a side at a time.
     var side: GroupSideOrder.Side = .both
 }
 
-// MARK: - The shared clock (#2676)
+// MARK: - The shared clock
 
 /// The phone's view of the server's clock. A state document carries
 /// `server_now`; the difference from when it arrived is the offset, and a
@@ -350,7 +350,7 @@ struct TogetherStripEntry: Equatable, Identifiable {
     }
 }
 
-/// Whether a phone follows the group (#2676). A participant who leaves, or
+/// Whether a phone follows the group. A participant who leaves, or
 /// whose phone loses both the stream and polling for 20 seconds, trains solo
 /// on: the session on the phone is an ordinary App Leads session, its logs
 /// and draft intact. A dropped phone can rejoin once it hears from the
@@ -401,7 +401,7 @@ struct TogetherEventParser {
     }
 }
 
-/// A set posted to the session as it is logged (#2676).
+/// A set posted to the session as it is logged.
 struct TogetherSetBody: Encodable, Equatable {
     var stepIndex: Int
     var exerciseName: String?
@@ -422,12 +422,12 @@ struct TogetherSetBody: Encodable, Equatable {
     /// The user's set as they logged it, for the session's current step:
     /// the exercise they actually did — the option picked for a slot, the
     /// one chosen in a Choose one group — whatever the step was built from,
-    /// so a swap keeps the step (#2677).
+    /// so a swap keeps the step.
     static func forLog(_ set: LoggedSet, exercise: WorkoutExercise, session: TogetherSession, isPR: Bool) -> TogetherSetBody {
         from(set, exerciseName: set.chosenName ?? exercise.displayName, stepIndex: session.stepIndex, isPR: isPR)
     }
 
-    /// Skipping the step: nobody waits on the user (#2677).
+    /// Skipping the step: nobody waits on the user.
     static func skip(stepIndex: Int) -> TogetherSetBody {
         TogetherSetBody(stepIndex: stepIndex, exerciseName: nil, weight: nil, weightUnit: nil, reps: nil,
                         isPR: false, skipped: true)
@@ -443,7 +443,7 @@ struct TogetherSetBody: Encodable, Equatable {
     }
 }
 
-// MARK: - Partner sets (#2677)
+// MARK: - Partner sets
 
 /// A set someone logged in the session, as the state document carries it,
 /// with who has fist-bumped it.
@@ -472,7 +472,7 @@ struct TogetherSetEvent: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
-/// How App Leads shows set events (#2677).
+/// How App Leads shows set events.
 enum TogetherSetLines {
     /// "185 lb", "82.5 kg": the weight in the unit it was logged in.
     static func weightText(_ weight: Double, unit: String) -> String {
@@ -536,7 +536,7 @@ enum TogetherSetLines {
     }
 }
 
-// MARK: - Finishing together (#2678)
+// MARK: - Finishing together
 
 /// The "with …" line on a post and the share card.
 enum TrainedWith {

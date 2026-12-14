@@ -6,7 +6,7 @@ import { bodyAreaSlotTitle, isBodyAreaSlot } from "./movement-slot.mjs";
 import { familyRelink, familyRelinkText, isFamilyRelink } from "./family-relink.mjs";
 import { pendingCounts, SUGGESTIONS_HREF } from "./catalog-suggestions.mjs";
 
-// ADR 041 Task 8: the admin workout view renders body-area slots read-only,
+// The admin workout view renders body-area slots read-only,
 // and the suggestion queue shows family relinks with from/to movement names.
 
 const workoutPage = readFileSync(new URL("../app/admin/workouts/[id]/page.tsx", import.meta.url), "utf8");

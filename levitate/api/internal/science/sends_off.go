@@ -6,7 +6,7 @@ import (
 )
 
 // ErrSendsOff is every PubMed, OpenAlex and Unpaywall call on a copy of the
-// API that sends nothing outward (OUTWARD_SENDS_OFF, ADR 073).
+// API that sends nothing outward (OUTWARD_SENDS_OFF).
 var ErrSendsOff = errors.New("outward sends are off")
 
 // sendsOff stands in for all three services when Config.SendsOff is set, and

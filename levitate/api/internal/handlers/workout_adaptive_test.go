@@ -9,7 +9,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// ADR 031 Task 14: PUT /my-workouts/{id}/adaptive.
+// PUT /my-workouts/{id}/adaptive.
 
 type adaptiveWorkoutResponse struct {
 	ID              string  `json:"id"`

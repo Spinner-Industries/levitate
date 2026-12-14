@@ -86,7 +86,7 @@ extension APIClient {
     }
 
     /// `sessionMode` is always sent, nil as JSON null: the API leaves an
-    /// omitted mode alone and clears it only on an explicit null (ADR 062).
+    /// omitted mode alone and clears it only on an explicit null.
     func updateWorkoutSection(workoutId: String, sectionId: String, name: String, isOptional: Bool = false,
                               sessionMode: String?) async throws -> WorkoutSection {
         struct Body: Encodable {
@@ -321,7 +321,7 @@ extension APIClient {
         ))
     }
 
-    /// Shuffle (ADR 041): the next suggestion for a movement or body-area
+    /// Shuffle: the next suggestion for a movement or body-area
     /// slot, leaving out every id in `exclude` until none are left.
     func suggestSlotExercise(exerciseId: String, exclude: [String]) async throws -> String? {
         struct Suggestion: Decodable {
@@ -333,7 +333,7 @@ extension APIClient {
         return suggestion.selectedExerciseId
     }
 
-    /// Adds a movement slot ("Any <movement>", ADR 039) with its sets and loads.
+    /// Adds a movement slot ("Any <movement>") with its sets and loads.
     func addMovementSlot(workoutId: String, body: MovementSlotBody) async throws -> WorkoutExercise {
         try await post("/my-workouts/\(workoutId)/exercises", body: body)
     }
@@ -458,7 +458,7 @@ extension APIClient {
             let rest_between_exercises_sec: Int
             let rest_after_round_sec: Int
             let setup_sec: Int
-            /// Left out when nil, so the stored order is kept (#3287).
+            /// Left out when nil, so the stored order is kept.
             let side_order: SupersetSideOrder?
         }
         return try await put(

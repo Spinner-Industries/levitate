@@ -1,6 +1,6 @@
 import XCTest
 
-/// The Movement Catalog sheet's filter chips (#2430): they sat behind the
+/// The Movement Catalog sheet's filter chips: they sat behind the
 /// sheet's navigation bar, so the Muscle chip existed but couldn't be tapped.
 final class MovementCatalogUITests: XCTestCase {
     var app: XCUIApplication!

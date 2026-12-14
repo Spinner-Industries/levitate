@@ -13,14 +13,14 @@ struct UserProfile: Codable, Sendable {
     var termsAcceptedAt: String?
     var suspendedAt: String?
     var suspensionReason: String?
-    /// "yyyy-MM-dd": when the user started resistance training (ADR 031 Task 16).
+    /// "yyyy-MM-dd": when the user started resistance training.
     var resistanceTrainingStartedOn: String?
-    /// Set once the onboarding flow finishes (ADR 057).
+    /// Set once the onboarding flow finishes.
     var onboardingCompletedAt: String?
     /// A `TrainingFocus` raw value, kept as a string so an unknown value
     /// never fails decoding of the whole profile.
     var trainingFocus: String?
-    /// Public identity (ADR 060, #2549). Nil until the user picks a handle;
+    /// Public identity. Nil until the user picks a handle;
     /// the rest default on the API, but stay optional so a profile cached by an
     /// older build still decodes.
     var handle: String? = nil
@@ -30,11 +30,11 @@ struct UserProfile: Codable, Sendable {
     /// An `ActivityVisibility` raw value.
     var activityVisibility: String? = nil
     var avatarUpdatedAt: String? = nil
-    /// Where the finish screen's 'Share to Followers' toggle starts (#2558).
+    /// Where the finish screen's 'Share to Followers' toggle starts.
     var shareWorkoutsByDefault: Bool? = nil
-    /// Whether anyone with a session's link sees it on the web (#2568).
+    /// Whether anyone with a session's link sees it on the web.
     var publicCards: Bool? = nil
-    /// Whether the user is on their friends' weekly board (#2574).
+    /// Whether the user is on their friends' weekly board.
     var boardOptIn: Bool? = nil
 
     enum CodingKeys: String, CodingKey {

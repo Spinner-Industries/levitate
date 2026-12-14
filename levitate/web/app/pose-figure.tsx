@@ -11,8 +11,8 @@ const points = (line: Point[]) => line.map(([x, y]) => `${x},${y}`).join(" ");
 // the animated loop is in pose-figure-client.tsx.
 
 /**
- * The technical figure (ADR 055) at position t between frame A (0) and frame
- * B (1), projected at yaw (ADR 065; the pose's own unless given), as SVG in
+ * The technical figure at position t between frame A (0) and frame
+ * B (1), projected at yaw (the pose's own unless given), as SVG in
  * the 160 box: hairlines in currentColor, the far limbs dashed, the load an
  * accent, and each trace a dashed path with a marker. A pose's bench or
  * platform is drawn behind the figure, muted. A v1 pose is lifted first.

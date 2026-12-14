@@ -3,7 +3,7 @@ import Foundation
 import AuthKit
 @testable import Levitate
 
-/// ADR 031 Task 13: fixed-load AMRAP checkpoints — scheduling, reminders, and
+/// Fixed-load AMRAP checkpoints — scheduling, reminders, and
 /// warnings for unmet standardisation conditions.
 final class CheckpointTests: XCTestCase {
 

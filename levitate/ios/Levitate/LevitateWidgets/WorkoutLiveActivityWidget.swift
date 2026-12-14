@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 import WidgetKit
 
-/// The active workout on the Lock Screen and in the Dynamic Island (#2351):
+/// The active workout on the Lock Screen and in the Dynamic Island:
 /// the exercise, the set, and the running rest counting down.
 struct WorkoutLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {

@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-/// A MetricKit crash, hang or app-exit report (ADR 048), as queued on the
+/// A MetricKit crash, hang or app-exit report, as queued on the
 /// device and sent to `PUT /crash-reports/{id}`. The id is generated here so a
 /// retry can never store the report twice.
 struct CrashReport: Codable, Equatable, Identifiable {

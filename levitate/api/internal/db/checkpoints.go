@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Fixed-load AMRAP checkpoints (ADR 031 Task 13). Every 6–8 weeks a user may
+// Fixed-load AMRAP checkpoints. Every 6–8 weeks a user may
 // test one lift per slot at a load held constant across checkpoints, so results
 // compare as reps achieved with no formula in between. Checkpoints live in
 // their own table, never in set_logs.

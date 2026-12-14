@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One earned badge tier: the family's icon, its title, and the tier as a
-/// threshold in the user's weight unit (ADR 052). Shown on the completion
+/// threshold in the user's weight unit. Shown on the completion
 /// screen and the Records & Badges screen.
 struct BadgeTile: View {
     let badge: EarnedBadge

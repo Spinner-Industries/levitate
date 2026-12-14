@@ -63,7 +63,7 @@ final class UserSessionTests: XCTestCase {
         XCTAssertEqual(TrainingFocus.allCases.map(\.rawValue), ["strength", "hypertrophy", "general", "sport"])
     }
 
-    // MARK: - No levels (ADR 069)
+    // MARK: - No levels
 
     /// Signing out leaves no level behind to gate the next account: the
     /// session keeps only the profile, and drops it.

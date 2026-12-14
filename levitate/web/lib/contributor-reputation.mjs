@@ -1,4 +1,4 @@
-// The stat cards on /contributors/[userId] (#2891). The API sends camelCase
+// The stat cards on /contributors/[userId]. The API sends camelCase
 // keys (db.ContributorReputation); reading snake_case left both edit counts blank.
 
 /** Display values for a contributor's reputation body. */

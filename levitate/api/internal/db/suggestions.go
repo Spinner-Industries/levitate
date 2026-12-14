@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// The suggestion surface (ADR 031 Task 21). On a workout the engine may not
+// The suggestion surface. On a workout the engine may not
 // write to, its decisions are kept here as suggestions the user accepts,
 // rejects or overrides; every answer to every rule's suggestion is recorded in
 // suggestion_decisions, the dataset for judging whether a rule works.
@@ -62,7 +62,7 @@ type EngineSuggestion struct {
 	SuggestedValue    float64 `json:"suggested_value"`
 	Unit              *string `json:"unit"`
 	// EquipmentType names the equipment whose movement slot loads a load
-	// progression suggestion steps (ADR 039); nil for a plain exercise.
+	// progression suggestion steps; nil for a plain exercise.
 	EquipmentType *string                   `json:"equipment_type"`
 	Sets          []WorkoutExerciseSetInput `json:"sets"`
 	Decision      *string                   `json:"decision"`

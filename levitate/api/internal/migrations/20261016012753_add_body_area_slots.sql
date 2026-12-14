@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 041: a body-area slot names one or more muscle groups; the trainee picks
+-- A body-area slot names one or more muscle groups; the trainee picks
 -- any exercise whose movement trains one of them as a primary muscle.
 ALTER TABLE workout_exercises ADD COLUMN IF NOT EXISTS muscle_groups TEXT[];
 ALTER TABLE workout_exercises DROP CONSTRAINT IF EXISTS workout_exercises_slot_kind_check;

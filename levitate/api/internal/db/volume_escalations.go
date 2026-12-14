@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Volume escalation (ADR 031 Task 18): the schedule, volume and history the
+// Volume escalation: the schedule, volume and history the
 // rule reads, and the record of each escalation.
 
 // currentWeekStart is the Sunday-anchored week queued_workouts are keyed by

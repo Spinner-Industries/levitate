@@ -86,7 +86,7 @@ struct MovementsView: View {
         } else {
             // The chips are the list's pinned header, not a row above it: as
             // the first view under the catalog sheet's navigation bar, a
-            // horizontal ScrollView was drawn behind the bar, out of reach (#2430).
+            // horizontal ScrollView was drawn behind the bar, out of reach.
             List {
                 Section {
                     ForEach(filtered) { movement in

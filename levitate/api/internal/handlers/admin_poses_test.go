@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// ADR 055 / #2251: the admin pose queue and editor endpoints.
+// The admin pose queue and editor endpoints.
 
 type poseEntry struct {
 	Kind         string          `json:"kind"`
@@ -75,7 +75,7 @@ func TestAdminPoses_QueueAndEditor(t *testing.T) {
 		t.Errorf("third entry = %s, want family %s", entries[2].ID, f.otherFamilyID)
 	}
 
-	// Saving a movement's pose from the editor marks it reviewed. #3259: its
+	// Saving a movement's pose from the editor marks it reviewed. Its
 	// families report their own status and resolve to nothing until each has
 	// a verdict, so both still need review.
 	status, mv := f.putPose(t, "/admin/movements/"+f.movementID+"/pose", fmt.Sprintf(`{"pose":%s}`, testPoseV2))
@@ -236,7 +236,7 @@ func TestAdminPoses_Errors(t *testing.T) {
 	}
 }
 
-// #2255: the editor loads one entry, and "revert to generated" restores the
+// The editor loads one entry, and "revert to generated" restores the
 // pose last saved as generated after a reviewed save has replaced it.
 func TestAdminPoses_GetAndGenerated(t *testing.T) {
 	f := setupFamilySlotFixture(t)
@@ -297,7 +297,7 @@ func TestAdminPoses_GetAndGenerated(t *testing.T) {
 	}
 }
 
-// #3134: "No figure" clears an entry's pose and keeps its generated one; a
+// "No figure" clears an entry's pose and keeps its generated one; a
 // family marked none stops inheriting, and a movement marked none takes its
 // inheriting families with it.
 func TestAdminPoses_NoFigure(t *testing.T) {

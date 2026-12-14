@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Draws a stored movement or progression icon (#2265) in a `size`-point box.
+/// Draws a stored movement or progression icon in a `size`-point box.
 /// A picked equipment or pattern icon shows as itself; a symbol name shows
-/// the movement's own figure when it has one (ADR 055), else the symbol, as
+/// the movement's own figure when it has one, else the symbol, as
 /// the rows did before the picker.
 struct MovementIconView: View {
     let icon: String

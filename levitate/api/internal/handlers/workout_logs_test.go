@@ -372,7 +372,7 @@ func TestWorkoutLogs_Create_ValidatesScheduledWorkoutOwnership(t *testing.T) {
 
 // TestWorkoutLogs_Create_ValidatesWorkoutVisibility refuses a log of a
 // workout the caller may not see, whose name the log would show them, and
-// takes one of a workout they may (#3384).
+// takes one of a workout they may.
 func TestWorkoutLogs_Create_ValidatesWorkoutVisibility(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)
@@ -510,7 +510,7 @@ func TestWorkoutLogs_Create_Idempotent(t *testing.T) {
 }
 
 // TestWorkoutLogs_Create_RetryWithClientLogID is a Save retried after the
-// first POST committed but timed out on the device (#3102): the same
+// first POST committed but timed out on the device: the same
 // client_log_id returns the stored log and stores no second one.
 func TestWorkoutLogs_Create_RetryWithClientLogID(t *testing.T) {
 	pool := testutil.Connect(t)
@@ -1559,7 +1559,7 @@ func TestWorkoutLogs_Create_WithRightSideValues(t *testing.T) {
 	}
 }
 
-// #768: an exercise newly added to a workout should still show the weights the
+// An exercise newly added to a workout should still show the weights the
 // user last used for that movement, even though it was logged in a different
 // workout. History used to be scoped to the queried workout's root_id.
 func TestWorkoutLogs_LatestSets_SpansOtherWorkouts(t *testing.T) {

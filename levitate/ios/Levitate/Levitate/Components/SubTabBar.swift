@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The sub-tab row under a tab's navigation bar (#2372): scrolling capsule
+/// The sub-tab row under a tab's navigation bar: scrolling capsule
 /// tabs named by each case's raw value. Place it above the tab's content, not
 /// inside the content's scroll view, so it stays put while the content scrolls.
 struct SubTabBar<Tab: Hashable & CaseIterable & RawRepresentable>: View

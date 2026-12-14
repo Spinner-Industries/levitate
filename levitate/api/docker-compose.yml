@@ -1,4 +1,4 @@
-# The local stack (#3186): Postgres, the API with the public migrations and
+# The local stack: Postgres, the API with the public migrations and
 # test set, and the web app. From this directory:
 #
 #   docker compose up --build

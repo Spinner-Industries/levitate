@@ -8,9 +8,9 @@ test("lists the configured app IDs with the universal-link paths", () => {
     {
       appIDs: ["TEAM.example.App", "TEAM.example.App.staging"],
       components: [
-        { "/": "/i/*", comment: "Invite links (ADR 060)" },
-        { "/": "/w/*", comment: "Shared sessions (ADR 060)" },
-        { "/": "/t/*", comment: "Together session join codes (ADR 063)" },
+        { "/": "/i/*", comment: "Invite links" },
+        { "/": "/w/*", comment: "Shared sessions" },
+        { "/": "/t/*", comment: "Together session join codes" },
       ],
     },
   ]);

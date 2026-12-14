@@ -1,7 +1,7 @@
 import SwiftUI
 import AuthKit
 
-/// Records & Badges (ADR 052): every badge tier earned, with progress toward
+/// Records & Badges: every badge tier earned, with progress toward
 /// each family's next one, and each exercise's personal records. Values are
 /// formatted at render time, so switching the weight unit re-formats them.
 struct RecordsAndBadgesView: View {

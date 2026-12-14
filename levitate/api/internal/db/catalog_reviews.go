@@ -221,7 +221,7 @@ type CatalogReviewRecent struct {
 }
 
 // Recent returns the entities of entityType reviewed within the last
-// withinDays days, each with its latest review. The alias pass (ADR 068) reads
+// withinDays days, each with its latest review. The alias pass reads
 // it to skip families it asked recently.
 func (s *CatalogReviewStore) Recent(ctx context.Context, entityType string, withinDays int) ([]CatalogReviewRecent, error) {
 	rows, err := s.pool.Query(ctx,

@@ -1,6 +1,6 @@
 import Foundation
 
-/// One version of a workout (ADR 031 Task 15). The adaptive engine writes a new
+/// One version of a workout. The adaptive engine writes a new
 /// version for every auto-adjustment, with its one-sentence reason; reverting
 /// appends a copy of an earlier version rather than rewriting history.
 struct WorkoutVersion: Identifiable, Decodable, Hashable {

@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-/// An exercise figure (ADR 055, 3D since ADR 065): two key frames of a
+/// An exercise figure (3D since v2): two key frames of a
 /// 17-joint skeleton on a 160 box with the ground at y=150, drawn by
 /// projecting it at a yaw. The API serves the resolved pose (family, else
 /// movement) on movement, family and exercise payloads; `PoseFigureView`
@@ -12,7 +12,7 @@ import CoreGraphics
 /// platform: its 2–4 point side profile, the same in both frames, extruded
 /// across `z`.
 ///
-/// Decoding reads v2, and reads v1 by lifting it (ADR 065's fixed rule), so a
+/// Decoding reads v2, and reads v1 by lifting it (a fixed rule), so a
 /// cached payload, an older API and the bundled pattern icons still draw. It
 /// is lenient about extras: unknown fields, joints and traces are ignored, as
 /// is a bench that isn't 2–4 points, but a frame missing a joint (or a load
@@ -26,7 +26,7 @@ struct Pose: Codable, Hashable {
     enum Part: String, CaseIterable, Hashable {
         case shoulder = "s", elbow = "e", hand = "w", hip = "p", knee = "k", ankle = "a", heel = "hl", toe = "t"
 
-        /// ADR 065's lift: how far either side of the midline a v1 joint goes.
+        /// The lift: how far either side of the midline a v1 joint goes.
         var liftHalfWidth: Double {
             switch self {
             case .shoulder, .elbow, .hand: return 14
@@ -112,7 +112,7 @@ struct Pose: Codable, Hashable {
     }
 
     static let version = 2
-    /// Asks the API for v2 poses on every request (ADR 065); without it, it
+    /// Asks the API for v2 poses on every request; without it, it
     /// serves each pose's v1 projection.
     static let requestHeaders = ["X-Pose-Version": "\(version)"]
     /// The ground's height on the box.
@@ -195,7 +195,7 @@ struct Pose: Codable, Hashable {
         bench = (2...4).contains(points.count) ? points.map { SIMD2($0[0], $0[1]) } : []
     }
 
-    /// ADR 065's fixed v1 → v2 lift of one frame: x and y copy to both sides,
+    /// The fixed v1 → v2 lift of one frame: x and y copy to both sides,
     /// z is the midline ± each joint's half-width, the head and a load on the
     /// midline. Nil when the v1 frame is missing one of its nine joints, or
     /// its load when `loaded`.
@@ -252,7 +252,7 @@ struct Pose: Codable, Hashable {
     }
 }
 
-/// A point of the 160 box seen at a yaw (ADR 065): orthographic, 0° the side
+/// A point of the 160 box seen at a yaw: orthographic, 0° the side
 /// view, 90° the front, where the viewer faces the figure and its right side
 /// is on screen-left.
 struct PoseProjection: Hashable {

@@ -4,7 +4,7 @@ import UIKit
 /// A system search bar laid out in the view itself, for a list shown under a
 /// sub-tab bar. `.searchable` there never reaches the navigation bar: Train
 /// swaps its sub-tabs' views under a `switch`, and the stack only takes search
-/// from its root content, so the field never appeared (#2908).
+/// from its root content, so the field never appeared.
 struct InlineSearchBar: UIViewRepresentable {
     @Binding var text: String
     let prompt: String

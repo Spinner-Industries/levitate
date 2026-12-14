@@ -5,7 +5,7 @@ struct StartProgressionSheet: View {
     let progression: Progression
     var onEnrolled: (ProgressionEnrollment) -> Void
     private let createEnrollment: (_ progressionId: String, _ startDate: String) async throws -> ProgressionEnrollment
-    /// Set by onboarding's starter step (#2366): schedules week one from the
+    /// Set by onboarding's starter step: schedules week one from the
     /// start date and returns, instead of opening the enrollment screen.
     private let scheduleFirstWeek: ((ProgressionEnrollment, Date) async throws -> Void)?
 

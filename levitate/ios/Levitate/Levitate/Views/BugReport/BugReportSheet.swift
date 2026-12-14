@@ -9,7 +9,7 @@ enum BugReportSheetPhase: Equatable {
     case thanks(queued: Bool)
 
     static let limitNotice = "You've sent the most reports we can take today. Please try again tomorrow."
-    /// Matches the privacy policy's "Bug reports" wording (ADR 045, #1799).
+    /// Matches the privacy policy's "Bug reports" wording.
     static let privacyNote = "Reports are linked to your account. Anthropic's Claude reads each one to help us sort it, and only people on the Levitate team see what you wrote and your screenshot. Screenshots are deleted after 90 days."
     static let rejectedNotice = "This report couldn't be sent. Please shorten it or remove the screenshot and try again."
 
@@ -151,7 +151,7 @@ struct BugReportSheet: View {
         }
         // The sheet opens with the keyboard up. Left up while the form scrolls,
         // everything below the text field dropped out of the accessibility
-        // tree (#2087); scrolling now puts the keyboard away.
+        // tree; scrolling now puts the keyboard away.
         .scrollDismissesKeyboard(.immediately)
         .onAppear { isTextFocused = true }
     }

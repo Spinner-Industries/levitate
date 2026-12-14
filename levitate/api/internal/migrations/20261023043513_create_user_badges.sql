@@ -1,5 +1,5 @@
 -- +goose Up
--- Badge tiers a user has earned (ADR 052). A row is only the fact that a tier
+-- Badge tiers a user has earned. A row is only the fact that a tier
 -- was crossed, when, and by which workout; progress is always recomputed from
 -- history. subject is the history_key for per-movement badges and '' otherwise,
 -- so the unique index can make evaluation an ON CONFLICT DO NOTHING insert.

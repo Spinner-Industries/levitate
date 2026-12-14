@@ -8,14 +8,14 @@ import Foundation
 /// nothing in it. Reactions and comments live for the launch only; a comment
 /// containing "objectionable" is turned down as the API's UGC filter would.
 ///
-/// A private post (the share card's link, #2568) is in no feed until its log
+/// A private post (the share card's link) is in no feed until its log
 /// is shared to followers. `publicOnlyPostID` is a post the signed-in user
 /// cannot open in the app whose author has public share cards on, so a link
 /// to it shows the public summary.
 @MainActor
 final class FeedUITestStub: FeedSource, WorkoutShareSource {
     static let emptyArgument = "--ui-testing-feed-empty"
-    /// The log `--ui-testing-finish-share`'s finish screen shares (#2558).
+    /// The log `--ui-testing-finish-share`'s finish screen shares.
     static let finishLogID = "00000000-0000-0000-0000-0000000000e9"
     /// Pat Pro as a post names him.
     static var patAuthor: PostAuthor {
@@ -188,7 +188,7 @@ final class FeedUITestStub: FeedSource, WorkoutShareSource {
                                  volumeLb: 8000, volumeKg: 3628.7, records: [],
                                  muscleGroups: ["Chest"], muscleRegions: ["chest"]),
             reactionCount: 0, commentCount: 0, viewerReaction: nil,
-            // The together stub's session was trained with Pat Pro (#2678).
+            // The together stub's session was trained with Pat Pro.
             trainedWith: TogetherUITestStub.isEnabled ? [Self.patAuthor] : nil
         )
         posts.insert(post, at: 0)
@@ -205,7 +205,7 @@ final class FeedUITestStub: FeedSource, WorkoutShareSource {
     }
 }
 
-// MARK: - BoardSource (#2574)
+// MARK: - BoardSource
 
 extension FeedUITestStub: BoardSource {
     /// This week's numbers per persona: Pat out-trains Bea, so ranks first.

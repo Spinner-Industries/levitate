@@ -293,8 +293,8 @@ func TestBugReports_AdminUpdate(t *testing.T) {
 	}
 }
 
-// The staging QA agent seeds bug reports to check the admin queue; the
-// bug-triager lists with exclude_qa=true so it never files them as bugs.
+// Automated QA on staging seeds bug reports to check the admin queue;
+// triage lists with exclude_qa=true so it never files them as bugs.
 func TestBugReports_AdminListExcludesQAReports(t *testing.T) {
 	url, pool := qaResetServer(t)
 	testutil.Truncate(t, pool, "bug_reports")

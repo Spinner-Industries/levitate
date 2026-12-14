@@ -1,7 +1,7 @@
 import Foundation
 import AuthKit
 
-/// One week of the Progress overview's sparkline (#2373). `start` is the
+/// One week of the Progress overview's sparkline. `start` is the
 /// week's first day at UTC midnight, as `ReportFormat.parseDay` reads it.
 struct ProgressWeek: Identifiable, Equatable {
     let start: Date

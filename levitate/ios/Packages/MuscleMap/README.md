@@ -9,7 +9,7 @@ The app reaches it only through `Levitate/Components/MuscleMapView.swift`.
 
 ## Local changes
 
-- **Each muscle's VoiceOver element is centred inside the muscle (#2414).**
+- **Each muscle's VoiceOver element is centred inside the muscle.**
   Upstream frames the element on the muscle's bounding box, so its centre —
   the activation point VoiceOver and UI automation tap — can fall outside the
   shape: for Hamstring on the back figure it is the gap between the legs, and a

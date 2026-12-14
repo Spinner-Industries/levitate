@@ -1,5 +1,5 @@
 -- +goose Up
--- #3134: a reviewer can say a movement or family has no honest figure. 'none'
+-- A reviewer can say a movement or family has no honest figure. 'none'
 -- serves no pose, and a family with it does not inherit its movement's. The
 -- pose is cleared (generated_pose kept, for "revert to generated"), and the
 -- second check holds that, so resolution only has to read pose.

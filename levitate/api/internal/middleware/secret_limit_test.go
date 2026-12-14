@@ -72,7 +72,7 @@ func TestSecretLimiter_WindowExpires(t *testing.T) {
 	}
 }
 
-// The ingress appends the address it saw, so only the last entry counts: a
+// The reverse proxy appends the address it saw, so only the last entry counts: a
 // client that sends a fresh X-Forwarded-For per request still hits the limit.
 func TestSecretLimiter_KeysOnLastForwardedAddress(t *testing.T) {
 	h := secretRoute(appmiddleware.NewSecretLimiter(2, time.Minute))

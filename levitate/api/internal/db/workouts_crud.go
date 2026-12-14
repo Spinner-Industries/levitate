@@ -12,7 +12,7 @@ func (s *WorkoutStore) Create(ctx context.Context, userID, name, workoutType, de
 }
 
 // CreateWithOrigin is Create with an explicit origin. adaptive_enabled starts
-// true only for origin = 'ai' (ADR 031 Task 14).
+// true only for origin = 'ai'.
 func (s *WorkoutStore) CreateWithOrigin(ctx context.Context, userID, name, workoutType, defaultSessionMode, editPermission, origin string, defaultRestDuration, setupDuration int, notes, sportID *string) (Workout, error) {
 	if !ValidWorkoutOrigin(origin) {
 		return Workout{}, ErrInvalidWorkoutOrigin

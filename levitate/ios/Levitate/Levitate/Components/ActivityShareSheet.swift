@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// What the finish screen's Share hands the share sheet (#2568): the card
+/// What the finish screen's Share hands the share sheet: the card
 /// image and, when the post behind it was made, the session's link.
 struct ShareSheetItems: Identifiable {
     let id = UUID()

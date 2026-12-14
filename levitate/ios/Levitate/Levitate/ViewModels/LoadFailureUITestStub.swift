@@ -1,7 +1,7 @@
 import Foundation
 
 /// Fails a screen's first load and lets the retry succeed, so UI tests can see
-/// the failed state and recover from it (ADR 057).
+/// the failed state and recover from it.
 ///
 /// Launch with `--ui-testing-load-failure` and `UI_TEST_LOAD_FAILURE_SCREEN`
 /// set to a `Screen` raw value; `RootView` then hosts only that screen.

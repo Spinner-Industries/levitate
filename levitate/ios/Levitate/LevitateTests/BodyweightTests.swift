@@ -2,7 +2,7 @@ import XCTest
 import Foundation
 @testable import Levitate
 
-/// ADR 031 Task 8: scale bodyweight, logged in the user's weight-unit preference,
+/// Scale bodyweight, logged in the user's weight-unit preference,
 /// with a weekly prompt that is dismissible and never blocks.
 final class BodyweightTests: XCTestCase {
 

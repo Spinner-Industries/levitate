@@ -1,8 +1,8 @@
 name: Web CI
 
-# PR gate for the Next.js web app. The web image is only built by deploy.yml on
-# push to main (via `next build` inside levitate/web/Dockerfile), so type errors
-# used to surface only *after* merge, on the staging deploy. This runs the same
+# PR gate for the Next.js web app. The web image runs `next build` inside
+# levitate/web/Dockerfile, so without this, type errors would surface only
+# *after* merge, when the image is built. This runs the same
 # `next build` on PRs so those failures are caught before merge.
 #
 # It must be a real `next build`, not a bare `tsc --noEmit`: Next generates the
@@ -27,9 +27,8 @@ permissions:
   contents: read
 
 # A new push to a pull request cancels the runs still queued or running for its
-# older commits: their results no longer matter, and on 2026-12-10 they were
-# filling the runners. Any other event gets a group of its own, so nothing
-# else is ever cancelled or made to wait.
+# older commits: their results no longer matter. Any other event gets a group
+# of its own, so nothing else is ever cancelled or made to wait.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ startsWith(github.event_name, 'pull_request') }}
@@ -37,13 +36,11 @@ concurrency:
 jobs:
   build:
     name: Type-check & build
-    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # A healthy run is ~90s. Without a cap, a runner that is starved rather than
-    # failing hangs until the platform kills it — on 2026-08-11 that was 11
-    # minutes, and because the pod died mid-step no logs were ever uploaded, so
-    # the failure was undiagnosable (both for a human and for the fix agent,
-    # which loops on unreadable CI failures). A bound turns that into a fast,
-    # labelled timeout.
+    # failing hangs until the platform kills it, and a runner that dies mid-step
+    # uploads no logs, so the failure is undiagnosable. A bound turns that into
+    # a fast, labelled timeout.
     timeout-minutes: 10
     defaults:
       run:

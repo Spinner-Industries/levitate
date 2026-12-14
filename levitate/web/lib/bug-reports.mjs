@@ -1,8 +1,8 @@
-// Helpers for the admin bug-report queue (ADR 045).
+// Helpers for the admin bug-report queue.
 
 export const BUG_REPORT_STATUSES = ["new", "triaged", "duplicate", "dismissed"];
 
-// How far either side of a log entry's time the Loki query looks; the app's
+// How far either side of a log entry's time the log query looks; the app's
 // clock and the server's can disagree by a little.
 const LOKI_WINDOW_MS = 5 * 60 * 1000;
 

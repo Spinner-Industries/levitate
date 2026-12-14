@@ -1,5 +1,5 @@
 -- +goose Up
--- Personal access tokens (ADR 070): a credential a non-interactive client,
+-- Personal access tokens: a credential a non-interactive client,
 -- such as the data MCP server, holds in place of the 30-day Sign in with Apple
 -- JWT. Only the SHA-256 of a token is stored (hex); the token itself is shown
 -- once, when it is made, and never again. Rows go with the user's account.

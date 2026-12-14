@@ -14,8 +14,8 @@ enum SessionRest {
         let restID: String
     }
 
-    /// `side` is the side just logged in a group running a side at a time
-    /// (#3288), where a pass, not a member, ends the round.
+    /// `side` is the side just logged in a group running a side at a time,
+    /// where a pass, not a member, ends the round.
     static func afterSet(for exercise: WorkoutExercise, superset: Superset?, members: [WorkoutExercise],
                          defaultRestDuration: Int, side: GroupSideOrder.Side = .both) -> Rest {
         if let superset, superset.groupKind != .choice {

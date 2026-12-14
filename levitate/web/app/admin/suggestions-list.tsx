@@ -26,7 +26,7 @@ const FILTERS: CatalogFilter<CatalogSuggestion>[] = [
 	{ key: "confidence", label: "Confidence", value: (row) => row.confidence },
 ];
 
-/** One entity type's catalog-cleaner suggestions, shown under that type's admin heading. */
+/** One entity type's automated catalog suggestions, shown under that type's admin heading. */
 export default function SuggestionsList({ entityType }: { entityType: CatalogSuggestion["entity_type"] }) {
 	const [rows, setRows] = useState<CatalogSuggestion[]>([]);
 	const [loading, setLoading] = useState(true);
@@ -36,8 +36,8 @@ export default function SuggestionsList({ entityType }: { entityType: CatalogSug
 	const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
 	const confirmAction = useInlineConfirm();
 	// A family relink is shown by name: the family, and the movement it moves
-	// from and to (ADR 041); an alias suggestion by the family and the aliases
-	// it adds (ADR 068).
+	// from and to; an alias suggestion by the family and the aliases
+	// it adds.
 	const [families, setFamilies] = useState<GoExerciseFamily[]>([]);
 	const [movements, setMovements] = useState<GoMovement[]>([]);
 
@@ -105,7 +105,7 @@ export default function SuggestionsList({ entityType }: { entityType: CatalogSug
 	const bulkButton = "h-9 rounded px-3 text-sm font-medium text-white disabled:opacity-50";
 
 	return <div className="space-y-5">
-		<div><h1 className="text-3xl font-bold capitalize">{entityType === "family" ? "Family suggestions" : `${entityType} suggestions`}</h1><p className="mt-1 text-sm text-gray-500">{entityType === "family" ? "Review catalog-cleaner proposals to move exercises under movement patterns, or to give them the other names people know them by, before they reach the catalog." : `Review catalog-cleaner proposals for ${entityType}s before they reach the catalog.`}</p></div>
+		<div><h1 className="text-3xl font-bold capitalize">{entityType === "family" ? "Family suggestions" : `${entityType} suggestions`}</h1><p className="mt-1 text-sm text-gray-500">{entityType === "family" ? "Review automated proposals to move exercises under movement patterns, or to give them the other names people know them by, before they reach the catalog." : `Review automated proposals for ${entityType}s before they reach the catalog.`}</p></div>
 		{message && <p role="status" className="text-sm text-gray-700">{message}</p>}
 		{failedRows.length > 0 && <ul role="alert" aria-label="Suggestions that failed" className="space-y-1 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
 			{failedRows.map((failure) => <li key={failure.id}><Link href={`/admin/review/suggestions/${failure.id}`} className="font-medium underline">{failure.title}</Link>: {failure.reason}</li>)}

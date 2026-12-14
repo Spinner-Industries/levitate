@@ -11,7 +11,7 @@ import (
 // DBTracer logs every failed query and connection acquire made on behalf of a
 // request, through Logf, so its request_id ties the cause to the access log
 // line. Most handlers answer a store error with a bare "database error" 500 and
-// drop err; this is what keeps those 500s from having no cause in Loki. Queries
+// drop err; this is what keeps those 500s from having no cause in the logs. Queries
 // outside a request (workers, startup) are left to their callers to log.
 type DBTracer struct{}
 
@@ -49,7 +49,7 @@ func (DBTracer) TraceAcquireEnd(ctx context.Context, _ *pgxpool.Pool, data pgxpo
 }
 
 // compactSQL folds a query's whitespace onto one line and caps its length, so
-// a multi-line statement stays one Loki line that still says which query it was.
+// a multi-line statement stays one log line that still says which query it was.
 func compactSQL(sql string) string {
 	sql = strings.Join(strings.Fields(sql), " ")
 	const max = 200

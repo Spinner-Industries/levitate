@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// ADR 039 Task 5: picking and logging a movement slot's exercise in a session.
+/// Picking and logging a movement slot's exercise in a session.
 final class MovementSlotSessionTests: XCTestCase {
     private let slotJSON = #"""
     {

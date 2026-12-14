@@ -1,5 +1,5 @@
 // Package science finds and looks up exercise-science papers for the Science
-// library (epic #1630): PubMed for search and metadata, OpenAlex as a metadata
+// library: PubMed for search and metadata, OpenAlex as a metadata
 // fallback by DOI, and Unpaywall for open-access links.
 package science
 
@@ -60,7 +60,7 @@ type Config struct {
 	ContactEmail string
 	PubMedAPIKey string
 	// SendsOff replaces all three services with ones that fail without a
-	// request (OUTWARD_SENDS_OFF, ADR 073).
+	// request (OUTWARD_SENDS_OFF).
 	SendsOff bool
 }
 

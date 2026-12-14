@@ -1,8 +1,8 @@
 // Package telemetry exports HTTP metrics from the API to the OpenTelemetry
 // collector.
 //
-// Unlike the agents — which are CronJobs that push once and exit — the API is a
-// long-running Deployment, so the periodic exporter does the work and there is
+// Unlike a short-lived job that pushes once and exits, the API is a
+// long-running service, so the periodic exporter does the work and there is
 // no flush-before-exit problem. Shutdown still flushes so a rolling restart does
 // not drop the last interval.
 //
@@ -45,7 +45,7 @@ var (
 )
 
 // gauge is a value read from outside the request path on every collection,
-// like the age of the oldest open user report (#3403).
+// like the age of the oldest open user report.
 type gauge struct {
 	name, description string
 	read              func(context.Context) (float64, error)
@@ -60,13 +60,13 @@ func RegisterGauge(name, description string, read func(context.Context) (float64
 
 // durationBuckets are http.server.duration's boundaries, in seconds. The SDK's
 // default (0, 5, 10, 25, …) is sized for milliseconds, which put every request
-// under 5s in one bucket and made every quantile read ~4.75s (#2964, #2965, #2968). These are
+// under 5s in one bucket and made every quantile read ~4.75s. These are
 // Prometheus's defaults, which start at 5ms, plus 0.075, 0.75 and 7.5 for finer
-// quantiles around typical handler times (#2981). A query whose window reaches
+// quantiles around typical handler times. A query whose window reaches
 // back before an environment's deploy of this exact list still sums series with
 // different `le` sets, and its quantiles are artefacts (~4.75s while the old
 // millisecond series are in it); a [7d] quantile is meaningful only 7 days after
-// the last change here reached that environment (#2978).
+// the last change here reached that environment.
 var durationBuckets = []float64{
 	0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10,
 }
@@ -85,8 +85,8 @@ func Init(ctx context.Context, serviceName string) func(context.Context) error {
 		return noop
 	}
 
-	// The SDK wants host:port plus an insecure flag, not a URL. In-cluster
-	// traffic to the collector is plaintext on the pod network.
+	// The SDK wants host:port plus an insecure flag, not a URL. Traffic to
+	// a collector on a private network may be plaintext.
 	target := endpoint
 	insecure := false
 	switch {
@@ -184,7 +184,7 @@ func (g gauge) observe(ctx context.Context, o metric.Float64Observer) error {
 // increase() and rate() measure only the change *between* samples — so the
 // first increment of every series is invisible to them. Most 5xx series are
 // one-off errors on a route, and each new pod starts its series over, so an
-// increase()-based query or alert missed nearly every server error (#2813).
+// increase()-based query or alert missed nearly every server error.
 //
 // It is an observable counter over its own totals: a series first seen since
 // the last collection reports 0, and its real total from the next one (30s
@@ -331,8 +331,8 @@ func Middleware(next http.Handler) http.Handler {
 }
 
 // maxLoggedPathLen bounds the path in the access log. The path is the one log
-// field anyone on the internet chooses, and the health monitor hands these
-// lines to Claude (#3381).
+// field anyone on the internet chooses, and log monitoring may hand these
+// lines to an LLM.
 const maxLoggedPathLen = 200
 
 // logPath is the decoded path made safe for a single log line: control

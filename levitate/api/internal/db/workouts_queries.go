@@ -131,7 +131,7 @@ func (s *WorkoutStore) GetPublic(ctx context.Context, id, userID string) (Workou
 // exercise count, newest first.
 //
 // Workouts owned by someone else but scheduled for the user (e.g. assigned by a
-// coach via the trainer importer) are deliberately NOT included here — they are
+// coach or by a trainer import) are deliberately NOT included here — they are
 // surfaced only in the user's schedule, not under "My Workouts", since the user
 // does not own them. The client still reads their full detail on demand via
 // GetWithExercises, whose auth grants access to scheduled-but-unowned workouts.

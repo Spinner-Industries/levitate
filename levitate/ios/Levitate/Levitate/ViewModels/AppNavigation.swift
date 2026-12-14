@@ -2,11 +2,11 @@ import Foundation
 import Observation
 
 /// Moves between tabs from inside one: an empty state sending the user to the
-/// Library or to a new workout in Train (#2363). The destination tab picks up
+/// Library or to a new workout in Train. The destination tab picks up
 /// its request once, then clears it.
 @Observable
 final class AppNavigation {
-    /// The tab bar, in display order (#2371).
+    /// The tab bar, in display order.
     enum Tab: Hashable, CaseIterable {
         case home, train, progress, library, profile
     }

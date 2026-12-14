@@ -8,7 +8,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// ADR 031 Task 10: the server-side, RIR-corrected e1RM. Each estimate is the
+// The server-side, RIR-corrected e1RM. Each estimate is the
 // best qualifying set of one session, per side, with its qualifying set count.
 
 func postE1RMLog(t *testing.T, srvURL, token, setsJSON string) {

@@ -31,7 +31,7 @@ struct ThisWeekSection: View {
         includesToday ? ScheduleWeek.fromToday(scheduled) : ScheduleWeek.upcoming(scheduled)
     }
 
-    /// Each remaining day's pinned workouts, shown under that day (#3464).
+    /// Each remaining day's pinned workouts, shown under that day.
     private var pinnedDays: [PinnedDay] {
         ScheduleWeek.pinnedDays(queued, includesToday: includesToday)
     }
@@ -124,7 +124,7 @@ struct ThisWeekSection: View {
             ChangeDaySheet(workout: workout) { onChanged() }
         }
         // An alert, not a confirmationDialog, which iOS 26 can open as a
-        // Cancel-less popover from the menu (#2957).
+        // Cancel-less popover from the menu.
         .alert(
             ThisWeekCopy.unscheduleTitle(workoutToUnschedule),
             isPresented: Binding(get: { workoutToUnschedule != nil }, set: { if !$0 { workoutToUnschedule = nil } }),

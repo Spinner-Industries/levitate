@@ -1,7 +1,7 @@
 import AuthKit
 import SwiftUI
 
-/// The screen a tapped push opens in a sheet (#2571): the actor's profile, the
+/// The screen a tapped push opens in a sheet: the actor's profile, the
 /// follow requests, or the coach conversation.
 struct NotificationDestinationView: View {
     @Environment(\.dismiss) private var dismiss
@@ -36,7 +36,7 @@ struct NotificationDestinationView: View {
 
 /// A coach conversation found by its relationship, which is all a push names.
 /// It opens only for the client: a coach's end of the thread is the paid
-/// app's (ADR 069).
+/// app's.
 private struct CoachConversationLinkView: View {
     @EnvironmentObject var userSession: UserSession
     let relationshipID: String

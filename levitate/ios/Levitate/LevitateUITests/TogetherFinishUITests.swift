@@ -1,6 +1,6 @@
 import XCTest
 
-/// Finishing a workout together (ADR 063, #2678). The finish screen under
+/// Finishing a workout together. The finish screen under
 /// `--ui-testing-finish-share` with `--ui-testing-together` was saved from a
 /// session Bea Basic trained with Pat Pro: `TogetherUITestStub` answers its
 /// group summary, and the post it shares names Pat.

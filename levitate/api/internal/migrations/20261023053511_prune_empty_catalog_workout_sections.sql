@@ -1,5 +1,5 @@
 -- +goose Up
--- #1507: a public catalog workout must not show an empty section heading.
+-- A public catalog workout must not show an empty section heading.
 -- Every workout was given Warmup / Main / Cooldown by the section backfill, so
 -- a catalog workout that only fills one of them (the Rotator Cuff Warm-Up
 -- template has warmup exercises only, and no owner who could delete the other

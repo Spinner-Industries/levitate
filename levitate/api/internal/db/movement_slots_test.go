@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ADR 039 Task 1: movement slots carry slot_kind, default_exercise_id,
+// Movement slots carry slot_kind, default_exercise_id,
 // exclusions and per-equipment set loads through every read and copy path.
 
 type movementSlotFixture struct {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The inline editor a logged set's row opens into (#2347): the values the
+/// The inline editor a logged set's row opens into: the values the
 /// exercise logs, each side's on an exercise logged side by side, then Save or
 /// Cancel. Delete is here too, so it's reachable without the swipe.
 struct LoggedSetEditor: View {
@@ -130,8 +130,8 @@ struct LoggedSetEditor: View {
     }
 }
 
-/// A row that slides left to reveal Delete, and deletes outright on a long swipe
-/// (#2347). The logged sets sit inside one list row, so `swipeActions` can't
+/// A row that slides left to reveal Delete, and deletes outright on a long swipe.
+/// The logged sets sit inside one list row, so `swipeActions` can't
 /// reach them. VoiceOver gets Delete as an action.
 struct SwipeToDeleteRow<Content: View>: View {
     let onDelete: () -> Void

@@ -17,7 +17,7 @@ import (
 )
 
 // stagingPersonaEmails names the staging personas. free, plus and coach are
-// one per level (ADR 064); basic is the old name for plus, and pro and admin
+// one per level; basic is the old name for plus, and pro and admin
 // stay for the follow graph and the admin screens.
 var stagingPersonaEmails = map[string]string{
 	"free":  "persona.free@staging.internal",

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The saved draft for UI tests (#2354). Every UI-test launch starts without
+/// The saved draft for UI tests. Every UI-test launch starts without
 /// one, so a session an earlier test left behind never puts a "Workout in
 /// progress" card or a discard prompt in front of the next; launched with
 /// `--ui-testing-resume-draft` as well, it starts with a You Lead session of

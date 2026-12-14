@@ -9,7 +9,7 @@ import Foundation
 /// inbox shows it. Accepting adds a copy to her Workouts, keeping the name
 /// unless she already has a workout by it; the copy's origin is "shared", so
 /// it cannot be sent on. A workout goes only to a mutual follow, as the API
-/// requires (ADR 064). It also answers the workout detail, which the Send to
+/// requires. It also answers the workout detail, which the Send to
 /// a Friend menu item needs.
 ///
 /// Like the follow graph, shares and copies are saved in UserDefaults and kept

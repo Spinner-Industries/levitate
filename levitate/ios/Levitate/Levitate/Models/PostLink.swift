@@ -1,7 +1,7 @@
 import Foundation
 
-/// A session's share-card link, `https://<host>/w/<post id>` (ADR 060,
-/// #2568): the web page for anyone, the post itself in the app.
+/// A session's share-card link, `https://<host>/w/<post id>`:
+/// the web page for anyone, the post itself in the app.
 enum PostLink {
     /// The link for this build's host, which the web page and the app both answer.
     static func url(for postID: UUID, host: String = WebHost.current) -> URL {

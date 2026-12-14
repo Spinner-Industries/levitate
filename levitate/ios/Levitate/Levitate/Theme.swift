@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app's spacing and corner radii (ADR 057, #2374). Colours are in
+/// The app's spacing and corner radii. Colours are in
 /// `Color.Theme`.
 enum Theme {
     enum Spacing {
@@ -18,7 +18,7 @@ enum Theme {
     }
 }
 
-/// The app's colours (ADR 057, #2374). The only place a colour is named:
+/// The app's colours. The only place a colour is named:
 /// `ThemeColorLiteralTests` fails on a colour literal anywhere else.
 ///
 /// Every semantic token is a colour set in `Assets.xcassets` with a light and
@@ -79,7 +79,7 @@ extension Color {
             /// Text and symbols in a hue, on a capsule of the same hue at 15%
             /// opacity (a goal category or tier badge). The system hue is
             /// too light to read there in light mode — orange is about
-            /// 1.95:1 (#2923) — so each is darkened in light mode and
+            /// 1.95:1 — so each is darkened in light mode and
             /// lightened in dark mode to clear WCAG's 4.5:1.
             static let orangeText = Color("PaletteOrangeText")
             static let blueText = Color("PaletteBlueText")

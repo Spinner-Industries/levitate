@@ -1,7 +1,7 @@
 import Foundation
 import AuthKit
 
-/// The alert text when saving a workout log fails (#3104). Only a network
+/// The alert text when saving a workout log fails. Only a network
 /// failure or a server error is worth retrying, so only those say so: a 401
 /// or a rejected log fails the same way on every retry, and telling the user
 /// to check their connection sends them after the wrong problem.

@@ -1,6 +1,6 @@
 import Foundation
 
-/// `GET /board/weekly` (ADR 060, #2573): the user and the friends (mutual
+/// `GET /board/weekly`: the user and the friends (mutual
 /// follows) who have joined the board, this week from Monday 00:00 in `tz`,
 /// ranked by sessions, then volume, then streak. Entries are empty until the
 /// user joins.

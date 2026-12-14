@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Pain-triggered substitution suggestions (ADR 031 Task 19). A suggestion is
+// Pain-triggered substitution suggestions. A suggestion is
 // only ever shown; nothing here writes to a workout.
 
 var ErrPainSuggestionOpen = errors.New("a suggestion for this movement is already open")
@@ -115,7 +115,7 @@ type PainReports struct {
 	// MovementID and MovementName identify the catalog movement to substitute.
 	MovementID   *string
 	MovementName string
-	// InSlot is true when the newest report was on a movement slot (ADR 039);
+	// InSlot is true when the newest report was on a movement slot;
 	// ExerciseName is then the exercise the user picked for it.
 	InSlot bool
 	Dates  []time.Time

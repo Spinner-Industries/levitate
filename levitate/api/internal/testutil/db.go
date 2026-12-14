@@ -75,7 +75,7 @@ func ensureMigrated(t *testing.T, pool *pgxpool.Pool) {
 			migrationsErr = fmt.Errorf("app migrations: %w", err)
 			return
 		}
-		// The public migrations carry no catalog (ADR 069); tests see the
+		// The public migrations carry no catalog; tests see the
 		// test set instead.
 		if err := testset.Load(ctx, sqlDB); err != nil {
 			migrationsErr = fmt.Errorf("test set: %w", err)
@@ -179,7 +179,7 @@ func Truncate(t *testing.T, pool *pgxpool.Pool, tables ...string) {
 	t.Helper()
 	truncate := func() {
 		ctx := context.Background()
-		// Exercise families (ADR 040) go with the exercises and movements:
+		// Exercise families go with the exercises and movements:
 		// left behind, deleting the movements sets their movement_id to NULL,
 		// and two catalog families of one name then collide on
 		// exercise_families_catalog_unique.

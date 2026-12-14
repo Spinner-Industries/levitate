@@ -1,5 +1,5 @@
 -- +goose Up
--- #2670 (ADR 063): a together session, where two to six people run one
+-- A together session, where two to six people run one
 -- workout in App Leads on a shared clock. The host's client sends the flat
 -- list of steps; the server owns the position and the phase's end time.
 -- A code is unique among the sessions people can still join.

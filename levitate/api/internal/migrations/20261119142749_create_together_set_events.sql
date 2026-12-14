@@ -1,5 +1,5 @@
 -- +goose Up
--- #2671 (ADR 063): the shared clock. A set event is one person logging (or
+-- The shared clock. A set event is one person logging (or
 -- skipping) one step; the rest starts once everyone seen lately has one for
 -- the step. Logging a step again replaces the event. paused_at marks a
 -- paused session, whose remaining time is in paused_remaining_seconds for a

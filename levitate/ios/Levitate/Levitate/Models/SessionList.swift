@@ -1,7 +1,7 @@
 import Foundation
 
 /// A You Lead session's list, derived from the session's own exercises and
-/// groups (not the saved workout's), so a mid-session regroup (#3224, #3282)
+/// groups (not the saved workout's), so a mid-session regroup
 /// changes what is shown and what is worked next.
 struct SessionList {
     var sections: [WorkoutSection]

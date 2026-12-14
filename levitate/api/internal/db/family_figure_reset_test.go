@@ -6,7 +6,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// #3261: renaming or moving a catalog family whose figure had a verdict puts
+// Renaming or moving a catalog family whose figure had a verdict puts
 // it back in the figure pass's queue — generated, with its figure reviews
 // cleared — unless it has a pose of its own; an edit that changes neither
 // leaves it alone.

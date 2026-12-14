@@ -2,7 +2,7 @@ import Foundation
 import AuthKit
 import SwiftUI
 
-/// One line of the diagnostics log a bug report carries (ADR 045). Every field
+/// One line of the diagnostics log a bug report carries. Every field
 /// is either a developer-chosen name or something the app measured; nothing
 /// here can hold a body, a header, a token, a query string or typed text.
 struct DiagnosticsEntry: Codable, Equatable {

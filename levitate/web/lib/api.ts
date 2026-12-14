@@ -32,7 +32,7 @@ export type AppConfig = {
   app_store_url: string;
 };
 
-/** Mirrors db.PublicPost: GET /posts/{id}/public, unauthenticated (ADR 060). */
+/** Mirrors db.PublicPost: GET /posts/{id}/public, unauthenticated. */
 export type PublicPost = {
   id: string;
   handle: string | null;
@@ -42,15 +42,15 @@ export type PublicPost = {
   duration_seconds: number;
   volume_lb: number;
   volume_kg: number;
-  /** Display names of the others who trained in the same together session (ADR 063). */
+  /** Display names of the others who trained in the same together session. */
   trained_with?: string[];
 };
 
-/** A pose's load (ADR 065): barbell and single frames place "load", dumbbells "rload" and "lload". */
+/** A pose's load: barbell and single frames place "load", dumbbells "rload" and "lload". */
 export type PoseLoad = "none" | "barbell" | "dumbbells" | "single";
 
 /**
- * Mirrors db.Pose (ADR 065): two frames of joint → [x, y, z] on a 160 box,
+ * Mirrors db.Pose: two frames of joint → [x, y, z] on a 160 box,
  * drawn at a yaw. The API serves this shape because every request sends
  * X-Pose-Version: 2.
  */
@@ -65,7 +65,7 @@ export type GoPose = {
   yaw: number;
 };
 
-/** The ADR 055 side-view pose: the pattern icons, and what the editor edits until it is 3D. */
+/** The original side-view pose: the pattern icons, and what the editor edits until it is 3D. */
 export type GoPoseV1 = {
   v: 1;
   frames: Record<string, [number, number]>[];
@@ -74,7 +74,7 @@ export type GoPoseV1 = {
   bench?: [number, number][];
 };
 
-/** Asks the API for v2 poses (ADR 065); without it every pose is its v1 projection. */
+/** Asks the API for v2 poses; without it every pose is its v1 projection. */
 export const POSE_VERSION_HEADER = { "X-Pose-Version": "2" };
 
 /** Mirrors db.PoseEntry: a movement or family in the pose editor and queue. */
@@ -132,14 +132,14 @@ export type GoExercise = {
   created_by: string | null;
   movement_notes: string | null;
   movement_category: string | null;
-  /** The family this row is one equipment version of (ADR 040). */
+  /** The family this row is one equipment version of. */
   family_id?: string | null;
   family_name?: string | null;
-  /** The family's other names, sorted (ADR 068). */
+  /** The family's other names, sorted. */
   aliases?: string[];
 };
 
-/** Mirrors db.ExerciseFamily JSON: an exercise and its visible equipment versions (ADR 040). */
+/** Mirrors db.ExerciseFamily JSON: an exercise and its visible equipment versions. */
 export type GoExerciseFamily = {
   id: string;
   name: string;
@@ -147,7 +147,7 @@ export type GoExerciseFamily = {
   movement_name: string | null;
   is_custom: boolean;
   catalog_status: string;
-  /** Other names for the exercise, sorted (ADR 068). */
+  /** Other names for the exercise, sorted. */
   aliases?: string[];
   versions: GoExerciseFamilyVersion[];
 };
@@ -358,7 +358,7 @@ export type AdminUserUpdate = {
   suspension_reason?: string;
 };
 
-/** One diagnostics log entry an in-app bug report carries (ADR 045). */
+/** One diagnostics log entry an in-app bug report carries. */
 export type BugReportLogEntry = {
   at: string;
   kind: "screen" | "request" | "decode" | "sync";
@@ -516,7 +516,7 @@ export type GoWorkoutExerciseSet = {
   weight_hint: string | null;
   rest_after_sec: number | null;
   notes: string | null;
-  /** A movement slot set's target weight per equipment type (ADR 039). */
+  /** A movement slot set's target weight per equipment type. */
   loads?: GoWorkoutExerciseSetLoad[];
 };
 
@@ -559,9 +559,9 @@ export type GoWorkoutExercise = {
   is_optional: boolean;
   catalog_exercise_id: string | null;
   sets: GoWorkoutExerciseSet[];
-  /** "movement" for "Any <movement>": the trainee picks the exercise (ADR 039).
-   * "family" for "<Exercise> — any equipment": the trainee picks the equipment (ADR 040).
-   * "body_area" for "Any <muscle groups>": the trainee picks a movement and exercise (ADR 041). */
+  /** "movement" for "Any <movement>": the trainee picks the exercise.
+   * "family" for "<Exercise> — any equipment": the trainee picks the equipment.
+   * "body_area" for "Any <muscle groups>": the trainee picks a movement and exercise. */
   slot_kind?: "exercise" | "movement" | "family" | "body_area";
   family_id?: string | null;
   /** A body-area slot's muscle groups, e.g. ["Hamstrings", "Hips / Glutes"]. */
@@ -595,7 +595,7 @@ export type GoWorkoutSection = {
   name: string;
   sort_order: number;
   is_optional: boolean;
-  /** How the section runs in a session; null is the athlete's choice (ADR 062). */
+  /** How the section runs in a session; null is the athlete's choice. */
   session_mode: "youLead" | "appLeads" | null;
 };
 
@@ -639,7 +639,7 @@ export type GoMovement = {
   cues?: string | null;
   current_revision_id?: string | null;
   created_at: string;
-  /** The movement's figure (ADR 055); null when it has none. */
+  /** The movement's figure; null when it has none. */
   pose?: GoPose | null;
   pose_source?: "movement" | null;
 };
@@ -795,12 +795,12 @@ export type ContributorRevision = {
 
 
 // ---------------------------------------------------------------------------
-// Science library (epic #1630)
+// Science library
 // ---------------------------------------------------------------------------
 
 export type StudyStatus = "draft" | "published" | "archived";
 
-/** Where a study is in the draft queue (ADR 046); null when nothing is pending. */
+/** Where a study is in the draft queue; null when nothing is pending. */
 export type StudyDraftState = "queued" | "drafting" | "failed" | null;
 
 /** Mirrors db.Study JSON. */
@@ -1273,7 +1273,7 @@ export const api = {
     });
   },
 
-  /** Families visible to the admin with their versions, optionally one movement's (ADR 040). */
+  /** Families visible to the admin with their versions, optionally one movement's. */
   listExerciseFamilies(movementId?: string | null): Promise<GoExerciseFamily[]> {
     const query = movementId ? `?movement_id=${encodeURIComponent(movementId)}` : "";
     return fetch(`/session-api/exercise-families${query}`, { cache: "no-store" }).then((res) => {
@@ -1282,7 +1282,7 @@ export const api = {
     });
   },
 
-  /** Replaces a catalog family's aliases (ADR 068). */
+  /** Replaces a catalog family's aliases. */
   patchExerciseFamilyAliases(familyId: string, aliases: string[]): Promise<FamilyAliasesResult> {
     return fetch(`/session-api/admin/exercise-families/${familyId}`, {
       method: "PATCH",
@@ -1297,7 +1297,7 @@ export const api = {
     });
   },
 
-  /** Adds an equipment version of an exercise; an admin's is approved catalog (ADR 040). */
+  /** Adds an equipment version of an exercise; an admin's is approved catalog. */
   createExerciseVariant(id: string, body: ExerciseVariantBody): Promise<ExerciseVariantResult> {
     return fetch(`/session-api/exercises/${id}/variants`, {
       method: "POST",
@@ -1612,7 +1612,7 @@ export const api = {
 		return lifecycle(`/session-api/admin/progressions/${id}`, "DELETE");
 	},
 
-	// ── Admin: poses (ADR 055) ───────────────────────────────────────────────
+	// ── Admin: poses ───────────────────────────────────────────────
 
 	listAdminPoses(query: string): Promise<{ poses: AdminPoseEntry[]; total: number }> {
 		return getJSON(`/session-api/admin/poses?${query}`);
@@ -1681,7 +1681,7 @@ export const api = {
 		return sendJSON(`/session-api/admin/exercises/${id}/flags/resolve`, "PUT", { action });
 	},
 
-	// ── Admin: bug reports (ADR 045) ─────────────────────────────────────────
+	// ── Admin: bug reports ─────────────────────────────────────────
 
 	listBugReports(query: string): Promise<{ bug_reports: BugReport[]; total: number }> {
 		return fetch(`/session-api/admin/bug-reports?${query}`, { cache: "no-store" }).then((res) => {

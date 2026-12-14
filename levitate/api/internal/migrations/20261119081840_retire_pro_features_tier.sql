@@ -1,5 +1,5 @@
 -- +goose Up
--- #2681 (ADR 064): the pro features tier is retired; its rows become plus.
+-- The pro features tier is retired; its rows become plus.
 -- Each (user, axis, source) has one row, so no plus row is displaced.
 UPDATE user_entitlements SET tier = 'plus', updated_at = now()
 WHERE axis = 'features' AND tier = 'pro';

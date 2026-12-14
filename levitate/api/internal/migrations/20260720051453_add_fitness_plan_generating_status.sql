@@ -1,5 +1,5 @@
 -- +goose Up
--- Async plan generation (see #686): a plan row is created up-front with
+-- Async plan generation: a plan row is created up-front with
 -- status='generating', then flipped to 'active' on success or 'failed' on error.
 -- `error` holds the user-safe failure message for a 'failed' plan.
 --

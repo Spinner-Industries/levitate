@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { EQUIPMENT_NAMES, ICON_GROUPS, iconLabel, parseIcon, patternPose, pickerGroups } from "./movement-icon.mjs";
 
-// #2265: the curated icon picker for movements and progressions.
+// The curated icon picker for movements and progressions.
 
 const editor = readFileSync(new URL("../app/admin/review/[revisionId]/page.tsx", import.meta.url), "utf8");
 
@@ -15,7 +15,7 @@ test("equipment and pattern values parse", () => {
 });
 
 test("the picker offers the full published pattern set", () => {
-  // #3375: the ~50 generic pattern templates are public, not a stub.
+  // The ~50 generic pattern templates are public, not a stub.
   const patterns = ICON_GROUPS.find((g) => g.title === "Patterns").values;
   assert.ok(patterns.length >= 50, String(patterns.length));
   for (const value of patterns) {

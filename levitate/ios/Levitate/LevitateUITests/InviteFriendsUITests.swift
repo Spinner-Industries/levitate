@@ -1,6 +1,6 @@
 import XCTest
 
-/// Invite Friends (#2562) against `SocialUITestStub`: a new invite shows in
+/// Invite Friends against `SocialUITestStub`: a new invite shows in
 /// the list with its uses, and its Share button opens the share sheet.
 final class InviteFriendsUITests: XCTestCase {
     var app: XCUIApplication!

@@ -53,8 +53,7 @@ final class AdminUsersTests: XCTestCase {
         XCTAssertEqual(user([("ai", "full")]).tierSummary, "AI full")
     }
 
-    /// The API still sends a level beside the rows; the app ignores it
-    /// (ADR 069).
+    /// The API still sends a level beside the rows; the app ignores it.
     func testDecodingIgnoresTheAPIsLevel() throws {
         let decoded = try JSONDecoder().decode(AdminUser.self, from: Data((Self.userJSON + #","level":"plus"}"#).utf8))
         XCTAssertEqual(decoded.id, "u1")

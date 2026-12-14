@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A session opened from its share-card link (#2568), in a sheet over the
+/// A session opened from its share-card link, in a sheet over the
 /// tabs: the post as the feed shows it when the user may see it, else the
 /// summary the web page shows, else Post Unavailable.
 struct LinkedPostView: View {
@@ -8,7 +8,7 @@ struct LinkedPostView: View {
     @StateObject private var model: LinkedPostModel
     @AppStorage("weightUnit") private var weightUnit = "lb"
 
-    /// Posts are open to every signed-in user (ADR 064).
+    /// Posts are open to every signed-in user.
     init(postID: UUID) {
         _model = StateObject(wrappedValue: LinkedPostModel(postID: postID, canOpenPosts: true))
     }

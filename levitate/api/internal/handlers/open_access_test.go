@@ -35,9 +35,9 @@ func statusOf(t *testing.T, srvURL, method, path, token, body string) int {
 
 const zeroID = "00000000-0000-0000-0000-000000000000"
 
-// formerlyGated are the routes that once asked for Plus or Coach (ADR 064).
-// No feature is gated now (ADR 069). The coach's routes, which also asked
-// for Coach, left the free app with ADR 069.
+// formerlyGated are the routes that once asked for Plus or Coach.
+// No feature is gated now. The coach's routes, which also asked
+// for Coach, have left the free app.
 var formerlyGated = []struct{ method, path, body string }{
 	{http.MethodPost, "/workouts/" + zeroID + "/share", `{"to_user_id":"` + zeroID + `"}`},
 	{http.MethodPost, "/together", `{}`},
@@ -171,7 +171,7 @@ func TestOpenAccess_PersonalWorkoutStaysFree(t *testing.T) {
 }
 
 // GET /user-entitlements stays for the 1.2 and 1.3 apps, which hide what the
-// level doesn't cover: every user is coach, the top level (ADR 069).
+// level doesn't cover: every user is coach, the top level.
 func TestUserEntitlementsShim_EveryoneIsCoach(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)

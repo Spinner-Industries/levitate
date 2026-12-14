@@ -6,7 +6,7 @@ extension APIClient {
         try await get("/workout-logs")
     }
 
-    /// The newest `limit` logs of every version of one workout, newest first (#2355).
+    /// The newest `limit` logs of every version of one workout, newest first.
     func fetchWorkoutLogs(workoutRootID: String, limit: Int) async throws -> [WorkoutLogSummary] {
         try await get(Self.workoutLogsPath(workoutRootID: workoutRootID, limit: limit))
     }
@@ -34,7 +34,7 @@ extension APIClient {
         return try await get("/my-workouts/\(workoutId)/latest-sets")
     }
 
-    /// Every record per movement (ADR 052), for detecting new ones as sets are
+    /// Every record per movement, for detecting new ones as sets are
     /// logged. Like the set lookups, `workoutId` only picks the route.
     func fetchRecords(workoutId: String?) async throws -> [ExerciseRecords] {
         guard let workoutId, !workoutId.isEmpty else {
@@ -74,13 +74,13 @@ extension APIClient {
             let readiness_energy: Int?
             let sets: [SetLogInput]
             let exercise_notes: [ExerciseNoteInput]
-            /// The together session the log was saved from (ADR 063, #2678).
+            /// The together session the log was saved from.
             let together_session_id: String?
             /// This save's id, the same on every retry of it, so a retry
-            /// after a lost response stores no second log (#3102).
+            /// after a lost response stores no second log.
             let client_log_id: String?
             /// The device's weekday, so a workout pinned to weekdays settles
-            /// the day it was done on (#3464).
+            /// the day it was done on.
             let local_weekday: Int
         }
         let body = Body(

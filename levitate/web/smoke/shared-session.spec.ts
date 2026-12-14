@@ -5,7 +5,7 @@ const PUBLIC_POST_ID = mockAPI.publicPostId;
 const PRIVATE_POST_ID = mockAPI.privatePostId;
 const external = Boolean(process.env.PLAYWRIGHT_BASE_URL);
 
-// ADR 060, #2566: the share-card page. Locally the API is smoke/mock-api.mjs;
+// The share-card page. Locally the API is smoke/mock-api.mjs;
 // on staging the same ids are the persona posts the staging seed keeps, Pat
 // Pro's with public cards on and Bea Basic's with them off.
 
@@ -20,7 +20,7 @@ test("/w/<id> shows the summary of a post with public cards on", async ({ page }
   await expect(page.getByTestId("session-workout")).toHaveText("Free Form");
   await expect(page.getByTestId("session-duration")).toHaveText("45 min");
   await expect(page.getByTestId("session-volume")).toHaveText("2,250 lb");
-  // Pat Pro's staging post was trained alone; the local mock's has partners (ADR 063).
+  // Pat Pro's staging post was trained alone; the local mock's has partners.
   if (external) {
     await expect(page.getByTestId("session-trained-with")).toHaveCount(0);
   } else {

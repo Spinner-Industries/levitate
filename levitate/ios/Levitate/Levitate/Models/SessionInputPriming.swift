@@ -29,7 +29,7 @@ enum SessionInputPriming {
     /// The input for the set after the one just logged (`loggedCount` sets are
     /// logged now, so the next one is at that index). What the user entered
     /// carries forward — weight, reps, duration, distance, band, both sides —
-    /// with effort cleared, since exertion changes set to set (#767). Reps
+    /// with effort cleared, since exertion changes set to set. Reps
     /// follow the per-set prescription only where it changes between the two
     /// sets: a pyramid's 12 / 10 / 8 steps down, while 3 × 8–10 keeps the reps
     /// the user actually did. Before this, You-lead let the prescription win

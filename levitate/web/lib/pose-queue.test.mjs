@@ -5,7 +5,7 @@ import test from "node:test";
 import { POSES_HREF, groupByPattern, isPoseDone, patternOptions, poseEditorHref, poseFlag, poseQueueQuery, poseStatusLabel } from "./pose-queue.mjs";
 import { squareBounds } from "./pose-figure.mjs";
 
-// #2256 (ADR 055): the pose review queue, grouped by movement pattern.
+// The pose review queue, grouped by movement pattern.
 
 const page = readFileSync(new URL("../app/admin/poses/page.tsx", import.meta.url), "utf8");
 const nav = readFileSync(new URL("../app/admin/admin-nav.tsx", import.meta.url), "utf8");
@@ -37,10 +37,10 @@ test("each row says whether it is a pattern, inherits, overrides or has no pose"
   assert.equal(poseFlag(hinge), "pattern");
   assert.equal(poseFlag(rdl), "overrides");
   assert.equal(poseFlag(goodMorning), "inherits");
-  assert.equal(poseFlag(orphan), "no pose", "a family with no pose of its own that does not inherit (#3259)");
+  assert.equal(poseFlag(orphan), "no pose", "a family with no pose of its own that does not inherit");
 });
 
-test("no figure is done, labelled No figure; generated is waiting (#3134)", () => {
+test("no figure is done, labelled No figure; generated is waiting", () => {
   assert.equal(poseStatusLabel("none"), "No figure");
   assert.equal(poseStatusLabel("reviewed"), "Reviewed");
   assert.equal(poseStatusLabel("generated"), "Needs review");
@@ -54,7 +54,7 @@ test("no figure is done, labelled No figure; generated is waiting (#3134)", () =
   assert.match(editor, />No figure</);
 });
 
-test("generated is offered as Needs review, keeping the query value (#3259)", () => {
+test("generated is offered as Needs review, keeping the query value", () => {
   assert.match(page, /<option value="generated">Needs review<\/option>/);
   assert.equal(poseQueueQuery({ status: "generated", offset: 0 }), "status=generated&limit=200&offset=0");
 });

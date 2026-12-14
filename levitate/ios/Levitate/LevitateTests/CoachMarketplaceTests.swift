@@ -124,7 +124,7 @@ final class CoachMarketplaceTests: XCTestCase {
         XCTAssertEqual(CoachConnectionState.relationshipStatus("declined"), .available)
     }
 
-    /// #3448: a coach on their own listing sees their clients' requests in
+    /// A coach on their own listing sees their clients' requests in
     /// the relationship list; those are not the viewer's connection.
     func testViewerConnectionIgnoresOtherClientsOfTheCoach() throws {
         let me = UUID()

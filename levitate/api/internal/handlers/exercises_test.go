@@ -185,7 +185,7 @@ func TestExercises_Clone(t *testing.T) {
 }
 
 // TestExercises_Clone_OtherUsersCustom refuses to copy another user's custom
-// exercise until it is approved catalog, and still copies one's own (#3384).
+// exercise until it is approved catalog, and still copies one's own.
 func TestExercises_Clone_OtherUsersCustom(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)

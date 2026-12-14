@@ -9,9 +9,9 @@ struct AddExerciseToWorkoutFlow {
 
     private(set) var step: Step = .selectExercise
     private(set) var selectedExercise: Exercise?
-    /// "Choose equipment during the workout" (ADR 040). Every pick resets it
+    /// "Choose equipment during the workout". Every pick resets it
     /// to the default, so re-picking on the details screen keeps the shape the
-    /// author started from (ADR 042).
+    /// author started from.
     var chooseEquipmentLater: Bool
     private let chooseEquipmentLaterByDefault: Bool
 
@@ -35,7 +35,7 @@ struct AddExerciseToWorkoutView: View {
     var supersetId: String?
     var lockedSection: String?
     var lockedSectionId: String?
-    /// An exact exercise already picked by the drill-down add flow (ADR 041):
+    /// An exact exercise already picked by the drill-down add flow:
     /// the screen opens on its details, adding that equipment.
     var initialExercise: Exercise?
     /// Called with the newest version when the add hit a version that was
@@ -61,7 +61,7 @@ struct AddExerciseToWorkoutView: View {
     @State private var photoData: Data?
     @State private var videoURLText = ""
     /// Families of the selected exercise's movement, to tell whether it has
-    /// more than one equipment version (ADR 040).
+    /// more than one equipment version.
     @State private var families: [ExerciseFamily] = []
     @State private var appliedInitialExercise = false
 
@@ -317,7 +317,7 @@ struct AddExerciseToWorkoutView: View {
         loadFamilies(for: exercise)
         // Pre-populate sets from the exercise defaults only for standalone
         // exercises. Inside a superset the set count comes from
-        // Superset.rounds (#223 contract).
+        // Superset.rounds (superset contract).
         suggestedSetsText = supersetId == nil
             ? (exercise.suggestedSets.map(String.init) ?? "")
             : ""
@@ -343,7 +343,7 @@ struct AddExerciseToWorkoutView: View {
         isSubmitting = true
         errorMessage = nil
 
-        // #223 contract: exercises inside a superset carry suggested_sets=nil;
+        // Superset contract: exercises inside a superset carry suggested_sets=nil;
         // the set count comes from Superset.rounds.
         let sets: Int? = supersetId != nil ? nil : (Int(suggestedSetsText) ?? exercise.suggestedSets)
         let reps = Int(suggestedRepsText) ?? exercise.suggestedReps

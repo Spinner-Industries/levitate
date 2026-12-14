@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Profile → Invite Friends (ADR 060, #2562): the user's invites with how
+/// Profile → Invite Friends: the user's invites with how
 /// many have used each, a new one, and the link to share. Whoever redeems an
 /// invite and its inviter end up following each other.
 struct InviteFriendsView: View {

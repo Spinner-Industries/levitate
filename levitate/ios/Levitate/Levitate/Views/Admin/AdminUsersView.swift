@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Profile → Admin → Users: search users by name or email and open one to
-/// edit their entitlements (ADR 060).
+/// edit their entitlements.
 struct AdminUsersView: View {
     @State private var users: [AdminUser] = []
     @State private var total = 0

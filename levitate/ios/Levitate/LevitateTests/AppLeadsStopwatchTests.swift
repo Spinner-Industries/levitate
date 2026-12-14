@@ -2,7 +2,7 @@ import XCTest
 @testable import Levitate
 
 /// A timed exercise with no target time gets a stopwatch instead of a
-/// countdown, and stopping it logs the time counted (#2388).
+/// countdown, and stopping it logs the time counted.
 final class AppLeadsStopwatchTests: XCTestCase {
 
     // MARK: - Timed vs. timed with a target

@@ -60,7 +60,7 @@ type ServerOptions struct {
 	AppleVerifier    authhandlers.AppleTokenVerifier
 	AppleTokenCipher *apple.TokenCipher
 	// SendsOff runs the server as a copy that sends nothing outward
-	// (OUTWARD_SENDS_OFF, ADR 073), as cmd/server/main.go does.
+	// (OUTWARD_SENDS_OFF), as cmd/server/main.go does.
 	SendsOff bool
 	// Badges stands in for the badge evaluator run after each workout log is
 	// saved. Nil means the real db.BadgeStore.
@@ -233,7 +233,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 		r.Get("/health", authhandlers.Health)
 
 		r.Route("/v1", func(r chi.Router) {
-			// ADR 065: every payload with a pose serves v2 or the v1
+			// Every payload with a pose serves v2 or the v1
 			// projection by the X-Pose-Version header.
 			r.Use(appmiddleware.PoseVersion)
 			secretLimiter := appmiddleware.NewSecretLimiter(appmiddleware.SecretAttemptsPerMinute, time.Minute)
@@ -260,7 +260,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 			r.Get("/contributors/{userId}/revisions", contributorReputationHandler.GetRevisions)
 			r.Get("/reference/body-parts", injuryHandler.ListBodyParts)
 			r.Get("/reference/injury-types", injuryHandler.ListInjuryTypes)
-			// The share-card page's post summary (#2565): 404 unless the author
+			// The share-card page's post summary: 404 unless the author
 			// turned public cards on.
 			r.Get("/posts/{id}/public", activityPostHandler.Public)
 
@@ -284,16 +284,16 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 				r.Put("/user-profile/onboarding", profileHandler.SetOnboarding)
 				r.Delete("/users/me", accountDeletionHandler.Delete)
 				r.With(appmiddleware.RejectsAccessTokens).Post("/auth/logout-all", authHandler.LogoutEverywhere)
-				// Only for the 1.2 and 1.3 apps (ADR 069); see EntitlementHandler.
+				// Only for the 1.2 and 1.3 apps; see EntitlementHandler.
 				r.Get("/user-entitlements", entitlementHandler.List)
-				// Push (#2570): devices and preferences sit outside the social
+				// Push: devices and preferences sit outside the social
 				// group because coach messages push too.
 				r.Put("/devices/{token}", notificationHandler.PutDevice)
 				r.Delete("/devices/{token}", notificationHandler.DeleteDevice)
 				r.Get("/me/notification-prefs", notificationHandler.GetPrefs)
 				r.Patch("/me/notification-prefs", notificationHandler.PatchPrefs)
-				// Profiles and follows (ADR 060), the feed, comments, the board,
-				// invites and the share inbox are Free (ADR 064). Invite grants
+				// Profiles and follows, the feed, comments, the board,
+				// invites and the share inbox are Free. Invite grants
 				// stay admin-only.
 				r.Patch("/me", profileHandler.Patch)
 				r.Put("/me/avatar", profileHandler.PutAvatar)
@@ -308,29 +308,29 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 				r.Get("/follow-requests", userFollowHandler.ListRequests)
 				r.Post("/follow-requests/{id}/accept", userFollowHandler.Accept)
 				r.Post("/follow-requests/{id}/decline", userFollowHandler.Decline)
-				// Activity posts and the feed (#2554).
+				// Activity posts and the feed.
 				r.Post("/workout-logs/{id}/post", activityPostHandler.Create)
 				r.Get("/posts/{id}", activityPostHandler.Get)
 				r.Delete("/posts/{id}", activityPostHandler.Delete)
 				r.Get("/feed", activityPostHandler.Feed)
 				r.Get("/users/{id}/posts", activityPostHandler.ByUser)
-				// Fist bumps and comments (#2555).
+				// Fist bumps and comments.
 				r.Post("/posts/{id}/reaction", activityPostHandler.React)
 				r.Delete("/posts/{id}/reaction", activityPostHandler.Unreact)
 				r.Get("/posts/{id}/comments", activityPostHandler.ListComments)
 				r.Post("/posts/{id}/comments", activityPostHandler.AddComment)
 				r.Delete("/comments/{id}", activityPostHandler.DeleteComment)
-				// The friends-only weekly board (#2573).
+				// The friends-only weekly board.
 				r.Get("/board/weekly", boardHandler.Weekly)
 				r.Post("/invites", inviteHandler.Create)
 				r.Get("/invites", inviteHandler.List)
 				r.Delete("/invites/{code}", inviteHandler.Delete)
-				// Workout shares (#2565).
+				// Workout shares.
 				r.Post("/workouts/{id}/share", workoutShareHandler.Share)
 				r.Get("/shares/inbox", workoutShareHandler.Inbox)
 				r.Post("/shares/{id}/accept", workoutShareHandler.Accept)
 				r.Post("/shares/{id}/dismiss", workoutShareHandler.Dismiss)
-				// Together sessions (#2670, ADR 063).
+				// Together sessions.
 				r.Post("/together", togetherHandler.Create)
 				r.Post("/together/join", togetherHandler.JoinByCode)
 				r.Get("/together/invites", togetherHandler.Invites)
@@ -338,7 +338,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 				r.Post("/together/{id}/join", togetherHandler.Join)
 				r.Post("/together/{id}/leave", togetherHandler.Leave)
 				r.Post("/together/{id}/finish", togetherHandler.Finish)
-				// The shared clock (#2671): host controls, set events, the stream.
+				// The shared clock: host controls, set events, the stream.
 				r.Get("/together/{id}/events", togetherHandler.Events)
 				r.Post("/together/{id}/start", togetherHandler.Start)
 				r.Post("/together/{id}/advance", togetherHandler.Advance)
@@ -511,7 +511,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 				r.Delete("/bodyweight/{id}", bodyweightHandler.Delete)
 				r.Get("/badges", badgeHandler.List)
 
-				// Coach notes (ADR 071)
+				// Coach notes
 				r.Get("/coach/notes", coachNoteHandler.List)
 				r.Post("/coach/notes", coachNoteHandler.Create)
 				r.Put("/coach/notes/{id}", coachNoteHandler.Update)
@@ -523,29 +523,29 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 				r.Post("/checkpoints/{id}/result", checkpointHandler.Record)
 				r.Delete("/checkpoints/{id}", checkpointHandler.Cancel)
 
-				// Deloads (ADR 031 Task 17)
+				// Deloads
 				r.Get("/deloads", deloadHandler.List)
 				r.Post("/deloads/{id}/accept", deloadHandler.Accept)
 				r.Post("/deloads/{id}/dismiss", deloadHandler.Dismiss)
 
-				// Pain-triggered substitution suggestions (ADR 031 Task 19)
+				// Pain-triggered substitution suggestions
 				r.Get("/pain-suggestions", painSuggestionHandler.List)
 				r.Post("/pain-suggestions/{id}/dismiss", painSuggestionHandler.Dismiss)
 				r.Post("/pain-suggestions/{id}/accept", painSuggestionHandler.Accept)
 
-				// Suggestion surface and decision telemetry (ADR 031 Task 21)
+				// Suggestion surface and decision telemetry
 				r.Get("/my-workouts/{id}/suggestions", suggestionHandler.ForWorkout)
 				r.Post("/suggestions/{id}/decision", suggestionHandler.Decide)
 				r.Post("/suggestion-decisions", suggestionHandler.RecordDecision)
 
-				// Adherence-driven schedule suggestion (ADR 031 Task 20)
+				// Adherence-driven schedule suggestion
 				r.Get("/schedule-suggestion", scheduleSuggestionHandler.Get)
 
 				// Estimated 1RM (RIR-corrected)
 				r.Get("/e1rm", e1rmHandler.ByMovement)
 				r.Get("/progress", progressHandler.List)
 
-				// History reports (ADR 047)
+				// History reports
 				r.Get("/reports/history", reportHandler.History)
 				r.Get("/reports/history.csv", reportHandler.HistoryCSV)
 				r.Get("/reports/sets.csv", reportHandler.SetsCSV)
@@ -565,7 +565,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 				r.Post("/machine-types/{id}/flag", catalogFlagHandler.Flag("machine_type"))
 				r.Post("/exercises/{id}/flag", catalogFlagHandler.Flag("exercise"))
 				r.Group(func(r chi.Router) {
-					// Personal access tokens are never admin credentials (ADR 070).
+					// Personal access tokens are never admin credentials.
 					r.Use(appmiddleware.RejectsAccessTokens)
 					r.Use(appmiddleware.RequiresRole(pool, "admin"))
 					r.Post("/admin/catalog-suggestions", catalogSuggestionHandler.Create)

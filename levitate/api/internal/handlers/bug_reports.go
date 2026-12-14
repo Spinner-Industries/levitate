@@ -25,8 +25,8 @@ import (
 // 630 KB at the limits. 768 KiB leaves room for escaping.
 const bugReportMaxBody = 768 * 1024
 
-// BugReportHandler takes in-app bug reports (ADR 045) and serves them to the
-// admin queue and the bug-triager agent.
+// BugReportHandler takes in-app bug reports and serves them to the
+// admin queue and to triage automation.
 type BugReportHandler struct {
 	store *db.BugReportStore
 }
@@ -117,8 +117,8 @@ func (h *BugReportHandler) Submit(w http.ResponseWriter, r *http.Request) {
 }
 
 // AdminList returns reports newest first (?status=, ?q=, ?limit=, ?offset=).
-// ?exclude_qa=true leaves out the QA agent's users' reports: the staging QA
-// agent seeds reports to check the admin queue, and the bug-triager must not
+// ?exclude_qa=true leaves out the QA users' reports: automated QA on
+// staging seeds reports to check the admin queue, and triage must not
 // file them as bugs or triage them out from under the check.
 func (h *BugReportHandler) AdminList(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()

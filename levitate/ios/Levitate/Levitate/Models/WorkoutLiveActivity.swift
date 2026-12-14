@@ -17,7 +17,7 @@ extension WorkoutActivityAttributes.ContentState {
     }
 }
 
-/// Starts, updates and ends the active workout's Live Activity (#2351). Every
+/// Starts, updates and ends the active workout's Live Activity. Every
 /// call tolerates Live Activities being off or unavailable: nothing is shown
 /// and the workout carries on.
 final class WorkoutLiveActivity {

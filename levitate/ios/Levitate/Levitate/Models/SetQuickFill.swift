@@ -1,6 +1,6 @@
 import Foundation
 
-/// Quick-fill for a set's inputs (#2346): the plus and minus steps, and copying
+/// Quick-fill for a set's inputs: the plus and minus steps, and copying
 /// a Last Session row.
 enum SetQuickFill {
     static let repsStep = 1
@@ -51,7 +51,7 @@ enum SetQuickFill {
         return result
     }
 
-    /// A unilateral set's reps or weight, which the L row carries to the R row (#2502).
+    /// A unilateral set's reps or weight, which the L row carries to the R row.
     enum MirroredField {
         case reps, weight
 
@@ -66,7 +66,7 @@ enum SetQuickFill {
 
     /// The R value once L changes from `oldLeft` to `newLeft`: R follows unless
     /// the user typed or stepped a different value into it. A value seeded from
-    /// history or Last Session still follows (#2648).
+    /// history or Last Session still follows.
     static func mirrored(right: String, oldLeft: String, newLeft: String, setByHand: Bool) -> String {
         !setByHand || right.isEmpty || right == oldLeft ? newLeft : right
     }

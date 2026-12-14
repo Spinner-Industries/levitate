@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Together sessions (ADR 063): two to six people run one workout in App
+// Together sessions: two to six people run one workout in App
 // Leads on a shared clock. This file covers getting people in and out; the
 // clock that moves step_index, phase and phase_ends_at is in
 // together_clock.go.
@@ -308,7 +308,7 @@ func inviteTogether(ctx context.Context, tx pgx.Tx, sessionID, code, hostID stri
 }
 
 // Invite invites ids, mutual follows of the host, to a lobby or active
-// session from its lobby (#2675). Host only: anyone else in the session is
+// session from its lobby. Host only: anyone else in the session is
 // ErrTogetherNotHost, anyone not in it pgx.ErrNoRows; a session that has
 // ended is ErrTogetherEnded; anyone who is not a friend fails the whole call
 // with ErrTogetherNotFriends.

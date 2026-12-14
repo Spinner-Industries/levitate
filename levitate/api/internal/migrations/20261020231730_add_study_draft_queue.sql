@@ -1,5 +1,5 @@
 -- +goose Up
--- Science drafts through an agent queue (ADR 046): the studies table is the
+-- Science drafts through an agent queue: the studies table is the
 -- queue. draft_state IS NULL means nothing is pending: the study is drafted,
 -- or was written by hand.
 ALTER TABLE studies

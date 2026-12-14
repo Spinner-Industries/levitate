@@ -2,7 +2,7 @@ import AuthKit
 import XCTest
 @testable import Levitate
 
-/// A post's detail and comments (ADR 060, #2557): decoding a comment, the
+/// A post's detail and comments: decoding a comment, the
 /// composer's rules and the API's reason for a turned-down comment, and the
 /// model behind sending, deleting, reporting and blocking.
 @MainActor
@@ -290,7 +290,7 @@ final class PostDetailTests: XCTestCase {
         try await model.reportPost(reason: "spam")
         XCTAssertEqual(feed.reported.first?.0, Self.comment(1).id)
         XCTAssertEqual(feed.reported.first?.1, "rude")
-        // A post report names the post, not only its author (#3404).
+        // A post report names the post, not only its author.
         XCTAssertEqual(feed.reportedPosts.first?.0, Self.post.id)
         XCTAssertEqual(feed.reportedPosts.first?.1, "spam")
         XCTAssertTrue(social.reports.isEmpty)

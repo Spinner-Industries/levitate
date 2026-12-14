@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 031 Task 10. The kind of set each logged set was, snapshotted at log time
+-- The kind of set each logged set was, snapshotted at log time
 -- like the target columns: prescriptions are rewritten in place, so a join back
 -- would rewrite history. The prescription vocabulary (warmup, working, amrap,
 -- max_unbroken) plus cooldown, for any set logged in a cooldown section.

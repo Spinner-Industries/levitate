@@ -1,6 +1,6 @@
 import XCTest
 
-/// Start on Home's Today row (#2361). Boots with --ui-testing-home-plan, which
+/// Start on Home's Today row. Boots with --ui-testing-home-plan, which
 /// hosts Home with one You Lead workout scheduled today and serves its detail
 /// from a fixture, with no remembered mode.
 final class HomeStartUITests: XCTestCase {

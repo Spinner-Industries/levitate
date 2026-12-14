@@ -16,7 +16,7 @@ var adminAxes = []string{"features", "ai", "coaching"}
 
 // adminTierForAxis returns the tier an admin implicitly holds on axis, or "" if
 // the axis has no admin grant. Admins get the highest tier on every axis so an
-// admin account always has full access regardless of purchases (issue #641).
+// admin account always has full access regardless of purchases.
 func adminTierForAxis(axis string) string {
 	switch axis {
 	case "features":
@@ -69,7 +69,7 @@ func NewEntitlementStore(pool *pgxpool.Pool) *EntitlementStore {
 func TierRank(axis, tier string) int {
 	switch axis {
 	case "features":
-		// pro is retired (ADR 064); a stray row still reads as plus.
+		// pro is retired; a stray row still reads as plus.
 		switch tier {
 		case "plus", "pro":
 			return 1

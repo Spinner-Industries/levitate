@@ -1,6 +1,6 @@
 import XCTest
 
-/// A post's detail and comments (#2557) against `FeedUITestStub`: Pat Pro's
+/// A post's detail and comments against `FeedUITestStub`: Pat Pro's
 /// "Push Day" post carries one comment by Ada Admin, and a comment with
 /// "objectionable" in it is turned down as the API's UGC filter would. Signed
 /// in as Bea Basic.

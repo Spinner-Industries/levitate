@@ -2,7 +2,7 @@ import XCTest
 import SwiftUI
 @testable import Levitate
 
-/// The one card treatment (#2375): what each style fills and strokes with.
+/// The one card treatment: what each style fills and strokes with.
 final class CardStyleTests: XCTestCase {
 
     func testStandardIsTheSurfaceWithAHairline() {

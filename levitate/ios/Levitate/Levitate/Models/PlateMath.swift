@@ -1,6 +1,6 @@
 import Foundation
 
-/// The plate calculator for bar exercises (#2359): which plates go on each side
+/// The plate calculator for bar exercises: which plates go on each side
 /// for a target weight, or the closest weight the bar and plates can make.
 enum PlateMath {
     static let barWeightTypes: Set<String> = ["barbell", "ez_bar", "ezBar", "trap_bar", "landmine"]

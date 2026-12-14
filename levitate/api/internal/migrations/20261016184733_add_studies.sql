@@ -1,5 +1,5 @@
 -- +goose Up
--- Science library (epic #1630): curated research summaries. There is
+-- Science library: curated research summaries. There is
 -- deliberately no abstract column; abstracts are copyrighted and never shown.
 CREATE TABLE IF NOT EXISTS studies (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),

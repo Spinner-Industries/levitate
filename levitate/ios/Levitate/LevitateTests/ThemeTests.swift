@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 @testable import Levitate
 
-/// The theme tokens (ADR 057, #2374): every colour token is an asset with a
+/// The theme tokens: every colour token is an asset with a
 /// light and a dark value, and the accent comes from the app icon.
 final class ThemeTests: XCTestCase {
     private func resolved(_ token: Color.Theme.Token, _ style: UIUserInterfaceStyle) throws -> UIColor {
@@ -59,7 +59,7 @@ final class ThemeTests: XCTestCase {
     }
 }
 
-/// Colours are named only in `Theme.swift` (#2374). This lint fails on a
+/// Colours are named only in `Theme.swift`. This lint fails on a
 /// system colour (`.orange`, `Color.red`, `Color.accentColor`…) or a colour
 /// built from components anywhere else in the app's sources, so a view can't
 /// drift off the palette.

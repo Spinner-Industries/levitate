@@ -111,7 +111,7 @@ enum PublicProfileSources {
     }
 }
 
-// MARK: - Follows (#2547)
+// MARK: - Follows
 
 extension APIClient {
     func follow(userID: UUID) async throws -> Follow {

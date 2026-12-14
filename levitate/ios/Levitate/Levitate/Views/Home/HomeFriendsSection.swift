@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Home's Friends card (#2556): the three newest posts in the feed. Tapping it
+/// Home's Friends card: the three newest posts in the feed. Tapping it
 /// opens Progress → Friends. Hidden when there is nothing to show, as the
 /// card is optional.
 struct HomeFriendsSection: View {

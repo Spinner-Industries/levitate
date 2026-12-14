@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// History reports (ADR 047): what the trainee did per day, week or month,
+/// History reports: what the trainee did per day, week or month,
 /// counted by the dimension and metric they choose. Every control persists.
 struct ReportsView: View {
     @AppStorage("weightUnit") private var weightUnit = "lb"

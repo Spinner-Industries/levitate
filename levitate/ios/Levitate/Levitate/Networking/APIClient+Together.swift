@@ -1,7 +1,7 @@
 import AuthKit
 import Foundation
 
-// MARK: - Workout together (ADR 063, #2675)
+// MARK: - Workout together
 
 extension APIClient {
     /// `POST /together`: the host opens a lobby running `workoutID` on
@@ -62,7 +62,7 @@ extension APIClient {
         try await get("/together/invites")
     }
 
-    /// `GET /together/{id}/summary`: the group's finish screen (#2678).
+    /// `GET /together/{id}/summary`: the group's finish screen.
     func fetchTogetherSummary(sessionID: UUID) async throws -> TogetherSummary {
         try await get("/together/\(sessionID.uuidString.lowercased())/summary")
     }
@@ -132,7 +132,7 @@ enum TogetherSources {
     }
 }
 
-// MARK: - The shared clock (#2676)
+// MARK: - The shared clock
 
 extension APIClient {
     func postTogetherSet(sessionID: UUID, set: TogetherSetBody) async throws -> TogetherSession {

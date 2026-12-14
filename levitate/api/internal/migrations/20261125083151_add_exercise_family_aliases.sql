@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 068: other names for a catalog exercise family. alias_key is the alias
+-- Other names for a catalog exercise family. alias_key is the alias
 -- lowercased with everything but letters and digits removed; one key names at
 -- most one family.
 CREATE TABLE IF NOT EXISTS exercise_family_aliases (

@@ -20,8 +20,8 @@ import (
 
 // AdminStudyHandler is the admin side of the Science library: queueing AI
 // drafts, editing, publishing and archiving. Nothing here publishes except
-// Publish, and nothing here calls Claude: the catalog-cleaner's science worker
-// drafts queued studies (ADR 046).
+// Publish, and nothing here calls Claude: a separate science worker
+// drafts queued studies.
 type AdminStudyHandler struct {
 	store  *db.StudyStore
 	source ScienceSource

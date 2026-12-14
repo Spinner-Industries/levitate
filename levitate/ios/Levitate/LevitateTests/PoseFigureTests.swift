@@ -39,7 +39,7 @@ final class PoseFigureTests: XCTestCase {
         XCTAssertEqual(Pose.Joint.body.count, 17)
     }
 
-    /// The shared v1 → v2 fixture (#2707): the Go and web lifts test against it too.
+    /// The shared v1 → v2 fixture: the Go and web lifts test against it too.
     func testTheLiftMatchesTheSharedFixture() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()   // LevitateTests
@@ -311,7 +311,7 @@ final class PoseFigureTests: XCTestCase {
     }
 
     /// Anywhere the view reads "front" or "back", both arms and both legs are
-    /// near, though from 68° the arms are still 10 units apart in depth (#2872).
+    /// near, though from 68° the arms are still 10 units apart in depth.
     func testNoLimbIsFarInTheFrontOrBackView() throws {
         let g = PoseFigureGeometry.self
         let pose = try squat

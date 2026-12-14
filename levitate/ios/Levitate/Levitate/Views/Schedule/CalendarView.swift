@@ -260,7 +260,7 @@ struct CalendarView: View {
         scheduledForDay(Date())
     }
 
-    /// Workouts pinned to today's weekday, still to do today (#3464).
+    /// Workouts pinned to today's weekday, still to do today.
     private var pinnedToday: [QueuedWorkout] {
         ScheduleWeek.pinnedToday(month.value?.queued ?? [])
     }
@@ -406,7 +406,7 @@ private struct CalendarDayNumber: View {
 
 /// What Upcoming draws: scheduled workouts, the days with a logged workout,
 /// and this week's workouts with no day yet. Any fetch failing fails the
-/// load (ADR 057).
+/// load.
 struct CalendarMonth {
     var scheduled: [ScheduledWorkout]
     var completedKeys: Set<String>   // "yyyy-MM-dd" strings

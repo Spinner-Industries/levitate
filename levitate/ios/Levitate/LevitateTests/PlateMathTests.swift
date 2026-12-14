@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// The plate calculator (#2359): per-side plates for a target, or the closest
+/// The plate calculator: per-side plates for a target, or the closest
 /// weight the bar and plates can make.
 final class PlateMathTests: XCTestCase {
 

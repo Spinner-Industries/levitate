@@ -1,6 +1,6 @@
 import Foundation
 
-/// One scale reading (ADR 031 Task 8). `weight` is in `unit`, the weight-unit
+/// One scale reading. `weight` is in `unit`, the weight-unit
 /// preference when it was entered; the app always displays it converted to the
 /// current preference, so changing the preference never rewrites history.
 struct BodyweightEntry: Identifiable, Codable, Equatable {

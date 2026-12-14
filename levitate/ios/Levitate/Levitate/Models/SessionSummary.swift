@@ -1,6 +1,6 @@
 import Foundation
 
-/// The finish screen's totals (ADR 057, #2356): volume in the user's unit,
+/// The finish screen's totals: volume in the user's unit,
 /// sets logged against the plan, and each exercise's volume.
 struct SessionSummary {
     struct ExerciseVolume: Identifiable, Equatable {
@@ -88,7 +88,7 @@ struct SessionSummary {
     }
 }
 
-/// This run against the last run of the same workout (#2356): volume,
+/// This run against the last run of the same workout: volume,
 /// duration and sets, each with which way it moved.
 struct SessionComparison {
     struct Delta: Equatable {

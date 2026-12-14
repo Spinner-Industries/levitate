@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// −15 s / +15 s on a running rest (#2349): the running rest's end moves, and
+/// −15 s / +15 s on a running rest: the running rest's end moves, and
 /// the new length is kept for the exercise's remaining sets this session.
 final class SessionRestAdjustmentsTests: XCTestCase {
 

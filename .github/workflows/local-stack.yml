@@ -1,7 +1,7 @@
 name: Local stack
 
-# The one-command local stack (levitate/api/docker-compose.yml, #3186) starts
-# from a checkout of only the public tree, with no secret, and serves the test
+# The one-command local stack (levitate/api/docker-compose.yml) starts
+# from a fresh checkout, with no secret, and serves the test
 # set through the API and the web app.
 
 on:
@@ -18,9 +18,8 @@ permissions:
   contents: read
 
 # A new push to a pull request cancels the runs still queued or running for its
-# older commits: their results no longer matter, and on 2026-12-10 they were
-# filling the runners. Any other event gets a group of its own, so nothing
-# else is ever cancelled or made to wait.
+# older commits: their results no longer matter. Any other event gets a group
+# of its own, so nothing else is ever cancelled or made to wait.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ startsWith(github.event_name, 'pull_request') }}
@@ -28,28 +27,13 @@ concurrency:
 jobs:
   local-stack:
     name: local stack starts and serves the test set
-    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
       COMPOSE_VERSION: 5.8.1
       COMPOSE_SHA256: cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: '3.12'
-
-      # Only in the private repository, which carries the manifest: delete
-      # every private file, so the stack builds from what a contributor clones.
-      # The public repository has no manifest and is already only this.
-      - name: Strip the checkout to the public tree
-        run: |
-          [ -f open-source/check_manifest.py ] || exit 0
-          pip install pyyaml
-          python open-source/check_manifest.py --list private > "$RUNNER_TEMP/private.txt"
-          xargs -d '\n' rm -f < "$RUNNER_TEMP/private.txt"
-          echo "removed $(wc -l < "$RUNNER_TEMP/private.txt") private files"
 
       # Pinned by version and checksum, and `configs.content` needs a current
       # Compose; the runner image's own may be older or absent.
@@ -79,6 +63,6 @@ jobs:
           echo "COMPOSE_FILE=docker-compose.yml:$RUNNER_TEMP/ci-override.yml" >> "$GITHUB_ENV"
 
       # Starts the stack, smokes the API and the web app, prints the logs on a
-      # failure and stops it; the export's checks run the same script (#3194).
+      # failure and stops it.
       - name: Start and smoke the stack
         run: bash levitate/api/smoke-local-stack.sh

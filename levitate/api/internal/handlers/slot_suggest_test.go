@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// ADR 041 Task 5: Shuffle, and the suggestion following the client's local
+// Shuffle, and the suggestion following the client's local
 // date.
 
 func (f slotFixture) suggest(t *testing.T, slotID, token, query string) (int, map[string]any) {

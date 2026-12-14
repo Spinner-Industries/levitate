@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Pain-triggered exercise substitution (ADR 031 Task 19): when pain is reported
+// Pain-triggered exercise substitution: when pain is reported
 // on the same movement in two sessions within a short window, suggest a
 // substitute from the same movement pattern. Always a suggestion, never a
 // change to any workout, and the copy offers no interpretation of the pain.
@@ -73,7 +73,7 @@ func (c PainConfig) SuggestionCopy(exerciseName string, substitute *string) stri
 }
 
 // SlotSuggestionCopy is the copy when the pain was reported on a slot whose
-// exercise the trainee picks (ADRs 039-041), so it offers picking another and
+// exercise the trainee picks, so it offers picking another and
 // hiding the painful one rather than replacing the movement.
 func (c PainConfig) SlotSuggestionCopy(exerciseName string) string {
 	return fmt.Sprintf("You reported pain during %s in %d sessions within %d days. If you'd like, you could pick a different exercise for this slot, "+

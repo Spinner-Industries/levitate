@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// Progress → Friends' 'This Week' card (#2574): the friends-only weekly
+/// Progress → Friends' 'This Week' card: the friends-only weekly
 /// board in the device's time zone, and joining it from the card.
 @MainActor
 final class WeeklyBoardModel: ObservableObject {

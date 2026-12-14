@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// ADR 031 Task 14: workout origin and the adaptive opt-in flag.
+/// Workout origin and the adaptive opt-in flag.
 final class WorkoutAdaptiveOptInTests: XCTestCase {
     private let me = UUID()
 

@@ -2,7 +2,7 @@ import XCTest
 import SwiftUI
 @testable import Levitate
 
-/// The finish screen's shareable card (#2357).
+/// The finish screen's shareable card.
 @MainActor
 final class WorkoutShareCardTests: XCTestCase {
     private func card(records: [String] = ["Bench Press"], intensities: [String: Double] = ["Chest": 1]) -> WorkoutShareCard {

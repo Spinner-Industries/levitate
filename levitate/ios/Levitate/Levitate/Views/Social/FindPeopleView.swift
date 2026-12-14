@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Profile → Find People (#2550): search by handle or name.
+/// Profile → Find People: search by handle or name.
 struct FindPeopleView: View {
     @StateObject private var model = FindPeopleModel()
 

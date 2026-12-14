@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// An exercise figure drawn from its pose (ADR 055) in the "technical" style:
+/// An exercise figure drawn from its pose in the "technical" style:
 /// hairlines with round caps, hollow joint dots, an outlined head, far-side
 /// limbs offset and dashed in the secondary colour, and the load as an accent.
-/// The 3D pose (ADR 065) is projected at `yaw`, the pose's default view unless
+/// The 3D pose is projected at `yaw`, the pose's default view unless
 /// given.
 ///
 /// `.icon` is the static bottom frame (B), cropped to the figure so it fills
@@ -88,7 +88,7 @@ enum PoseFigureGeometry {
     /// Of a left/right limb pair, one more than this much deeper is the far one.
     static let farDepth: Double = 4
     /// Within this many degrees of the front or back — the views named
-    /// "front" and "back" — both limbs of every pair are near (#2872).
+    /// "front" and "back" — both limbs of every pair are near.
     static let squareOn: Double = 22.5
     /// Lines shorter than this (a shoulder line from the side) aren't drawn.
     static let minLine: CGFloat = 1

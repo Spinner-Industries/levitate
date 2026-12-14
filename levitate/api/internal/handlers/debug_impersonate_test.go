@@ -200,7 +200,7 @@ func TestDebugImpersonate_ByPersona_OK(t *testing.T) {
 		personaIDs[name] = insertPersonaUser(t, pool, name)
 	}
 
-	// plus is the level name for the basic persona (ADR 064).
+	// plus is the level name for the basic persona.
 	personaIDs["plus"] = personaIDs["basic"]
 
 	for _, name := range append(personas, "plus") {

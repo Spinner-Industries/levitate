@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The 'This Week' card at the top of Progress → Friends (#2574): the user
+/// The 'This Week' card at the top of Progress → Friends: the user
 /// and the friends who follow them back and have joined, ranked by sessions,
 /// volume and streak, each row opening that person's profile. Opted out, it
 /// is a prompt to join instead; the same setting is the Weekly Board toggle

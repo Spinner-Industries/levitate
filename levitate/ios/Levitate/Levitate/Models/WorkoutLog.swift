@@ -18,10 +18,10 @@ struct WorkoutLog: Identifiable, Codable {
     /// The workout's newest version once the log is saved. The adaptive engine
     /// may write new versions while logging, so later edits must target this id.
     var latestWorkoutID: String? = nil
-    /// Badge tiers this log newly earned (ADR 052); nil from a server that
+    /// Badge tiers this log newly earned; nil from a server that
     /// predates badges.
     var badgesEarned: [EarnedBadge]? = nil
-    /// The together session the log was saved from (ADR 063, #2678).
+    /// The together session the log was saved from.
     var togetherSessionID: String? = nil
 
     enum CodingKeys: String, CodingKey {
@@ -52,7 +52,7 @@ struct WorkoutLogSummary: Identifiable, Codable {
     let notes: String?
     let setCount: Int
     /// Weight × reps over every set, each converted from its own unit; nil from
-    /// an older server (#2355).
+    /// an older server.
     var totalVolumeLb: Double? = nil
     var totalVolumeKg: Double? = nil
     let createdAt: String
@@ -97,7 +97,7 @@ struct SetLog: Identifiable, Codable {
     /// The name picked for the workout ("Air Squat"); the detail endpoint sends it,
     /// other set-log endpoints don't. Falls back to `movementName` for display.
     var exerciseName: String? = nil
-    /// The exercise picked for a slot and its equipment (ADRs 039, 040); nil
+    /// The exercise picked for a slot and its equipment; nil
     /// for any other set.
     var chosenExerciseID: String? = nil
     var equipmentType: String? = nil
@@ -304,7 +304,7 @@ struct SetLogInput: Encodable {
     var terminationReason: String? = nil
     /// The kind of set it was (see WorkoutExercise.loggedSetType).
     var setType: String? = nil
-    /// The exercise picked for a movement slot (ADR 039); nil for any other set.
+    /// The exercise picked for a movement slot; nil for any other set.
     var chosenExerciseID: String? = nil
     /// The exercise's name when it has no workout exercise row to carry it
     /// (see loggedExerciseName); nil otherwise.

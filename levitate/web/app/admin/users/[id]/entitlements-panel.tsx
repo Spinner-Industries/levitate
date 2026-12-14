@@ -40,9 +40,9 @@ function EntitlementRow({ user, entry, busy, run }: {
   </div>;
 }
 
-/** Admin-granted tiers per axis (ADR 060). Purchases and invites are shown in
+/** Admin-granted tiers per axis. Purchases and invites are shown in
  * the effective tier but only the admin-sourced row is edited here. No
- * feature waits on a tier (ADR 069), so there is no level to set. */
+ * feature waits on a tier, so there is no level to set. */
 export default function EntitlementsPanel({ user, onChange }: { user: AdminUserDetail; onChange: (detail: AdminUserDetail) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

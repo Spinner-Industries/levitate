@@ -14,8 +14,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// PainSuggestionHandler serves pain-triggered substitution suggestions (ADR 031
-// Task 19). They are only ever suggestions; dismissing one is the only write.
+// PainSuggestionHandler serves pain-triggered substitution suggestions.
+// They are only ever suggestions; dismissing one is the only write.
 type PainSuggestionHandler struct {
 	store       *db.PainSuggestionStore
 	suggestions *db.SuggestionStore

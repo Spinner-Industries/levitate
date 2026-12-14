@@ -9,7 +9,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// ADR 041 Task 5: random, stable suggestions for movement slots, read through
+// Random, stable suggestions for movement slots, read through
 // the workout and through Shuffle.
 
 func (f familySlotFixture) movementSlot(t *testing.T, workoutID, movementID string) string {

@@ -299,7 +299,7 @@ func TestDeletePasswordAccountAndSecondRequest(t *testing.T) {
 	if revoker.calls != 0 {
 		t.Fatalf("password deletion made %d Apple calls", revoker.calls)
 	}
-	// The user is gone, so their token no longer authenticates (#3389).
+	// The user is gone, so their token no longer authenticates.
 	resp = doRequest(t, http.MethodDelete, srv.URL+"/levitate/v1/users/me", token, "")
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusUnauthorized {
@@ -614,7 +614,7 @@ func TestDeleteAccountRemovesPrivateTrainingData(t *testing.T) {
 	}
 }
 
-// On a copy that sends nothing outward (ADR 073), deleting an Apple user
+// On a copy that sends nothing outward, deleting an Apple user
 // deletes them without revoking: the stored token is the real user's, and a
 // copy must never revoke it with Apple, even with a client configured.
 func TestDeleteAppleAccountWithSendsOffDoesNotRevoke(t *testing.T) {

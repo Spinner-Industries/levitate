@@ -1,7 +1,7 @@
 import Foundation
 import AuthKit
 
-/// A fixed-load AMRAP checkpoint (ADR 031 Task 13): one lift per slot, tested
+/// A fixed-load AMRAP checkpoint: one lift per slot, tested
 /// every 6–8 weeks at a load held constant across checkpoints, so results
 /// compare directly as reps achieved. Stored apart from ordinary sets.
 struct AMRAPCheckpoint: Identifiable, Decodable, Equatable {

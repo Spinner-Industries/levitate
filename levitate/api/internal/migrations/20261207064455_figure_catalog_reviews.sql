@@ -1,5 +1,5 @@
 -- +goose Up
--- #3261: the catalog cleaner's figure pass records each figure it judges as a
+-- The automated figure review records each figure it judges as a
 -- movement_figure or family_figure review, apart from the movement and family
 -- reviews the review queue and the alias pass read, with its verdict as the
 -- outcome. A family renamed or moved loses its figure reviews, so it is due again.

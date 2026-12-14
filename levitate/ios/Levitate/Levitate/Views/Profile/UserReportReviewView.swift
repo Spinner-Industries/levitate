@@ -47,7 +47,7 @@ struct UserReportReviewView: View {
                         }
                     }
                     // A block is not a report: these are listed for the admin to
-                    // look at, not acted on (#3403).
+                    // look at, not acted on.
                     if !repeatedlyBlocked.isEmpty {
                         Section("Blocked by More Than One Person") {
                             ForEach(repeatedlyBlocked) { account in
@@ -368,7 +368,7 @@ private struct UserReportDetailView: View {
     }
 }
 
-/// The admin's word for where a report was made (#3404).
+/// The admin's word for where a report was made.
 func reportSurfaceTitle(_ surface: String) -> String {
     switch surface {
     case "profile": return "Profile"
@@ -385,7 +385,7 @@ func formattedReportDate(_ value: String) -> String {
     return DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .short)
 }
 
-/// How long an open report has waited (#3403): minutes under an hour, hours
+/// How long an open report has waited: minutes under an hour, hours
 /// under a day, then days and hours. Nil when the date doesn't parse.
 func reportWaitingText(_ createdAt: String, now: Date = Date()) -> String? {
     guard let date = parsedReportDate(createdAt) else { return nil }

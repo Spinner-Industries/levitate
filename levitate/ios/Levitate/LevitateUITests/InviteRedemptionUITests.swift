@@ -1,6 +1,6 @@
 import XCTest
 
-/// Invite redemption (#2561) against `SocialUITestStub`: a code captured
+/// Invite redemption against `SocialUITestStub`: a code captured
 /// before sign-in is redeemed once the tabs show, and the confirmation names
 /// the inviter (Ada Admin, in the stub) and no grant: nothing is locked.
 final class InviteRedemptionUITests: XCTestCase {

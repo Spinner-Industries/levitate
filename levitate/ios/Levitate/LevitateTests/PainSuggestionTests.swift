@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// ADR 031 Task 19: decoding a pain-substitution suggestion and hiding dismissed ones.
+/// Decoding a pain-substitution suggestion and hiding dismissed ones.
 final class PainSuggestionTests: XCTestCase {
     private func suggestion(id: String, substitute: String?) throws -> PainSuggestion {
         let sub = substitute.map { "\"\($0)\"" } ?? "null"

@@ -10,7 +10,7 @@ import (
 )
 
 // Draft is the AI-written half of a study, for an admin to review. The
-// catalog-cleaner's science worker writes it with Claude (ADR 046); the API
+// science drafting worker writes it with Claude; the API
 // no longer calls Claude for science.
 type Draft struct {
 	StudyType     string   `json:"study_type"`

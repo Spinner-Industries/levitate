@@ -29,7 +29,7 @@ test("privacy policy describes linked diagnostics and their retention", () => {
 });
 
 test("privacy policy describes linked crash diagnostics and their retention", () => {
-  // ADR 048: the app uploads MetricKit crash, hang and exit reports against
+  // The app uploads MetricKit crash, hang and exit reports against
   // the account, and Crash Data is declared Linked on the privacy label.
   assert.match(copy, /Crash diagnostics\.<\/strong> When the app crashes, freezes, or is closed by iOS/);
   for (const field of ["MetricKit", "where in the app&rsquo;s code it happened", "how long a freeze lasted",
@@ -51,8 +51,8 @@ test("privacy policy does not claim dormant subscriptions", () => {
 });
 
 test("legal pages do not describe features absent from the app", () => {
-  // The app ships with no AI features, no coaching, and no purchases (#1366,
-  // #1451). Restore the disclosures in the same release that brings a feature
+  // The app ships with no AI features, no coaching, and no purchases.
+  // Restore the disclosures in the same release that brings a feature
   // back. Anthropic appears only as the bug-report processor (next test).
   const terms = readFileSync(
     new URL("../app/legal/terms/page.tsx", import.meta.url),
@@ -67,7 +67,7 @@ test("legal pages do not describe features absent from the app", () => {
 });
 
 test("privacy policy names Anthropic and GitHub only for bug reports", () => {
-  // ADR 045: the bug-triager sends each report to Claude and files a scrubbed
+  // Bug-report triage sends each report to Claude and files a scrubbed
   // summary on GitHub. Nothing else leaves our servers.
   const paragraphs = copy.split(/<P>/).filter((text) => /Anthropic|GitHub/.test(text));
   assert.equal(paragraphs.length, 1);

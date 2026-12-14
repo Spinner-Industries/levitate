@@ -1,6 +1,6 @@
 import Foundation
 
-/// The per-bucket history report from `GET /reports/history` (ADR 047). Every
+/// The per-bucket history report from `GET /reports/history`. Every
 /// series has one value per bucket, empty buckets included, in bucket order.
 struct HistoryReport: Decodable, Equatable {
     let from: String

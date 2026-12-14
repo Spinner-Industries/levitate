@@ -9,7 +9,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// ADR 041 Task 1: a family modify suggestion relinks the family through the
+// A family modify suggestion relinks the family through the
 // admin family PATCH when approved.
 
 func TestCatalogSuggestions_ApproveFamilyRelink(t *testing.T) {
