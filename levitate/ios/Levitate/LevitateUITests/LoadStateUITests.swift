@@ -343,6 +343,11 @@ final class LoadStateUITests: XCTestCase {
         }
         XCTAssertTrue(coaches.waitForExistence(timeout: 5))
         coaches.tap()
+        // A tap while the swiped list is still settling can miss the row, so
+        // tap again if My Coaches didn't open.
+        let coachesScreen = app.navigationBars["My Coaches"]
+        if !coachesScreen.waitForExistence(timeout: 5) { coaches.tap() }
+        XCTAssertTrue(coachesScreen.waitForExistence(timeout: 5), "My Coaches never opened")
         assertFailsThenRecovers(failedTitle: "Couldn't Load Coaches",
                                 emptyText: "No coaches yet. Find one in Library under Coaches.",
                                 recovered: app.staticTexts["No coaches yet. Find one in Library under Coaches."])

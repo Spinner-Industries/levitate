@@ -119,9 +119,7 @@ final class WorkoutModeUITests: XCTestCase {
             actions.tap()
             let addNote = app.buttons["Add Note"]
             XCTAssertTrue(addNote.waitForExistence(timeout: 3))
-            let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: addNote)
-            XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 5), .completed, "Add Note never became tappable")
-            addNote.tap()
+            tapMenuItem(addNote)
             if noteSheet.waitForExistence(timeout: 5) { break }
         }
         XCTAssertTrue(noteSheet.exists, "the note sheet never opened from the ellipsis menu")
@@ -532,9 +530,7 @@ final class WorkoutModeUITests: XCTestCase {
             chip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let reason = app.buttons["Form broke down"]
             XCTAssertTrue(reason.waitForExistence(timeout: 3))
-            let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: reason)
-            XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 5), .completed, "Form broke down never became tappable")
-            reason.tap()
+            tapMenuItem(reason)
             // A menu item's action runs as the menu closes, so the chip relabels a
             // beat after the tap: wait for it rather than reading it at once.
             XCTAssertTrue(chip.waitForExistence(timeout: 3))
@@ -550,6 +546,16 @@ final class WorkoutModeUITests: XCTestCase {
         logSetAndSkipRest()
         XCTAssertTrue(app.staticTexts.matching(identifier: "loggedSetLabel").firstMatch.waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["whyShortChip"].exists)
+    }
+
+    /// Taps an item of a menu that is opening. On the iOS 26 simulator an item
+    /// that exists can still have no activation point while the menu animates,
+    /// and asking whether it is hittable then fails the test outright. So let
+    /// the menu settle and tap the item's centre: a tap that misses only closes
+    /// the menu, and the caller's loop opens it and tries again.
+    private func tapMenuItem(_ item: XCUIElement) {
+        Thread.sleep(forTimeInterval: 1)
+        item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
     private func logSetAndSkipRest() {
