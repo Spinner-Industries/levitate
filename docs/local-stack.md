@@ -1,0 +1,124 @@
+# The local stack
+
+One command starts Postgres, the API and the web app on your machine, with a
+small test set to work with. It needs Docker with Compose 2.23 or later, no
+secret, and no network beyond pulling images and packages.
+
+```sh
+cd levitate/api
+docker compose up --build
+```
+
+| Service | What it does | Reach it at |
+| --- | --- | --- |
+| `db` | Postgres 16 | `localhost:5433` (user `app`, password `secret`, database `levitatedb`) |
+| `testset` | Applies the migrations and loads the test set, then exits | — |
+| `api` | The Go API, with the Apple sign-in stub | <http://localhost:8080/levitate/v1> |
+| `web` | The Next.js web app, with the stub sign-in button | <http://localhost:3000> |
+
+Every port is bound to `127.0.0.1` only. The values in
+`levitate/api/docker-compose.yml` are development defaults; override any of
+them (`DB_HOST_PORT`, `API_HOST_PORT`, `WEB_HOST_PORT`, `JWT_SECRET`, …) in the
+environment or a `levitate/api/.env` file.
+
+CI starts this stack from the public tree alone on every pull request that
+touches the API, the web app or auth-kit, and smokes both apps
+(`.github/workflows/local-stack.yml`).
+
+## The test set
+
+`testset` loads `levitate/api/internal/testset/testset.sql`: three users, six
+movements, nine exercises, two workouts and a program. Everything in it is made
+up, and every id starts `7e570000-`. Loading it again changes nothing, so the
+service runs on every `up`. The real exercise catalog is not part of the public
+repository, so this is all a fresh stack holds.
+
+To start again from an empty database:
+
+```sh
+docker compose down --volumes
+```
+
+## Signing in
+
+The stack signs you in as one development user (`apple-sdk-stub@localhost`),
+created on first sign-in. Real Sign in with Apple needs an Apple developer
+team's keys, which the stack does not have; the API accepts a fixed stub token
+instead, and only with `APP_ENV=development`.
+
+- **Web:** open <http://localhost:3000/sign-in> and choose
+  **Sign in with Apple (local stub)**.
+- **API directly:** exchange the stub token for a JWT.
+
+  ```sh
+  curl -s -X POST http://localhost:8080/levitate/v1/auth/apple \
+    -H 'Content-Type: application/json' \
+    -d '{"identity_token":"local-apple-sdk-fixture-token","authorization_code":"local"}'
+  # → {"token":"<jwt>"}
+  ```
+
+  Send it as `Authorization: Bearer <jwt>`. A new user must accept the terms
+  (`POST /user-profile/accept-terms`) before the other authenticated routes
+  answer.
+
+## Working on the web app
+
+To run the web app with hot reload instead of the container, start everything
+but `web` and run Next.js yourself:
+
+```sh
+cd levitate/api && docker compose up --build db testset api
+cd levitate/web && cp .env.local.example .env.local && npm install && npm run dev
+```
+
+`.env.local.example` already points at `http://localhost:8080` with the stub
+on. See `levitate/web/docs/local-apple-auth.md` for how the stub works.
+
+## The legal pages are not yours
+
+The privacy policy (`/legal/privacy`), terms (`/legal/terms`) and support page
+(`/support`) are the text of the owner's service, Levitate as the owner runs
+it. They take the operator's name and support address from `OPERATOR_NAME`
+and `SUPPORT_EMAIL`, and with neither set they show a placeholder rather than
+anyone's name. Setting your own name there does not make the text yours to
+rely on: anyone running their own instance must replace these pages with a
+privacy policy and terms of their own, written for their service and the law
+that applies to it.
+
+## Pointing the iOS app at it
+
+The iOS app's hosts come from
+`levitate/ios/Levitate/Levitate/Configurations/Hosts.xcconfig`, whose defaults
+are this stack: `API_BASE_URL = http://localhost:8080/levitate/v1`. A clone of
+the public repository builds against it with no change. The simulator shares
+the Mac's network, so `localhost` in the app is the Mac, where the API
+listens. (A physical device would need the Mac's LAN address and an API bound
+beyond `127.0.0.1`; use the simulator.)
+
+The public project names no Apple development team: the owner's is set in
+the private `Owner.xcconfig`. If Xcode asks for one, pick your own under
+*Signing & Capabilities*, or put `DEVELOPMENT_TEAM = <your team ID>` in an
+`Owner.xcconfig` of your own beside `Hosts.xcconfig`, which includes it when
+present and passes it to every target.
+
+The app only signs in with real Sign in with Apple, but the **Levitate
+(Staging)** build also accepts a JWT at launch, which is how you sign in
+against the stack:
+
+1. With the stack up, mint a JWT with the `curl` above.
+2. In Xcode, choose the **Levitate (Staging)** scheme and an iOS simulator.
+3. **Product → Scheme → Edit Scheme… → Run → Arguments**, and under
+   *Arguments Passed On Launch* add `-qaToken <jwt>` (or set the environment
+   variable `LEVITATE_QA_TOKEN` to it).
+4. Run. The app starts signed in as the development user, asks you to accept
+   the terms, and reads the test set from your stack.
+
+From the command line, with the app already installed on a booted simulator:
+
+```sh
+xcrun simctl launch booted ScotSpinner.Levitate.staging -qaToken "$jwt"
+```
+
+The token is stored in the simulator's keychain, so later launches stay signed
+in without the argument. JWTs are signed with the stack's `JWT_SECRET`, so a
+token stops working if you change it.

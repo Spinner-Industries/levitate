@@ -1,0 +1,18 @@
+// The hosts every configuration builds against. These defaults point at a
+// local stack (the API's docker-compose on port 8080); a deployment sets its
+// real hosts in Owner.xcconfig beside this file, which is not part of the
+// public tree and is included only when present.
+// The project's configurations take this file as their base too, so whatever
+// Owner.xcconfig sets (its DEVELOPMENT_TEAM, say) reaches every target.
+// xcconfig treats // as a comment, which would truncate a URL to "http:".
+// The empty $() separates the two slashes so the value resolves in full.
+PRODUCTION_WEB_HOST = localhost
+STAGING_WEB_HOST = localhost
+// Hosts a deployment used before its current ones (#3379): links shared on
+// them still open the app (associated domains and LevitateLinkHosts). With
+// none, they repeat the current hosts.
+PRODUCTION_PREVIOUS_WEB_HOST = $(PRODUCTION_WEB_HOST)
+STAGING_PREVIOUS_WEB_HOST = $(STAGING_WEB_HOST)
+API_BASE_URL = http:/$()/localhost:8080/levitate/v1
+
+#include? "Owner.xcconfig"

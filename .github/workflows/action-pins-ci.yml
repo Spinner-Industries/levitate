@@ -1,0 +1,43 @@
+name: Action Pins CI
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - '.github/scripts/test-action-pins.sh'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - '.github/scripts/test-action-pins.sh'
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the runs still queued or running for its
+# older commits: their results no longer matter, and on 2026-12-10 they were
+# filling the runners. Any other event gets a group of its own, so nothing
+# else is ever cancelled or made to wait.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ startsWith(github.event_name, 'pull_request') }}
+
+jobs:
+  pins:
+    name: actions pinned to a SHA
+    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The check rejects a tag, GitHub's own actions included
+        run: |
+          fixture="$RUNNER_TEMP/unpinned.yaml"
+          printf 'steps:\n  - uses: actions/checkout@v7\n' > "$fixture"
+          if bash .github/scripts/test-action-pins.sh "$fixture"; then
+            echo 'test-action-pins.sh passed actions/checkout@v7' >&2
+            exit 1
+          fi
+      - name: Every action is SHA-pinned
+        run: bash .github/scripts/test-action-pins.sh

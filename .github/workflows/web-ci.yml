@@ -1,0 +1,82 @@
+name: Web CI
+
+# PR gate for the Next.js web app. The web image is only built by deploy.yml on
+# push to main (via `next build` inside levitate/web/Dockerfile), so type errors
+# used to surface only *after* merge, on the staging deploy. This runs the same
+# `next build` on PRs so those failures are caught before merge.
+#
+# It must be a real `next build`, not a bare `tsc --noEmit`: Next generates the
+# route `PageProps`/`LayoutProps` constraints into .next/types during the build,
+# and the type errors they catch (e.g. async `params` in Next 15) don't exist
+# for a standalone tsc run.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+      # Fixes to a shipped version land on its release branch, which needs
+      # the same gate as main — an unchecked patch of the build users already
+      # have is the worst place to skip CI.
+      - 'release/**'
+    paths:
+      - 'levitate/web/**'
+      - '.github/workflows/web-ci.yml'
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the runs still queued or running for its
+# older commits: their results no longer matter, and on 2026-12-10 they were
+# filling the runners. Any other event gets a group of its own, so nothing
+# else is ever cancelled or made to wait.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ startsWith(github.event_name, 'pull_request') }}
+
+jobs:
+  build:
+    name: Type-check & build
+    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    # A healthy run is ~90s. Without a cap, a runner that is starved rather than
+    # failing hangs until the platform kills it — on 2026-08-11 that was 11
+    # minutes, and because the pod died mid-step no logs were ever uploaded, so
+    # the failure was undiagnosable (both for a human and for the fix agent,
+    # which loops on unreadable CI failures). A bound turns that into a fast,
+    # labelled timeout.
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: levitate/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: levitate/web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (eslint)
+        run: npm run lint
+
+      - name: Request security tests
+        run: npm test
+
+      - name: Build (next build)
+        # Mirror levitate/web/Dockerfile: API_BASE_URL is a build-time arg for
+        # next.config.ts rewrites, with the Dockerfile's default.
+        run: npm run build
+        env:
+          API_BASE_URL: http://levitate-api:8080
+          # V8 sizes its default old-space from the *host's* RAM, not from a
+          # containerised runner's memory limit, which can be far smaller. So
+          # `next build` will happily grow past the limit and be OOMKilled by
+          # the kernel instead of throwing a heap error. Capping the
+          # heap below the container limit makes V8 collect rather than grow, and
+          # turns a genuine over-budget build into a normal "JavaScript heap out
+          # of memory" failure that appears in the logs.
+          NODE_OPTIONS: --max-old-space-size=1536

@@ -1,0 +1,42 @@
+{
+  "version" : "1.0.0",
+  "callStackTree" : {
+    "callStacks" : [
+      {
+        "threadAttributed" : true,
+        "callStackRootFrames" : [
+          {
+            "binaryUUID" : "2B9A4B0B-6E1E-3C4A-9F0D-6A1D9F2E7C11",
+            "offsetIntoBinaryTextSegment" : 3248,
+            "sampleCount" : 20,
+            "subFrames" : [
+              {
+                "binaryUUID" : "70B89F27-1634-3580-A695-57CDB41D7743",
+                "offsetIntoBinaryTextSegment" : 210448,
+                "sampleCount" : 20,
+                "binaryName" : "Levitate",
+                "address" : 4307174160
+              }
+            ],
+            "binaryName" : "libsystem_kernel.dylib",
+            "address" : 7811922096
+          }
+        ]
+      }
+    ],
+    "callStackPerThread" : true
+  },
+  "diagnosticMetaData" : {
+    "appBuildVersion" : "701",
+    "appVersion" : "1.1.0",
+    "regionFormat" : "US",
+    "hangDuration" : "3.25 sec",
+    "osVersion" : "iPhone OS 26.1 (23B85)",
+    "deviceType" : "iPhone16,2",
+    "platformArchitecture" : "arm64e",
+    "bundleIdentifier" : "ScotSpinner.Levitate.staging",
+    "isTestFlightApp" : true,
+    "lowPowerModeEnabled" : false,
+    "pid" : 3982
+  }
+}

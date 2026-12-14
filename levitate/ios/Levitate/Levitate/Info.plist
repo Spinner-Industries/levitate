@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>LevitateAPIBaseURL</key>
+	<string>$(API_BASE_URL)</string>
+	<key>LevitateEnvironment</key>
+	<string>$(APP_ENVIRONMENT)</string>
+	<key>LevitateLinkHosts</key>
+	<string>$(PRODUCTION_WEB_HOST) $(STAGING_WEB_HOST) $(PRODUCTION_PREVIOUS_WEB_HOST) $(STAGING_PREVIOUS_WEB_HOST)</string>
+	<key>LevitateWebHost</key>
+	<string>$(WEB_HOST)</string>
+	<key>LevitateKeychainService</key>
+	<string>$(KEYCHAIN_SERVICE)</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+</dict>
+</plist>

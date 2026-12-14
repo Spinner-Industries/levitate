@@ -1,0 +1,70 @@
+name: Agent OK reset
+
+# `agent-ok` lets the agents read and run a fork pull request's head (#3191,
+# agents_common/trust.py). It approves a commit, not a time (#3392): when the
+# label goes on, this records the head it was added at in a comment, and the
+# agents act only while the head is still that commit. A commit's dates are
+# the fork author's to write, so neither side reads them.
+#
+# A push to the fork takes the label off too, so a maintainer sees it needs
+# re-adding. That is a courtesy, not the gate: the agents compare commits, so
+# a push the removal misses is still never run. It runs on every fork push,
+# whatever the payload's labels say (the label may have gone on after the
+# push), and fails when it cannot remove it.
+#
+# pull_request_target runs this file from the base branch and checks nothing
+# out, so the fork's code never runs here. GitHub-hosted: a fork's event never
+# reaches the home runners (ADR 069).
+
+on:
+  pull_request_target:
+    types: [labeled, synchronize, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  approve:
+    name: record the commit agent-ok approves
+    if: >-
+      github.event.pull_request.head.repo.full_name != github.repository &&
+      github.event.action == 'labeled' && github.event.label.name == 'agent-ok'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comment the approved head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        # The marker must open the comment: the agents read it only from
+        # github-actions and only there (trust.approved_sha).
+        run: |
+          gh api "repos/$REPO/issues/$PR/comments" --silent \
+            -f body="<!-- agent-ok-approved: $SHA -->
+          🤖 \`agent-ok\` approves commit $SHA for the agents. They act on this commit only; a push to the fork needs a new \`agent-ok\`."
+
+  reset:
+    name: drop agent-ok after a fork push
+    if: >-
+      github.event.pull_request.head.repo.full_name != github.repository &&
+      github.event.action != 'labeled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Remove agent-ok
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        # Read the labels now rather than from the payload, and let a failed
+        # removal fail the job.
+        run: |
+          labels=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
+          if ! grep -qx 'agent-ok' <<<"$labels"; then
+            exit 0
+          fi
+          gh api -X DELETE "repos/$REPO/issues/$PR/labels/agent-ok" --silent
+          gh api "repos/$REPO/issues/$PR/comments" --silent \
+            -f body="🤖 Removed \`agent-ok\`: the fork was pushed to after it was added. A maintainer re-adds it once they have looked at the new commits."

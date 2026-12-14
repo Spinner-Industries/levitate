@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest something the app should do, or do differently.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. If you plan to build it yourself, say so: we can agree on the approach here before you start (see CONTRIBUTING.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: How the app could solve it. Sketches and examples from other apps are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have considered
+  - type: dropdown
+    id: build
+    attributes:
+      label: Would you like to build it?
+      options:
+        - "Yes"
+        - Maybe, with some help
+        - "No"

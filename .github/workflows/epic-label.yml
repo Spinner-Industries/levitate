@@ -1,0 +1,57 @@
+name: Auto-label epics
+
+# Convention: tracking/umbrella issues are titled "Epic: ...". This applies the
+# `epic` label automatically so the sprint runner reliably skips them (it must
+# never implement an epic) and the dependency gate can treat them specially.
+#
+# Only for an issue a collaborator or the agents' App wrote (.github/scripts/
+# trust.js, #3390): `epic` is what promote-dependents.yml readies on
+# "Depends on #N", so labelling an outsider's "Epic: …" would hand them `ready`.
+#
+# The job's `if:` skips, without taking a runner, an issue whose title cannot
+# be an epic's or that already has the label: every opened or edited issue
+# fires this, and nearly all of them are neither. `startsWith` ignores case,
+# like the script's own test; a title with leading whitespace, which the
+# script allows, still gets the job. The `if:` only narrows: the script
+# decides.
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  label:
+    if: >-
+      !contains(github.event.issue.labels.*.name, 'epic')
+      && (startsWith(github.event.issue.title, 'epic:')
+          || startsWith(github.event.issue.title, ' '))
+    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { trustedAuthor } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/trust.js`);
+            const issue = context.payload.issue;
+            if (!issue) return;
+            if (!trustedAuthor(issue)) {
+              console.log(`#${issue.number}: left alone (${issue.user?.login} is not a collaborator).`);
+              return;
+            }
+            const isEpic = /^\s*epic:/i.test(issue.title || '');
+            const labels = (issue.labels || []).map(l => (typeof l === 'string' ? l : l.name));
+            if (isEpic && !labels.includes('epic')) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                labels: ['epic'],
+              });
+              console.log(`Labeled #${issue.number} as epic.`);
+            }

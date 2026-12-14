@@ -1,0 +1,205 @@
+name: Migration Versions
+
+# Fails when two migration files in the same directory share a goose version
+# number. Goose keys on the integer prefix, so duplicates cause one file to be
+# silently skipped. This runs on the raw filenames on disk so it cannot be
+# bypassed by an embed wrapper/shim in Go code.
+#
+# Timestamp-aware: sed -nE 's/^0*([0-9]+)_.*/\1/p' and sort -n handle
+# 14-digit UTC timestamp prefixes (YYYYMMDDHHMMSS) without change — sort -n
+# uses arbitrary-precision numeric sort on GNU coreutils, and 14 digits are
+# well within the 64-bit signed integer range on any modern Linux runner.
+
+#
+# Path-filtered (#753): a PR that touches no migration, checker, or this file
+# has nothing for either job to check, so the workflow does not start. Neither
+# job is a required status check (main has no branch protection), so the
+# absent check does not block merge. `**/migrations/**` matches every directory
+# the jobs scan — unique-versions finds `*migrations*` dirs and idempotent-up
+# diffs `*/migrations/*.sql` — including ones added later.
+
+on:
+  pull_request:
+    paths:
+      - '**/migrations/**'
+      - 'levitate/scripts/check-migration-idempotency.sh'
+      - '.github/workflows/migration-versions.yml'
+  push:
+    branches: [main]
+    paths:
+      - '**/migrations/**'
+      - 'levitate/scripts/check-migration-idempotency.sh'
+      - '.github/workflows/migration-versions.yml'
+
+concurrency:
+  group: migration-versions-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  unique-versions:
+    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Self-test — synthetic timestamp collision must be detected
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          touch "$tmp/20240101120000_alpha.sql" "$tmp/20240101120000_beta.sql"
+          dupes=$(for f in "$tmp"/*.sql; do
+                    n=$(basename "$f" | sed -nE 's/^0*([0-9]+)_.*/\1/p')
+                    [ -n "$n" ] && echo "$n"
+                  done | sort -n | uniq -d)
+          rm -rf "$tmp"
+          if [ -z "$dupes" ]; then
+            echo "::error::Self-test failed: 14-digit timestamp collision was not detected"
+            exit 1
+          fi
+          echo "Self-test passed: timestamp collision detected ($dupes)"
+
+      - name: Check for duplicate migration version numbers
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          status=0
+          mapfile -t dirs < <(find . -type f -name '*.sql' -path '*migrations*' \
+            -not -path './.git/*' | xargs -n1 dirname | sort -u)
+          for dir in "${dirs[@]}"; do
+            # Map each file to its integer goose version (strip leading zeros so
+            # 080 and 80 collide, matching how goose parses the prefix).
+            dupes=$(for f in "$dir"/*.sql; do
+                      n=$(basename "$f" | sed -nE 's/^0*([0-9]+)_.*/\1/p')
+                      [ -n "$n" ] && echo "$n"
+                    done | sort -n | uniq -d)
+            if [ -n "$dupes" ]; then
+              status=1
+              for v in $dupes; do
+                echo "::error::Duplicate goose migration version $v in $dir"
+                for f in "$dir"/*.sql; do
+                  n=$(basename "$f" | sed -nE 's/^0*([0-9]+)_.*/\1/p')
+                  [ "$n" = "$v" ] && echo "    - $(basename "$f")"
+                done
+              done
+            fi
+          done
+          if [ "$status" -ne 0 ]; then
+            echo "Resolve by renumbering one file to a version above the highest"
+            echo "already applied on the target DB. Do not hide it with a shim."
+          fi
+          exit $status
+
+  idempotent-up:
+    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    # Only meaningful on PRs — we diff against the base branch to find added files.
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Self-test — idempotency checker catches violations and passes safe DDL
+        run: |
+          set -euo pipefail
+          checker=levitate/scripts/check-migration-idempotency.sh
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+
+          # Must FAIL: bare CREATE TABLE
+          printf '%s\n' '-- +goose Up' 'CREATE TABLE foo (id INT);' '-- +goose Down' 'DROP TABLE IF EXISTS foo;' \
+            > "$tmp/bad_create.sql"
+          if bash "$checker" "$tmp/bad_create.sql" 2>/dev/null; then
+            echo "::error::Self-test failed: bare CREATE TABLE was not detected"
+            exit 1
+          fi
+
+          # Must FAIL: bare ADD COLUMN
+          printf '%s\n' '-- +goose Up' 'ALTER TABLE foo ADD COLUMN bar TEXT;' '-- +goose Down' '' \
+            > "$tmp/bad_add_col.sql"
+          if bash "$checker" "$tmp/bad_add_col.sql" 2>/dev/null; then
+            echo "::error::Self-test failed: bare ADD COLUMN was not detected"
+            exit 1
+          fi
+
+          # Must FAIL: bare CREATE INDEX
+          printf '%s\n' '-- +goose Up' 'CREATE INDEX idx_foo ON foo(id);' '-- +goose Down' '' \
+            > "$tmp/bad_index.sql"
+          if bash "$checker" "$tmp/bad_index.sql" 2>/dev/null; then
+            echo "::error::Self-test failed: bare CREATE INDEX was not detected"
+            exit 1
+          fi
+
+          # Must PASS: all IF NOT EXISTS
+          printf '%s\n' \
+            '-- +goose Up' \
+            'CREATE TABLE IF NOT EXISTS foo (id INT);' \
+            'ALTER TABLE foo ADD COLUMN IF NOT EXISTS bar TEXT;' \
+            'CREATE INDEX IF NOT EXISTS idx_foo ON foo(id);' \
+            '-- +goose Down' 'DROP TABLE IF EXISTS foo;' \
+            > "$tmp/good.sql"
+          if ! bash "$checker" "$tmp/good.sql"; then
+            echo "::error::Self-test failed: idempotent migration was incorrectly rejected"
+            exit 1
+          fi
+
+          # Must PASS: opt-out marker suppresses the check for that line
+          printf '%s\n' \
+            '-- +goose Up' \
+            'CREATE TABLE foo (id INT); -- idempotency-check: ignore' \
+            '-- +goose Down' 'DROP TABLE IF EXISTS foo;' \
+            > "$tmp/ignored.sql"
+          if ! bash "$checker" "$tmp/ignored.sql"; then
+            echo "::error::Self-test failed: idempotency-check: ignore marker was not respected"
+            exit 1
+          fi
+
+          # Must PASS: Down section is not checked
+          printf '%s\n' \
+            '-- +goose Up' 'CREATE TABLE IF NOT EXISTS foo (id INT);' \
+            '-- +goose Down' 'CREATE TABLE foo (id INT);' \
+            > "$tmp/down_bare.sql"
+          if ! bash "$checker" "$tmp/down_bare.sql"; then
+            echo "::error::Self-test failed: Down section should not be checked"
+            exit 1
+          fi
+
+          echo "All self-tests passed."
+
+      - name: Check new migrations for non-idempotent Up blocks
+        # Through env, not interpolated into the script: a branch name is
+        # chosen by whoever opens the pull request.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -uo pipefail
+
+          # Files *added* in this PR (not modified or renamed).
+          mapfile -t new_files < <(
+            git diff --name-only --diff-filter=A \
+              "origin/$BASE_REF" HEAD \
+              -- '*/migrations/*.sql' 2>/dev/null || true
+          )
+
+          if [ ${#new_files[@]} -eq 0 ]; then
+            echo "No new migration files in this PR — nothing to check."
+            exit 0
+          fi
+
+          overall=0
+          checker=levitate/scripts/check-migration-idempotency.sh
+          for file in "${new_files[@]}"; do
+            [ -f "$file" ] || continue
+            echo "Checking: $file"
+            if ! bash "$checker" "$file"; then
+              overall=1
+            fi
+          done
+
+          if [ "$overall" -ne 0 ]; then
+            echo ""
+            echo "Make DDL idempotent with IF NOT EXISTS guards, or annotate the"
+            echo "line with:  -- idempotency-check: ignore"
+          fi
+          exit "$overall"

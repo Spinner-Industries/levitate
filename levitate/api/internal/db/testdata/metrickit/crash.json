@@ -1,0 +1,67 @@
+{
+  "version" : "1.0.0",
+  "callStackTree" : {
+    "callStacks" : [
+      {
+        "threadAttributed" : false,
+        "callStackRootFrames" : [
+          {
+            "binaryUUID" : "2B9A4B0B-6E1E-3C4A-9F0D-6A1D9F2E7C11",
+            "offsetIntoBinaryTextSegment" : 4416,
+            "sampleCount" : 1,
+            "binaryName" : "libsystem_kernel.dylib",
+            "address" : 7811923264
+          }
+        ]
+      },
+      {
+        "threadAttributed" : true,
+        "callStackRootFrames" : [
+          {
+            "binaryUUID" : "70B89F27-1634-3580-A695-57CDB41D7743",
+            "offsetIntoBinaryTextSegment" : 165304,
+            "sampleCount" : 1,
+            "subFrames" : [
+              {
+                "binaryUUID" : "70B89F27-1634-3580-A695-57CDB41D7743",
+                "offsetIntoBinaryTextSegment" : 160832,
+                "sampleCount" : 1,
+                "subFrames" : [
+                  {
+                    "binaryUUID" : "4E7A3C51-2F44-3A0B-8C3E-0E8E3C9A1B22",
+                    "offsetIntoBinaryTextSegment" : 1282612,
+                    "sampleCount" : 1,
+                    "binaryName" : "SwiftUI",
+                    "address" : 7560122420
+                  }
+                ],
+                "binaryName" : "Levitate",
+                "address" : 4307124544
+              }
+            ],
+            "binaryName" : "Levitate",
+            "address" : 4307129016
+          }
+        ]
+      }
+    ],
+    "callStackPerThread" : true
+  },
+  "diagnosticMetaData" : {
+    "appBuildVersion" : "701",
+    "appVersion" : "1.1.0",
+    "regionFormat" : "US",
+    "exceptionType" : 1,
+    "osVersion" : "iPhone OS 26.1 (23B85)",
+    "deviceType" : "iPhone17,1",
+    "signal" : 11,
+    "exceptionCode" : 0,
+    "platformArchitecture" : "arm64e",
+    "virtualMemoryRegionInfo" : "0 is not in any region.  Bytes before following region: 4307009536",
+    "terminationReason" : "Namespace SIGNAL, Code 11 Segmentation fault: 11",
+    "bundleIdentifier" : "ScotSpinner.Levitate.staging",
+    "isTestFlightApp" : true,
+    "lowPowerModeEnabled" : false,
+    "pid" : 4211
+  }
+}

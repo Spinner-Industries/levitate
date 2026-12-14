@@ -1,0 +1,149 @@
+package handlers
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	authmiddleware "github.com/Spinner-Industries/levitate/auth-kit/middleware"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/telemetry"
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+)
+
+type ScheduledWorkoutHandler struct {
+	store        *db.ScheduledWorkoutStore
+	ugcValidator *db.UGCContentValidator
+}
+
+func NewScheduledWorkoutHandler(store *db.ScheduledWorkoutStore, validators ...*db.UGCContentValidator) *ScheduledWorkoutHandler {
+	h := &ScheduledWorkoutHandler{store: store}
+	if len(validators) > 0 {
+		h.ugcValidator = validators[0]
+	}
+	return h
+}
+
+// List returns scheduled workouts for the authenticated user.
+// Optional query param: enrollment_id — filters to workouts belonging to that enrollment.
+func (h *ScheduledWorkoutHandler) List(w http.ResponseWriter, r *http.Request) {
+	userID := authmiddleware.GetUserID(r)
+
+	var items []db.ScheduledWorkout
+	var err error
+	if enrollmentID := r.URL.Query().Get("enrollment_id"); enrollmentID != "" {
+		items, err = h.store.ListByEnrollment(r.Context(), enrollmentID, userID)
+	} else {
+		items, err = h.store.List(r.Context(), userID)
+	}
+	if err != nil {
+		telemetry.Logf(r.Context(), "ScheduledWorkoutHandler.List: %v", err)
+		http.Error(w, "database error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(items)
+}
+
+type scheduledWorkoutRequest struct {
+	WorkoutID  string  `json:"workout_id"`
+	Date       string  `json:"date"` // "YYYY-MM-DD"
+	Notes      *string `json:"notes"`
+	FlagReason *string `json:"flag_reason"`
+	FlagNote   *string `json:"flag_note"`
+}
+
+// Create schedules a workout for the authenticated user on the given date.
+func (h *ScheduledWorkoutHandler) Create(w http.ResponseWriter, r *http.Request) {
+	userID := authmiddleware.GetUserID(r)
+
+	var req scheduledWorkoutRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid JSON", http.StatusBadRequest)
+		return
+	}
+	if req.Date == "" {
+		http.Error(w, "date is required", http.StatusBadRequest)
+		return
+	}
+
+	var workoutID *string
+	if req.WorkoutID != "" {
+		workoutID = &req.WorkoutID
+		if h.ugcValidator != nil {
+			if err := h.ugcValidator.ValidateWorkout(r.Context(), req.WorkoutID); err != nil {
+				if errors.Is(err, db.ErrObjectionableUGC) {
+					http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+				} else {
+					telemetry.Logf(r.Context(), "ScheduledWorkoutHandler.Create: %v", err)
+					http.Error(w, "database error", http.StatusInternalServerError)
+				}
+				return
+			}
+		}
+	}
+	item, err := h.store.Create(r.Context(), userID, workoutID, req.Date, req.Notes)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.Error(w, "workout not found", http.StatusNotFound)
+			return
+		}
+		telemetry.Logf(r.Context(), "ScheduledWorkoutHandler.Create: %v", err)
+		http.Error(w, "database error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(item)
+}
+
+// Update changes the date and/or notes of an existing scheduled workout.
+func (h *ScheduledWorkoutHandler) Update(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	userID := authmiddleware.GetUserID(r)
+
+	var req scheduledWorkoutRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid JSON", http.StatusBadRequest)
+		return
+	}
+	if req.Date == "" {
+		http.Error(w, "date is required", http.StatusBadRequest)
+		return
+	}
+
+	if req.FlagReason != nil {
+		switch *req.FlagReason {
+		case "wrong_sets_reps", "wrong_exercise", "missing_info", "other":
+		default:
+			http.Error(w, "flag_reason must be one of: wrong_sets_reps, wrong_exercise, missing_info, other", http.StatusBadRequest)
+			return
+		}
+	}
+
+	item, err := h.store.Update(r.Context(), id, userID, req.Date, req.Notes, req.FlagReason, req.FlagNote)
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		telemetry.Logf(r.Context(), "ScheduledWorkoutHandler.Update: %v", err)
+		http.Error(w, "database error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(item)
+}
+
+// Delete removes a scheduled workout owned by the authenticated user.
+func (h *ScheduledWorkoutHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	userID := authmiddleware.GetUserID(r)
+
+	if err := h.store.Delete(r.Context(), id, userID); err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

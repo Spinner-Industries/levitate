@@ -1,0 +1,418 @@
+name: iOS Tests
+
+on:
+  push:
+    branches:
+      # Not main. A push to main gates nothing — every change reached it
+      # through a PR that already ran this suite — and with the agents merging
+      # an iOS PR every half hour, each main run cancelled the previous one:
+      # on 2026-11-02 six main runs were cancelled after 69–225 minutes each,
+      # about nine hours of the single macOS runner's time, while approved PRs
+      # queued behind them for hours. Main is covered by the nightly schedule
+      # below, which also archives both configurations.
+      #
+      # Fixes to a shipped version land on its release branch, which needs
+      # the gate — an unchecked patch of the build users already have is the
+      # worst place to skip CI — and each push there is a TestFlight build.
+      - 'release/**'
+    paths:
+      - 'levitate/ios/**'
+      - 'auth-kit-swift/**'
+      - '.github/workflows/ios-tests.yml'
+  pull_request:
+    branches:
+      - main
+      # Fixes to a shipped version land on its release branch, which needs
+      # the same gate as main — an unchecked patch of the build users already
+      # have is the worst place to skip CI.
+      - 'release/**'
+    paths:
+      - 'levitate/ios/**'
+      - 'auth-kit-swift/**'
+      - '.github/workflows/ios-tests.yml'
+  workflow_dispatch:
+    inputs:
+      full_suite:
+        description: "Run the full UI test suite (not just smoke tests)"
+        type: boolean
+        default: false
+  schedule:
+    # Daily full suite. 10:00 UTC = 2am PST (3am PDT during daylight saving).
+    # Note: scheduled runs only fire from the default branch (main).
+    - cron: '0 10 * * *'
+
+# Only one iOS test run per branch at a time; newer pushes cancel older runs.
+concurrency:
+  group: ios-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MACOS || ((github.event.repository.private || !github.event.repository) && '["self-hosted","macOS"]' || '"macos-26"')) }}
+    env:
+      # This Mac's xcode-select points at Command Line Tools, so select Xcode explicitly.
+      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+    steps:
+      # Shut down and delete only CI's own leftover simulators from a prior run.
+      # The runner is a shared Mac, so we must not touch the developer's
+      # simulators: no `simctl shutdown all` (shuts down every sim) and no
+      # `killall CoreSimulatorService` (restarts the whole sim service, killing
+      # any booted sim on this account). Build/test *process* stragglers — the
+      # real memory hogs — are reaped per process group by ci-xcodebuild.sh, so
+      # the machine-wide sim hammer is no longer needed for OOM avoidance.
+      - name: Free CI simulators
+        if: always()
+        timeout-minutes: 2
+        run: |
+          for udid in $(xcrun simctl list devices | grep "CI-iPhone17 (" | grep -oE "[0-9A-F-]{36}"); do
+            xcrun simctl shutdown "$udid" 2>/dev/null || true
+            xcrun simctl delete "$udid" || true
+          done
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Kill any xcodebuild process groups a previous run left behind if it was
+      # SIGKILLed (e.g. OOM) before ci-xcodebuild.sh's own trap could fire. Only
+      # groups this workflow recorded, and only if still a live xcodebuild tree —
+      # so interactive Xcode processes on this shared Mac are never touched.
+      - name: Reap orphaned build processes
+        if: always()
+        run: bash levitate/ios/scripts/ci-xcodebuild.sh --reap
+
+      - name: Show toolchain
+        run: xcodebuild -version
+
+      # CI uses its own dedicated simulator so it never touches the devices you
+      # use for personal testing. Recreate it fresh each run (clearing any
+      # duplicates) and target it by UDID so the destination is unambiguous.
+      #
+      # The runtime is resolved to the newest installed one rather than pinned —
+      # see levitate/ios/scripts/newest-sim-runtime.sh for why a runtime older
+      # than the Xcode SDK crashes the app on any @MainActor deallocation.
+      - name: Prepare CI simulator
+        run: |
+          set -eo pipefail
+          for udid in $(xcrun simctl list devices | grep "CI-iPhone17 (" | grep -oE "[0-9A-F-]{36}"); do
+            echo "Removing stale CI-iPhone17 $udid"
+            xcrun simctl delete "$udid"
+          done
+          RUNTIME=$(bash levitate/ios/scripts/newest-sim-runtime.sh)
+          echo "Using runtime $RUNTIME"
+          UDID=$(xcrun simctl create "CI-iPhone17" "iPhone 17" "$RUNTIME")
+          echo "Created CI-iPhone17 $UDID"
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+
+      # Boot the simulator and wait until SpringBoard is up before xcodebuild
+      # installs the app and test runner. Left to xcodebuild, a cold boot on this
+      # shared Mac can still be settling when the runner is opened, which fails
+      # the whole step with "Unknown application display identifier
+      # ScotSpinner.LevitateUITests.xctrunner" before any test runs.
+      - name: Boot CI simulator
+        timeout-minutes: 5
+        run: xcrun simctl bootstatus "$SIM_UDID" -b
+
+      - name: Build (Staging)
+        timeout-minutes: 30
+        # exec so the wrapper *is* the step process: a job cancellation signal
+        # reaches it directly and its trap tree-kills xcodebuild (see the script).
+        run: |
+          exec bash levitate/ios/scripts/ci-xcodebuild.sh build \
+            -project levitate/ios/Levitate/Levitate.xcodeproj \
+            -scheme "Levitate (Staging)" \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO
+
+      # The two schemes differ in WHICH TEST TARGETS they run, not only in build
+      # configuration: `Levitate` runs LevitateTests (unit) + LevitateUITests,
+      # `Levitate (Staging)` runs LevitateUITests only (see the TestAction in
+      # each .xcscheme). The UI smoke pass is the expensive part, ~45 minutes on
+      # the one serial macOS runner, and running it under both schemes on every
+      # PR doubled the gate to over an hour and queued PRs for most of a day
+      # when the agents opened several at once (2026-11-01).
+      #
+      # So pull requests run the unit tests here (seconds) and the UI smoke pass
+      # once, under the Staging scheme below. Pushes to main and the release
+      # branch, the nightly schedule and manual dispatches still run the full
+      # `Levitate` test action, so a Release-only UI regression is caught on
+      # merge.
+      - name: Run unit tests
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 20
+        run: |
+          exec bash levitate/ios/scripts/ci-xcodebuild.sh test \
+            -project levitate/ios/Levitate/Levitate.xcodeproj \
+            -scheme Levitate \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -resultBundlePath TestResults-Unit.xcresult \
+            -only-testing "LevitateTests" \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Run tests
+        if: github.event_name != 'pull_request'
+        timeout-minutes: 45
+        env:
+          # Full suite on the nightly schedule and when manually requested with
+          # full_suite=true; smoke-only on pushes to keep them under an hour.
+          RUN_FULL_SUITE: ${{ (github.event_name == 'schedule' || github.event.inputs.full_suite == 'true') && '1' || '0' }}
+        run: |
+          exec bash levitate/ios/scripts/ci-xcodebuild.sh test \
+            -project levitate/ios/Levitate/Levitate.xcodeproj \
+            -scheme Levitate \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -resultBundlePath TestResults.xcresult \
+            -skip-testing "LevitateUITests/LevitatePerformanceTests" \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO
+
+      # Two consecutive test suite runs leave significant memory pressure on the
+      # runner and can cause it to lose its GitHub connection (OOM-kill). The
+      # previous test step's process tree is already gone (ci-xcodebuild.sh's
+      # trap tree-kills it on step exit); --reap is a safety net for a step that
+      # was SIGKILLed before its trap ran. Then shut down and delete only CI's own
+      # simulator and create a fresh one so the Staging run starts clean. We do
+      # NOT `simctl shutdown all` or `killall CoreSimulatorService` here: on this
+      # shared Mac that would kill the developer's booted simulator, and the
+      # per-process-group reaping above already reclaims the real memory.
+      #
+      # Skipped on pull requests, where only the light unit-test run precedes the
+      # Staging step: it then uses the simulator "Prepare CI simulator" created,
+      # so SIM_UDID is still valid.
+      - name: Reclaim memory between test runs
+        if: always() && github.event_name != 'pull_request'
+        timeout-minutes: 12
+        run: |
+          set -eo pipefail
+          bash levitate/ios/scripts/ci-xcodebuild.sh --reap
+          for udid in $(xcrun simctl list devices | grep "CI-iPhone17 (" | grep -oE "[0-9A-F-]{36}"); do
+            xcrun simctl shutdown "$udid" 2>/dev/null || true
+            xcrun simctl delete "$udid" || true
+          done
+          # Wait up to 600 s for the OS to relinquish pages from the first test
+          # run before we spin up a fresh simulator.  Deleting the sim frees the
+          # virtual allocations, but macOS may hold compressed/inactive pages in
+          # its cache until memory pressure drops.  Starting the second test run
+          # immediately can push the runner into OOM and sever the GitHub
+          # connection.  Poll memory_pressure; fall through after 600 s regardless.
+          # The budget was raised to 600 s (threshold 50 %) after a runner-lost-comms OOM
+          # during the Staging scheme test run on the impersonation PR (#673).
+          #
+          # `memory_pressure` on this runner emits
+          #   "System-wide memory free percentage: N%"
+          # and has no "System-wide memory pressure: Normal" line, so the previous
+          # grep for that phrase never matched and this loop always slept the full
+          # budget.  Instead, break as soon as free memory recovers past the
+          # threshold; still fall through after 600 s regardless (no worse than
+          # before if memory never recovers).  Threshold is tunable — raise it to
+          # wait for more headroom before the next run, lower it to proceed sooner.
+          for i in $(seq 1 600); do
+            free_pct=$(memory_pressure 2>/dev/null \
+              | sed -n 's/.*System-wide memory free percentage: *\([0-9]*\)%.*/\1/p' || true)
+            if [ -n "$free_pct" ] && [ "$free_pct" -ge 50 ]; then
+              echo "Memory recovered: ${free_pct}% free after ${i}s"
+              break
+            fi
+            sleep 1
+          done
+          UDID=$(xcrun simctl create "CI-iPhone17" "iPhone 17" "$(bash levitate/ios/scripts/newest-sim-runtime.sh)")
+          echo "Created fresh CI-iPhone17 $UDID"
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          # Booted and settled before the Staging run, as in "Boot CI simulator".
+          xcrun simctl bootstatus "$UDID" -b
+
+      # The UI smoke pass under the Staging scheme. On pull requests this is the
+      # only UI run; on pushes it also exercises the Staging scheme's test action
+      # so Staging-specific build settings (e.g. the staging keychain service
+      # key) are covered at runtime, not just compiled by Build (Staging) above.
+      - name: Run tests (Staging scheme)
+        # ~180 smoke tests at 10-20 s each, one app launch apiece, now run past
+        # 45 minutes on this runner (PR #2667 was cut off twice while tests were
+        # still passing). The cap is for a hung run, not a slow suite.
+        timeout-minutes: 60
+        env:
+          # Full suite on the nightly schedule and when manually requested with
+          # full_suite=true; smoke-only on PRs to keep them fast.
+          RUN_FULL_SUITE: ${{ (github.event_name == 'schedule' || github.event.inputs.full_suite == 'true') && '1' || '0' }}
+        run: |
+          exec bash levitate/ios/scripts/ci-xcodebuild.sh test \
+            -project levitate/ios/Levitate/Levitate.xcodeproj \
+            -scheme "Levitate (Staging)" \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -resultBundlePath TestResults-Staging.xcresult \
+            -skip-testing "LevitateUITests/LevitatePerformanceTests" \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO
+
+      # Two full UI test suite runs leave significant memory pressure on the
+      # runner. Shut down the simulator and kill any straggler xcodebuild
+      # processes so the OS can reclaim memory before the Instruments-backed
+      # XCTMemoryMetric runs, which would otherwise OOM-kill the runner.
+      # Only needed when we actually run performance tests (schedule / full_suite).
+      - name: Reclaim memory before performance tests
+        if: github.event_name == 'schedule' || github.event.inputs.full_suite == 'true'
+        run: |
+          bash levitate/ios/scripts/ci-xcodebuild.sh --reap
+          xcrun simctl shutdown "$SIM_UDID" || true
+
+      # Run the four memory/CPU performance tests on the nightly schedule and
+      # when manually requested with full_suite=true. Skipped on PRs to avoid
+      # OOM-killing the runner after two full UI test suite runs.
+      # -only-testing targets the class so only these four tests execute here;
+      # RUN_FULL_SUITE=1 prevents skipIfSmokeRun from skipping them.
+      - name: Run performance tests
+        if: github.event_name == 'schedule' || github.event.inputs.full_suite == 'true'
+        timeout-minutes: 30
+        env:
+          RUN_FULL_SUITE: "1"
+        run: |
+          exec bash levitate/ios/scripts/ci-xcodebuild.sh test \
+            -project levitate/ios/Levitate/Levitate.xcodeproj \
+            -scheme Levitate \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -only-testing "LevitateUITests/LevitatePerformanceTests" \
+            -resultBundlePath TestResults-Performance.xcresult \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Shutdown simulator
+        if: always()
+        run: xcrun simctl shutdown "$SIM_UDID" || true
+
+      # xcodebuild's own "Failing tests:" summary can come out empty, and the
+      # result bundles can't be fetched when the account's artifact quota is
+      # full, so print each failure's test, file:line and message into the log.
+      - name: Summarize failed tests
+        if: failure()
+        run: |
+          for bundle in TestResults-Unit.xcresult TestResults.xcresult TestResults-Staging.xcresult; do
+            [ -d "$bundle" ] || continue
+            echo "::group::Failures in $bundle"
+            xcrun xcresulttool get test-results summary --path "$bundle" --compact \
+              | python3 -c 'import json, sys; print("\n".join((f.get("testIdentifierString") or f.get("testName") or "?") + ": " + str(f.get("failureText")) for f in json.load(sys.stdin).get("testFailures", [])))' \
+              || echo "could not read $bundle"
+            echo "::endgroup::"
+          done
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: TestResults
+          path: |
+            TestResults-Unit.xcresult
+            TestResults.xcresult
+            TestResults-Staging.xcresult
+            TestResults-Performance.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+  archive:
+    # Builds the shippable configurations to verify they archive cleanly and that
+    # the Release bundle carries its privacy manifest. It deliberately does NOT
+    # sign for distribution or upload anything.
+    #
+    # Shipping is Xcode Cloud's job, and that is also where build numbers come
+    # from, so nothing here may set CURRENT_PROJECT_VERSION — a CI-stamped
+    # number would collide with the sequence Xcode Cloud maintains and get the
+    # upload rejected.
+    #
+    # Nor may it sign for distribution or upload: a CI runner holds at most a
+    # development certificate, so such a job dies on `CodeSign` before the
+    # upload, and before the privacy-manifest check below can run.
+    name: Archive (${{ matrix.configuration }})
+    needs: test
+    # Release-branch pushes and the nightly run (main's only full pass now).
+    if: github.event_name == 'push' || github.event_name == 'schedule'
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MACOS || ((github.event.repository.private || !github.event.repository) && '["self-hosted","macOS"]' || '"macos-26"')) }}
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - configuration: Release
+            scheme: Levitate
+          - configuration: Staging
+            scheme: Levitate (Staging)
+    env:
+      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Archive
+        run: |
+          set -o pipefail
+          mkdir -p build
+          # CODE_SIGNING_ALLOWED=NO because this archive is only inspected, never
+          # distributed — the same flag the build and test steps above use. It
+          # still produces the .app bundle the privacy-manifest check reads.
+          xcodebuild archive \
+            -project levitate/ios/Levitate/Levitate.xcodeproj \
+            -scheme "${{ matrix.scheme }}" \
+            -configuration "${{ matrix.configuration }}" \
+            -archivePath "build/${{ matrix.configuration }}.xcarchive" \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "build/${{ matrix.configuration }}-archive.log"
+
+      # The Live Activity extension (#2351) must be embedded in both apps under
+      # the app's own bundle ID (ScotSpinner.Levitate[.staging].widgets) — App
+      # Store Connect rejects an extension whose ID isn't prefixed by its app's.
+      - name: Verify widget extension
+        run: |
+          set -eo pipefail
+          app="build/${{ matrix.configuration }}.xcarchive/Products/Applications/Levitate.app"
+          appex="$app/PlugIns/LevitateWidgets.appex"
+          if [ ! -d "$appex" ]; then
+            echo "::error::LevitateWidgets.appex is missing from the ${{ matrix.configuration }} app bundle"
+            exit 1
+          fi
+          app_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          ext_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$appex/Info.plist")
+          if [ "$ext_id" != "$app_id.widgets" ]; then
+            echo "::error::The extension's bundle ID is $ext_id; expected $app_id.widgets"
+            exit 1
+          fi
+          echo "Embedded $ext_id in $app_id"
+
+      - name: Verify Release privacy manifest
+        if: matrix.configuration == 'Release'
+        run: |
+          manifest="build/Release.xcarchive/Products/Applications/Levitate.app/PrivacyInfo.xcprivacy"
+          if [ ! -f "$manifest" ]; then
+            echo "::error::PrivacyInfo.xcprivacy is missing from the Release app bundle"
+            find build/Release.xcarchive -name PrivacyInfo.xcprivacy -print
+            exit 1
+          fi
+          echo "Found $manifest"
+
+          if grep -Fq "Missing Required Reason API" build/Release-archive.log; then
+            echo "::error::Xcode reported an undeclared required-reason API"
+            grep -F "Missing Required Reason API" build/Release-archive.log
+            exit 1
+          fi
+          echo "No Missing Required Reason API warning found in the Release archive log"
+
+      # The staging QA agent's launch-token sign-in (QALaunchToken) compiles only
+      # under QA_LOGIN, which Staging.xcconfig alone sets. Fail if it ever leaks
+      # into Release, either as a build setting or as code in the binary.
+      - name: Verify Release has no QA login
+        if: matrix.configuration == 'Release'
+        run: |
+          conditions=$(xcodebuild -showBuildSettings \
+            -project levitate/ios/Levitate/Levitate.xcodeproj \
+            -scheme Levitate -configuration Release 2>/dev/null \
+            | awk -F' = ' '/^ *SWIFT_ACTIVE_COMPILATION_CONDITIONS =/ {print $2}')
+          if echo "$conditions" | grep -qw QA_LOGIN; then
+            echo "::error::Release sets the QA_LOGIN compilation condition: $conditions"
+            exit 1
+          fi
+          binary="build/Release.xcarchive/Products/Applications/Levitate.app/Levitate"
+          if strings -a "$binary" | grep -Eq 'LEVITATE_QA_TOKEN|-qaToken'; then
+            echo "::error::The Release binary contains the QA launch-token code path"
+            exit 1
+          fi
+          echo "Release carries no QA login"

@@ -1,0 +1,6 @@
+#include "Hosts.xcconfig"
+
+WEB_HOST = $(PRODUCTION_WEB_HOST)
+PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.Levitate
+KEYCHAIN_SERVICE = ScotSpinner.Levitate.jwt
+APP_ENVIRONMENT = production

@@ -1,0 +1,7 @@
+// Debug builds against the staging hosts from Hosts.xcconfig: a local stack by
+// default, staging when Owner.xcconfig is present.
+#include "Hosts.xcconfig"
+
+WEB_HOST = $(STAGING_WEB_HOST)
+KEYCHAIN_SERVICE = ScotSpinner.Levitate.debug.jwt
+APP_ENVIRONMENT = staging

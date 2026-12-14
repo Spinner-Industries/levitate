@@ -1,0 +1,18 @@
+{
+  "port": 8089,
+  "publicPostId": "20600000-0000-0000-0003-000000000003",
+  "privatePostId": "20600000-0000-0000-0003-000000000002",
+  "routes": {
+    "/levitate/v1/posts/20600000-0000-0000-0003-000000000003/public": {
+      "id": "20600000-0000-0000-0003-000000000003",
+      "handle": "persona_pro",
+      "display_name": "Pat Pro",
+      "workout_name": "Free Form",
+      "date": "2026-11-15T18:30:00Z",
+      "duration_seconds": 2700,
+      "volume_lb": 2250,
+      "volume_kg": 1020.6,
+      "trained_with": ["Fran Free", "Bea Basic"]
+    }
+  }
+}

@@ -1,0 +1,65 @@
+name: API Smoke
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled]
+    branches:
+      - main
+      - 'release/**'
+    paths:
+      - 'levitate/api/**'
+      - 'auth-kit/**'
+      - 'go.work'
+      - 'go.work.sum'
+      - '.github/workflows/api-smoke.yml'
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the runs still queued or running for its
+# older commits: their results no longer matter, and on 2026-12-10 they were
+# filling the runners. Any other event gets a group of its own, so nothing
+# else is ever cancelled or made to wait.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ startsWith(github.event_name, 'pull_request') }}
+
+jobs:
+  api-smoke:
+    name: API smoke
+    if: >-
+      github.event_name == 'pull_request' &&
+      contains(github.event.pull_request.labels.*.name, 'dependency:major')
+    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    timeout-minutes: 10
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: levitate_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26'
+          cache-dependency-path: |
+            levitate/api/go.sum
+            auth-kit/go.sum
+
+      - name: Smoke API endpoints
+        working-directory: levitate/api
+        run: go test -count=1 ./internal/smoke
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/levitate_test?sslmode=disable

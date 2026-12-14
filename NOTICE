@@ -1,0 +1,32 @@
+Levitate
+Copyright 2026 The Levitate authors
+
+The server (levitate/api, auth-kit, levitate/scripts) is licensed under the
+GNU Affero General Public License, version 3. The apps (levitate/ios,
+levitate/web, auth-kit-swift), the documentation and everything else are
+licensed under the Apache License, version 2.0. LICENSE.md says which licence
+applies to which directory; each directory's LICENSE file holds its full text.
+
+The name "Levitate", the app icon and the Levitate mark are not licensed under
+either licence. A fork must use its own name and icon. The icon is
+levitate/ios/Levitate/Levitate/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
+and the mark is levitate/web/public/levitate-mark.png.
+
+This product includes third-party software:
+
+  MuscleMap 1.6.4 (https://github.com/melihcolpan/MuscleMap)
+  Copyright (c) 2026 Melih Colpan
+  MIT License: levitate/ios/Packages/MuscleMap/LICENSE
+  Vendored in levitate/ios/Packages/MuscleMap. Its body path data is also
+  ported into levitate/web/lib/muscle-map/paths.mjs.
+
+  caniuse-lite (https://github.com/browserslist/caniuse-lite)
+  Browser support data from caniuse.com, licensed under CC-BY-4.0. A runtime
+  dependency of Next.js in the web app.
+
+  libvips (https://github.com/libvips/libvips)
+  Licensed under the GNU Lesser General Public License, version 3 or later.
+  The web app's container image includes it as a shared library, through
+  Next.js's optional image optimiser (sharp's @img/sharp-libvips-* packages).
+  Its source is available from the address above; whoever distributes the
+  image must meet the LGPL's terms for it.

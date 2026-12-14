@@ -1,0 +1,46 @@
+name: Dependency gate CI
+
+# Unit tests for .github/scripts/dependency-gate.js, the parsing and skip logic
+# shared by dependency-gate.yml and promote-dependents.yml, and for
+# .github/scripts/trust.js, the author rule those and epic-label.yml and
+# bug-ready.yml share.
+
+on:
+  pull_request:
+    paths:
+      - '.github/scripts/dependency-gate*.js'
+      - '.github/workflows/dependency-gate*.yml'
+      - '.github/workflows/promote-dependents.yml'
+      - '.github/scripts/trust*.js'
+      - '.github/workflows/epic-label.yml'
+      - '.github/workflows/bug-ready.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/scripts/dependency-gate*.js'
+      - '.github/workflows/dependency-gate*.yml'
+      - '.github/workflows/promote-dependents.yml'
+      - '.github/scripts/trust*.js'
+      - '.github/workflows/epic-label.yml'
+      - '.github/workflows/bug-ready.yml'
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the runs still queued or running for its
+# older commits: their results no longer matter, and on 2026-12-10 they were
+# filling the runners. Any other event gets a group of its own, so nothing
+# else is ever cancelled or made to wait.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ startsWith(github.event_name, 'pull_request') }}
+
+jobs:
+  test:
+    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: node --test .github/scripts/dependency-gate.test.js .github/scripts/trust.test.js

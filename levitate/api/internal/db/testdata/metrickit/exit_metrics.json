@@ -1,0 +1,26 @@
+{
+  "timeStampBegin" : "2026-10-21 00:00:00",
+  "timeStampEnd" : "2026-10-21 23:59:00",
+  "applicationExitMetrics" : {
+    "foregroundExitData" : {
+      "cumulativeMemoryResourceLimitExitCount" : 2,
+      "cumulativeBadAccessExitCount" : 1,
+      "cumulativeAbnormalExitCount" : 0,
+      "cumulativeIllegalInstructionExitCount" : 0,
+      "cumulativeAppWatchdogExitCount" : 1,
+      "cumulativeNormalAppExitCount" : 7
+    },
+    "backgroundExitData" : {
+      "cumulativeAbnormalExitCount" : 0,
+      "cumulativeAppWatchdogExitCount" : 0,
+      "cumulativeBadAccessExitCount" : 0,
+      "cumulativeNormalAppExitCount" : 3,
+      "cumulativeMemoryResourceLimitExitCount" : 0,
+      "cumulativeCPUResourceLimitExitCount" : 0,
+      "cumulativeMemoryPressureExitCount" : 4,
+      "cumulativeIllegalInstructionExitCount" : 0,
+      "cumulativeSuspendedWithLockedFileExitCount" : 0,
+      "cumulativeBackgroundTaskAssertionTimeoutExitCount" : 1
+    }
+  }
+}

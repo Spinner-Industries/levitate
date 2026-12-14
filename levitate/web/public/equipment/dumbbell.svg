@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <g fill="none" stroke="#000" stroke-width="64" stroke-linecap="round" stroke-linejoin="round">
+    
+  <g transform="rotate(45 512 512)">
+    <line x1="256" y1="512" x2="768" y2="512"/>
+    <rect x="192" y="448" width="64" height="128"/>
+    <rect x="256" y="464" width="64" height="96"/>
+    <rect x="704" y="464" width="64" height="96"/>
+    <rect x="768" y="448" width="64" height="128"/>
+  </g>
+  <g transform="rotate(-45 512 512)">
+    <line x1="256" y1="512" x2="768" y2="512"/>
+    <rect x="192" y="448" width="64" height="128"/>
+    <rect x="256" y="464" width="64" height="96"/>
+    <rect x="704" y="464" width="64" height="96"/>
+    <rect x="768" y="448" width="64" height="128"/>
+  </g>
+
+  </g>
+</svg>

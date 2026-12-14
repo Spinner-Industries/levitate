@@ -1,0 +1,954 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		E39740003000000000974001 /* Levitate/PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E39740003000000000974002 /* Levitate/PrivacyInfo.xcprivacy */; };
+		E3FC4F302F7F838D00AA1F7B /* AuthKit in Frameworks */ = {isa = PBXBuildFile; productRef = E3FC4F2F2F7F838D00AA1F7B /* AuthKit */; };
+		AA1471000000000000000003 /* MuscleMap in Frameworks */ = {isa = PBXBuildFile; productRef = AA1471000000000000000002 /* MuscleMap */; };
+		EE0F000000000000000000AB /* LevitateWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EE01000000000000000000AB /* LevitateWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		BB0A000000000000000000AB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E3FC4F0E2F7F7F0200AA1F7B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E3FC4F152F7F7F0200AA1F7B;
+			remoteInfo = Levitate;
+		};
+		DD0A000000000000000000AB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E3FC4F0E2F7F7F0200AA1F7B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E3FC4F152F7F7F0200AA1F7B;
+			remoteInfo = Levitate;
+		};
+		EE0D000000000000000000AB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E3FC4F0E2F7F7F0200AA1F7B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EE06000000000000000000AB;
+			remoteInfo = LevitateWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		EE10000000000000000000AB /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				EE0F000000000000000000AB /* LevitateWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		BB02000000000000000000AB /* LevitateUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LevitateUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC01000000000000000000AB /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Levitate/Configurations/Release.xcconfig; sourceTree = SOURCE_ROOT; };
+		CC02000000000000000000AB /* Staging.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Staging.xcconfig; path = Levitate/Configurations/Staging.xcconfig; sourceTree = SOURCE_ROOT; };
+		CC06000000000000000000AB /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Levitate/Configurations/Debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		CC07000000000000000000AB /* Hosts.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Hosts.xcconfig; path = Levitate/Configurations/Hosts.xcconfig; sourceTree = SOURCE_ROOT; };
+		DD02000000000000000000AB /* LevitateTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LevitateTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E39740003000000000974002 /* Levitate/PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = Levitate/PrivacyInfo.xcprivacy; sourceTree = SOURCE_ROOT; };
+		E3FC4F162F7F7F0200AA1F7B /* Levitate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Levitate.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EE01000000000000000000AB /* LevitateWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LevitateWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		E33727DE2F8CB09D004CEC20 /* Exceptions for "Levitate" folder in "Levitate" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				PrivacyInfo.xcprivacy,
+			);
+			target = E3FC4F152F7F7F0200AA1F7B /* Levitate */;
+		};
+		EE03000000000000000000AB /* Exceptions for "LevitateWidgets" folder in "LevitateWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = EE06000000000000000000AB /* LevitateWidgets */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		BB01000000000000000000AB /* LevitateUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LevitateUITests;
+			sourceTree = "<group>";
+		};
+		DD01000000000000000000AB /* LevitateTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LevitateTests;
+			sourceTree = "<group>";
+		};
+		E3FC4F182F7F7F0200AA1F7B /* Levitate */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E33727DE2F8CB09D004CEC20 /* Exceptions for "Levitate" folder in "Levitate" target */,
+			);
+			path = Levitate;
+			sourceTree = "<group>";
+		};
+		EE02000000000000000000AB /* LevitateWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				EE03000000000000000000AB /* Exceptions for "LevitateWidgets" folder in "LevitateWidgets" target */,
+			);
+			path = LevitateWidgets;
+			sourceTree = "<group>";
+		};
+		EE04000000000000000000AB /* LevitateShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LevitateShared;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		BB04000000000000000000AB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DD04000000000000000000AB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E3FC4F132F7F7F0200AA1F7B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E3FC4F302F7F838D00AA1F7B /* AuthKit in Frameworks */,
+				AA1471000000000000000003 /* MuscleMap in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EE07000000000000000000AB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		E330973F2FF856CC0002C661 /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+				CC06000000000000000000AB /* Debug.xcconfig */,
+				CC01000000000000000000AB /* Release.xcconfig */,
+				CC02000000000000000000AB /* Staging.xcconfig */,
+				CC07000000000000000000AB /* Hosts.xcconfig */,
+				E39740003000000000974002 /* Levitate/PrivacyInfo.xcprivacy */,
+			);
+			name = "Recovered References";
+			sourceTree = "<group>";
+		};
+		E3FC4F0D2F7F7F0200AA1F7B = {
+			isa = PBXGroup;
+			children = (
+				E3FC4F182F7F7F0200AA1F7B /* Levitate */,
+				EE04000000000000000000AB /* LevitateShared */,
+				EE02000000000000000000AB /* LevitateWidgets */,
+				DD01000000000000000000AB /* LevitateTests */,
+				BB01000000000000000000AB /* LevitateUITests */,
+				E3FC4F172F7F7F0200AA1F7B /* Products */,
+				E330973F2FF856CC0002C661 /* Recovered References */,
+			);
+			sourceTree = "<group>";
+		};
+		E3FC4F172F7F7F0200AA1F7B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E3FC4F162F7F7F0200AA1F7B /* Levitate.app */,
+				DD02000000000000000000AB /* LevitateTests.xctest */,
+				BB02000000000000000000AB /* LevitateUITests.xctest */,
+				EE01000000000000000000AB /* LevitateWidgets.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		BB06000000000000000000AB /* LevitateUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BB09000000000000000000AB /* Build configuration list for PBXNativeTarget "LevitateUITests" */;
+			buildPhases = (
+				BB03000000000000000000AB /* Sources */,
+				BB04000000000000000000AB /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BB0B000000000000000000AB /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				BB01000000000000000000AB /* LevitateUITests */,
+			);
+			name = LevitateUITests;
+			productName = LevitateUITests;
+			productReference = BB02000000000000000000AB /* LevitateUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		DD06000000000000000000AB /* LevitateTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DD09000000000000000000AB /* Build configuration list for PBXNativeTarget "LevitateTests" */;
+			buildPhases = (
+				DD03000000000000000000AB /* Sources */,
+				DD04000000000000000000AB /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DD0B000000000000000000AB /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				DD01000000000000000000AB /* LevitateTests */,
+			);
+			name = LevitateTests;
+			productName = LevitateTests;
+			productReference = DD02000000000000000000AB /* LevitateTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		E3FC4F152F7F7F0200AA1F7B /* Levitate */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E3FC4F212F7F7F0300AA1F7B /* Build configuration list for PBXNativeTarget "Levitate" */;
+			buildPhases = (
+				E3FC4F122F7F7F0200AA1F7B /* Sources */,
+				E3FC4F132F7F7F0200AA1F7B /* Frameworks */,
+				E3FC4F142F7F7F0200AA1F7B /* Resources */,
+				EE10000000000000000000AB /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				EE0E000000000000000000AB /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E3FC4F182F7F7F0200AA1F7B /* Levitate */,
+				EE04000000000000000000AB /* LevitateShared */,
+			);
+			name = Levitate;
+			packageProductDependencies = (
+				E3FC4F2F2F7F838D00AA1F7B /* AuthKit */,
+				AA1471000000000000000002 /* MuscleMap */,
+			);
+			productName = Levitate;
+			productReference = E3FC4F162F7F7F0200AA1F7B /* Levitate.app */;
+			productType = "com.apple.product-type.application";
+		};
+		EE06000000000000000000AB /* LevitateWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EE09000000000000000000AB /* Build configuration list for PBXNativeTarget "LevitateWidgets" */;
+			buildPhases = (
+				EE05000000000000000000AB /* Sources */,
+				EE07000000000000000000AB /* Frameworks */,
+				EE08000000000000000000AB /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				EE02000000000000000000AB /* LevitateWidgets */,
+				EE04000000000000000000AB /* LevitateShared */,
+			);
+			name = LevitateWidgets;
+			productName = LevitateWidgets;
+			productReference = EE01000000000000000000AB /* LevitateWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E3FC4F0E2F7F7F0200AA1F7B /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2620;
+				LastUpgradeCheck = 2620;
+				TargetAttributes = {
+					BB06000000000000000000AB = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = E3FC4F152F7F7F0200AA1F7B;
+					};
+					DD06000000000000000000AB = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = E3FC4F152F7F7F0200AA1F7B;
+					};
+					E3FC4F152F7F7F0200AA1F7B = {
+						CreatedOnToolsVersion = 26.2;
+					};
+					EE06000000000000000000AB = {
+						CreatedOnToolsVersion = 26.2;
+					};
+				};
+			};
+			buildConfigurationList = E3FC4F112F7F7F0200AA1F7B /* Build configuration list for PBXProject "Levitate" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = E3FC4F0D2F7F7F0200AA1F7B;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				E3FC4F2E2F7F838D00AA1F7B /* XCLocalSwiftPackageReference "../../../auth-kit-swift" */,
+				AA1471000000000000000001 /* XCLocalSwiftPackageReference "../Packages/MuscleMap" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E3FC4F172F7F7F0200AA1F7B /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E3FC4F152F7F7F0200AA1F7B /* Levitate */,
+				DD06000000000000000000AB /* LevitateTests */,
+				BB06000000000000000000AB /* LevitateUITests */,
+				EE06000000000000000000AB /* LevitateWidgets */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E3FC4F142F7F7F0200AA1F7B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E39740003000000000974001 /* Levitate/PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EE08000000000000000000AB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		BB03000000000000000000AB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DD03000000000000000000AB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E3FC4F122F7F7F0200AA1F7B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EE05000000000000000000AB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		BB0B000000000000000000AB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E3FC4F152F7F7F0200AA1F7B /* Levitate */;
+			targetProxy = BB0A000000000000000000AB /* PBXContainerItemProxy */;
+		};
+		DD0B000000000000000000AB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E3FC4F152F7F7F0200AA1F7B /* Levitate */;
+			targetProxy = DD0A000000000000000000AB /* PBXContainerItemProxy */;
+		};
+		EE0E000000000000000000AB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EE06000000000000000000AB /* LevitateWidgets */;
+			targetProxy = EE0D000000000000000000AB /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		BB07000000000000000000AB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.LevitateUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Levitate;
+			};
+			name = Debug;
+		};
+		BB08000000000000000000AB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.LevitateUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Levitate;
+			};
+			name = Release;
+		};
+		CC03000000000000000000AB /* Staging */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CC07000000000000000000AB /* Hosts.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Staging;
+		};
+		CC04000000000000000000AB /* Staging */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CC02000000000000000000AB /* Staging.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Levitate/Levitate.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Levitate/Info.plist;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Levitate uses the camera to let you attach a photo to a movement.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Levitate uses your photo library to let you attach a photo to a movement.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.Levitate.staging;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Staging;
+		};
+		CC05000000000000000000AB /* Staging */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.LevitateUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Levitate;
+			};
+			name = Staging;
+		};
+		DD07000000000000000000AB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.LevitateTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Levitate.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Levitate";
+			};
+			name = Debug;
+		};
+		DD08000000000000000000AB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.LevitateTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Levitate.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Levitate";
+			};
+			name = Release;
+		};
+		DD0C000000000000000000AB /* Staging */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.LevitateTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Levitate.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Levitate";
+			};
+			name = Staging;
+		};
+		E3FC4F1F2F7F7F0300AA1F7B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CC07000000000000000000AB /* Hosts.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		E3FC4F202F7F7F0300AA1F7B /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CC07000000000000000000AB /* Hosts.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		E3FC4F222F7F7F0300AA1F7B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CC06000000000000000000AB /* Debug.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Levitate/Levitate.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Levitate/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Levitate;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Levitate uses the camera to let you attach a photo to a movement.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Levitate uses your photo library to let you attach a photo to a movement.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.Levitate;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		E3FC4F232F7F7F0300AA1F7B /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CC01000000000000000000AB /* Release.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Levitate/Levitate.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Levitate/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Levitate;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Levitate uses the camera to let you attach a photo to a movement.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Levitate uses your photo library to let you attach a photo to a movement.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.Levitate;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		EE0A000000000000000000AB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LevitateWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Levitate;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.Levitate.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		EE0B000000000000000000AB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LevitateWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Levitate;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.Levitate.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		EE0C000000000000000000AB /* Staging */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LevitateWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Levitate;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.Levitate.staging.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Staging;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		BB09000000000000000000AB /* Build configuration list for PBXNativeTarget "LevitateUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BB07000000000000000000AB /* Debug */,
+				BB08000000000000000000AB /* Release */,
+				CC05000000000000000000AB /* Staging */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DD09000000000000000000AB /* Build configuration list for PBXNativeTarget "LevitateTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DD07000000000000000000AB /* Debug */,
+				DD08000000000000000000AB /* Release */,
+				DD0C000000000000000000AB /* Staging */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E3FC4F112F7F7F0200AA1F7B /* Build configuration list for PBXProject "Levitate" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E3FC4F1F2F7F7F0300AA1F7B /* Debug */,
+				E3FC4F202F7F7F0300AA1F7B /* Release */,
+				CC03000000000000000000AB /* Staging */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E3FC4F212F7F7F0300AA1F7B /* Build configuration list for PBXNativeTarget "Levitate" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E3FC4F222F7F7F0300AA1F7B /* Debug */,
+				E3FC4F232F7F7F0300AA1F7B /* Release */,
+				CC04000000000000000000AB /* Staging */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EE09000000000000000000AB /* Build configuration list for PBXNativeTarget "LevitateWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EE0A000000000000000000AB /* Debug */,
+				EE0B000000000000000000AB /* Release */,
+				EE0C000000000000000000AB /* Staging */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		E3FC4F2E2F7F838D00AA1F7B /* XCLocalSwiftPackageReference "../../../auth-kit-swift" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../../../auth-kit-swift";
+		};
+		AA1471000000000000000001 /* XCLocalSwiftPackageReference "../Packages/MuscleMap" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/MuscleMap;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		E3FC4F2F2F7F838D00AA1F7B /* AuthKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AuthKit;
+		};
+		AA1471000000000000000002 /* MuscleMap */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MuscleMap;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = E3FC4F0E2F7F7F0200AA1F7B /* Project object */;
+}

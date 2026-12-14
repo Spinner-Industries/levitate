@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <g fill="none" stroke="#000" stroke-width="64" stroke-linecap="round" stroke-linejoin="round">
+    
+  <line x1="192" y1="512" x2="448" y2="512"/>
+  <rect x="128" y="448" width="64" height="128"/>
+  <rect x="192" y="464" width="64" height="96"/>
+  <rect x="384" y="464" width="64" height="96"/>
+  <rect x="448" y="448" width="64" height="128"/>
+  <path d="M672 352 V672 H864"/>
+
+  </g>
+</svg>

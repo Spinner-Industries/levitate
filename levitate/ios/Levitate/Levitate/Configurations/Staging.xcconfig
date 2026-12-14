@@ -1,0 +1,10 @@
+#include "Hosts.xcconfig"
+
+WEB_HOST = $(STAGING_WEB_HOST)
+INFOPLIST_KEY_CFBundleDisplayName = Levitate Staging
+PRODUCT_BUNDLE_IDENTIFIER = ScotSpinner.Levitate.staging
+KEYCHAIN_SERVICE = ScotSpinner.Levitate.staging.jwt
+APP_ENVIRONMENT = staging
+// Compiles the QA agent's launch-token sign-in (QALaunchToken). Staging only —
+// Debug and Release must never set it; ios-tests.yml checks the Release binary.
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) QA_LOGIN

@@ -1,0 +1,51 @@
+name: iOS CI scripts
+
+# The script Xcode Cloud runs after cloning (ci_scripts/ci_post_clone.sh),
+# which writes Owner.xcconfig from the workflow's environment on a build of
+# the public tree (#3515), and that it keeps up with the keys Hosts.xcconfig
+# and the project expect it to set. Plain bash, so it runs on Linux, not the Mac.
+#
+# Every public workflow's runner: the CI_RUNNER variable when set; otherwise
+# a GitHub-hosted one in a public repository, where no self-hosted runner is
+# registered (ADR 069, #3189), and the private repository's own runners in a
+# private one, or when the payload carries no repository (a scheduled run may
+# not), so a private repository never spends hosted minutes by default.
+
+on:
+  pull_request:
+    paths:
+      - 'levitate/ios/Levitate/ci_scripts/**'
+      - 'levitate/ios/Levitate/Levitate/Configurations/Hosts.xcconfig'
+      - 'levitate/ios/Levitate/Levitate.xcodeproj/project.pbxproj'
+      - '.github/scripts/test-ios-ci-post-clone.sh'
+      - '.github/workflows/ios-ci-scripts.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'levitate/ios/Levitate/ci_scripts/**'
+      - 'levitate/ios/Levitate/Levitate/Configurations/Hosts.xcconfig'
+      - 'levitate/ios/Levitate/Levitate.xcodeproj/project.pbxproj'
+      - '.github/scripts/test-ios-ci-post-clone.sh'
+      - '.github/workflows/ios-ci-scripts.yml'
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the runs still queued or running for its
+# older commits: their results no longer matter, and on 2026-12-10 they were
+# filling the runners. Any other event gets a group of its own, so nothing
+# else is ever cancelled or made to wait.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ startsWith(github.event_name, 'pull_request') }}
+
+jobs:
+  post-clone:
+    name: ci_post_clone.sh
+    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Every LEVITATE_* value, none, some, and an Owner.xcconfig already in
+      # the tree; the file written overrides every key Hosts.xcconfig sets.
+      - run: bash .github/scripts/test-ios-ci-post-clone.sh

@@ -1,0 +1,116 @@
+# The local stack (#3186): Postgres, the API with the public migrations and
+# test set, and the web app. From this directory:
+#
+#   docker compose up --build
+#
+# It needs no secret and no network beyond pulling images and packages: every
+# value below has a development default, and the API runs with the Apple
+# sign-in stub. See docs/local-stack.md, which local-stack.yml smokes in CI.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+      POSTGRES_DB: ${DB_NAME:-levitatedb}
+      # initdb's final flush of a new cluster stalls for minutes on a slow disk
+      # (CI's Docker-in-Docker, as api-ci.yml found). Skipping it risks only a
+      # half-written volume if the machine dies during the very first start;
+      # the running server still syncs as usual.
+      POSTGRES_INITDB_ARGS: --no-sync
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: while the image initialises a new volume it runs a temporary
+      # server on the socket alone, which would pass a socket check too early.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${DB_USER:-app} -d ${DB_NAME:-levitatedb}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      # The first start initialises the volume, which on a slow disk (CI's
+      # Docker-in-Docker) outlasts the retries above; failures in this window
+      # do not count.
+      start_period: 120s
+
+  # Migrates the database and loads the public test set (internal/testset):
+  # a few users, exercises, two workouts and a program. The real catalog is
+  # not public, so this is all the local stack starts with.
+  testset:
+    build:
+      context: ../..
+      dockerfile: levitate/api/Dockerfile
+      target: testset
+    environment:
+      MIGRATION_DATABASE_URL: postgres://${DB_USER:-app}:${DB_PASSWORD:-secret}@db:5432/${DB_NAME:-levitatedb}?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build:
+      # Context is the repo root so the Dockerfile can access auth-kit/ alongside levitate/api/
+      context: ../..
+      dockerfile: levitate/api/Dockerfile
+    ports:
+      # Loopback-only: the simulator and `npm run dev` in levitate/web reach the
+      # API at http://localhost:8080 (docs/local-stack.md).
+      - "127.0.0.1:${API_HOST_PORT:-8080}:8080"
+    environment:
+      DATABASE_URL: postgres://${DB_USER:-app}:${DB_PASSWORD:-secret}@db:5432/${DB_NAME:-levitatedb}?sslmode=disable
+      # Signs local sessions only. A deployment sets its own.
+      JWT_SECRET: ${JWT_SECRET:-local-stack-only-not-a-secret}
+      UGC_DENY_LIST_PATH: /etc/levitate/ugc/deny-list.txt
+      APP_CONFIG_MIN_SUPPORTED_VERSION: ${APP_CONFIG_MIN_SUPPORTED_VERSION:-0.0.0}
+      APP_CONFIG_LATEST_VERSION: ${APP_CONFIG_LATEST_VERSION:-0.0.0}
+      APP_CONFIG_APP_STORE_URL: ${APP_CONFIG_APP_STORE_URL:-https://apps.apple.com/app/id1234567890}
+      APP_ENV: development
+      APPLE_SDK_STUB: ${APPLE_SDK_STUB:-true}
+      APPLE_ALLOWED_AUDIENCES: ${APPLE_ALLOWED_AUDIENCES:-com.example.levitate.web}
+      PORT: 8080
+    configs:
+      - source: ugc_deny_list
+        target: /etc/levitate/ugc/deny-list.txt
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/levitate/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      db:
+        condition: service_healthy
+      testset:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../..
+      dockerfile: levitate/web/Dockerfile
+      args:
+        # Baked into the rewrites at build time: /api/* goes to the api service.
+        API_BASE_URL: http://api:8080
+        # The sign-in page offers the stub button the API accepts above.
+        NEXT_PUBLIC_APPLE_SDK_STUB: "true"
+    ports:
+      - "127.0.0.1:${WEB_HOST_PORT:-3000}:3000"
+    environment:
+      HOSTNAME: 0.0.0.0
+      # The server routes (sign-in, session-api) call the API at run time.
+      API_BASE_URL: http://api:8080
+      APPLE_SERVICES_ID: com.example.levitate.web
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+configs:
+  # The API refuses to start without a UGC deny list. A deployment mounts its
+  # own; locally one made-up term is enough to see the filter work.
+  ugc_deny_list:
+    content: |
+      objectionable
+
+volumes:
+  postgres_data:

@@ -1,0 +1,140 @@
+name: Dependency Gate
+
+# Promotes an issue to `ready` (so the sprint runner picks it up) once every
+# issue it lists as a blocker is closed. Issues opt in by adding one or more
+# lines anywhere in their body:
+#
+#     Blocked by: #238, #239
+#     Blocked by: #240 — ADR defines the shared rules
+#
+# Every "Blocked by:" line counts, and every #N on such a line is a blocker
+# (trailing prose included, so keep unrelated references off the line). Only
+# when all of them are closed does the issue get `ready`. The line must start
+# with "Blocked by:" — a mid-sentence mention, or a rewording like "Originally
+# blocked by", does not count.
+#
+# Only for an issue a collaborator or the agents' App wrote
+# (.github/scripts/trust.js, #3390): an outsider's own "Blocked by:" or
+# "Depends on" line must not earn them `ready`, which starts an agent on it.
+#
+# Forward-only: it adds `ready` when unblocked; it never removes labels. Runs
+# when any issue closes (a merged PR that "Closes #N" closes the blocker), on
+# manual dispatch, and daily as a safety net.
+#
+# ── Opting out: the `parked` label ─────────────────────────────────────────
+# Issues labelled `ready`, `in-progress`, `in-review` or `parked` are skipped. Because the
+# gate re-checks every open issue on each close and daily, removing `ready`
+# by hand is not enough to hold an unblocked issue back — the next run puts it
+# straight back (#1085: un-readied 02:26 UTC, re-readied 02:42). Add `parked`
+# to keep it out; remove `parked` to let the gate consider it again.
+#
+# Parent epics are deliberately NOT consulted (an open, non-`ready` epic named
+# in "Part of #N" does not hold its children). The sprint runner decides epic
+# membership from the epic's task list (`- [ ] #N`), not from "Part of":
+#   • a task-list child is never run standalone, and inside a `ready` epic it
+#     is worked in build order whatever its own labels — so `ready` on it is
+#     inert and gating on the epic would change nothing;
+#   • an issue that is only "Part of" an epic (e.g. dropped from the task list)
+#     is standalone work to the runner, so holding it on the epic's label would
+#     invent a rule the runner doesn't have, keyed off a line that goes stale.
+# `parked` is the explicit, auditable way to hold either kind.
+# Logic lives in .github/scripts/dependency-gate.js (tested in
+# dependency-gate.test.js).
+#
+# ── Dependency syntax guide ────────────────────────────────────────────────
+# There are two parallel dependency mechanisms in this repo. Use the one that
+# matches your issue type:
+#
+#   "Blocked by: #N, #M"   (this workflow)
+#     • For any issue type (not restricted to epics).
+#     • Comma-separated, and may repeat — every "Blocked by:" line counts.
+#     • Use for ad-hoc blocking relationships outside the design-agent flow.
+#
+#   "Depends on #N"   (one per line, see promote-dependents.yml)
+#     • For epics only (issues labelled `epic`).
+#     • Multiline — one blocker per line, anywhere in the body.
+#     • The design agent generates this syntax automatically when it creates
+#       implementation epics. This is the canonical format for epic-to-epic
+#       dependencies.
+#
+# Both workflows skip issues labelled `ready`, `in-progress`, `in-review` or `parked`.
+# If you're authoring a new epic by hand and want it held until another epic
+# closes, prefer "Depends on #N" so the design-agent tooling stays consistent.
+# ───────────────────────────────────────────────────────────────────────────
+
+on:
+  issues:
+    types: [closed]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 9 * * *'  # 09:00 UTC daily safety net
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: dependency-gate
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const gate = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/dependency-gate.js`);
+
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', per_page: 100,
+            });
+
+            const closedCache = new Map();
+            const isClosed = async (n) => {
+              if (closedCache.has(n)) return closedCache.get(n);
+              let closed = false;
+              try {
+                const { data } = await github.rest.issues.get({ owner, repo, issue_number: n });
+                closed = data.state === 'closed';
+              } catch {
+                closed = false; // unknown/inaccessible → treat as still blocking
+              }
+              closedCache.set(n, closed);
+              return closed;
+            };
+
+            for (const issue of open) {
+              const r = await gate.evaluate(issue, { parse: gate.parseBlockers, isClosed });
+              if (r.action === 'skip') continue;
+              if (r.action === 'blocked') {
+                console.log(`#${issue.number}: still blocked by ${gate.refs(r.open)}`);
+                continue;
+              }
+
+              await github.rest.issues.addLabels({
+                owner, repo, issue_number: issue.number, labels: ['ready'],
+              });
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: issue.number,
+                body: `🤖 Dependency gate: all blockers (${gate.refs(r.blockers)}) are closed — marking \`ready\` for the sprint runner. Add the \`parked\` label to keep it out of the queue.`,
+              });
+              console.log(`Promoted #${issue.number} to ready.`);
+            }
+      # promote-dependents.yml's work ("Depends on #N" between epics), here so
+      # a closed issue takes one runner instead of one per workflow. It looks
+      # only at epics that name the closed issue. Only on a close: the daily
+      # and manual scans of every epic stay with promote-dependents.yml, and
+      # running them here too would comment twice on each epic they ready. If
+      # the step above throws, this one is skipped for that close and the
+      # daily run picks the epic up.
+      - if: github.event_name == 'issues'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const promoteEpics = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/dependency-gate-epics.js`);
+            await promoteEpics({ github, context });

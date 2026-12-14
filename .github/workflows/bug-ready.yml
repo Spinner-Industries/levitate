@@ -1,0 +1,82 @@
+name: Auto-ready bugs
+
+# A bug is standalone repair work the sprint runner takes ahead of epics, but it
+# only picks up issues labelled `ready`, and hand-filed bugs kept arriving
+# without it (#1849 sat unworked). So an issue gets `ready` when it is opened
+# with `bug` or `bug` is added later.
+#
+# Left alone:
+# - An issue a collaborator or the agents' App did not write, and a `bug` added
+#   by someone without write access (.github/scripts/trust.js, #3390). An issue
+#   template can label an outsider's report `bug` as it opens, and on a public
+#   repository `ready` is what starts an agent on it.
+# - `user-reported` — in-app reports from the public. ADR 045 keeps those behind
+#   a person (`autoReady: false` on the bug triager); this must not route
+#   around that.
+# - `epic`, `human-work`, assigned issues — not one-off agent work.
+# - Anything already in flight or parked (`in-review`, `complete`,
+#   `needs human review`), and closed issues.
+#
+# It fires only on `bug` arriving, never on `ready` leaving, so the runner
+# removing `ready` when it starts a bug can't re-trigger it.
+#
+# The job's `if:` repeats the script's first checks so that an event with
+# nothing to do is skipped without taking a runner. Every label added to any
+# issue fires `labeled`, and on 2026-12-10 those no-op jobs were over half of a
+# 170-run queue on four runners. The `if:` only narrows: the script still makes
+# every decision, the trust checks included.
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  ready:
+    if: >-
+      github.event.issue.state == 'open'
+      && contains(github.event.issue.labels.*.name, 'bug')
+      && !contains(github.event.issue.labels.*.name, 'ready')
+      && (github.event.action != 'labeled' || github.event.label.name == 'bug')
+    runs-on: ${{ vars.CI_RUNNER || ((github.event.repository.private || !github.event.repository) && 'k8s-runners' || 'ubuntu-latest') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const trust = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/trust.js`);
+            const issue = context.payload.issue;
+            if (!issue || issue.state !== 'open') return;
+            if (context.payload.action === 'labeled' && context.payload.label?.name !== 'bug') return;
+            const labels = (issue.labels || []).map(l => (typeof l === 'string' ? l : l.name));
+            if (!labels.includes('bug') || labels.includes('ready')) return;
+            if (!trust.trustedAuthor(issue)) {
+              console.log(`#${issue.number}: left alone (${issue.user?.login} is not a collaborator).`);
+              return;
+            }
+            const sender = context.payload.sender;
+            const permissionOf = async (username) => (await github.rest.repos.getCollaboratorPermissionLevel({
+              owner: context.repo.owner, repo: context.repo.repo, username,
+            })).data.permission;
+            if (!(await trust.senderCanWrite(sender, permissionOf))) {
+              console.log(`#${issue.number}: left alone (${sender?.login} added \`bug\` without write access).`);
+              return;
+            }
+            const skip = ['user-reported', 'epic', 'human-work', 'in-review', 'complete', 'needs human review'];
+            const blocking = skip.filter(l => labels.includes(l));
+            if (blocking.length || (issue.assignees || []).length) {
+              console.log(`#${issue.number}: left alone (${blocking.join(', ') || 'assigned'}).`);
+              return;
+            }
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issue.number,
+              labels: ['ready'],
+            });
+            console.log(`Labeled bug #${issue.number} ready.`);

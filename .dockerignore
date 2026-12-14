@@ -1,0 +1,5 @@
+# Host-installed deps and build output — rebuilt inside the Dockerfiles, and can
+# be platform-specific or stale. Excluding them also keeps the build context
+# small, since the images build from the repo-root context.
+**/node_modules
+**/.next

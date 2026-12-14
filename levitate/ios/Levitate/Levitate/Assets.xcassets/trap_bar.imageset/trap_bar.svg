@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <g fill="none" stroke="#000" stroke-width="64" stroke-linecap="round" stroke-linejoin="round">
+    
+  <polygon points="384,384 640,384 768,512 640,640 384,640 256,512"/>
+  <line x1="128" y1="512" x2="256" y2="512"/>
+  <line x1="768" y1="512" x2="896" y2="512"/>
+  <rect x="64" y="448" width="64" height="128"/>
+  <rect x="896" y="448" width="64" height="128"/>
+
+  </g>
+</svg>

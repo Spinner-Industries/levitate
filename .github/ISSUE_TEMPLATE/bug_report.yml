@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in the app, the web app or the API does not work as it should.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **A security problem does not go here:** report it privately, as [SECURITY.md](https://github.com/Spinner-Industries/levitate/blob/main/SECURITY.md) explains.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - iOS app
+        - Web app
+        - API
+        - Local stack or self-hosting
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, including any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Tap …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The app version or the commit you are running, and your device and OS version.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Anything else that helps. Remove personal data first.
