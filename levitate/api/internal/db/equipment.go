@@ -240,7 +240,9 @@ func (s *BandTypeStore) MySubmit(ctx context.Context, id, userID string) (*BandT
 		return nil, err
 	}
 	var b BandType
-	row := s.pool.QueryRow(ctx, `SELECT `+bandTypeCols+` FROM band_types WHERE id=$1`, id)
+	// Read back the caller's own row only: the update above is scoped to it,
+	// and another user's private item must read as not found.
+	row := s.pool.QueryRow(ctx, `SELECT `+bandTypeCols+` FROM band_types WHERE id=$1 AND created_by=$2`, id, userID)
 	if err := scanBandType(row, &b); err != nil {
 		return nil, err
 	}
@@ -519,7 +521,9 @@ func (s *MachineTypeStore) MySubmit(ctx context.Context, id, userID string) (*Ma
 		return nil, err
 	}
 	var m MachineType
-	row := s.pool.QueryRow(ctx, `SELECT `+machineTypeCols+` FROM machine_types WHERE id=$1`, id)
+	// Read back the caller's own row only: the update above is scoped to it,
+	// and another user's private item must read as not found.
+	row := s.pool.QueryRow(ctx, `SELECT `+machineTypeCols+` FROM machine_types WHERE id=$1 AND created_by=$2`, id, userID)
 	if err := scanMachineType(row, &m); err != nil {
 		return nil, err
 	}
