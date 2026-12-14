@@ -28,6 +28,17 @@ later fix re-grounds from it rather than re-deriving the design.
 
 `.github/pull_request_template.md` pre-fills these.
 
+## API reference
+
+`levitate/api/openapi.yaml` describes every route the API serves. A pull
+request that adds, removes or changes a route — its method, path, auth,
+parameters, request body or responses — updates `openapi.yaml` in the same
+change. `TestOpenAPIMatchesRouter` (`levitate/api/cmd/server/openapi_test.go`)
+builds the server's router and fails when a route is missing from the spec,
+the spec lists one the router lacks, or an operation's security differs from
+the route's middleware; it cannot see schemas, so keep those right by hand.
+See `docs/api.md`.
+
 ## Migrations
 
 All **new** migrations use a 14-digit UTC timestamp prefix (`YYYYMMDDHHMMSS`),

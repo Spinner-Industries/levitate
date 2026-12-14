@@ -182,6 +182,96 @@ func main() {
 			log.Fatalf("staging seed: %v", err)
 		}
 	}
+	srv := newServer(pool, serverConfig{
+		jwtSecret:             jwtSecret,
+		ugcFilter:             ugcFilter,
+		sendsOff:              sendsOff,
+		appleSDKStub:          appleSDKStub,
+		appleAllowedAudiences: appleAllowedAudiences,
+		appleClients:          authAppleClients,
+		appleRevoker:          appleRevoker,
+		tokenCipher:           tokenCipher,
+	})
+
+	// Weekly recurrence job: at the start of each new Sunday-anchored week,
+	// regenerate repeat_weekly items from the previous week into the new week's queue.
+	go weeklyRecurrenceJob(context.Background(), srv.queuedWorkouts)
+
+	// Archival job: delete declined/removed coach-client relationship rows older than 90 days.
+	go ccrArchivalJob(context.Background(), srv.coachClients)
+
+	// Retention job: drop bug-report screenshots older than 90 days (ADR 045).
+	go bugReportScreenshotPurgeJob(context.Background(), srv.bugReports)
+
+	// Retention job: delete crash reports older than 30 days (ADR 048).
+	go crashReportPruneJob(context.Background(), srv.crashReports)
+
+	// Push (ADR 060): drain the notification outbox to APNs when a key is
+	// configured and sends are on. Otherwise the API runs with push disabled,
+	// and only pruning keeps the outbox from growing.
+	apnsSender, pushStatus := pushSender(sendsOff)
+	if pushStatus != "" {
+		log.Print(pushStatus)
+	}
+	if apnsSender == nil {
+		go notificationOutboxPruneJob(context.Background(), srv.notifications)
+	} else {
+		go push.NewWorker(srv.notifications, apnsSender, 5*time.Second).Run(context.Background())
+	}
+
+	// The alert on a report open more than 24 hours reads this (#3403).
+	telemetry.RegisterGauge("levitate.user_reports.oldest_open_age_seconds",
+		"Seconds the oldest open user report has waited; 0 when none is open",
+		func(ctx context.Context) (float64, error) {
+			age, err := srv.userReports.OldestOpenAge(ctx)
+			return age.Seconds(), err
+		})
+	shutdownTelemetry := telemetry.Init(context.Background(), "levitate-api")
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := shutdownTelemetry(ctx); err != nil {
+			log.Printf("telemetry shutdown: %v", err)
+		}
+	}()
+
+	addr := fmt.Sprintf(":%s", port)
+	log.Printf("Listening on %s", addr)
+	log.Fatal(http.ListenAndServe(addr, srv.router))
+}
+
+// serverConfig is what newServer takes from main's environment checks.
+type serverConfig struct {
+	jwtSecret             []byte
+	ugcFilter             *ugc.Filter
+	sendsOff              bool
+	appleSDKStub          bool
+	appleAllowedAudiences []string
+	appleClients          authhandlers.AppleCodeExchanger
+	appleRevoker          interface {
+		Revoke(ctx context.Context, clientID, refreshToken string) error
+	}
+	tokenCipher *apple.TokenCipher
+}
+
+// server is the API's router and the stores main's background jobs use.
+type server struct {
+	router         http.Handler
+	queuedWorkouts *db.QueuedWorkoutStore
+	coachClients   *db.CoachClientRelationshipStore
+	bugReports     *db.BugReportStore
+	crashReports   *db.CrashReportStore
+	notifications  *db.NotificationStore
+	userReports    *db.UserReportStore
+}
+
+// newServer builds every handler and registers every route. It starts no
+// background job and makes no database call, so a test can build the same
+// router main serves (openapi_test.go walks it).
+func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
+	jwtSecret, ugcFilter, sendsOff := cfg.jwtSecret, cfg.ugcFilter, cfg.sendsOff
+	appleSDKStub, appleAllowedAudiences := cfg.appleSDKStub, cfg.appleAllowedAudiences
+	authAppleClients, appleRevoker, tokenCipher := cfg.appleClients, cfg.appleRevoker, cfg.tokenCipher
 
 	authHandler := authhandlers.NewAuthHandlerWithConfig(pool, jwtSecret, authhandlers.AuthHandlerConfig{
 		AllowedAudiences: appleAllowedAudiences,
@@ -343,32 +433,6 @@ func main() {
 		LatestVersion:       mustEnv("APP_CONFIG_LATEST_VERSION"),
 		AppStoreURL:         mustEnv("APP_CONFIG_APP_STORE_URL"),
 	})
-
-	// Weekly recurrence job: at the start of each new Sunday-anchored week,
-	// regenerate repeat_weekly items from the previous week into the new week's queue.
-	go weeklyRecurrenceJob(context.Background(), queuedWorkoutStore)
-
-	// Archival job: delete declined/removed coach-client relationship rows older than 90 days.
-	go ccrArchivalJob(context.Background(), ccrStore)
-
-	// Retention job: drop bug-report screenshots older than 90 days (ADR 045).
-	go bugReportScreenshotPurgeJob(context.Background(), bugReportStore)
-
-	// Retention job: delete crash reports older than 30 days (ADR 048).
-	go crashReportPruneJob(context.Background(), crashReportStore)
-
-	// Push (ADR 060): drain the notification outbox to APNs when a key is
-	// configured and sends are on. Otherwise the API runs with push disabled,
-	// and only pruning keeps the outbox from growing.
-	apnsSender, pushStatus := pushSender(sendsOff)
-	if pushStatus != "" {
-		log.Print(pushStatus)
-	}
-	if apnsSender == nil {
-		go notificationOutboxPruneJob(context.Background(), notificationStore)
-	} else {
-		go push.NewWorker(notificationStore, apnsSender, 5*time.Second).Run(context.Background())
-	}
 
 	r := chi.NewRouter()
 	// First, so every log line below it — Recoverer's panic log included — and
@@ -939,25 +1003,15 @@ func main() {
 		})
 	})
 
-	// The alert on a report open more than 24 hours reads this (#3403).
-	telemetry.RegisterGauge("levitate.user_reports.oldest_open_age_seconds",
-		"Seconds the oldest open user report has waited; 0 when none is open",
-		func(ctx context.Context) (float64, error) {
-			age, err := userReportStore.OldestOpenAge(ctx)
-			return age.Seconds(), err
-		})
-	shutdownTelemetry := telemetry.Init(context.Background(), "levitate-api")
-	defer func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := shutdownTelemetry(ctx); err != nil {
-			log.Printf("telemetry shutdown: %v", err)
-		}
-	}()
-
-	addr := fmt.Sprintf(":%s", port)
-	log.Printf("Listening on %s", addr)
-	log.Fatal(http.ListenAndServe(addr, r))
+	return &server{
+		router:         r,
+		queuedWorkouts: queuedWorkoutStore,
+		coachClients:   ccrStore,
+		bugReports:     bugReportStore,
+		crashReports:   crashReportStore,
+		notifications:  notificationStore,
+		userReports:    userReportStore,
+	}
 }
 
 // weeklyRecurrenceJob regenerates repeat_weekly queued_workouts rows for each
