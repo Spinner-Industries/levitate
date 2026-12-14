@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
+	"io"
+	"strings"
 )
 
 // ─── insert helpers ──────────────────────────────────────────────────────────
@@ -695,6 +697,36 @@ func TestBandTypes_MySubmit_Unauthorized(t *testing.T) {
 	}
 }
 
+// Another user's private band type is neither submitted nor shown to them.
+func TestBandTypes_MySubmit_OtherUsersItem(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "band_types", "user_profiles", "users")
+
+	ownerID := testutil.User(t, pool)
+	otherToken := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+	id := insertPrivateBandType(t, pool, ownerID)
+
+	resp := doRequest(t, "PUT", srv.URL+"/levitate/v1/my-band-types/"+id+"/submit", otherToken, "")
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("PUT /my-band-types/%s/submit as another user: got %d, want 404", id, resp.StatusCode)
+	}
+	if strings.Contains(string(body), id) {
+		t.Errorf("the response names the other user's item: %s", body)
+	}
+	var status string
+	if err := pool.QueryRow(context.Background(),
+		`SELECT catalog_status FROM band_types WHERE id=$1`, id).Scan(&status); err != nil {
+		t.Fatalf("read status: %v", err)
+	}
+	if status != "private" {
+		t.Errorf("catalog_status: got %q, want private", status)
+	}
+}
+
 // ─── DELETE /my-band-types/{id} ──────────────────────────────────────────────
 
 func TestBandTypes_MyDelete(t *testing.T) {
@@ -989,6 +1021,36 @@ func TestMachineTypes_MySubmit_Unauthorized(t *testing.T) {
 
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("PUT /my-machine-types/{id}/submit (no token): got %d, want 401", resp.StatusCode)
+	}
+}
+
+// Another user's private machine type is neither submitted nor shown to them.
+func TestMachineTypes_MySubmit_OtherUsersItem(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "machine_types", "user_profiles", "users")
+
+	ownerID := testutil.User(t, pool)
+	otherToken := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+	id := insertPrivateMachineType(t, pool, ownerID)
+
+	resp := doRequest(t, "PUT", srv.URL+"/levitate/v1/my-machine-types/"+id+"/submit", otherToken, "")
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("PUT /my-machine-types/%s/submit as another user: got %d, want 404", id, resp.StatusCode)
+	}
+	if strings.Contains(string(body), id) {
+		t.Errorf("the response names the other user's item: %s", body)
+	}
+	var status string
+	if err := pool.QueryRow(context.Background(),
+		`SELECT catalog_status FROM machine_types WHERE id=$1`, id).Scan(&status); err != nil {
+		t.Fatalf("read status: %v", err)
+	}
+	if status != "private" {
+		t.Errorf("catalog_status: got %q, want private", status)
 	}
 }
 
