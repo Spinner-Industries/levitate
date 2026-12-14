@@ -1,0 +1,144 @@
+# The API reference
+
+Every route the Levitate API serves is described in
+[`levitate/api/openapi.yaml`](../levitate/api/openapi.yaml), an OpenAPI 3.1
+document: method, path, who may call it, parameters, request body, and each
+response with its status code and schema. Shared types are under
+`components/schemas`.
+
+## Reading it
+
+The file is large; a renderer makes it browsable. From the repository root,
+either of these works without installing anything permanently:
+
+```sh
+# A single HTML page (Redoc)
+npx @redocly/cli@2.91.0 build-docs levitate/api/openapi.yaml -o api.html
+
+# Swagger UI on http://localhost:8081, which can also send requests
+docker run --rm -p 8081:8080 -e SWAGGER_JSON=/spec/openapi.yaml \
+  -v "$PWD/levitate/api:/spec:ro" swaggerapi/swagger-ui
+```
+
+Operations are grouped by tag (Workouts, Workout logs, Movements, …), and
+each operation's `operationId` is unique.
+
+## Kept in step with the code
+
+`TestOpenAPIMatchesRouter` in `levitate/api/cmd/server/openapi_test.go`
+builds the router the server runs (`newServer` in `cmd/server/main.go`) and
+walks it with `chi.Walk`. It fails when:
+
+- a route is registered but missing from `openapi.yaml`,
+- `openapi.yaml` lists a route the router does not serve,
+- an operation's `security` (and `x-role`) differs from the middleware that
+  guards the route, or
+- `x-staging-only` is wrong (the test builds the router with and without the
+  staging configuration).
+
+`TestOpenAPIIsConsistent` checks that operation ids are unique, that every
+path variable is declared as a parameter, and that every `$ref` resolves. Both
+run in API CI and need no database:
+
+```sh
+cd levitate/api
+go test ./cmd/server -run OpenAPI
+```
+
+So a pull request that adds, removes or re-guards a route updates
+`openapi.yaml` in the same change. The test checks routes and auth, not
+schemas: when you change what a handler reads or writes, update its request
+and response schemas by hand.
+
+## Base URL and versioning
+
+All application routes are under `/levitate/v1`; `GET /levitate/health` is
+the only one outside it. The local stack serves them at
+`http://localhost:8080` ([local-stack.md](local-stack.md)). There is one API
+version. `GET /levitate/v1/app-config` tells the apps the oldest app version
+the server supports and the latest one.
+
+## Authentication
+
+Most routes need `Authorization: Bearer <token>`. The spec marks each
+operation:
+
+| `security` | Who may call it |
+| --- | --- |
+| `[]` | Anyone |
+| `bearer` | A signed-in user, with a session JWT or a personal access token |
+| `session` | A signed-in user, with a session JWT only |
+| `session` and `x-role: admin` | A signed-in admin, with a session JWT only |
+
+**Getting a session JWT.** `POST /levitate/v1/auth/apple` exchanges a Sign in
+with Apple identity token and authorization code for a JWT that is valid for
+30 days. The apps do this for you. Against the local stack, which runs with
+the development stub (`APPLE_SDK_STUB=true`, allowed only with
+`APP_ENV=development`), a fixed token signs in as a development user without
+Apple:
+
+```sh
+curl -s -X POST http://localhost:8080/levitate/v1/auth/apple \
+  -H 'Content-Type: application/json' \
+  -d '{"identity_token":"local-apple-sdk-fixture-token","authorization_code":"local"}'
+# {"token":"<jwt>"}
+```
+
+`POST /levitate/v1/auth/logout-all` revokes every JWT issued to the caller
+so far.
+
+**Personal access tokens** start `lvt_` and are accepted wherever `bearer` is.
+The API has no route that issues them.
+
+**Account gates.** A new account must accept the terms
+(`POST /levitate/v1/user-profile/accept-terms`) before the other
+authenticated routes answer, and a suspended account is refused. Until then,
+every authenticated route except `GET /user-profile`,
+`POST /user-profile/accept-terms` and `DELETE /users/me` answers `403`.
+
+## Requests
+
+- Bodies are JSON (`Content-Type: application/json`) unless an operation says
+  otherwise. They are capped at 1 MiB unless the operation's description
+  gives a larger limit (the routes that take a photo or a document); a larger body is a `413`.
+- Text in a JSON body sent to an authenticated route passes a content filter.
+  Prohibited text is refused with `422`.
+- `X-Local-Date: YYYY-MM-DD` gives the caller's local date. The exercise
+  the API suggests for a workout slot is seeded by it, so the suggestion
+  changes at the caller's midnight; without it, UTC's date is used.
+- `X-Pose-Version: 2` asks for 3D exercise figures wherever a response carries
+  a pose; without it the API sends the 2D projection.
+
+## Responses and errors
+
+- Success is `200` with a JSON body, `201` for most creates, or `204` with no
+  body. Each operation lists its codes.
+- Errors are short `text/plain` messages, as `http.Error` writes them, with the
+  status code carrying the meaning: `400` invalid input, `401` no valid token,
+  `403` not allowed, `404` not found or not visible to the caller, `409` a
+  conflict with the current state, `413` too large, `422` refused content,
+  `500` and `503` server-side failures. A few conflicts answer with a JSON
+  body that says what blocked them; those operations describe it.
+- Every response carries an `X-Request-Id` header. Quote it when reporting a
+  problem.
+
+## Pagination
+
+Lists that page say so in their parameters, in one of three styles:
+
+- `limit` and `offset` (most admin lists, followers and following, coach
+  messages);
+- `limit` and `cursor`, where the response's `next_cursor` is passed back as
+  `cursor` for the next page and is null on the last (the feed,
+  a user's posts, studies);
+- `page` and `limit` (the public movement catalog).
+
+Each parameter's default and maximum are in the spec. A list without paging
+parameters returns every matching item.
+
+## Staging-only routes
+
+Operations marked `x-staging-only: true` exist only on a server started with
+`APP_ENV=staging` (and, for `/auth/qa` and `/qa/*`, `QA_LOGIN_ENABLED=true`).
+They create test sessions and data for automated testing. Any other server
+answers `404`.

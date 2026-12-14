@@ -57,17 +57,15 @@ curl -i -X POST http://localhost:3000/api/auth/apple \
 The bypass requires both `APPLE_SDK_STUB=true` and `APP_ENV=development`. The
 API refuses to start if the stub is enabled in any other environment, and an API
 running without the stub rejects the fixture token like any other invalid token.
-Neither staging nor production Helm values enables it.
 
-To test the real Apple SDK, disable `NEXT_PUBLIC_APPLE_SDK_STUB` and use the
-deployed staging site, whose origin is registered with Apple as a Return URL on
-the Services ID.
+To test the real Apple SDK, disable `NEXT_PUBLIC_APPLE_SDK_STUB` and serve the
+web app from an HTTPS origin registered with Apple as a Return URL on the
+Services ID.
 
 ## Which Apple client the API uses
 
 The web popup and the iOS app are **different Apple clients**: the web
-authenticates as the Services ID (`APPLE_SERVICES_ID`), iOS as its bundle ID
-(`ScotSpinner.Levitate`). Apple only accepts an authorization code exchanged
+authenticates as the Services ID (`APPLE_SERVICES_ID`), iOS as its bundle ID. Apple only accepts an authorization code exchanged
 against the client that issued it, so the API picks the client from the
 signature-verified `aud` claim of the identity token rather than using one
 global client ID. An `aud` with no configured client is rejected; nothing the
@@ -76,15 +74,18 @@ caller sends can steer the choice.
 Two consequences worth knowing:
 
 - **`redirect_uri` is required for the web exchange and must match exactly.**
-  Helm feeds the same value to the web (`APPLE_REDIRECT_URI`, used to
-  initialise the JS SDK) and to the API (`APPLE_WEB_REDIRECT_URI`, sent with the
-  code exchange), defaulting to `https://<ingress host>` with no trailing slash.
-  It must also be registered as a Return URL on the Services ID.
+  Give the same value to the web (`APPLE_REDIRECT_URI`, used to initialise the
+  JS SDK) and to the API (`APPLE_WEB_REDIRECT_URI`, sent with the code
+  exchange): the site's origin, such as `https://levitate.example`, with no
+  trailing slash. It must also be registered as a Return URL on the Services
+  ID. The API also needs the Services ID in `APPLE_WEB_CLIENT_ID` and in
+  `APPLE_ALLOWED_AUDIENCES`, and refuses to start with a web client ID but no
+  redirect URI.
 - **Credentials are stored per client.** `apple_credentials` is keyed by
   `(user_id, client_id)`, so signing in on the web does not discard the iOS
   refresh token. Account deletion revokes each stored credential through its own
-  client. Rows created before this column existed are attributed to
-  `APPLE_CLIENT_ID` by a startup backfill.
+  client. At startup the API gives any credential without a client ID to
+  `APPLE_CLIENT_ID`.
 
 When a sign-in fails, the API logs a line carrying only public identifiers:
 

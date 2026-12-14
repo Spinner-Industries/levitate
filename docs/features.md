@@ -1,172 +1,123 @@
-# Levitate — Feature Inventory
+# Features
 
-A living catalog of every feature and its current state, built from per-domain
-code audits (the `audit`-labelled feature-inventory issues). The point is a
-definitive picture of what exists and how finished it is, so we can decide what
-to pull into `docs/roadmap.md`.
+What Levitate does, by area. Every feature is free to every signed-in user;
+the only role is admin, for the catalog and moderation tools. The API routes
+behind each feature are in [`openapi.yaml`](../levitate/api/openapi.yaml),
+grouped by the same areas as its tags.
 
-**State legend:**
+## Workouts (iOS: Train)
 
-- ✅ **Complete** — works end-to-end (UI + API + persistence)
-- 🟡 **Partial** — usable but with gaps, rough edges, or missing sub-features
-- 🧩 **One-sided** — only the API or only the UI exists (note which)
-- 🧪 **Stub / placeholder** — present but non-functional
-- ❌ **Planned / absent** — referenced but not built
+- **Build workouts** from sections (warm-up, main, cool-down) of exercises,
+  supersets done in rounds, and *choice* groups where the athlete picks one.
+  An entry can name an exercise or be a slot that fills itself from a
+  movement, an exercise family or a body area.
+- **Prescribe each set:** set type, rep range or duration, target weight,
+  target RIR or RPE, tempo and rest. Timer, distance, interval and cardio
+  entries have prescriptions of their own. Exercises can list alternatives,
+  a photo and a video.
+- **Versions.** Every edit saves a new version; the history can be viewed and
+  an earlier version restored. Logs keep pointing at the version performed.
+- **Adaptive mode.** Turned on per workout, the API suggests the next
+  session's loads from the RIR logged, offers deloads, and offers
+  substitutions when an exercise hurts.
+- **Copy** catalog workouts and exercises into your own, or add catalog
+  workouts to your library unchanged.
 
-Each feature-inventory ticket fills in its section below using this table:
+## Training sessions
 
-```
-| Feature | State | Notes | Key files |
-|---|---|---|---|
-```
+- Two modes: **You Lead**, the whole workout on one screen, and **App Leads**,
+  one step at a time with set, rest and setup timers and the exercise video.
+- Log weight, reps, duration, distance, band and RIR or RPE per set, with
+  separate left and right values for one-sided sets. The last session's sets
+  prefill the inputs. A plate calculator, a gym picker, per-exercise notes and
+  an optional readiness check-in (sleep, soreness, energy) are on hand.
+- **Free-form sessions** log without a workout.
+- **Pain logging** against an injury, from any exercise.
+- On finishing, new **personal records** and **badges** are shown.
+- The running session appears as a **Live Activity**.
+- **Workout together:** start a session, invite friends or share a code, and
+  train on a shared clock with each other's sets shown live.
 
-Keep one row per user-facing feature (or coherent sub-feature). "Notes" should
-call out what's missing for anything not ✅.
+## Planning (iOS: Home and Train)
 
----
+- **Home** shows today's workouts, this week's plan, and cards for due
+  checkpoints and the weekly weigh-in.
+- **This Week:** a list of workouts to do this week, each with a target count
+  and optional weekdays, repeating weekly if wanted. An entry can be put on a
+  calendar day or skipped for a day.
+- **Calendar:** workouts scheduled on dates, and the history of past sessions.
+- **Progressions:** multi-week programs of workouts. Make your own or start
+  one from the library; starting one puts its weeks on the calendar a week
+  at a time.
+- **Fitness goals** with categories and target dates, and a schedule
+  suggestion based on how many planned sessions were completed.
 
-## Workouts & logging
+## Progress (iOS: Progress)
 
-| Feature | State | Notes | Key files |
-|---|---|---|---|
-| Workout CRUD (create, list, edit, delete) | ✅ | Edit creates a new immutable version — all exercises/supersets copied atomically; delete removes all versions by root_id | `Views/MyRoutines/{AddWorkoutView,EditWorkoutView,MyWorkoutsView}.swift`; `handlers/workouts.go`; `db/workouts.go` |
-| Clone workout | ✅ | Works from Train and the Library (marketplace); creates "Copy of …" as personalized type with a fresh root_id | `APIClient+Workouts.swift`; `db/workouts.go` `Clone` |
-| Add / edit / delete exercises in workout | ✅ | All exercise types; base64 photo upload; video URL; superset assignment | `Views/MyRoutines/{AddExerciseToWorkoutView,EditWorkoutExerciseView}.swift`; `handlers/workouts.go` `AddExercise`/`UpdateExercise`/`DeleteExercise` |
-| Reorder exercises | ✅ | Drag-and-drop in WorkoutDetailView; PUT /my-workouts/{id}/exercises/reorder | `handlers/workouts.go` `ReorderExercises`; `db/workouts.go` `ReorderExercises` |
-| Per-set prescription ramp | ✅ | Up to N rows per exercise: set_type (warmup/working/amrap/max_unbroken), reps lo/hi, tempo, RPE, per-set rest; used for input prefill during session | `db/workouts.go` `SetExerciseSets`; `Models/Workout.swift` `WorkoutExerciseSet` |
-| Exercise alternatives | ✅ | Alternate movements selectable per exercise during session; history records chosen movement name | `handlers/workouts.go` `SetExerciseAlternatives`; `WorkoutModeView.swift` alternativePicker |
-| Exercise photo & video | ✅ | Photo stored as bytea, served at `/workout-exercises/{id}/photo`; video stored as URL; both shown in session mode cards | `handlers/workouts.go` `GetExercisePhoto`; `AppLeadsModeView.swift` AsyncImage |
-| Superset management (create, edit, delete) | ✅ | Atomic create-with-exercises; rounds, optional flag, rest between exercises + after round; full session support in both modes | `handlers/workouts.go` `CreateSupersetWithExercises`/`UpdateSuperset`/`DeleteSuperset`; `db/workouts.go` |
-| Exercise type: interval | 🟡 | Prescription (work/rest/rounds) stored in `workout_exercise_intervals` and displayed in summaryLine; session modes have no dedicated interval countdown — fall through to reps/weight input; `hasSuggestions` returns false so prescription block is also hidden during session | `db/workouts.go` `SetExerciseInterval`; `AppLeadsModeView.swift`/`WorkoutModeView.swift` (no interval case in inputRow) |
-| Professional workout library | ✅ | Add/remove marketplace workouts; appear under "Professional Workouts" in Train → Workouts; always show latest version; coach-controlled edit permissions | `handlers/workouts.go` `LibraryAdd`/`LibraryRemove`/`LibraryList`; `Views/MyRoutines/MyWorkoutsView.swift` |
-| Rotator Cuff Warm-Up template | ✅ | One-tap prepend shifts existing warmup exercises and inserts template exercises from the named professional workout | `handlers/workouts.go` `PrependRotatorCuffWarmup`; `db/workouts.go` `PrependRotatorCuffWarmup` |
-| Exercise catalog (for workout builder picker) | ✅ | Approved catalog exercises + user custom exercises; used by ExercisePickerView when adding to a workout or mid-session | `handlers/exercises.go`; `Components/ExercisePickerView.swift`; `Networking/APIClient+Exercises.swift` |
-| You Lead session (WorkoutModeView) | ✅ | Scrollable exercise list; per-exercise rest timer; add exercises mid-session; superset group cards; background scene-phase time compensation | `Views/MyRoutines/WorkoutModeView.swift` |
-| App Leads session (AppLeadsModeView) | ✅ | Guided one-at-a-time flow; auto-countdown for timer/cardio with suggested duration; looping background video; superset round tracking; setup timer; pause + back/forward navigation | `Views/MyRoutines/AppLeadsModeView.swift` |
-| Set logging (weight/reps/duration/distance/band/RPE) | ✅ | All resistance types captured and persisted; bilateral and per-side (L/R) fields; RPE 1–10; band brand + color swatch | `Models/WorkoutLog.swift` `SetLogInput`; `db/workout_logs.go` `Create` |
-| Unilateral set logging | ✅ | Separate L and R columns for reps, weight, duration, distance, and RPE in both session modes and log detail view | `WorkoutModeView.swift` `WeightedSetInput`; `db/workout_logs.go` set_logs right-side columns |
-| Bilateral toggle during session | ✅ | Toggle flips input layout live; persists corrected `is_bilateral` value to workout_exercise on session finish | `WorkoutModeView.swift`; `AppLeadsModeView.swift`; `handlers/workouts.go` `UpdateExercise` |
-| Rest & exercise timers | ✅ | Per-exercise rest timer (and per-superset member/round); exercise countdown for timer/cardio types; both compensate for background time via wall-clock anchors | `WorkoutModeView.swift`; `AppLeadsModeView.swift` timer sections |
-| Session notes & exercise notes | ✅ | Overall session notes and per-exercise notes (saved to `exercise_log_notes`) both collected in session and stored with the log | `handlers/workout_logs.go`; `db/workout_logs.go` `Create`; `Models/WorkoutLog.swift` `ExerciseNoteInput` |
-| Recent sets prefill | ✅ | Loads prior session's sets at session start via `LatestSetsPerExercise`; pre-fills weight/reps/duration input; works across all workout versions | `APIClient+WorkoutLogs.swift` `fetchLatestSetsPerExercise`; `WorkoutModeView.swift`; `db/workout_logs.go` `LatestSetsPerExercise` |
-| Gym picker in session | ✅ | GymPickerSheet in both session modes; last gym persisted in UserDefaults; `gym_id` stored on the workout log | `WorkoutModeView.swift`; `AppLeadsModeView.swift`; `db/workout_logs.go` |
-| Free-form session (no workout) | ✅ | `Workout.freeForm` has empty ID; `workout_id` stored as NULL; history displays "Free Form" label | `Models/Workout.swift` `freeForm`; `db/workout_logs.go` NULLIF handling |
-| Pain logging during session | ✅ | LogPainSheet available per exercise in both session modes | `Views/MyRoutines/LogPainSheet.swift`; `WorkoutModeView.swift`; `AppLeadsModeView.swift` |
-| Workout log history list (WorkoutHistoryView) | ✅ | All logs across all workouts; date-descending; shows workout name, duration, set count; taps open detail | `Views/Schedule/WorkoutHistoryView.swift`; `handlers/workout_logs.go` `List`; `db/workout_logs.go` `List` |
-| Workout log detail (WorkoutLogDetailView) | ✅ | Sets grouped by movement name (in order of first appearance); shows unilateral L/R, band color swatch, RPE, duration/distance; session notes in summary | `Views/Schedule/WorkoutLogDetailView.swift`; `handlers/workout_logs.go` `GetDetail` |
-| Per-workout session history (WorkoutSessionHistoryView) | ✅ | All sessions for a workout across all versions; version badge; exercise lineup at session time; taps open detail | `Views/MyRoutines/WorkoutSessionHistoryView.swift`; `db/workout_logs.go` `ListForWorkout` |
-| Delete / edit workout log | ❌ | No API handler or iOS call; logs are append-only by design | — |
+- An overview of this week's sessions and volume, recent records and the
+  bodyweight trend.
+- **Strength:** each movement's estimated one-rep max over time, with a trend
+  that is only called up or down when it is larger than the athlete's typical
+  session-to-session variation.
+- **Records and badges**, per exercise.
+- **Reports:** volume, sets and sessions by week or month, exportable as CSV.
+- **Checkpoints:** a fixed-load test of reps to failure for one lift per
+  slot (lower, upper push, upper pull), repeated at intervals to measure
+  progress.
+- **Bodyweight** entries, and **injuries** with their pain history. Injury
+  suggestions appear when the server is configured with a model command.
 
-## Movements & progressions
+## Library (iOS: Library; web)
 
-| Feature | State | Notes | Key files |
-|---|---|---|---|
-| My Movements list & search | ✅ | Category filter (Push/Pull/Legs/Core/Cardio/Olympic/Other), text search, catalog-status badge, pull-to-refresh; swipe to delete (approved movements blocked) | `Views/MyRoutines/MyMovementsView.swift`; `handlers/movements.go` `MyList`; `db/movements.go` `ListMine` |
-| Create / edit / delete custom movement | ✅ | Name, category, muscles (primary/secondary), SF Symbol icon, notes, JPEG photo; approved movements locked from edit/delete | `Views/MyRoutines/{AddMyMovementView,EditMyMovementView,MyMovementDetailView}.swift`; `handlers/movements.go` `MyCreate`/`MyUpdate`/`MyDelete` |
-| Movement photo upload & display | ✅ | JPEG picked or camera-captured, base64 in; stored as BYTEA; cached at `GET /movements/{id}/photo`; async-loaded in lists and detail view | `APIClient+Movements.swift`; `handlers/movements.go` `GetPhoto`; `db/movements.go` `GetPhoto`; migration `004_add_photo_to_movements.sql` |
-| Submit custom movement for catalog review | ✅ | User submit → status `pending`; admin approves (`catalog_status`→`approved`, `is_custom`→false) or rejects with note; resubmit allowed after rejection | `handlers/movements.go` `MySubmit`; `db/movements.go` `SubmitMine`/`AdminApprove`/`AdminReject` |
-| My Exercises list & search | ✅ | Filter by exercise type (set / timer / distance), text search, catalog-status badge | `Views/MyRoutines/MyExercisesView.swift`; `handlers/exercises.go` `MyList`; `db/exercises.go` `ListMine` |
-| Create / edit / delete custom exercise | ✅ | Three types (set, timer, distance) with conditional fields; resistance type, weight/machine/band/equipment pickers, bilateral toggle, section (warmup/main/cooldown) | `Views/MyRoutines/{AddMyExerciseView,EditMyExerciseView,MyExerciseDetailView}.swift`; `handlers/exercises.go` `MyCreate`/`MyUpdate`/`MyDelete` |
-| Clone exercise | ✅ | Clone from catalog or personal library via `POST /exercises/{id}/clone` or `POST /my-exercises/{id}/clone`; conflict error surfaced if already cloned | `Views/MyRoutines/MyExerciseDetailView.swift`; `handlers/exercises.go` `Clone` |
-| Submit custom exercise for catalog review | ✅ | Same lifecycle as movements: private → pending → approved/rejected; can resubmit after rejection | `handlers/exercises.go` `MySubmit`; `db/exercises.go` `SubmitMine` |
-| Catalog movement browse & search | ✅ | Category, muscle (multi-select via MuscleSelectorSheet), difficulty, text filters; paginated; admin gets + button and swipe-delete from the same view | `Views/Marketplace/MovementsView.swift`; `handlers/movements.go` `List`/`ListPublicCatalog` |
-| Movement detail view | ✅ | Photo, category, primary/secondary muscles, difficulty badge, SF Symbol icon, notes, instructions/cues, video URL or YouTube search fallback | `Views/Marketplace/MovementDetailView.swift`; `handlers/movements.go` `GetBySlug`; `db/movements.go` `GetBySlug` |
-| Flag movement | ✅ | Any signed-in user; reason stored in `catalog_flags`; admin resolves via `CatalogReviewQueueView` and `PUT /admin/catalog-flags/{id}` | `Views/Marketplace/FlagCatalogItemSheet.swift`; `Views/Admin/CatalogReviewQueueView.swift`; `handlers/catalog_flags.go` |
-| Admin movement CRUD & submission review | ✅ | Create (slug auto-assigned), update all fields (photo null=preserve / ""=clear), soft-delete (`is_custom`=true), hard-delete; approve/reject user submissions via `catalog_status` on update | `handlers/movements.go` Admin* methods; `db/movements.go` `Create`/`Update`/`Delete`/`SoftDelete` |
-| Movement relations (variations / regressions) | 🧩 | API-only: create/list/delete parent-child links typed as variation, regression, or progression; no iOS view to display or manage relations | `handlers/movement_relations.go`; `db/movement_relations.go`; migration `057_create_movement_relations.sql` |
-| Movement votes | 🧩 | API-only: upsert +1/-1 vote, returns aggregate score; no iOS vote button or score display anywhere | `handlers/movement_votes.go`; `db/movement_votes.go`; migration `056_create_movement_votes.sql` |
-| Movement revisions (community knowledge edits) | 🧩 | API-only: submit edits to notes/instructions/cues/common_mistakes; admin approve (copies fields onto movement, +10 rep) or reject (−5 rep); `contributor_reputation` table maintained; no iOS submission UI, revision history view, or admin revision queue | `handlers/movement_revisions.go`; `db/movement_revisions.go`; migration `050_knowledge_base_tables.sql` |
-| Movement sources (academic references) | 🧩 | API-only: add/delete sources typed as study/article/expert/textbook; admin can mark `is_verified`; no iOS view to display or add sources | `handlers/movement_sources.go`; `db/movement_sources.go` |
-| My Progressions list | ✅ | Shows own progressions and actively enrolled programs; latest version per `root_id`; status badges (Active / Paused / Done) with week progress counter | `Views/MyRoutines/MyProgressionsView.swift`; `handlers/progressions.go` `MyList`; `db/progressions.go` `ListMine` |
-| Create / edit / delete progression | ✅ | Name, category, difficulty, total weeks (1–52), workouts/week, goal, description, icon; edits create a new version (same `root_id`, incremented `version`); delete removes all versions | `Views/MyRoutines/{AddProgressionView,EditProgressionView,ProgressionDetailView}.swift`; `handlers/progressions.go` `MyCreate`/`MyUpdate`/`MyDelete` |
-| Progression structure editing (workouts per week) | ✅ | ProgressionDetailView: add/remove workouts for each week/slot; picker from own library; structure stored as JSON string in `progressions.structure` | `Views/MyRoutines/ProgressionDetailView.swift`; `handlers/progressions.go` `MyUpdate`; `db/progressions.go` `Update` |
-| Marketplace progressions browse & detail | ✅ | Category filter + text search; read-only week structure view; "Start Program" → StartProgressionSheet | `Views/Marketplace/{MarketplaceProgressionsView,MarketplaceProgressionDetailView}.swift`; `handlers/progressions.go` `MarketplaceList`/`GetByID` |
-| Enroll in progression (Start Program) | ✅ | Start date picker; creates `progression_enrollments` row (status=active); sheet transitions immediately to ProgressionEnrollmentView | `Views/MyRoutines/StartProgressionSheet.swift`; `handlers/progression_enrollments.go` `Create`; `db/progression_enrollments.go` `Create` |
-| Enrollment progress & week scheduling | ✅ | Week status computed from scheduled-workout dates (Done / Scheduled / Not scheduled); ScheduleWeekSheet assigns dates (+2-day default spacing); reminder banner when current week is complete | `Views/MyRoutines/{ProgressionEnrollmentView,ScheduleWeekSheet}.swift`; `handlers/progression_enrollments.go` `ScheduleWeek`; `db/scheduled_workouts.go` |
-| Update enrollment status / leave program | ✅ | Pause, resume, complete actions; `last_scheduled_week` tracked; destructive "Leave Program" button removes enrollment | `Views/MyRoutines/ProgressionEnrollmentView.swift`; `handlers/progression_enrollments.go` `Update`/`Delete` |
-| Coach: create and manage professional progressions | ❌ | The Coach page's *My Pro Workouts* / *My Pro Progressions* left with the coach's side of coaching (ADR 069); the API still accepts `source="professional"` | `docs/open-source/coaching-inventory.md` |
-| Coach: assign progression to client | ❌ | Removed with the coach's side of coaching (ADR 069); the `/clients/{clientId}/…` routes are gone. Programs a coach assigned earlier stay on the client's calendar | `docs/open-source/coaching-inventory.md` |
+- Catalog workouts, progressions and exercises to browse, filter and copy.
+- The **exercise encyclopedia** on the web (`/exercises`, `/movements`):
+  movements with muscles, instructions, cues, common mistakes, sources and
+  related movements. Signed-in users propose edits, which an admin reviews;
+  each movement keeps its revision history, and contributors have public
+  pages with their reputation.
+- The **science library** of research summaries, in the app and on the web
+  (`/science`).
+- The **coaches directory**: coach profiles, and a request to connect.
 
-## Marketplace, catalog & moderation
+## Your own catalog items
 
-| Feature | State | Notes | Key files |
-|---|---|---|---|
-| Library hub (tab shell) | ✅ | The Library tab's `SubTabBar` routes to Workouts / Progressions / Coaches sub-views | `Views/Marketplace/MarketplaceView.swift` |
-| Sub-tab bar | ✅ | One scrolling capsule row for every tab with sub-tabs (Train, Library), pinned under the navigation bar, selected state exposed to VoiceOver, sized by Dynamic Type (#2372) | `Components/SubTabBar.swift` |
-| Marketplace: workout browse & detail | ✅ | Sport-chip filter + text search; per-section exercise list; add-to-library and clone from the detail toolbar | `Views/Marketplace/MarketplaceWorkoutsView.swift`; `MarketplaceWorkoutDetailView.swift`; `APIClient+Workouts.swift` `fetchMarketplaceWorkouts`/`fetchMarketplaceWorkoutDetail` |
-| Marketplace: exercise browse & detail | ✅ | Type-chip filter (Sets & Reps / Timer / Distance) + text search; any user can clone; admin sees Add/Delete controls in the same view | `Views/Marketplace/MarketplaceExercisesView.swift`; `ExerciseMarketDetailView.swift`; `APIClient+Exercises.swift` `adminCreateExercise`/`adminDeleteExercise` |
-| Admin: catalog workout notes/difficulty edit & approve/reject | 🟡 | `WorkoutHandler.AdminList` (catalog_status filter), `AdminUpdate` (notes + difficulty), and `AdminHandler.ApproveWorkout`/`RejectWorkout` exist; no iOS admin panel for workouts — none of these endpoints are called from any view | `handlers/workouts.go` `AdminUpdate`; `handlers/admin.go` `ApproveWorkout`/`RejectWorkout`; `db/workouts.go` `AdminApprove`/`AdminReject` |
-| Admin: exercise submission review | 🟡 | API has `AdminApprove`/`AdminReject` for exercises; pending exercises are not included in `ListCatalogSubmissions` or `CatalogReviewQueueView` — admin would need a separate exercise list query; no iOS queue entry for this | `handlers/admin.go` `ApproveExercise`/`RejectExercise`; `db/exercises.go` `AdminApprove`/`AdminReject`; note: `CatalogSubmissions` struct omits exercises |
-| Flag catalog item (user-side) | 🟡 | Movements fully wired: `MovementDetailView` → `FlagCatalogItemSheet` → `flagMovement`; `flagBandType`/`flagMachineType` exist in `APIClient+Equipment.swift` but no view calls them | `Views/Marketplace/FlagCatalogItemSheet.swift`; `Views/Marketplace/MovementDetailView.swift`; `APIClient+Equipment.swift` `flagBandType`/`flagMachineType` (unused from UI) |
-| Admin: catalog flag review | ✅ | `CatalogFlagReviewView` (admin Profile section) lists open flags; `CatalogFlagDetailView` provides no-action, edit-item (movement only — band/machine shows unsupported alert), and remove-from-catalog; flags also shown in Flags tab of `CatalogReviewQueueView` | `Views/Profile/CatalogFlagReviewView.swift`; `Views/Admin/CatalogReviewQueueView.swift`; `handlers/catalog_flags.go`; `db/catalog_flags.go` |
-| Flag catalog exercise | ✅ | iOS: Flag toolbar action on `ExerciseMarketDetailView` / `MyExerciseDetailView` (catalog exercises only) opens `FlagCatalogItemSheet` with a category picker (note optional except "Something else"). Mid-workout: "Flag exercise" in the You-Lead exercise card's overflow menu and a flag button on the App-Leads card flag the row's catalog exercise (a slot's picked option; hidden for unpicked slots and rows with no catalog exercise). API: `POST /exercises/{id}/flag` with a category (wrong_video / wrong_muscles / wrong_name / wrong_equipment / duplicate / other; note required only for other); catalog exercises only; one open flag per user, re-flag allowed after resolution. Admin: `GET /admin/catalog-flags?item_type=exercise` (default list excludes exercises), `GET /admin/exercises/{id}/flags`, `PUT /admin/exercises/{id}/flags/resolve` (none / edit; remove is refused). Web admin: Flags queue at `/admin/exercises/flags` (grouped by exercise, most-flagged first, category filter, Mark fixed / Dismiss) and an Open flags panel on the exercise editor | `Views/Marketplace/FlagCatalogItemSheet.swift`; `APIClient+CatalogFlags.swift` `flagExercise`; `web/app/admin/exercises/flags/page.tsx`; `web/app/admin/exercises/[id]/flags-panel.tsx`; `web/lib/exercise-flags.mjs`; `handlers/catalog_flags.go`; `handlers/admin.go` `ListExerciseFlags`/`ResolveExerciseFlags`; `db/catalog_flags.go` |
-| Admin: catalog submission review (movements, band types, machine types) | ✅ | `CatalogReviewQueueView` fetches all pending items in one call; `CatalogSubmissionReviewView` shows detail + Approve / Reject-with-note for movements, bands, and machines; badge counts per segment; updates `pendingAdminReviewCount` | `Views/Admin/CatalogReviewQueueView.swift`; `Views/Admin/CatalogSubmissionReviewView.swift`; `Networking/APIClient+AdminCatalog.swift`; `handlers/admin.go` `ListCatalogSubmissions`; `db/admin.go` |
-| Admin catalog: movement CRUD | ✅ | `CatalogMovementAdminView`: category + muscle filters, text search, photo thumbnail, add, edit (full field set), swipe-soft-delete (sets `is_custom=true`); routes through `AddMovementView`/`EditMovementView` shared with Marketplace | `Views/Admin/CatalogMovementAdminView.swift`; `Views/Marketplace/AddMovementView.swift`; `Views/Marketplace/EditMovementView.swift`; `APIClient+Movements.swift` admin methods |
-| Admin catalog: band type CRUD | ✅ | `CatalogBandAdminView`: list/search/add/edit (company, color, resistance level, swatch hex)/swipe-soft-delete; add and edit sheets inline | `Views/Admin/CatalogBandAdminView.swift`; `APIClient+Equipment.swift` `adminCreate/UpdateBandType`/`adminSoftDeleteBandType` |
-| Admin catalog: machine type CRUD | ✅ | `CatalogMachineAdminView`: list/search/add/edit (name, brand, category, weight stack, min/max/increment kg)/swipe-soft-delete; add and edit sheets inline | `Views/Admin/CatalogMachineAdminView.swift`; `APIClient+Equipment.swift` `adminCreate/UpdateMachineType`/`adminSoftDeleteMachineType` |
-| Admin: weight type management | ✅ | `WeightTypeAdminView`: list/search/add/edit (label, sort order, active toggle)/hard-delete; `WeightTypeStore` full CRUD; weight types drive the weight-type picker in exercise forms | `Views/Admin/WeightTypeAdminView.swift`; `handlers/reference.go` `WeightTypeHandler`; `db/reference.go` `WeightTypeStore` |
-| Band type self-service (user create, submit, track status) | ✅ | `BandTypeManagementView` lists own bands; `BandTypeDetailView` shows `CatalogStatusBadge`, reviewer note, and "Submit for Catalog Review" button (private/rejected → pending); API create/update/delete/submit/approve/reject | `Views/Profile/BandTypeManagementView.swift`; `APIClient+Equipment.swift` `fetchMyBandTypes`/`createMyBandType`/`submitMyBandType` |
-| Machine type self-service (user create, submit, track status) | ✅ | `MachineTypeManagementView` lists own machines; `MachineTypeDetailView` shows full weight spec, `CatalogStatusBadge`, reviewer note, submit button; same lifecycle as band types | `Views/Profile/MachineTypeManagementView.swift`; `APIClient+Equipment.swift` `fetchMyMachineTypes`/`createMyMachineType`/`submitMyMachineType` |
-| CatalogStatusBadge component | ✅ | Four-state pill (private / pending / approved / rejected) with matching colours; used in band-type, machine-type, and movement list rows | `Components/CatalogStatusBadge.swift` |
-| Contributor reputation | 🧩 | API-only — public `GET /contributors/{userId}/reputation` and `/revisions`; score auto-updated on revision approve (+10) / reject (−5) / flag received (−3); no iOS view displays score or revision history | `handlers/contributor_reputation.go`; `db/contributor_reputation.go`; `db/movement_revisions.go` `Approve`/`Reject` |
-| Reference data reads (resistance types, weight types, sports, equipment) | ✅ | Public `GET` endpoints for all four types; consumed by exercise-creation forms (resistance/weight type pickers, band/machine dropdowns), workout sport filter chip bar, and equipment pickers | `handlers/reference.go`; `db/reference.go`; `APIClient+Equipment.swift` `fetchResistanceTypes`/`fetchWeightTypes`/`fetchSports`/`fetchEquipment` |
-| Admin: resistance type management | 🧩 | API-only — `ResistanceTypeHandler` has full CRUD (create/update/delete) and `ResistanceTypeStore` is complete; no iOS admin view exists | `handlers/reference.go` `ResistanceTypeHandler`; `db/reference.go` `ResistanceTypeStore` |
-| Admin: sports management | ❌ | `SportHandler` exposes only `List`; no create/update/delete in the API handler; no iOS admin view; sports appear to be seeded data | `handlers/reference.go` `SportHandler`; `db/reference.go` `SportStore` |
+Make private movements, exercises, band types, machine types and gyms, and
+submit any of them to the shared catalog for review. A gym's members can
+suggest the equipment it has. Anyone can flag a catalog movement, exercise,
+band type or machine type as wrong.
 
-## Scheduling, goals & home
+## Social
 
-| Feature | State | Notes | Key files |
-|---|---|---|---|
-| Schedule in Train | ✅ | Upcoming and History are sub-tabs of the Train tab, beside Workouts and Progressions; the Schedule tab is gone (#2371) and this week's plan moved to Home (#2362) | `Views/Train/TrainView.swift` |
-| Calendar / upcoming view (browse scheduled workouts) | ✅ | Month and week display modes; chevron navigation; completion dots (green) and scheduled-workout dots (purple=coach, accent=self); taps open WorkoutDetailView | `Views/Schedule/CalendarView.swift`; `handlers/scheduled_workouts.go` `List`; `db/scheduled_workouts.go` `List` |
-| Schedule a workout (create) | ✅ | Date picker + workout picker (personal + professional); creates `scheduled_workouts` row; available from CalendarView toolbar, Home's This Week queued rows (via Assign), and WorkoutDetailView | `Views/Schedule/ScheduleWorkoutSheet.swift`; `APIClient+ScheduledWorkouts.swift` `createScheduledWorkout`; `handlers/scheduled_workouts.go` `Create` |
-| Edit / reschedule / delete a scheduled workout | 🧩 | API-only: `PUT /scheduled-workouts/{id}` (date + notes) and `DELETE /scheduled-workouts/{id}` exist; `APIClient+ScheduledWorkouts.swift` defines `updateScheduledWorkout` and `deleteScheduledWorkout` but no iOS view calls either — there is no reschedule or delete UI | `handlers/scheduled_workouts.go` `Update`/`Delete`; `APIClient+ScheduledWorkouts.swift` (unused from UI) |
-| Flag a coach-assigned scheduled workout | ✅ | Flag sheet in WorkoutDetailView sends `flag_reason` (wrong_sets_reps / wrong_exercise / missing_info / other) + optional `flag_note` via `PUT /scheduled-workouts/{id}`; flag fields are append-only on the server | `Views/MyRoutines/WorkoutDetailView.swift`; `APIClient+ScheduledWorkouts.swift` `flagScheduledWorkout`; migration `20260614011147_add_scheduled_workout_flag.sql` |
-| This Week queue (queued workouts) | ✅ | On Home's This Week section (#2362): add by workout picker or custom name; toggle repeat-weekly; set times-per-week; pin to weekdays (#3464: `weekdays` on the entry, times-per-week becomes the pinned count, Home's Today offers it on its day with Skip, This Week lists it under each later day, a log settles the device's weekday via `local_weekday`, `POST /queued-workouts/{id}/skip` skips one day, the weekly repeat carries the days); assign to a calendar day (unpinned only) (creates ScheduledWorkout, decrements or deletes queue row); delete; progress label (N/M completed); Select mode combines 2–4 rows into one session; repeat_weekly rows auto-cloned each week via background job | `Views/Home/HomeView.swift`; `Views/Home/WeekPlanRows.swift`; `Components/ScheduleWeek.swift`; `handlers/queued_workouts.go`; `db/queued_workouts.go`; `weeklyRecurrenceJob` in `cmd/server/main.go` |
-| Recurring workouts (weekly template for queue) | 🧩 | API-only: full CRUD at `/recurring-workouts` (list/create/update/archive); `WeeklyQueueStore.AutoPopulate` seeds `weekly_queue_items` from these templates; `APIClient+RecurringWorkouts.swift` and `Models/RecurringWorkout.swift` exist but no iOS view lists or manages recurring workout templates | `handlers/recurring_workouts.go`; `db/recurring_workouts.go`; migration `077_create_weekly_queue.sql` |
-| Legacy weekly queue (auto-populated from recurring) | 🧩 | API-only: `/weekly-queue` (list/add/remove/assign-date) and `WeeklyQueueStore` are complete; `APIClient+WeeklyQueue.swift` has client methods but no iOS view calls them — the app uses `/queued-workouts` for the same UX; this older pattern is superseded | `handlers/weekly_queue.go`; `db/weekly_queue.go`; `APIClient+WeeklyQueue.swift` (unused from UI); migration `077_create_weekly_queue.sql` |
-| Weekly goals | ❌ | Retired: `Views/Goals/WeeklyGoalsView.swift` and `WeeklyGoalHistoryView.swift` contain only `// Retired` comments; `APIClient+WeeklyGoals.swift` is retired; `WeeklyGoalHandler` and `WeeklyGoalStore` remain as dead code but `/weekly-goals` routes are not registered in the router | `handlers/weekly_goals.go` (unrouted dead code); `db/weekly_goals.go`; migrations `060_create_weekly_goals.sql`, `065_weekly_goal_progress.sql` |
-| Fitness goals (long-term) | ✅ | Create/edit/abandon/complete; four categories (strength_milestone, endurance_event, body_composition, custom) with coloured badge; target date with days-until countdown; optional notes; goals feed into plan generation | `Views/Goals/FitnessGoalsView.swift`; `APIClient+FitnessGoals.swift`; `handlers/fitness_goals.go` `FitnessGoalHandler`; `db/fitness_goals.go`; migration `061_create_fitness_goals.sql` |
-| Home feed | 🟡 | Greeting with first name, today's scheduled workouts (derived client-side in device timezone to avoid UTC midnight mismatch), this week's queued workouts, free-form session button, and daily motivational message (fixed text keyed to the week's queued count, cached per day); `unscheduledWorkouts` (workouts without a slot this week) is computed by the API and decoded on iOS but never rendered — the section is absent from HomeView | `Views/Home/HomeView.swift`; `APIClient+Home.swift`; `handlers/home.go`; `db/home.go`; migration `076_create_home_daily_messages.sql` |
+- Public profiles with a handle, photo and bio; follows, with approval if the
+  profile asks for it; finding people by name.
+- A **feed** of friends' finished workouts, with fist bumps and comments, and
+  an opt-in public card for a workout that can be shared as a link
+  (`/w/{id}` on the web).
+- A friends-only **weekly board**.
+- **Invites** by link or code, and **sharing a workout** with a friend, who can
+  accept a copy.
+- **Blocking and reporting** users and content.
+- **Push notifications**, with a preference for each kind.
 
-## Accounts, coaching, AI & equipment
+## Coaching
 
-**Coaching (ADR 069):** the free app lets anyone *have* a coach: browse the
-coaches directory, ask a coach to connect, accept a coach's invite, message
-them, and keep the workouts and programs they assigned. *Being* a coach (a
-client list, inviting or accepting clients, assigning workouts, coach
-settings) is part of the paid app, which is not built yet, so until it exists
-nobody can act as a coach. Admins still curate the directory's listings. The
-split, file by file, is `docs/open-source/coaching-inventory.md`.
+A user can connect with a coach from the directory, accept a coach's
+invitation, message their coach, and keep the workouts and programs a coach
+assigned, which stay on their calendar.
 
-| Feature | State | Notes | Key files |
-|---|---|---|---|
-| Sign in with Apple | ✅ | Apple identity token verified server-side; user upserted in `users` table; JWT (30-day) returned and stored in iOS Keychain; `AuthManager.isSignedIn` drives root-view routing | `auth-kit-swift/Sources/AuthKit/SignInView.swift`; `AuthManager.swift`; `auth-kit/handlers/auth.go` `SignInWithApple`; `auth-kit/apple/verify.go`; `auth-kit/db/users.go` |
-| Email / password auth (register + login) | 🧩 | API-only — `POST /auth/email/register` and `POST /auth/email/login` (bcrypt) exist; `auth-kit-swift` `APIClient` only exposes `exchangeAppleToken`; `SignInView` has only the Apple button; no iOS registration or email-login screen | `auth-kit/handlers/auth.go` `RegisterWithEmail`/`LoginWithEmail`; `auth-kit-swift/Sources/AuthKit/APIClient.swift` (no email methods) |
-| User profile (view & edit name/email) | ✅ | Profile tab shows name and email; Edit sheet updates name + email via `PUT /user-profile`; `UserSession.loadFromAPI()` fires on foreground resume; auto-creates a default profile on first GET | `Views/MainTabView.swift` `ProfileView`/`EditProfileView`; `Networking/APIClient+UserProfile.swift`; `handlers/user_profiles.go`; `db/user_profiles.go` |
-| Levels and tiers | ❌ | Retired by ADR 069: every feature is free for every signed-in user. No route, screen or control checks a level or an entitlement; `isAdmin` is the only role check. `user_entitlements` stays in the database, and admins can still view and set grants on `/admin/users`, but nothing reads them | `UserSession.swift`; ADR 069 |
-| Plan upgrade | ❌ | None, and none planned in this app: no StoreKit, RevenueCat or upgrade prompt. The RevenueCat webhook was removed with the levels (ADR 069) | ADR 069 |
-| Auth state management (UserSession) | ✅ | `UserSession` loads profile on sign-in and app foreground, exposes `isAdmin` (the only role check), tracks `pendingAdminReviewCount` and `pendingCoachInviteCount`; `RootView.validateAuth()` calls signOut on 401 | `UserSession.swift`; `RootView.swift` |
-| SyncEngine | ❌ | Not present anywhere in the codebase; all data fetches are on-demand per-view | — |
-| User documents (upload, list, delete) | ✅ | `UserDocumentsView` picks PDF or binary file, base64-encodes, uploads; list shows icon, name, filename, size (KB/MB); swipe-to-delete; the API caps each document at 5 MiB and a user at 20 documents / 25 MiB, and accepts only PDF, JPEG, PNG, HEIC/HEIF, plain text, CSV and octet-stream; used by AI agent to embed documents as context | `Views/Profile/UserDocumentsView.swift`; `Networking/APIClient+UserDocuments.swift`; `handlers/user_documents.go`; `db/user_documents.go` |
-| User document download / preview | 🧩 | API-only — `GET /user-documents/{id}/content` streams bytes with `nosniff`, inline only for PDFs and images, never as HTML; `db.ListWithData` used by AI agent; no iOS download or in-app preview | `handlers/user_documents.go` `GetContent`; `db/user_documents.go` `GetData` |
-| Injury management (CRUD) | ✅ | `MyInjuriesView` lists injuries with body-part color badge; `AddInjurySheet` creates with reference pickers; `InjuryDetailView` shows detail + edit sheet + delete; 17 body parts and 8 injury types validated at API layer | `Views/MyRoutines/MyInjuriesView.swift`; `Views/MyRoutines/InjuryDetailView.swift`; `Networking/APIClient+Injuries.swift`; `handlers/injuries.go`; `db/injuries.go` |
-| Pain logging (during session) | ✅ | `LogPainSheet` available per exercise in both session modes; `pain_level` 1–10, optional notes, links injury + exercise + optional workout log | `Views/MyRoutines/LogPainSheet.swift`; `handlers/injuries.go` `LogPain`; `db/injuries.go` `LogPain` |
-| Injury pain history | ✅ | `InjuryDetailView` shows pain logs with colored severity circles (green/orange/red), exercise name, date, notes; pull-to-refresh; limit configurable | `Views/MyRoutines/InjuryDetailView.swift`; `handlers/injuries.go` `PainHistory`; `db/injuries.go` `PainHistory` |
-| Progress overview | ✅ | The Progress tab (#2373): this week's sessions and volume with last week's change and a 13-week volume sparkline (`GET /reports/history`, week buckets, by session), the three newest records (`GET /records`), and the 12-week bodyweight trend; any failed load shows Retry, and a new account gets an empty state pointing to Train and the Library's programs. Links to Strength, Records & Badges, Reports, Checkpoints and Bodyweight, which moved out of Profile (Goals and Injuries stay) | `Views/Progress/ProgressOverviewView.swift`; `Models/ProgressOverview.swift` |
-| Bodyweight tracking | ✅ | ADR 031 Task 8. `BodyweightView` (Progress → Bodyweight) lists, adds, edits and deletes scale readings, shown in the `weightUnit` preference; each entry keeps the unit it was entered in. Home shows a dismissible weekly weigh-in card, hidden for 7 days after any dismissal or entry and on any load failure; nothing else depends on bodyweight. Rows cascade on account deletion | `Views/Profile/BodyweightView.swift`; `Views/Home/HomeView.swift`; `Models/Bodyweight.swift`; `Networking/APIClient+Bodyweight.swift`; `handlers/bodyweight.go`; `db/bodyweight.go` |
-| Pre-session readiness check-in | ✅ | ADR 031 Task 9. `ReadinessCheckInSheet` opens when a session starts (both modes; guided timers and video wait for it) and asks sleep, soreness of the muscles being trained, and energy on 1–5 scales. Every answer is optional; Skip or "Don't ask again" sends nulls, and Profile → Preferences → Pre-Workout Check-In turns it off. Stored as nullable `workout_logs.readiness_*` columns, sent with the finished log and shown on the log detail; nothing derived (e.g. session load) reads them | `Components/ReadinessCheckInSheet.swift`; `Models/ReadinessCheckIn.swift`; `db/readiness.go`; `handlers/workout_logs.go` |
-| RIR-corrected estimated 1RM | 🧩 | ADR 031 Task 10. API-only for now — `GET /e1rm?unit=lb\|kg` returns, per movement, each session's best e1RM per side (`both`, or `left`/`right` for unilateral sets) with its `qualifying_sets` count. e1RM = weight × (1 + (reps + rir) / 30); a set qualifies only if working (`set_logs.set_type`, snapshotted by iOS at log time; null reads as working), rir ≤ 4, reps ≥ 1, effective reps ≤ 12 and weight > 0 — others are excluded, never clamped | `db/e1rm.go`; `handlers/e1rm.go`; `Models/Workout.swift` `loggedSetType` |
-| Per-exercise record snapshot and record cards | 🧩 | ADR 052 Track A. Both workout modes: `WorkoutModeView` and `AppLeadsModeView` fetch `GET /records` at session start (instead of `/best-sets`) and `PersonalRecordDetector` diffs each logged set against it and the session's running bests — weight, e1RM (`EstimatedOneRepMax` mirrors `db/e1rm.go`), reps at or above a weight (0.25 kg tolerance), session volume (once per exercise), duration, distance — with no award for a kind the movement has no history for. Co-firing records make one card headlined weight > e1RM > reps > volume, with "+N more records"; at most three cards a session. Both share `PersonalRecordTracker`, which App Leads' Back (`AppLeadsGoBack.undoLastSet`) rolls back by replaying the remaining sets, so an undone set's record can fire again. `GET /records` (also `GET /my-workouts/{id}/records`, id unused, like `best-sets`) returns, per `history_key` (the same key as `best-sets`/`latest-sets`), `weight`, `e1rm`, `volume`, `duration` and `distance` records as `{value, unit, set_id \| workout_log_id, achieved_at}` plus a `rep_ladder` of `{weight_kg, reps}` (max reps per kg weight, each side a candidate). Weights are in kg; distances in metres (`m`, `km`, `mi`, `yd`, `ft`; other units excluded); durations in seconds. Intensity records take the better side of a unilateral set; `volume` is the best workout log's `Σ weight_kg×reps + weight_right_kg×reps_right`; `e1rm` uses the ADR 031 qualifying definition. Weight, e1RM, ladder and volume count `set`-type (or free-form) non-band sets; duration counts `timer` sets (or weightless free-form sets). A record with no eligible history is omitted; the earliest set to reach a value holds it. `/best-sets` is unchanged for older builds | `db/personal_records.go`; `handlers/workout_logs.go` `Records`; `Models/PersonalRecords.swift`; `Views/MyRoutines/PersonalBestBanner.swift`; `detectPersonalRecords` in `WorkoutModeView` and `AppLeadsModeView` |
-| Badges (earned on workout create, `GET /badges`) | 🧩 | ADR 052 Track C. iOS shows newly earned tiers on the completion screen of both workout modes ("Earned Today" `BadgeTile`s, the union of every log a You Lead session saved, with a success haptic); Progress → Records & Badges (`RecordsAndBadgesView`) shows earned tiles with dates and each family's next tier with a progress bar (movements with a tier get their own rows; the rest collapse under "In progress"), and every exercise's records from `GET /records` in the display unit, newest first and searchable. After `POST /workout-logs` saves, `BadgeStore.Evaluate` computes every tier the user's full history has crossed and inserts it into `user_badges` (`ON CONFLICT DO NOTHING` on `(user_id, badge_key, subject, tier)`) with the date and workout that crossed it; the response's `badges_earned` (always present, possibly `[]`) lists only tiers newly inserted *and* crossed by this log, as `{badge_key, subject, subject_name, tier, earned_at}`. So a user's first evaluation backfills their history silently. Families: `workouts` (Nth log by `(date, id)`: 10, 25, 50, 100, 250, 500, 1000), `streak_weeks` (consecutive UTC Monday-start weeks with a log: 2, 4, 8, 12, 26, 52), `tonnage_kg` (running Σ `weight_kg×reps + weight_right_kg×reps_right`: 10k, 50k, 100k, 250k, 500k, 1M kg), `movement_sessions` (Nth log containing a `history_key`, the subject: 10, 25, 50, 100). A badge is never removed; deleting its log only nulls `workout_log_id`. Evaluation never fails the request — errors are logged and `badges_earned` is `[]`. `GET /badges` → `{earned, progress}`: `earned` is every `user_badges` row (movement badges named as last logged), `progress` one row per family plus one per logged `history_key` for `movement_sessions`, each `{badge_key, subject?, subject_name?, current, next_tier, tiers}` read from the same per-family history CTEs the evaluator uses. `next_tier` is the lowest tier neither earned nor reached by history (null when all are); a streak whose last training week is before last UTC week reads `current: 0` | `db/badges.go`; `handlers/workout_logs.go` `Create`; `handlers/badges.go`; `Models/Badges.swift`; `Components/BadgeTile.swift`; `WorkoutCompletionView`; `Views/Profile/RecordsAndBadgesView.swift`; `ViewModels/RecordsAndBadgesModel.swift`; migration `20261023043513_create_user_badges.sql` |
-| e1RM progress trend (typical-error gated) | ✅ | ADR 031 Tasks 11–12. `StrengthProgressView` (Progress → Strength) shows each movement's fitted trend inside its 95% band (no chart without a band), the classification in words against the user's typical error, the weekly slope (never week-over-week deltas), the in-window `qualifying_sets` count, and bodyweight on a trailing axis where logged. `not_enough_data` reads "We need a few more sessions before we can tell." `GET /progress?unit=lb\|kg` fits OLS to each session's best e1RM (per movement, per side) against actual elapsed days over a trailing window, and returns a `trend` with `classification`, `observations`, `span_days`, `change`, `typical_error` (sample SD of residuals), `slope_per_day` and a 95% confidence `band` for the fitted mean. Fewer than 8 sessions or under 28 days is `not_enough_data` with every figure null. Window, minimums and multipliers default to 56 days / 8 / 28 days / 1× / 2× and are overridable via `PROGRESS_*` env vars | `Views/Profile/StrengthProgressView.swift`; `Models/StrengthProgress.swift`; `Networking/APIClient+Progress.swift`; `progress/progress.go`; `handlers/progress.go` |
-| Fixed-load AMRAP checkpoints | ✅ | ADR 031 Task 13. `CheckpointsView` (Progress → Checkpoints) offers one lift per slot (lower, upper push, upper pull), tested as reps achieved at a load held constant across checkpoints — the slot's first checkpoint fixes movement, load, equipment setting and warm-up and later ones inherit them (`400` on change). Stored in `amrap_checkpoints`, never `set_logs`. Scheduling or recording within 42 days of the slot's last result is refused (`409`); one scheduled checkpoint per slot. Recording checks first-exercise, warm-up, setting and 3–5 day volume reduction (user-confirmed), 48 h rest since a set of the same movement or one sharing a primary muscle, and time of day within 2 h of the last; unmet conditions return `422` with `warnings` and record nothing until resent with `acknowledge_warnings`, which keeps the result marked not comparable. Reminders: local notifications 4 days before (volume reduction) and 1 h before, plus a Home card (due / taper / retest offered, the last dismissible for a week) | `Views/Profile/CheckpointsView.swift`; `Models/Checkpoint.swift`; `Models/CheckpointNotifications.swift`; `Networking/APIClient+Checkpoints.swift`; `Views/Home/HomeView.swift`; `handlers/checkpoints.go`; `db/checkpoints.go` |
-| Exercise-level pain history | 🧩 | API-only — `GET /exercises/{id}/pain-history` endpoint wired; `exercisePainHistory(exerciseId:)` declared in `APIClient+Injuries.swift` but never called; no iOS view to display per-exercise pain across injuries | `handlers/injuries.go` `PainHistoryForExercise`; `Networking/APIClient+Injuries.swift` `exercisePainHistory` (unused) |
-| AI injury rehab suggestions | ✅ | On-demand `DisclosureGroup` in `InjuryDetailView`; calls `POST /injuries/{id}/suggestions`; API invokes Claude CLI subprocess (`CLAUDE_BIN`) with formatted prompt; returns free-text advice; 503 if `CLAUDE_BIN` not set | `Views/MyRoutines/InjuryDetailView.swift`; `handlers/injuries.go` `Suggestions` |
-| Gym management (list, add, default, delete) | 🟡 | `GymManagementView` lists gyms, sets default (persisted to `UserDefaults`), creates with name + optional address, swipes to delete; no edit flow for existing gyms; delete errors silently dropped; API `PUT /my-gyms/{id}` handler exists but no iOS call | `Views/Profile/GymManagementView.swift`; `Networking/` (inline in APIClient+UserProfile or missing — calls on `APIClient.shared.fetchMyGyms`/`createGym`/`deleteGym`); `handlers/gyms.go`; `db/gyms.go` |
-| Coach-client relationship management (client side) | ✅ | `MyCoachesView` (Profile → My Coaches) lists the user's coaches (opens the conversation; swipe to Leave, Block or Report) and pending invites to accept or decline, with a badge count. A client asks to connect from the Marketplace coach page. Being a coach is the paid app's (ADR 069) | `Views/Coach/MyCoachesView.swift`; `Views/Marketplace/MarketplaceCoachDetailView.swift`; `handlers/coach_client_relationships.go` |
-| Coach client dashboard (view & assign) | ❌ | Removed with the coach's side of coaching (ADR 069): no client list, client page, add-client or assign flows in the free app | `docs/open-source/coaching-inventory.md` |
-| Coaches directory and coach page | ✅ | Library → Coaches lists approved, listed coach profiles; a coach's page shows bio and specialties and *Connect* sends a pending request (`POST /marketplace/coaches/{id}/connect`). Accepting a request is the coach's, so it waits for the paid app | `Views/Marketplace/{MarketplaceCoachesView,MarketplaceCoachDetailView}.swift`; `handlers/coach_marketplace.go`; `handlers/coach_client_relationships.go` `ClientRequest` |
-| Coach messaging (client's end) | ✅ | The client's thread with an active coach: paged history, unread badge, mark-read, send; a `coach_message` push opens it for the client. A coach's end of the thread is the paid app's | `Views/Coach/CoachConversationView.swift`; `Views/Social/NotificationDestinationView.swift`; `handlers/coach_messages.go`; `db/coach_messages.go` |
-| Coach-assigned workouts on the client's schedule | ✅ | Workouts and programs a coach assigned stay on the client's calendar with the coach's name badge and purple dot, stay visible and copyable after the relationship ends, and can be flagged or reported. No new ones can be assigned in the free app | `Components/CoachAssignedBadge.swift`; `Views/Schedule/{TodayWorkoutRow,CalendarView}.swift`; `db/scheduled_workouts.go`; `db/content_access.go` |
-| Admin coach listings | ✅ | iOS Profile → Admin → Coach Listings approves and lists coach profiles (`/admin/coach-profiles`), which is how the directory is filled; there is no web page for it | `Views/Profile/CoachProfileReviewView.swift`; `handlers/coach_marketplace.go` `Admin*` |
+## Account
+
+- **Sign in with Apple** on iOS and the web.
+- Profile and preferences, terms acceptance, and **account deletion**, which
+  also revokes the Apple sign-in.
+- **Documents:** upload PDFs, images and text files to keep with the account.
+- **Bug reports** with an optional screenshot, sent from the app, and crash
+  reports.
+
+## Admin
+
+Admins see extra tools in the iOS app (Profile → Admin) and on the web
+(`/admin`): editing the catalog and its figures, reviewing submissions,
+revisions, flags, suggestions and media, archived and permanently deleted
+catalog items, users (role, suspension, deletion), user reports, bug and
+crash reports, coach listings, and the science library.

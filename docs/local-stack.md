@@ -21,7 +21,7 @@ Every port is bound to `127.0.0.1` only. The values in
 them (`DB_HOST_PORT`, `API_HOST_PORT`, `WEB_HOST_PORT`, `JWT_SECRET`, …) in the
 environment or a `levitate/api/.env` file.
 
-CI starts this stack from the public tree alone on every pull request that
+CI starts this stack on every pull request that
 touches the API, the web app or auth-kit, and smokes both apps
 (`.github/workflows/local-stack.yml`).
 
@@ -77,8 +77,7 @@ on. See `levitate/web/docs/local-apple-auth.md` for how the stub works.
 ## The legal pages are not yours
 
 The privacy policy (`/legal/privacy`), terms (`/legal/terms`) and support page
-(`/support`) are the text of the owner's service, Levitate as the owner runs
-it. They take the operator's name and support address from `OPERATOR_NAME`
+(`/support`) are the text of the hosted Levitate service. They take the operator's name and support address from `OPERATOR_NAME`
 and `SUPPORT_EMAIL`, and with neither set they show a placeholder rather than
 anyone's name. Setting your own name there does not make the text yours to
 rely on: anyone running their own instance must replace these pages with a
@@ -95,8 +94,8 @@ the Mac's network, so `localhost` in the app is the Mac, where the API
 listens. (A physical device would need the Mac's LAN address and an API bound
 beyond `127.0.0.1`; use the simulator.)
 
-The public project names no Apple development team: the owner's is set in
-the private `Owner.xcconfig`. If Xcode asks for one, pick your own under
+The project names no Apple development team. If Xcode asks for one, pick
+your own under
 *Signing & Capabilities*, or put `DEVELOPMENT_TEAM = <your team ID>` in an
 `Owner.xcconfig` of your own beside `Hosts.xcconfig`, which includes it when
 present and passes it to every target.
