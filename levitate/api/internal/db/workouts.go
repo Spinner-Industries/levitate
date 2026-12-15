@@ -158,6 +158,9 @@ type Workout struct {
 	SourceRootID        *string   `json:"source_root_id"`
 	VersionAuthor       string    `json:"version_author"`
 	VersionReason       *string   `json:"version_reason"`
+	// ArchivedAt is when the lineage was archived: hidden from My Workouts
+	// and the pickers until restored. Every version carries it.
+	ArchivedAt *time.Time `json:"archived_at"`
 }
 
 // WorkoutExercise is one exercise slot in a workout.
@@ -417,7 +420,7 @@ func workoutDeletePreview(ctx context.Context, q queryRower, id string) (Workout
 
 const workoutCols = `id, name, workout_type, default_session_mode, default_rest_duration, setup_duration,
 	notes, sport_id, sport_name, created_by, root_id, version, created_at, updated_at, edit_permission, catalog_status, catalog_note,
-	origin, adaptive_enabled, source_root_id, version_author, version_reason`
+	origin, adaptive_enabled, source_root_id, version_author, version_reason, archived_at`
 
 func scanWorkoutWithCount(row interface {
 	Scan(...any) error
@@ -426,7 +429,7 @@ func scanWorkoutWithCount(row interface {
 		&w.ID, &w.Name, &w.WorkoutType, &w.DefaultSessionMode, &w.DefaultRestDuration, &w.SetupDuration,
 		&w.Notes, &w.SportID, &w.SportName, &w.CreatedBy, &w.RootID, &w.Version,
 		&w.CreatedAt, &w.UpdatedAt, &w.EditPermission, &w.CatalogStatus, &w.CatalogNote,
-		&w.Origin, &w.AdaptiveEnabled, &w.SourceRootID, &w.VersionAuthor, &w.VersionReason, &w.ExerciseCount,
+		&w.Origin, &w.AdaptiveEnabled, &w.SourceRootID, &w.VersionAuthor, &w.VersionReason, &w.ArchivedAt, &w.ExerciseCount,
 	)
 }
 
@@ -437,7 +440,7 @@ func scanWorkout(row interface {
 		&w.ID, &w.Name, &w.WorkoutType, &w.DefaultSessionMode, &w.DefaultRestDuration, &w.SetupDuration,
 		&w.Notes, &w.SportID, &w.SportName, &w.CreatedBy, &w.RootID, &w.Version,
 		&w.CreatedAt, &w.UpdatedAt, &w.EditPermission, &w.CatalogStatus, &w.CatalogNote,
-		&w.Origin, &w.AdaptiveEnabled, &w.SourceRootID, &w.VersionAuthor, &w.VersionReason,
+		&w.Origin, &w.AdaptiveEnabled, &w.SourceRootID, &w.VersionAuthor, &w.VersionReason, &w.ArchivedAt,
 	)
 }
 

@@ -107,6 +107,9 @@ func (h *WeeklyQueueHandler) AssignDate(w http.ResponseWriter, r *http.Request) 
 
 	sw, err := h.swStore.Create(r.Context(), userID, workoutID, req.Date, nil)
 	if err != nil {
+		if writeWorkoutArchived(w, err) {
+			return
+		}
 		telemetry.Logf(r.Context(), "WeeklyQueueHandler.AssignDate: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return

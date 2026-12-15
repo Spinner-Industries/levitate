@@ -77,6 +77,9 @@ func (s *QueuedWorkoutStore) List(ctx context.Context, userID string, weekStart 
 // Create adds an entry to weekStart's week. A non-empty weekdays pins it, and
 // its times per week is then the number of pinned days.
 func (s *QueuedWorkoutStore) Create(ctx context.Context, userID string, workoutID *string, workoutName string, repeatWeekly bool, timesPerWeek int, weekdays []int, weekStart time.Time) (QueuedWorkout, error) {
+	if err := requireNotArchived(ctx, s.pool, workoutID); err != nil {
+		return QueuedWorkout{}, err
+	}
 	if weekdays == nil {
 		weekdays = []int{}
 	}

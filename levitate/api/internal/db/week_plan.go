@@ -27,7 +27,10 @@ type WeekPlanEntry struct {
 	WorkoutID string `json:"workout_id"`
 	// Editable is true only for the caller's own workout; a trainer's or
 	// professional workout is read-only.
-	Editable         bool          `json:"editable"`
+	Editable bool `json:"editable"`
+	// Archived is true for a workout archived after it was planned; it is
+	// still shown where it was scheduled.
+	Archived         bool          `json:"archived"`
 	Days             []WeekPlanDay `json:"days"`
 	UnscheduledCount int           `json:"unscheduled_count"`
 	QueuedWorkoutIDs []string      `json:"queued_workout_ids"`
@@ -185,6 +188,7 @@ func (s *WeekPlanStore) Get(ctx context.Context, userID string, weekStart time.T
 			plan.Entries = append(plan.Entries, WeekPlanEntry{
 				WorkoutID:        detail.ID,
 				Editable:         detail.CreatedBy != nil && *detail.CreatedBy == userID,
+				Archived:         detail.ArchivedAt != nil,
 				Days:             []WeekPlanDay{},
 				QueuedWorkoutIDs: []string{},
 				Workout:          detail,

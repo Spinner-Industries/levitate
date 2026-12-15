@@ -321,9 +321,17 @@ func (h *WorkoutHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 // MyList returns all workouts created by the authenticated user.
+//
+// Optional query param: archived — "only" for archived workouts alone,
+// "include" for both; archived workouts are left out by default.
 func (h *WorkoutHandler) MyList(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)
-	workouts, err := h.store.ListMine(r.Context(), userID)
+	archived := db.ArchivedFilter(r.URL.Query().Get("archived"))
+	if !archived.Valid() {
+		http.Error(w, "archived must be only or include", http.StatusBadRequest)
+		return
+	}
+	workouts, err := h.store.ListMine(r.Context(), userID, archived)
 	if err != nil {
 		telemetry.Logf(r.Context(), "WorkoutHandler.MyList: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)

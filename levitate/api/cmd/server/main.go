@@ -635,6 +635,8 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Get("/my-workouts/{id}", workoutHandler.MyGet)
 				r.Put("/my-workouts/{id}", workoutHandler.MyUpdate)
 				r.Delete("/my-workouts/{id}", workoutHandler.MyDelete)
+				r.Post("/my-workouts/{id}/archive", workoutHandler.Archive)
+				r.Post("/my-workouts/{id}/unarchive", workoutHandler.Unarchive)
 				r.Put("/my-workouts/{id}/adaptive", workoutHandler.SetAdaptive)
 				r.Get("/my-workouts/{id}/versions", workoutHandler.Versions)
 				r.Get("/my-workouts/{id}/latest", workoutHandler.Latest)

@@ -134,9 +134,9 @@ func (s *WorkoutStore) Update(ctx context.Context, id, userID, name, defaultSess
 		`INSERT INTO workouts
 		   (name, workout_type, default_session_mode, default_rest_duration, setup_duration,
 		    notes, sport_id, sport_name, created_by, root_id, version, edit_permission,
-		    origin, adaptive_enabled, source_root_id)
+		    origin, adaptive_enabled, source_root_id, archived_at)
 		 SELECT $1, workout_type, $2, $3, $4, $5, $6, $7, created_by, $8, $9, $10,
-		        origin, adaptive_enabled, source_root_id
+		        origin, adaptive_enabled, source_root_id, archived_at
 		 FROM workouts WHERE id = $11
 		 RETURNING `+workoutCols,
 		name, defaultSessionMode, defaultRestDuration, setupDuration, notes, sportID, sportName,

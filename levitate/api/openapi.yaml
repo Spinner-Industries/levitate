@@ -11493,6 +11493,17 @@ paths:
       summary: Lists the caller's own workouts.
       security:
       - bearer: []
+      parameters:
+      - name: archived
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - only
+          - include
+        description: Archived workouts are left out by default; `only` returns just them, `include`
+          both.
       responses:
         '200':
           description: The workouts.
@@ -11502,6 +11513,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Workout'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -11707,6 +11720,54 @@ paths:
             text/plain:
               schema:
                 type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/my-workouts/{id}/archive:
+    post:
+      operationId: archiveMyWorkout
+      tags:
+      - Workouts
+      summary: Archives one of the caller's personal workouts, every version of it.
+      description: An archived workout is left out of GET /my-workouts (see `archived`) and the
+        pickers, and cannot be scheduled, queued or set to recur; its detail, history, records and
+        logs keep working, and new versions stay archived. A workout still planned (a schedule from
+        today on that has not been logged, a This Week entry for this week or later, or an active
+        recurrence) is a 409 listing them, unless `unschedule=true`, which deletes those schedules
+        and queue entries and ends the recurrences in the same transaction. Past schedules and logs
+        are never touched.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: unschedule
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: The latest version, archived.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The workout is still planned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutArchiveBlocked'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/my-workouts/{id}/best-sets:
@@ -12979,6 +13040,35 @@ paths:
                 type: string
         '500':
           $ref: '#/components/responses/InternalError'
+  /levitate/v1/my-workouts/{id}/unarchive:
+    post:
+      operationId: unarchiveMyWorkout
+      tags:
+      - Workouts
+      summary: Restores an archived workout, every version of it.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The latest version, restored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/my-workouts/{id}/versions:
     get:
       operationId: listWorkoutVersions
@@ -13931,6 +14021,12 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '409':
+          description: The workout is archived; restore it first.
+          content:
+            text/plain:
+              schema:
+                type: string
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/queued-workouts/{id}:
@@ -14042,7 +14138,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The entry is pinned to weekdays; change its days instead.
+          description: The workout is archived (restore it first), or the entry is pinned to weekdays; change its days instead.
           content:
             text/plain:
               schema:
@@ -14192,6 +14288,12 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '409':
+          description: The workout is archived; restore it first.
+          content:
+            text/plain:
+              schema:
+                type: string
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/recurring-workouts/{id}:
@@ -14233,6 +14335,12 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '409':
+          description: The workout is archived; restore it first.
+          content:
+            text/plain:
+              schema:
+                type: string
         '500':
           $ref: '#/components/responses/InternalError'
     delete:
@@ -14686,6 +14794,12 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           description: The workout's content contains prohibited text.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '409':
+          description: The workout is archived; restore it first.
           content:
             text/plain:
               schema:
@@ -16997,6 +17111,12 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '409':
+          description: The workout is archived; restore it first.
+          content:
+            text/plain:
+              schema:
+                type: string
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/weight-types:
@@ -25771,6 +25891,7 @@ components:
       required:
       - workout_id
       - editable
+      - archived
       - days
       - unscheduled_count
       - queued_workout_ids
@@ -25785,6 +25906,10 @@ components:
         editable:
           type: boolean
           description: True only when the caller owns the workout.
+        archived:
+          type: boolean
+          description: The workout was archived after it was planned; it is still shown where it is
+            scheduled.
         days:
           type: array
           items:
@@ -26166,6 +26291,14 @@ components:
           type:
           - string
           - 'null'
+        archived_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the workout was archived (every version of it); null when it is not.
+            An archived workout is left out of GET /my-workouts and cannot be scheduled, queued or
+            recur until restored.
       required:
       - id
       - name
@@ -26190,6 +26323,41 @@ components:
       - source_root_id
       - version_author
       - version_reason
+      - archived_at
+    WorkoutArchiveBlocked:
+      type: object
+      required:
+      - error
+      - blockers
+      properties:
+        error:
+          type: string
+        blockers:
+          type: array
+          items:
+            type: object
+            required:
+            - kind
+            - id
+            properties:
+              kind:
+                type: string
+                enum:
+                - scheduled
+                - queued
+                - recurring
+              id:
+                type: string
+                format: uuid
+                description: The scheduled_workouts, queued_workouts or recurring_workouts row.
+              date:
+                type: string
+                format: date
+                description: A schedule's day.
+              week_start:
+                type: string
+                format: date
+                description: A This Week entry's week.
     WorkoutDeletePreview:
       type: object
       description: What a hard delete of a workout would remove.
