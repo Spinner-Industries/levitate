@@ -17195,6 +17195,132 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+  /levitate/v1/weekly-training-targets:
+    get:
+      operationId: listWeeklyTrainingTargets
+      tags:
+      - Scheduling
+      summary: Lists the caller's weekly training targets.
+      description: Standing weekly doses (sessions or sets per week of a movement, family, body area or
+        muscle group). GET /week-plan reports each against the week it shows.
+      security:
+      - bearer: []
+      responses:
+        '200':
+          description: The targets, oldest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WeeklyTrainingTarget'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createWeeklyTrainingTarget
+      tags:
+      - Scheduling
+      summary: Adds a weekly training target.
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeeklyTrainingTargetRequest'
+      responses:
+        '201':
+          description: The target.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklyTrainingTarget'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: The caller already has a target for that subject and unit.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/weekly-training-targets/{id}:
+    put:
+      operationId: updateWeeklyTrainingTarget
+      tags:
+      - Scheduling
+      summary: Replaces one of the caller's weekly training targets.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeeklyTrainingTargetRequest'
+      responses:
+        '200':
+          description: The target.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklyTrainingTarget'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The caller already has a target for that subject and unit.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteWeeklyTrainingTarget
+      tags:
+      - Scheduling
+      summary: Deletes one of the caller's weekly training targets.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/workout-exercises/{exerciseId}/photo:
     get:
       operationId: getWorkoutExercisePhoto
@@ -25847,6 +25973,7 @@ components:
       - orphans
       - totals
       - warnings
+      - targets
       properties:
         week_start:
           type: string
@@ -25858,6 +25985,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WeekPlanWarning'
+        targets:
+          type: array
+          description: The caller's weekly training targets against this week.
+          items:
+            $ref: '#/components/schemas/WeekPlanTarget'
         entries:
           type: array
           description: Ordered by first scheduled day, then name; entries with no day last.
@@ -26102,6 +26234,28 @@ components:
           format: date
         workout_name:
           type: string
+    WeekPlanTarget:
+      allOf:
+      - $ref: '#/components/schemas/WeeklyTrainingTarget'
+      - type: object
+        required:
+        - actual
+        - actual_with_optional
+        - status
+        properties:
+          actual:
+            type: integer
+            description: This week's sessions or sets from required work. A choice group counts once.
+          actual_with_optional:
+            type: integer
+            description: The same, counting optional work too; it never decides status.
+          status:
+            type: string
+            enum:
+            - under
+            - met
+            - over
+            description: under below min_per_week, over above max_per_week, met otherwise.
     WeekPlanTotals:
       type: object
       description: The week's estimated seconds, counting a workout once per day it is scheduled
@@ -26226,6 +26380,147 @@ components:
       - recurring_id
       - is_missed
       - created_at
+    WeeklyTrainingTarget:
+      type: object
+      description: A standing weekly dose. Exactly the reference for its kind is set.
+      required:
+      - id
+      - user_id
+      - kind
+      - unit
+      - created_at
+      - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - movement
+          - family
+          - body_area
+          - muscle_group
+        movement_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        family_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        body_area:
+          type:
+          - string
+          - 'null'
+          enum:
+          - legs
+          - ankle
+          - pull
+          - push_shoulder
+          - core_back
+          - cardio
+          - stretching
+          - null
+          description: One of the areas the week-plan totals bucket by. Measured as the by_body_area row
+            (sessions are the distinct days the area is trained on).
+        muscle_group:
+          type:
+          - string
+          - 'null'
+        unit:
+          type: string
+          enum:
+          - sessions
+          - sets
+        min_per_week:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        max_per_week:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        notes:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    WeeklyTrainingTargetRequest:
+      type: object
+      description: Exactly the reference for kind is set; min_per_week, max_per_week or both, not negative,
+        the minimum no more than the maximum.
+      required:
+      - kind
+      - unit
+      properties:
+        kind:
+          type: string
+          enum:
+          - movement
+          - family
+          - body_area
+          - muscle_group
+        movement_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        family_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        body_area:
+          type:
+          - string
+          - 'null'
+          enum:
+          - legs
+          - ankle
+          - pull
+          - push_shoulder
+          - core_back
+          - cardio
+          - stretching
+          - null
+          description: One of the areas the week-plan totals bucket by. Measured as the by_body_area row
+            (sessions are the distinct days the area is trained on).
+        muscle_group:
+          type:
+          - string
+          - 'null'
+        unit:
+          type: string
+          enum:
+          - sessions
+          - sets
+        min_per_week:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        max_per_week:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        notes:
+          type:
+          - string
+          - 'null'
     WeightType:
       type: object
       required:

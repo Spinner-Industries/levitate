@@ -44,8 +44,15 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// Areas, in the order by_body_area lists them.
-var areaOrder = []string{"legs", "ankle", "pull", "push_shoulder", "core_back", "cardio", "stretching", "other"}
+// BodyAreas are the areas the totals bucket by, in the order by_body_area
+// lists them, and the ones a body-area target may name. "other", for work
+// that fits none, comes last in the totals but is no target.
+var BodyAreas = []string{"legs", "ankle", "pull", "push_shoulder", "core_back", "cardio", "stretching"}
+
+var areaOrder = append(slices.Clone(BodyAreas), "other")
+
+// IsBodyArea is whether a names one of BodyAreas.
+func IsBodyArea(a string) bool { return slices.Contains(BodyAreas, a) }
 
 // regionArea maps a muscle's body region to its area.
 var regionArea = map[string]string{
@@ -623,4 +630,66 @@ func warnings(plan db.WeekPlan, occs []occurrence) []Warning {
 		})
 	}
 	return out
+}
+
+// TargetResult is a weekly training target with the week's value: Actual
+// from required work, which alone decides Status (under, met or over), and
+// ActualWithOptional counting optional work too.
+type TargetResult struct {
+	db.WeeklyTrainingTarget
+	Actual             int    `json:"actual"`
+	ActualWithOptional int    `json:"actual_with_optional"`
+	Status             string `json:"status"`
+}
+
+// EvaluateTargets measures each target against plan, counted as the totals
+// are: a movement or family target over every exercise of it (so a
+// family's variants add up), a muscle-group target as its by_muscle_group
+// row, a body-area target as its by_body_area row (sessions are the distinct
+// days the area is trained on). A choice group counts once.
+func EvaluateTargets(plan db.WeekPlan, targets []db.WeeklyTrainingTarget) []TargetResult {
+	occs := occurrences(plan)
+	out := []TargetResult{}
+	for _, t := range targets {
+		var c counts
+		for _, o := range occs {
+			if o.countsForChoiceOnce() && targetMatches(t, o) {
+				c.add(o)
+			}
+		}
+		count := c.count()
+		r := TargetResult{WeeklyTrainingTarget: t, Actual: count.Sessions, ActualWithOptional: count.SessionsWithOptional}
+		if t.Unit == "sets" {
+			r.Actual, r.ActualWithOptional = count.Sets, count.SetsWithOptional
+		}
+		r.Status = targetStatus(r.Actual, t.MinPerWeek, t.MaxPerWeek)
+		out = append(out, r)
+	}
+	return out
+}
+
+func targetMatches(t db.WeeklyTrainingTarget, o occurrence) bool {
+	same := func(a, b *string) bool { return a != nil && b != nil && *a == *b }
+	switch t.Kind {
+	case "movement":
+		return same(o.movementID, t.MovementID)
+	case "family":
+		return same(o.familyID, t.FamilyID)
+	case "body_area":
+		return o.exercise.SlotKind != "body_area" && same(&o.area, t.BodyArea)
+	case "muscle_group":
+		return t.MuscleGroup != nil && slices.Contains(o.groups, *t.MuscleGroup)
+	}
+	return false
+}
+
+// targetStatus is under below min, over above max, met otherwise.
+func targetStatus(actual int, min, max *int) string {
+	switch {
+	case min != nil && actual < *min:
+		return "under"
+	case max != nil && actual > *max:
+		return "over"
+	}
+	return "met"
 }

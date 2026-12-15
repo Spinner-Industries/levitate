@@ -422,3 +422,97 @@ func TestCompute_RowsListTheirExercises(t *testing.T) {
 		t.Fatal("no rows")
 	}
 }
+
+func target(kind, subject, unit string, min, max *int) db.WeeklyTrainingTarget {
+	t := db.WeeklyTrainingTarget{ID: kind + ":" + subject + ":" + unit, Kind: kind, Unit: unit, MinPerWeek: min, MaxPerWeek: max}
+	switch kind {
+	case "movement":
+		t.MovementID = sp(subject)
+	case "family":
+		t.FamilyID = sp(subject)
+	case "body_area":
+		t.BodyArea = sp(subject)
+	default:
+		t.MuscleGroup = sp(subject)
+	}
+	return t
+}
+
+func result(t *testing.T, results []TargetResult, id string) TargetResult {
+	t.Helper()
+	return findRow(t, results, func(r TargetResult) bool { return r.ID == id })
+}
+
+func TestEvaluateTargets(t *testing.T) {
+	week := backgroundWeek()
+	results := EvaluateTargets(week, []db.WeeklyTrainingTarget{
+		target("family", "calf-raise", "sets", ip(10), ip(14)),
+		target("family", "calf-raise", "sessions", ip(2), ip(3)),
+		target("body_area", "legs", "sessions", ip(3), nil),
+		target("movement", "squat", "sets", ip(8), ip(8)),
+		target("movement", "curl", "sessions", ip(1), nil),
+		target("muscle_group", "Thighs", "sets", nil, ip(15)),
+		target("movement", "row", "sessions", ip(5), nil),
+	})
+
+	// Standing 3×2 + seated 2×2 + 3 = 13 sets over 5 days: two variants add up.
+	if r := result(t, results, "family:calf-raise:sets"); r.Actual != 13 || r.Status != "met" {
+		t.Errorf("calf raise family sets = %+v, want 13, met", r)
+	}
+	if r := result(t, results, "family:calf-raise:sessions"); r.Actual != 5 || r.Status != "over" {
+		t.Errorf("calf raise family sessions = %+v, want 5, over", r)
+	}
+	// Wednesday has a squat and a step-down: legs counts it once.
+	if r := result(t, results, "body_area:legs:sessions"); r.Actual != 5 || r.Status != "met" {
+		t.Errorf("legs sessions = %+v, want 5 distinct days, met", r)
+	}
+	if r := result(t, results, "movement:squat:sets"); r.Actual != 8 || r.Status != "met" {
+		t.Errorf("squat sets = %+v, want exactly 8, met at both bounds", r)
+	}
+	// Optional work is reported but does not meet a target.
+	if r := result(t, results, "movement:curl:sessions"); r.Actual != 0 || r.ActualWithOptional != 2 || r.Status != "under" {
+		t.Errorf("curl sessions = %+v, want 0 required, 2 with optional, under", r)
+	}
+	if r := result(t, results, "muscle_group:Thighs:sets"); r.Actual != 16 || r.Status != "over" {
+		t.Errorf("thigh sets = %+v, want 16, over a max of 15", r)
+	}
+	if r := result(t, results, "movement:row:sessions"); r.Actual != 4 || r.Status != "under" {
+		t.Errorf("row sessions = %+v, want 4, under a min of 5", r)
+	}
+	if len(EvaluateTargets(week, nil)) != 0 || EvaluateTargets(week, nil) == nil {
+		t.Errorf("no targets should give an empty list, not null")
+	}
+}
+
+func TestTargetStatusBoundaries(t *testing.T) {
+	for _, tt := range []struct {
+		actual   int
+		min, max *int
+		want     string
+	}{
+		{1, ip(2), ip(3), "under"},
+		{2, ip(2), ip(3), "met"},
+		{3, ip(2), ip(3), "met"},
+		{4, ip(2), ip(3), "over"},
+		{0, nil, ip(0), "met"},
+		{1, nil, ip(0), "over"},
+		{9, ip(2), nil, "met"},
+	} {
+		if got := targetStatus(tt.actual, tt.min, tt.max); got != tt.want {
+			t.Errorf("targetStatus(%d, %v, %v) = %q, want %q", tt.actual, tt.min, tt.max, got, tt.want)
+		}
+	}
+}
+
+func TestIsBodyArea(t *testing.T) {
+	for _, a := range []string{"legs", "ankle", "pull", "push_shoulder", "core_back", "cardio", "stretching"} {
+		if !IsBodyArea(a) {
+			t.Errorf("IsBodyArea(%q) = false", a)
+		}
+	}
+	for _, a := range []string{"other", "arms", "Legs", ""} {
+		if IsBodyArea(a) {
+			t.Errorf("IsBodyArea(%q) = true", a)
+		}
+	}
+}

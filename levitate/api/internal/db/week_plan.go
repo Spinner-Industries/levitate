@@ -18,6 +18,9 @@ type WeekPlan struct {
 	// Catalog is what the week's totals read about its exercises; it is not
 	// part of the response.
 	Catalog WeekPlanCatalog `json:"-"`
+	// Targets are the user's weekly training targets, measured against the
+	// week by the handler; not part of the response as they are.
+	Targets []WeeklyTrainingTarget `json:"-"`
 }
 
 // WeekPlanEntry is one workout lineage in the week, resolved to the version
@@ -225,7 +228,10 @@ func (s *WeekPlanStore) Get(ctx context.Context, userID string, weekStart time.T
 	if err := s.attachLogged(ctx, userID, plan.Entries); err != nil {
 		return plan, err
 	}
-	plan.Catalog, err = s.loadCatalog(ctx, plan.Entries)
+	if plan.Catalog, err = s.loadCatalog(ctx, plan.Entries); err != nil {
+		return plan, err
+	}
+	plan.Targets, err = listWeeklyTrainingTargets(ctx, s.pool, userID)
 	return plan, err
 }
 
