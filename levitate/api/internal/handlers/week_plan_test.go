@@ -202,3 +202,75 @@ func TestWeekPlan_EstimatesAndTotals(t *testing.T) {
 		t.Errorf("totals = %+v, want the workout counted on both days", body.Totals)
 	}
 }
+
+func TestWeekPlan_TotalsAndWarnings(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "scheduled_workouts", "queued_workouts", "users")
+	ctx := context.Background()
+
+	userID := testutil.User(t, pool)
+	token := testutil.SignedToken(t, userID, testSecret)
+
+	var workoutID, sectionID string
+	if err := pool.QueryRow(ctx, `INSERT INTO workouts (name, workout_type, created_by)
+		VALUES ('Legs', 'personalized', $1) RETURNING id`, userID).Scan(&workoutID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM workouts WHERE id=$1`, workoutID) })
+	if err := pool.QueryRow(ctx, `INSERT INTO workout_sections (workout_id, name, sort_order)
+		VALUES ($1, 'main', 0) RETURNING id`, workoutID).Scan(&sectionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO workout_exercises (workout_id, movement_name, exercise_name, section, section_id, sort_order, suggested_sets)
+		VALUES ($1, '', 'Wall Sit', 'main', $2, 0, 3)`, workoutID, sectionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO scheduled_workouts (user_id, workout_id, date) VALUES
+		($1, $2, '2026-12-14'), ($1, $2, '2026-12-15'), ($1, NULL, '2026-12-17')`, userID, workoutID); err != nil {
+		t.Fatal(err)
+	}
+
+	resp := doRequest(t, "GET", srv.URL+"/levitate/v1/week-plan?week_start=2026-12-14", token, "")
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /week-plan: got %d, want 200", resp.StatusCode)
+	}
+	type row struct {
+		Key      string   `json:"key"`
+		Name     string   `json:"name"`
+		Sessions int      `json:"sessions"`
+		Days     []string `json:"days"`
+		Sets     int      `json:"sets"`
+	}
+	var body struct {
+		Totals struct {
+			RequiredSec   *int             `json:"required_sec"`
+			ByExercise    []row            `json:"by_exercise"`
+			ByMovement    []row            `json:"by_movement"`
+			ByMuscleGroup []map[string]any `json:"by_muscle_group"`
+			ByBodyArea    []map[string]any `json:"by_body_area"`
+		} `json:"totals"`
+		Warnings []struct {
+			Kind string   `json:"kind"`
+			Days []string `json:"days"`
+		} `json:"warnings"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Totals.RequiredSec == nil || body.Totals.ByMuscleGroup == nil || body.Totals.ByBodyArea == nil || body.Totals.ByMovement == nil {
+		t.Fatalf("totals = %+v, want the time totals and all four groupings", body.Totals)
+	}
+	if len(body.Totals.ByExercise) != 1 || body.Totals.ByExercise[0].Name != "Wall Sit" ||
+		body.Totals.ByExercise[0].Sessions != 2 || body.Totals.ByExercise[0].Sets != 6 {
+		t.Errorf("by_exercise = %+v, want Wall Sit on 2 days, 6 sets", body.Totals.ByExercise)
+	}
+	kinds := map[string]bool{}
+	for _, w := range body.Warnings {
+		kinds[w.Kind] = true
+	}
+	if !kinds["same_workout_consecutive_days"] || !kinds["orphan_schedule"] || len(body.Warnings) != 2 {
+		t.Errorf("warnings = %+v, want back-to-back Legs and the orphaned Thursday", body.Warnings)
+	}
+}

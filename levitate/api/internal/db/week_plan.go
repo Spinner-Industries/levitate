@@ -15,6 +15,9 @@ type WeekPlan struct {
 	WeekStart string           `json:"week_start"` // the Monday, "YYYY-MM-DD"
 	Entries   []WeekPlanEntry  `json:"entries"`
 	Orphans   []WeekPlanOrphan `json:"orphans"`
+	// Catalog is what the week's totals read about its exercises; it is not
+	// part of the response.
+	Catalog WeekPlanCatalog `json:"-"`
 }
 
 // WeekPlanEntry is one workout lineage in the week, resolved to the version
@@ -214,7 +217,8 @@ func (s *WeekPlanStore) Get(ctx context.Context, userID string, weekStart time.T
 	if err := s.attachLogged(ctx, userID, plan.Entries); err != nil {
 		return plan, err
 	}
-	return plan, nil
+	plan.Catalog, err = s.loadCatalog(ctx, plan.Entries)
+	return plan, err
 }
 
 // attachLogged sets each entry's Logged from userID's newest logs of its

@@ -25555,6 +25555,7 @@ components:
       - entries
       - orphans
       - totals
+      - warnings
       properties:
         week_start:
           type: string
@@ -25562,6 +25563,10 @@ components:
           description: The Monday the week starts on.
         totals:
           $ref: '#/components/schemas/WeekPlanTotals'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanWarning'
         entries:
           type: array
           description: Ordered by first scheduled day, then name; entries with no day last.
@@ -25571,6 +25576,64 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WeekPlanOrphan'
+    WeekPlanArea:
+      type: string
+      enum:
+      - legs
+      - ankle
+      - pull
+      - push_shoulder
+      - core_back
+      - cardio
+      - stretching
+      - other
+      description: cardio for cardio, distance and interval exercises; stretching when the movement's
+        category or the section says stretch, mobility, flexibility or cool-down; otherwise from the
+        primary muscles' body regions. See the `internal/weekstats` package doc.
+    WeekPlanBodyAreaRow:
+      allOf:
+      - $ref: '#/components/schemas/WeekPlanCount'
+      - type: object
+        required:
+        - area
+        - movements
+        properties:
+          area:
+            $ref: '#/components/schemas/WeekPlanArea'
+          movements:
+            type: array
+            description: The `by_movement` keys counted in the area. Its sets are the sum of those
+              rows' sets, counting each choice group once through its first member.
+            items:
+              type: string
+    WeekPlanCount:
+      type: object
+      description: How often a row is trained in the week. A workout counts once per day it is
+        scheduled plus once per unscheduled session; optional work counts only in the
+        `_with_optional` pair.
+      required:
+      - sessions
+      - days
+      - sets
+      - sessions_with_optional
+      - sets_with_optional
+      properties:
+        sessions:
+          type: integer
+          description: Distinct days trained, plus unscheduled sessions.
+        days:
+          type: array
+          items:
+            type: string
+            format: date
+        sets:
+          type: integer
+          description: Weekly prescribed sets; a superset member with at most one set row does one
+            set per round.
+        sessions_with_optional:
+          type: integer
+        sets_with_optional:
+          type: integer
     WeekPlanDay:
       type: object
       required:
@@ -25624,6 +25687,90 @@ components:
           oneOf:
           - $ref: '#/components/schemas/LoggedDurations'
           - type: 'null'
+    WeekPlanExerciseRow:
+      allOf:
+      - $ref: '#/components/schemas/WeekPlanCount'
+      - type: object
+        required:
+        - key
+        - name
+        - catalog_exercise_id
+        - movement_id
+        - area
+        - choice
+        properties:
+          key:
+            type: string
+            description: '`exercise:<catalog exercise id>`, or `name:<lowercase name>` when there is
+              none.'
+          name:
+            type: string
+          catalog_exercise_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          movement_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          area:
+            $ref: '#/components/schemas/WeekPlanArea'
+          choice:
+            type: boolean
+            description: A member of a choice group; a separate row from the same exercise done
+              outside one.
+    WeekPlanMovementRow:
+      allOf:
+      - $ref: '#/components/schemas/WeekPlanCount'
+      - type: object
+        required:
+        - key
+        - kind
+        - name
+        - family_id
+        - movement_id
+        - area
+        - choice
+        properties:
+          key:
+            type: string
+            description: '`family:<id>` when the exercise belongs to a family, else `movement:<id>`,
+              else the exercise key.'
+          kind:
+            type: string
+            enum:
+            - family
+            - movement
+            - exercise
+          name:
+            type: string
+          family_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          movement_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          area:
+            $ref: '#/components/schemas/WeekPlanArea'
+          choice:
+            type: boolean
+    WeekPlanMuscleGroupRow:
+      allOf:
+      - $ref: '#/components/schemas/WeekPlanCount'
+      - type: object
+        required:
+        - muscle_group
+        properties:
+          muscle_group:
+            type: string
+            description: From the movement's primary muscles only, or a body-area slot's groups. A
+              choice group counts once, through its first member.
     WeekPlanOrphan:
       type: object
       description: A scheduled row (with its date) or a This Week entry (without one) whose workout
@@ -25653,11 +25800,64 @@ components:
       required:
       - required_sec
       - with_optional_sec
+      - by_exercise
+      - by_movement
+      - by_muscle_group
+      - by_body_area
       properties:
         required_sec:
           type: integer
         with_optional_sec:
           type: integer
+        by_exercise:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanExerciseRow'
+        by_movement:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanMovementRow'
+        by_muscle_group:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanMuscleGroupRow'
+        by_body_area:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanBodyAreaRow'
+    WeekPlanWarning:
+      type: object
+      required:
+      - kind
+      - message
+      - workout_ids
+      - exercise_ids
+      - days
+      properties:
+        kind:
+          type: string
+          enum:
+          - same_workout_consecutive_days
+          - muscle_group_consecutive_days
+          - duplicate_exercise_in_workout
+          - orphan_schedule
+        message:
+          type: string
+        workout_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        exercise_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        days:
+          type: array
+          items:
+            type: string
+            format: date
     WeeklyBoard:
       type: object
       required:

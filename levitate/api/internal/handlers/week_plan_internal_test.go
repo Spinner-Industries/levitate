@@ -49,4 +49,7 @@ func TestEstimateWeekPlan_EmptyWeek(t *testing.T) {
 	if got.Entries == nil || len(got.Entries) != 0 || got.Totals.RequiredSec != 0 || got.Totals.WithOptionalSec != 0 {
 		t.Errorf("empty week = %+v, want no entries and zero totals", got)
 	}
+	if got.Totals.ByExercise == nil || got.Totals.ByMovement == nil || got.Totals.ByMuscleGroup == nil || got.Totals.ByBodyArea == nil || got.Warnings == nil {
+		t.Errorf("empty week totals %+v warnings %v, want empty lists, not null", got.Totals, got.Warnings)
+	}
 }

@@ -2,6 +2,7 @@ package db_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -261,5 +262,75 @@ func TestWeekPlan_LoggedReadsAcrossVersions(t *testing.T) {
 	}
 	if arms.Logged != nil {
 		t.Errorf("Arms logged = %+v, want null when never logged", arms.Logged)
+	}
+}
+
+func TestWeekPlan_CatalogForTotals(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := weekPlanUser(t, pool)
+	suffix := fmt.Sprint(time.Now().UnixNano())
+	group := "Calves " + suffix
+
+	var movementID, familyID, exerciseID string
+	if err := pool.QueryRow(ctx, `INSERT INTO movements (name, category) VALUES ($1, 'Legs') RETURNING id`, "Calf Raise "+suffix).Scan(&movementID); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO exercise_families (name, movement_id, is_custom) VALUES ($1, $2, true) RETURNING id`, "Calf Raise "+suffix, movementID).Scan(&familyID); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO exercises (name, movement_id, family_id) VALUES ($1, $2, $3) RETURNING id`, "Seated Calf Raise "+suffix, movementID, familyID).Scan(&exerciseID); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []struct {
+		name    string
+		group   string
+		primary bool
+	}{{"Soleus " + suffix, group, true}, {"Hamstring " + suffix, "Hamstrings " + suffix, false}} {
+		if _, err := pool.Exec(ctx,
+			`WITH mu AS (INSERT INTO muscles (name, muscle_group, body_region) VALUES ($1, $2, 'calves') RETURNING id)
+			 INSERT INTO movement_muscles (movement_id, muscle_id, is_primary) SELECT $3, id, $4 FROM mu`,
+			m.name, m.group, movementID, m.primary); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		pool.Exec(ctx, `DELETE FROM workouts WHERE created_by = $1`, userID)
+		pool.Exec(ctx, `DELETE FROM movement_muscles WHERE movement_id = $1`, movementID)
+		pool.Exec(ctx, `DELETE FROM muscles WHERE name LIKE '% ' || $1`, suffix)
+		pool.Exec(ctx, `DELETE FROM exercises WHERE id = $1`, exerciseID)
+		pool.Exec(ctx, `DELETE FROM exercise_families WHERE id = $1`, familyID)
+		pool.Exec(ctx, `DELETE FROM movements WHERE id = $1`, movementID)
+	})
+
+	workoutID, _ := weekPlanWorkout(t, pool, userID, "Calves", "", 0)
+	var sectionID string
+	if err := pool.QueryRow(ctx, `SELECT id FROM workout_sections WHERE workout_id = $1`, workoutID).Scan(&sectionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO workout_exercises (workout_id, movement_name, exercise_name, section, section_id, sort_order, slot_kind, muscle_groups)
+		VALUES ($1, '', $2, 'main', $3, 1, 'exercise', NULL), ($1, '', '', 'main', $3, 2, 'body_area', ARRAY[$4])`,
+		workoutID, "Seated Calf Raise "+suffix, sectionID, group); err != nil {
+		t.Fatal(err)
+	}
+	weekPlanSchedule(t, pool, userID, &workoutID, "2026-12-14")
+
+	plan, err := db.NewWeekPlanStore(pool).Get(ctx, userID, weekPlanMonday)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	c := plan.Catalog
+	if x := c.Exercises[exerciseID]; x.FamilyID == nil || *x.FamilyID != familyID {
+		t.Errorf("catalog exercise = %+v, want family %s", x, familyID)
+	}
+	if f := c.Families[familyID]; f.MovementID == nil || *f.MovementID != movementID {
+		t.Errorf("family = %+v, want movement %s", f, movementID)
+	}
+	m := c.Movements[movementID]
+	if m.Category != "Legs" || len(m.Primary) != 1 || m.Primary[0].Group != group || m.Primary[0].BodyRegion != "calves" {
+		t.Errorf("movement = %+v, want its one primary muscle in %s, calves", m, group)
+	}
+	if got := c.MuscleGroupRegions[group]; len(got) != 1 || got[0] != "calves" {
+		t.Errorf("regions of %s = %v, want [calves]", group, got)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/estimate"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/telemetry"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/weekstats"
 )
 
 type WeekPlanHandler struct {
@@ -19,13 +20,14 @@ func NewWeekPlanHandler(store *db.WeekPlanStore) *WeekPlanHandler {
 	return &WeekPlanHandler{store: store}
 }
 
-// weekPlanResponse is a db.WeekPlan with each entry's estimate and the
-// week's totals.
+// weekPlanResponse is a db.WeekPlan with each entry's estimate, the week's
+// totals and its warnings.
 type weekPlanResponse struct {
 	WeekStart string              `json:"week_start"`
 	Entries   []weekPlanEntry     `json:"entries"`
 	Orphans   []db.WeekPlanOrphan `json:"orphans"`
 	Totals    weekPlanTotals      `json:"totals"`
+	Warnings  []weekstats.Warning `json:"warnings"`
 }
 
 type weekPlanEntry struct {
@@ -38,11 +40,14 @@ type weekPlanEntry struct {
 type weekPlanTotals struct {
 	RequiredSec     int `json:"required_sec"`
 	WithOptionalSec int `json:"with_optional_sec"`
+	weekstats.Totals
 }
 
-// estimateWeekPlan estimates every entry of plan and totals the week.
+// estimateWeekPlan estimates every entry of plan, totals the week and lists
+// its warnings.
 func estimateWeekPlan(plan db.WeekPlan) weekPlanResponse {
 	resp := weekPlanResponse{WeekStart: plan.WeekStart, Entries: []weekPlanEntry{}, Orphans: plan.Orphans}
+	resp.Totals.Totals, resp.Warnings = weekstats.Compute(plan)
 	for _, e := range plan.Entries {
 		est := estimate.Workout(e.Workout)
 		times := len(e.Days) + e.UnscheduledCount
