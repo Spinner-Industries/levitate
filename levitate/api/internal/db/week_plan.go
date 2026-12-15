@@ -29,6 +29,32 @@ type WeekPlanEntry struct {
 	UnscheduledCount int           `json:"unscheduled_count"`
 	QueuedWorkoutIDs []string      `json:"queued_workout_ids"`
 	Workout          WorkoutDetail `json:"workout"`
+	// Logged summarises the caller's last loggedSessions sessions of the
+	// workout's lineage, any version; nil when never logged.
+	Logged *LoggedDurations `json:"logged"`
+}
+
+// loggedSessions is how many of the newest logs Logged reads.
+const loggedSessions = 5
+
+// LoggedDurations are logged session lengths in seconds.
+type LoggedDurations struct {
+	Sessions  int `json:"sessions"`
+	MedianSec int `json:"median_sec"`
+	LastSec   int `json:"last_sec"`
+}
+
+// SummarizeLogged summarises durations, newest first; nil when there are none.
+func SummarizeLogged(durations []int) *LoggedDurations {
+	if len(durations) == 0 {
+		return nil
+	}
+	sorted := slices.Sorted(slices.Values(durations))
+	median := sorted[len(sorted)/2]
+	if len(sorted)%2 == 0 {
+		median = (sorted[len(sorted)/2-1] + median) / 2
+	}
+	return &LoggedDurations{Sessions: len(durations), MedianSec: median, LastSec: durations[0]}
 }
 
 // WeekPlanDay is one scheduled_workouts row of an entry.
@@ -184,7 +210,56 @@ func (s *WeekPlanStore) Get(ctx context.Context, userID string, weekStart time.T
 		}
 		return strings.Compare(strings.ToLower(a.Workout.Name), strings.ToLower(b.Workout.Name))
 	})
+
+	if err := s.attachLogged(ctx, userID, plan.Entries); err != nil {
+		return plan, err
+	}
 	return plan, nil
+}
+
+// attachLogged sets each entry's Logged from userID's newest logs of its
+// lineage (root_id), across every version, in one query. A log of 0 s has
+// no length and is skipped.
+func (s *WeekPlanStore) attachLogged(ctx context.Context, userID string, entries []WeekPlanEntry) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	var roots []string
+	for _, e := range entries {
+		roots = append(roots, e.Workout.RootID)
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT root_id, duration_seconds FROM (
+		    SELECT w.root_id, wl.duration_seconds, wl.date, wl.created_at,
+		           ROW_NUMBER() OVER (PARTITION BY w.root_id ORDER BY wl.date DESC, wl.created_at DESC) AS rn
+		    FROM workout_logs wl
+		    JOIN workouts w ON w.id = wl.workout_id
+		    WHERE wl.created_by = $1 AND w.root_id = ANY($2::uuid[]) AND wl.duration_seconds > 0
+		) recent
+		WHERE rn <= $3
+		ORDER BY root_id, date DESC, created_at DESC`,
+		userID, roots, loggedSessions,
+	)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	durations := map[string][]int{}
+	for rows.Next() {
+		var root string
+		var sec int
+		if err := rows.Scan(&root, &sec); err != nil {
+			return err
+		}
+		durations[root] = append(durations[root], sec)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := range entries {
+		entries[i].Logged = SummarizeLogged(durations[entries[i].Workout.RootID])
+	}
+	return nil
 }
 
 func (r weekPlanRow) orphan() WeekPlanOrphan {

@@ -7,6 +7,7 @@ import (
 
 	authmiddleware "github.com/Spinner-Industries/levitate/auth-kit/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/estimate"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/telemetry"
 )
 
@@ -16,6 +17,40 @@ type WeekPlanHandler struct {
 
 func NewWeekPlanHandler(store *db.WeekPlanStore) *WeekPlanHandler {
 	return &WeekPlanHandler{store: store}
+}
+
+// weekPlanResponse is a db.WeekPlan with each entry's estimate and the
+// week's totals.
+type weekPlanResponse struct {
+	WeekStart string              `json:"week_start"`
+	Entries   []weekPlanEntry     `json:"entries"`
+	Orphans   []db.WeekPlanOrphan `json:"orphans"`
+	Totals    weekPlanTotals      `json:"totals"`
+}
+
+type weekPlanEntry struct {
+	db.WeekPlanEntry
+	Estimate estimate.Estimate `json:"estimate"`
+}
+
+// weekPlanTotals count a workout once per day it is scheduled and once per
+// session still unscheduled.
+type weekPlanTotals struct {
+	RequiredSec     int `json:"required_sec"`
+	WithOptionalSec int `json:"with_optional_sec"`
+}
+
+// estimateWeekPlan estimates every entry of plan and totals the week.
+func estimateWeekPlan(plan db.WeekPlan) weekPlanResponse {
+	resp := weekPlanResponse{WeekStart: plan.WeekStart, Entries: []weekPlanEntry{}, Orphans: plan.Orphans}
+	for _, e := range plan.Entries {
+		est := estimate.Workout(e.Workout)
+		times := len(e.Days) + e.UnscheduledCount
+		resp.Totals.RequiredSec += est.RequiredSec * times
+		resp.Totals.WithOptionalSec += est.WithOptionalSec * times
+		resp.Entries = append(resp.Entries, weekPlanEntry{WeekPlanEntry: e, Estimate: est})
+	}
+	return resp
 }
 
 // Get returns the caller's week plan. Optional query param: week_start, a
@@ -42,5 +77,5 @@ func (h *WeekPlanHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(plan)
+	json.NewEncoder(w).Encode(estimateWeekPlan(plan))
 }

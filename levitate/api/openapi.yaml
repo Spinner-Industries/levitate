@@ -21394,6 +21394,21 @@ components:
           type: number
         unit:
           type: string
+    LoggedDurations:
+      type: object
+      description: Logged session lengths in seconds, newest first.
+      required:
+      - sessions
+      - median_sec
+      - last_sec
+      properties:
+        sessions:
+          type: integer
+        median_sec:
+          type: integer
+        last_sec:
+          type: integer
+          description: The newest session's length.
     MachineType:
       type: object
       required:
@@ -25539,11 +25554,14 @@ components:
       - week_start
       - entries
       - orphans
+      - totals
       properties:
         week_start:
           type: string
           format: date
           description: The Monday the week starts on.
+        totals:
+          $ref: '#/components/schemas/WeekPlanTotals'
         entries:
           type: array
           description: Ordered by first scheduled day, then name; entries with no day last.
@@ -25574,6 +25592,8 @@ components:
       - unscheduled_count
       - queued_workout_ids
       - workout
+      - estimate
+      - logged
       properties:
         workout_id:
           type: string
@@ -25596,6 +25616,14 @@ components:
             format: uuid
         workout:
           $ref: '#/components/schemas/WorkoutDetail'
+        estimate:
+          $ref: '#/components/schemas/WorkoutEstimate'
+        logged:
+          description: The caller's last 5 logged sessions of this workout's lineage, any version
+            (sessions of 0 s skipped); null when never logged.
+          oneOf:
+          - $ref: '#/components/schemas/LoggedDurations'
+          - type: 'null'
     WeekPlanOrphan:
       type: object
       description: A scheduled row (with its date) or a This Week entry (without one) whose workout
@@ -25618,6 +25646,18 @@ components:
           format: date
         workout_name:
           type: string
+    WeekPlanTotals:
+      type: object
+      description: The week's estimated seconds, counting a workout once per day it is scheduled
+        and once per unscheduled session.
+      required:
+      - required_sec
+      - with_optional_sec
+      properties:
+        required_sec:
+          type: integer
+        with_optional_sec:
+          type: integer
     WeeklyBoard:
       type: object
       required:
@@ -25865,6 +25905,26 @@ components:
         - exercises
         - supersets
         - sections
+    WorkoutEstimate:
+      type: object
+      description: A workout's estimated length in seconds, by the rules in the `internal/estimate`
+        package doc.
+      required:
+      - required_sec
+      - with_optional_sec
+      - unestimated
+      properties:
+        required_sec:
+          type: integer
+          description: Without optional exercises, groups and sections.
+        with_optional_sec:
+          type: integer
+        unestimated:
+          type: array
+          description: Exercises with nothing to time, such as a distance with no duration.
+          items:
+            type: string
+            format: uuid
     WorkoutExercise:
       type: object
       description: One exercise, or exercise slot, in a workout.

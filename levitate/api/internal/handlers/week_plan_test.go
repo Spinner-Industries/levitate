@@ -137,3 +137,68 @@ func TestWeekPlan_ReturnsWorkoutWithDaysAndDetail(t *testing.T) {
 		t.Errorf("orphans = %+v, want the deleted workout's row on 2026-12-16", body.Orphans)
 	}
 }
+
+func TestWeekPlan_EstimatesAndTotals(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "scheduled_workouts", "queued_workouts", "users")
+	ctx := context.Background()
+
+	userID := testutil.User(t, pool)
+	token := testutil.SignedToken(t, userID, testSecret)
+
+	var workoutID, sectionID string
+	if err := pool.QueryRow(ctx, `INSERT INTO workouts (name, workout_type, created_by, setup_duration)
+		VALUES ('Hold', 'personalized', $1, 60) RETURNING id`, userID).Scan(&workoutID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM workouts WHERE id=$1`, workoutID) })
+	if err := pool.QueryRow(ctx, `INSERT INTO workout_sections (workout_id, name, sort_order)
+		VALUES ($1, 'main', 0) RETURNING id`, workoutID).Scan(&sectionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO workout_exercises (workout_id, movement_name, exercise_name, exercise_type, section, section_id, sort_order, suggested_duration)
+		VALUES ($1, 'Plank', 'Plank', 'timer', 'main', $2, 0, 240)`, workoutID, sectionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO scheduled_workouts (user_id, workout_id, date) VALUES
+		($1, $2, '2026-12-14'), ($1, $2, '2026-12-17')`, userID, workoutID); err != nil {
+		t.Fatal(err)
+	}
+
+	resp := doRequest(t, "GET", srv.URL+"/levitate/v1/week-plan?week_start=2026-12-14", token, "")
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /week-plan: got %d, want 200", resp.StatusCode)
+	}
+	var body struct {
+		Entries []struct {
+			Estimate struct {
+				RequiredSec     int      `json:"required_sec"`
+				WithOptionalSec int      `json:"with_optional_sec"`
+				Unestimated     []string `json:"unestimated"`
+			} `json:"estimate"`
+			Logged *map[string]any `json:"logged"`
+		} `json:"entries"`
+		Totals struct {
+			RequiredSec     int `json:"required_sec"`
+			WithOptionalSec int `json:"with_optional_sec"`
+		} `json:"totals"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(body.Entries) != 1 {
+		t.Fatalf("entries = %d, want 1", len(body.Entries))
+	}
+	e := body.Entries[0]
+	if e.Estimate.RequiredSec != 300 || e.Estimate.WithOptionalSec != 300 || e.Estimate.Unestimated == nil || len(e.Estimate.Unestimated) != 0 {
+		t.Errorf("estimate = %+v, want 240 s plank + 60 s setup and nothing unestimated", e.Estimate)
+	}
+	if e.Logged != nil {
+		t.Errorf("logged = %v, want null for a workout never logged", *e.Logged)
+	}
+	if body.Totals.RequiredSec != 600 || body.Totals.WithOptionalSec != 600 {
+		t.Errorf("totals = %+v, want the workout counted on both days", body.Totals)
+	}
+}

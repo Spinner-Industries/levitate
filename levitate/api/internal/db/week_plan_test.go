@@ -227,3 +227,39 @@ func TestWeekPlan_DeletedWorkoutIsAnOrphan(t *testing.T) {
 		t.Errorf("orphan = %+v, want scheduled row %s on 2026-12-16", o, id)
 	}
 }
+
+func TestWeekPlan_LoggedReadsAcrossVersions(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := weekPlanUser(t, pool)
+	otherID := weekPlanUser(t, pool)
+	v1, root := weekPlanWorkout(t, pool, userID, "Legs", "", 0)
+	v2, _ := weekPlanWorkout(t, pool, userID, "Legs", root, 2)
+	never, _ := weekPlanWorkout(t, pool, userID, "Arms", "", 0)
+	weekPlanSchedule(t, pool, userID, &v2, "2026-12-15")
+	weekPlanSchedule(t, pool, userID, &never, "2026-12-16")
+
+	if _, err := pool.Exec(ctx, `INSERT INTO workout_logs (workout_id, created_by, date, duration_seconds) VALUES
+		($1, $3, '2026-12-01', 3000),
+		($2, $3, '2026-12-08', 4000),
+		($2, $3, '2026-12-09', 0),
+		($2, $4, '2026-12-10', 9999)`, v1, v2, userID, otherID); err != nil {
+		t.Fatal(err)
+	}
+
+	plan, err := db.NewWeekPlanStore(pool).Get(ctx, userID, weekPlanMonday)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if len(plan.Entries) != 2 {
+		t.Fatalf("entries = %d, want 2", len(plan.Entries))
+	}
+	legs, arms := plan.Entries[0], plan.Entries[1]
+	want := db.LoggedDurations{Sessions: 2, MedianSec: 3500, LastSec: 4000}
+	if legs.WorkoutID != v2 || legs.Logged == nil || *legs.Logged != want {
+		t.Errorf("Legs logged = %+v, want %+v from both versions, the caller's only", legs.Logged, want)
+	}
+	if arms.Logged != nil {
+		t.Errorf("Arms logged = %+v, want null when never logged", arms.Logged)
+	}
+}
