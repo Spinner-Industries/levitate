@@ -499,6 +499,8 @@ export type GoWorkout = {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  /** When the workout was archived; null or absent when it is not. */
+  archived_at?: string | null;
 };
 
 /** Per-set ramp row for a workout exercise. */
@@ -513,6 +515,9 @@ export type GoWorkoutExerciseSet = {
   tempo: string | null;
   target_rpe_lo: number | null;
   target_rpe_hi: number | null;
+  target_weight?: number | null;
+  /** "lb" when null. */
+  target_weight_unit?: string | null;
   weight_hint: string | null;
   rest_after_sec: number | null;
   notes: string | null;
@@ -571,6 +576,8 @@ export type GoWorkoutExercise = {
   excluded_exercise_ids?: string[];
   excluded_exercises?: GoSlotExercise[];
   options?: GoSlotExercise[];
+  interval?: { work_duration_sec: number; rest_duration_sec: number; rounds: number } | null;
+  cardio?: { modality: string } | null;
 };
 
 /** Superset group inside a workout. */
@@ -858,6 +865,40 @@ export type StudyDraftResult =
   | { status: "exists"; studyId: string | null };
 
 // ---------------------------------------------------------------------------
+// Week planner: GET /week-plan (the caller's own week)
+// ---------------------------------------------------------------------------
+
+/** Mirrors handlers.weekPlanEntry. */
+export type WeekPlanEntry = {
+  workout_id: string;
+  editable: boolean;
+  archived: boolean;
+  days: { date: string; scheduled_workout_id: string }[];
+  unscheduled_count: number;
+  queued_workout_ids: string[];
+  workout: GoWorkoutDetail;
+  logged: { sessions: number; median_sec: number; last_sec: number } | null;
+  estimate: { required_sec: number; with_optional_sec: number; unestimated: string[] };
+};
+
+/** Mirrors db.WeekPlanOrphan. */
+export type WeekPlanOrphan = {
+  scheduled_workout_id: string | null;
+  queued_workout_id: string | null;
+  date: string | null;
+  workout_name: string;
+};
+
+/** Mirrors handlers.weekPlanResponse; totals and warnings beyond the time are not read yet. */
+export type WeekPlan = {
+  week_start: string;
+  entries: WeekPlanEntry[];
+  orphans: WeekPlanOrphan[];
+  totals: { required_sec: number; with_optional_sec: number };
+  warnings: { kind: string; message: string; workout_ids: string[]; exercise_ids: string[]; days: string[] }[];
+};
+
+// ---------------------------------------------------------------------------
 // Fetch helpers
 // ---------------------------------------------------------------------------
 
@@ -939,6 +980,11 @@ async function lifecycle(url: string, method: "PUT" | "DELETE"): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export const api = {
+
+  /** The caller's week from week (a Monday, "YYYY-MM-DD"). A 401 means signed out. */
+  weekPlan(week: string): Promise<WeekPlan> {
+    return getJSON(`/session-api/week-plan?week_start=${encodeURIComponent(week)}`);
+  },
 
   scienceFeed(query: string, cursor?: string | null): Promise<ScienceFeedPage> {
     const params = new URLSearchParams();
