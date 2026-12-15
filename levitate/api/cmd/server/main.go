@@ -322,6 +322,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	referenceListHandler := handlers.NewReferenceListHandler(db.NewReferenceListStore(pool))
 	equipmentHandler := handlers.NewEquipmentHandler(db.NewEquipmentStore(pool))
 	scheduledWorkoutHandler := handlers.NewScheduledWorkoutHandler(db.NewScheduledWorkoutStore(pool), ugcContentValidator)
+	weekPlanHandler := handlers.NewWeekPlanHandler(db.NewWeekPlanStore(pool))
 	progressionEnrollmentHandler := handlers.NewProgressionEnrollmentHandler(db.NewProgressionEnrollmentStore(pool), db.NewScheduledWorkoutStore(pool), ugcContentValidator)
 	catalogFlagStore := db.NewCatalogFlagStore(pool)
 	contributorReputationStore := db.NewContributorReputationStore(pool)
@@ -729,6 +730,9 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Post("/scheduled-workouts", scheduledWorkoutHandler.Create)
 				r.Put("/scheduled-workouts/{id}", scheduledWorkoutHandler.Update)
 				r.Delete("/scheduled-workouts/{id}", scheduledWorkoutHandler.Delete)
+
+				// Week planner
+				r.Get("/week-plan", weekPlanHandler.Get)
 
 				// Progression enrollments
 				r.Get("/progression-enrollments", progressionEnrollmentHandler.List)

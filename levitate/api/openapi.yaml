@@ -16694,6 +16694,41 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /levitate/v1/week-plan:
+    get:
+      operationId: getWeekPlan
+      tags:
+      - Scheduling
+      summary: Returns the caller's week, one entry per workout with its days and content.
+      description: Scheduled workouts dated in the week and This Week entries for it, one entry per
+        workout lineage resolved to the caller's latest version, each with the workout in the
+        `GET /my-workouts/{id}` shape. Rows whose workout was deleted or can no longer be read are
+        returned as orphans.
+      security:
+      - bearer: []
+      parameters:
+      - name: week_start
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: The Monday the week starts on; defaults to this week's Monday (UTC).
+      responses:
+        '200':
+          description: The week.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeekPlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/weekly-queue:
     get:
       operationId: listWeeklyQueue
@@ -25498,6 +25533,91 @@ components:
         date:
           type: string
           format: date
+    WeekPlan:
+      type: object
+      required:
+      - week_start
+      - entries
+      - orphans
+      properties:
+        week_start:
+          type: string
+          format: date
+          description: The Monday the week starts on.
+        entries:
+          type: array
+          description: Ordered by first scheduled day, then name; entries with no day last.
+          items:
+            $ref: '#/components/schemas/WeekPlanEntry'
+        orphans:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanOrphan'
+    WeekPlanDay:
+      type: object
+      required:
+      - date
+      - scheduled_workout_id
+      properties:
+        date:
+          type: string
+          format: date
+        scheduled_workout_id:
+          type: string
+          format: uuid
+    WeekPlanEntry:
+      type: object
+      required:
+      - workout_id
+      - editable
+      - days
+      - unscheduled_count
+      - queued_workout_ids
+      - workout
+      properties:
+        workout_id:
+          type: string
+          format: uuid
+          description: The resolved version; the same as workout.id.
+        editable:
+          type: boolean
+          description: True only when the caller owns the workout.
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanDay'
+        unscheduled_count:
+          type: integer
+          description: Sessions in This Week with no day yet (their times_per_week, summed).
+        queued_workout_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        workout:
+          $ref: '#/components/schemas/WorkoutDetail'
+    WeekPlanOrphan:
+      type: object
+      description: A scheduled row (with its date) or a This Week entry (without one) whose workout
+        was deleted or can no longer be read.
+      properties:
+        scheduled_workout_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        queued_workout_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        date:
+          type:
+          - string
+          - 'null'
+          format: date
+        workout_name:
+          type: string
     WeeklyBoard:
       type: object
       required:

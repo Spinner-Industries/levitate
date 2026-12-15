@@ -7,15 +7,15 @@ import (
 )
 
 // fetchAlternativesForWorkout retrieves all alternative rows for every exercise in the
-// given workout, keyed by exercise ID. One query for all exercises avoids N+1.
-func (s *WorkoutStore) fetchAlternativesForWorkout(ctx context.Context, workoutID string) (map[string][]WorkoutExerciseAlternative, error) {
+// given workouts, keyed by exercise ID. One query for all exercises avoids N+1.
+func (s *WorkoutStore) fetchAlternativesForWorkout(ctx context.Context, workoutIDs ...string) (map[string][]WorkoutExerciseAlternative, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT wea.workout_exercise_id, wea.movement_id, wea.movement_name, wea.sort_order, wea.notes
 		FROM workout_exercise_alternatives wea
 		JOIN workout_exercises we ON we.id = wea.workout_exercise_id
-		WHERE we.workout_id = $1
+		WHERE we.workout_id = ANY($1::uuid[])
 		ORDER BY wea.workout_exercise_id, wea.sort_order`,
-		workoutID,
+		workoutIDs,
 	)
 	if err != nil {
 		return nil, err
@@ -34,8 +34,8 @@ func (s *WorkoutStore) fetchAlternativesForWorkout(ctx context.Context, workoutI
 }
 
 // populateAlternatives attaches alternative rows to a slice of exercises in-place.
-func (s *WorkoutStore) populateAlternatives(ctx context.Context, exercises []WorkoutExercise, workoutID string) error {
-	altsMap, err := s.fetchAlternativesForWorkout(ctx, workoutID)
+func (s *WorkoutStore) populateAlternatives(ctx context.Context, exercises []WorkoutExercise, workoutIDs ...string) error {
+	altsMap, err := s.fetchAlternativesForWorkout(ctx, workoutIDs...)
 	if err != nil {
 		return err
 	}
@@ -51,15 +51,15 @@ func (s *WorkoutStore) populateAlternatives(ctx context.Context, exercises []Wor
 
 // populateExclusions attaches each movement slot's hidden exercise IDs to a
 // slice of exercises in-place.
-func (s *WorkoutStore) populateExclusions(ctx context.Context, exercises []WorkoutExercise, workoutID string) error {
+func (s *WorkoutStore) populateExclusions(ctx context.Context, exercises []WorkoutExercise, workoutIDs ...string) error {
 	rows, err := s.pool.Query(ctx, `
 		SELECT wee.workout_exercise_id, wee.exercise_id, x.name, x.resistance_type, x.weight_type
 		FROM workout_exercise_exclusions wee
 		JOIN workout_exercises we ON we.id = wee.workout_exercise_id
 		JOIN exercises x ON x.id = wee.exercise_id
-		WHERE we.workout_id = $1
+		WHERE we.workout_id = ANY($1::uuid[])
 		ORDER BY wee.workout_exercise_id, wee.exercise_id`,
-		workoutID,
+		workoutIDs,
 	)
 	if err != nil {
 		return err
@@ -173,14 +173,14 @@ func (s *WorkoutStore) SetExerciseAlternatives(ctx context.Context, exerciseID, 
 }
 
 // fetchIntervalsForWorkout retrieves all interval rows for every exercise in the
-// given workout, keyed by exercise ID.
-func (s *WorkoutStore) fetchIntervalsForWorkout(ctx context.Context, workoutID string) (map[string]*WorkoutExerciseInterval, error) {
+// given workouts, keyed by exercise ID.
+func (s *WorkoutStore) fetchIntervalsForWorkout(ctx context.Context, workoutIDs ...string) (map[string]*WorkoutExerciseInterval, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT wei.id, wei.workout_exercise_id, wei.work_duration_sec, wei.rest_duration_sec, wei.rounds, wei.notes, wei.created_at
 		FROM workout_exercise_intervals wei
 		JOIN workout_exercises we ON we.id = wei.workout_exercise_id
-		WHERE we.workout_id = $1`,
-		workoutID,
+		WHERE we.workout_id = ANY($1::uuid[])`,
+		workoutIDs,
 	)
 	if err != nil {
 		return nil, err
@@ -199,8 +199,8 @@ func (s *WorkoutStore) fetchIntervalsForWorkout(ctx context.Context, workoutID s
 }
 
 // populateIntervals attaches interval rows to a slice of exercises in-place.
-func (s *WorkoutStore) populateIntervals(ctx context.Context, exercises []WorkoutExercise, workoutID string) error {
-	ivMap, err := s.fetchIntervalsForWorkout(ctx, workoutID)
+func (s *WorkoutStore) populateIntervals(ctx context.Context, exercises []WorkoutExercise, workoutIDs ...string) error {
+	ivMap, err := s.fetchIntervalsForWorkout(ctx, workoutIDs...)
 	if err != nil {
 		return err
 	}
@@ -258,15 +258,15 @@ func (s *WorkoutStore) SetExerciseInterval(ctx context.Context, exerciseID, work
 	return &iv, nil
 }
 
-// fetchCardioForWorkout retrieves all cardio rows for every exercise in the given workout,
+// fetchCardioForWorkout retrieves all cardio rows for every exercise in the given workouts,
 // keyed by exercise ID.
-func (s *WorkoutStore) fetchCardioForWorkout(ctx context.Context, workoutID string) (map[string]*WorkoutExerciseCardio, error) {
+func (s *WorkoutStore) fetchCardioForWorkout(ctx context.Context, workoutIDs ...string) (map[string]*WorkoutExerciseCardio, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT wec.id, wec.workout_exercise_id, wec.modality, wec.notes, wec.created_at
 		FROM workout_exercise_cardio wec
 		JOIN workout_exercises we ON we.id = wec.workout_exercise_id
-		WHERE we.workout_id = $1`,
-		workoutID,
+		WHERE we.workout_id = ANY($1::uuid[])`,
+		workoutIDs,
 	)
 	if err != nil {
 		return nil, err
@@ -285,8 +285,8 @@ func (s *WorkoutStore) fetchCardioForWorkout(ctx context.Context, workoutID stri
 }
 
 // populateCardio attaches cardio rows to a slice of exercises in-place.
-func (s *WorkoutStore) populateCardio(ctx context.Context, exercises []WorkoutExercise, workoutID string) error {
-	cardioMap, err := s.fetchCardioForWorkout(ctx, workoutID)
+func (s *WorkoutStore) populateCardio(ctx context.Context, exercises []WorkoutExercise, workoutIDs ...string) error {
+	cardioMap, err := s.fetchCardioForWorkout(ctx, workoutIDs...)
 	if err != nil {
 		return err
 	}

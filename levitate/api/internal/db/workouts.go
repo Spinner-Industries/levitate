@@ -536,11 +536,11 @@ func resolveWorkoutSection(ctx context.Context, tx pgx.Tx, workoutID, legacyName
 	return id, canonicalName, err
 }
 
-func (s *WorkoutStore) fetchSections(ctx context.Context, workoutID string) ([]WorkoutSection, error) {
+func (s *WorkoutStore) fetchSections(ctx context.Context, workoutIDs ...string) ([]WorkoutSection, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, workout_id, name, sort_order, is_optional, session_mode, created_at, updated_at
-		FROM workout_sections WHERE workout_id=$1
-		ORDER BY sort_order, id`, workoutID)
+		FROM workout_sections WHERE workout_id = ANY($1::uuid[])
+		ORDER BY sort_order, id`, workoutIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -556,14 +556,14 @@ func (s *WorkoutStore) fetchSections(ctx context.Context, workoutID string) ([]W
 	return sections, rows.Err()
 }
 
-// fetchSupersets retrieves all supersets for the given workout.
-func (s *WorkoutStore) fetchSupersets(ctx context.Context, workoutID string) ([]Superset, error) {
+// fetchSupersets retrieves all supersets for the given workouts.
+func (s *WorkoutStore) fetchSupersets(ctx context.Context, workoutIDs ...string) ([]Superset, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT id, workout_id, name, section, section_id, sort_order, rounds, group_kind, is_optional, rest_between_exercises_sec, rest_after_round_sec, setup_sec, side_order, created_at
 		 FROM workout_supersets
-		 WHERE workout_id = $1
+		 WHERE workout_id = ANY($1::uuid[])
 		 ORDER BY section, sort_order, created_at`,
-		workoutID,
+		workoutIDs,
 	)
 	if err != nil {
 		return nil, err
