@@ -361,7 +361,7 @@ export type AdminUserUpdate = {
 /** One diagnostics log entry an in-app bug report carries. */
 export type BugReportLogEntry = {
   at: string;
-  kind: "screen" | "request" | "decode" | "sync";
+  kind: "screen" | "request" | "decode" | "sync" | "audio";
   screen?: string;
   method?: string;
   path?: string;
