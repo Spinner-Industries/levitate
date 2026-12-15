@@ -63,29 +63,34 @@ jobs:
     outputs:
       run: ${{ steps.paths.outputs.run }}
     steps:
+      # github-script rather than the gh CLI, which a self-hosted CI_RUNNER
+      # image need not have.
       - name: Did this pull request change them?
         id: paths
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          # An extended regular expression over each changed file's path.
+          # A regular expression over each changed file's path.
           # Changes to this workflow must re-run it, otherwise a fix to the CI
           # definition itself can't be validated before merge.
           PATHS: '^(levitate/ios/|auth-kit-swift/|\.github/workflows/ios-tests\.yml$)'
-        run: |
-          set -euo pipefail
-          run=true
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            # A renamed file counts under both names. The API lists at most
-            # 3000 files; past that the list is incomplete, so run.
-            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" \
-              --jq '.[] | .filename, (.previous_filename // empty)')
-            count=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .changed_files)
-            if [ "$count" -lt 3000 ] && ! grep -Eq "$PATHS" <<<"$files"; then
-              run=false
-            fi
-          fi
-          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+        with:
+          script: |
+            let run = true;
+            const pr = context.payload.pull_request;
+            if (context.eventName === 'pull_request') {
+              // A renamed file counts under both names. The API lists at most
+              // 3000 files; past that the list is incomplete, so run.
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                ...context.repo, pull_number: pr.number, per_page: 100,
+              });
+              const paths = new RegExp(process.env.PATHS);
+              const names = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
+              if (pr.changed_files < 3000 && !names.some((n) => paths.test(n))) {
+                run = false;
+              }
+            }
+            core.info(`run=${run}`);
+            core.setOutput('run', String(run));
 
   test:
     # The name of the check, and the one to require on a protected branch.
