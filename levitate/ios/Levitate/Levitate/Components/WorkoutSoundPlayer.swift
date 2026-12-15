@@ -1,20 +1,64 @@
 import AVFoundation
 
-/// Synthesises and plays short audio cues during workout sessions.
-/// All sounds are generated in PCM — no audio file assets required.
-final class WorkoutSoundPlayer {
-    static let shared = WorkoutSoundPlayer()
+/// The audio engine and player node the sound player drives. A protocol so
+/// tests can stand in for them.
+protocol WorkoutSoundOutput: AnyObject {
+    var isEngineRunning: Bool { get }
+    var isNodePlaying: Bool { get }
+    func activateSession() throws
+    func startEngine() throws
+    /// Stops and replays the player node. After iOS stops the engine (an
+    /// interruption or a route change) the node can still report playing
+    /// while it plays nothing.
+    func restartNode()
+    func schedule(_ buffer: AVAudioPCMBuffer)
+}
 
+/// The engine and node on the shared playback session.
+final class EngineSoundOutput: WorkoutSoundOutput {
     private let engine = AVAudioEngine()
     private let playerNode = AVAudioPlayerNode()
-    private let sampleRate: Double = 44100
 
-    private init() {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
-        try? AVAudioSession.sharedInstance().setActive(true)
+    init(sampleRate: Double) {
         engine.attach(playerNode)
         let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)!
         engine.connect(playerNode, to: engine.mainMixerNode, format: format)
+    }
+
+    var isEngineRunning: Bool { engine.isRunning }
+    var isNodePlaying: Bool { playerNode.isPlaying }
+
+    func activateSession() throws {
+        try AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
+        try AVAudioSession.sharedInstance().setActive(true)
+    }
+
+    func startEngine() throws {
+        try engine.start()
+    }
+
+    func restartNode() {
+        playerNode.stop()
+        playerNode.play()
+    }
+
+    func schedule(_ buffer: AVAudioPCMBuffer) {
+        playerNode.scheduleBuffer(buffer)
+    }
+}
+
+/// Synthesises and plays short audio cues during workout sessions.
+/// All sounds are generated in PCM — no audio file assets required.
+final class WorkoutSoundPlayer {
+    static let shared = WorkoutSoundPlayer(output: EngineSoundOutput(sampleRate: 44100), log: .shared)
+
+    private let output: WorkoutSoundOutput
+    private let log: DiagnosticsLog
+    private let sampleRate: Double = 44100
+
+    init(output: WorkoutSoundOutput, log: DiagnosticsLog) {
+        self.output = output
+        self.log = log
     }
 
     // MARK: - Public sound events
@@ -36,11 +80,23 @@ final class WorkoutSoundPlayer {
 
     // MARK: - Engine helpers
 
+    /// Starts the engine whenever it is not running — iOS stops it on an
+    /// interruption or a route change — and restarts the node with it.
     private func play(_ buffer: AVAudioPCMBuffer?) {
         guard let buffer else { return }
-        if !engine.isRunning { try? engine.start() }
-        if !playerNode.isPlaying { playerNode.play() }
-        playerNode.scheduleBuffer(buffer)
+        if !output.isEngineRunning {
+            do {
+                try output.activateSession()
+                try output.startEngine()
+            } catch {
+                log.recordAudioError("workout_sound.start", error: error)
+                return
+            }
+            output.restartNode()
+        } else if !output.isNodePlaying {
+            output.restartNode()
+        }
+        output.schedule(buffer)
     }
 
     // MARK: - Buffer synthesis
