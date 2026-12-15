@@ -4,12 +4,10 @@ on:
   push:
     branches:
       # Not main. A push to main gates nothing — every change reached it
-      # through a PR that already ran this suite — and with the agents merging
-      # an iOS PR every half hour, each main run cancelled the previous one:
-      # on 2026-11-02 six main runs were cancelled after 69–225 minutes each,
-      # about nine hours of the single macOS runner's time, while approved PRs
-      # queued behind them for hours. Main is covered by the nightly schedule
-      # below, which also archives both configurations.
+      # through a PR that already ran this suite — and frequent merges made
+      # each main run cancel the previous one, wasting hours of runner time
+      # while approved PRs queued behind them. Main is covered by the nightly
+      # schedule below, which also archives both configurations.
       #
       # Fixes to a shipped version land on its release branch, which needs
       # the gate — an unchecked patch of the build users already have is the
@@ -26,10 +24,8 @@ on:
       # the same gate as main — an unchecked patch of the build users already
       # have is the worst place to skip CI.
       - 'release/**'
-    paths:
-      - 'levitate/ios/**'
-      - 'auth-kit-swift/**'
-      - '.github/workflows/ios-tests.yml'
+    # No `paths:` here: the `changes` job filters, so the check always reports.
+    # Keep its PATHS in step with the push filter above.
   workflow_dispatch:
     inputs:
       full_suite:
@@ -50,8 +46,67 @@ permissions:
   contents: read
 
 jobs:
+  # Decides whether this pull request touches the paths below. The workflow
+  # has no `paths:` filter, so that it reports on every pull request and
+  # `iOS Tests` can be a required check: a pull request outside these paths gets
+  # the check as skipped, which a required check counts as passing, after a few
+  # seconds on a Linux runner. A filtered-out workflow reports nothing at all,
+  # and a required check that never reports blocks the merge.
+  #
+  # Every other event (the triggers above carry their own filters) always runs.
+  changes:
+    name: iOS Tests paths
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      run: ${{ steps.paths.outputs.run }}
+    steps:
+      # github-script rather than the gh CLI, which a self-hosted CI_RUNNER
+      # image need not have.
+      - name: Did this pull request change them?
+        id: paths
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          # A regular expression over each changed file's path.
+          # Changes to this workflow must re-run it, otherwise a fix to the CI
+          # definition itself can't be validated before merge.
+          PATHS: '^(levitate/ios/|auth-kit-swift/|\.github/workflows/ios-tests\.yml$)'
+        with:
+          script: |
+            let run = true;
+            const pr = context.payload.pull_request;
+            if (context.eventName === 'pull_request') {
+              // A renamed file counts under both names. The API lists at most
+              // 3000 files; past that the list is incomplete, so run.
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                ...context.repo, pull_number: pr.number, per_page: 100,
+              });
+              const paths = new RegExp(process.env.PATHS);
+              const names = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
+              if (pr.changed_files < 3000 && !names.some((n) => paths.test(n))) {
+                run = false;
+              }
+            }
+            core.info(`run=${run}`);
+            core.setOutput('run', String(run));
+
   test:
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_MACOS || ((github.event.repository.private || !github.event.repository) && '["self-hosted","macOS"]' || '"macos-26"')) }}
+    # The name of the check, and the one to require on a protected branch.
+    name: iOS Tests
+    needs: changes
+    # Runs unless `changes` said no. If `changes` itself failed there is no
+    # answer, and the job runs rather than pass a pull request unchecked.
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
+    #
+    # Step timeouts are sized for the GitHub-hosted `macos-26` runner, which
+    # this job runs on unless CI_RUNNER_MACOS overrides it: it is slower than a
+    # dedicated Mac and starts every run with no derived data. Each is roughly
+    # twice the slowest time seen there in the pull request runs of 2026-12-14
+    # (runs 49215623206, 49220152839, 49222665592, 49231721361, 49234047206),
+    # noted on the step. A cap is for a hung step, not a slow one.
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MACOS || '"macos-26"') }}
     env:
       # This Mac's xcode-select points at Command Line Tools, so select Xcode explicitly.
       DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
@@ -63,9 +118,12 @@ jobs:
       # any booted sim on this account). Build/test *process* stragglers — the
       # real memory hogs — are reaped per process group by ci-xcodebuild.sh, so
       # the machine-wide sim hammer is no longer needed for OOM avoidance.
+      #
+      # Usually 5-7 s, but the first `simctl` call on a fresh hosted runner can
+      # sit while CoreSimulatorService starts: one run hit the old 2-minute cap.
       - name: Free CI simulators
         if: always()
-        timeout-minutes: 2
+        timeout-minutes: 5
         run: |
           for udid in $(xcrun simctl list devices | grep "CI-iPhone17 (" | grep -oE "[0-9A-F-]{36}"); do
             xcrun simctl shutdown "$udid" 2>/dev/null || true
@@ -110,12 +168,14 @@ jobs:
       # shared Mac can still be settling when the runner is opened, which fails
       # the whole step with "Unknown application display identifier
       # ScotSpinner.LevitateUITests.xctrunner" before any test runs.
+      # Slowest hosted run: 2m36s.
       - name: Boot CI simulator
         timeout-minutes: 5
         run: xcrun simctl bootstatus "$SIM_UDID" -b
 
       - name: Build (Staging)
-        timeout-minutes: 30
+        # Slowest hosted run: 17m17s, a cold build with no derived data.
+        timeout-minutes: 35
         # exec so the wrapper *is* the step process: a job cancellation signal
         # reaches it directly and its trap tree-kills xcodebuild (see the script).
         run: |
@@ -132,7 +192,7 @@ jobs:
       # each .xcscheme). The UI smoke pass is the expensive part, ~45 minutes on
       # the one serial macOS runner, and running it under both schemes on every
       # PR doubled the gate to over an hour and queued PRs for most of a day
-      # when the agents opened several at once (2026-11-01).
+      # when several were opened at once.
       #
       # So pull requests run the unit tests here (seconds) and the UI smoke pass
       # once, under the Staging scheme below. Pushes to main and the release
@@ -141,7 +201,8 @@ jobs:
       # merge.
       - name: Run unit tests
         if: github.event_name == 'pull_request'
-        timeout-minutes: 20
+        # Slowest hosted run: 5m47s.
+        timeout-minutes: 12
         run: |
           exec bash levitate/ios/scripts/ci-xcodebuild.sh test \
             -project levitate/ios/Levitate/Levitate.xcodeproj \
@@ -154,7 +215,13 @@ jobs:
 
       - name: Run tests
         if: github.event_name != 'pull_request'
-        timeout-minutes: 45
+        # Not yet seen on the hosted runner (pull requests skip it). On release
+        # branch pushes it runs the unit tests and the same UI smoke pass as the
+        # Staging step below, so it takes that step's cap. On the nightly
+        # schedule and full_suite=true it runs the full suite, which has no
+        # hosted timing yet and may not fit in 120 minutes: resize it from the
+        # first nightly run.
+        timeout-minutes: 120
         env:
           # Full suite on the nightly schedule and when manually requested with
           # full_suite=true; smoke-only on pushes to keep them under an hour.
@@ -199,7 +266,7 @@ jobs:
           # immediately can push the runner into OOM and sever the GitHub
           # connection.  Poll memory_pressure; fall through after 600 s regardless.
           # The budget was raised to 600 s (threshold 50 %) after a runner-lost-comms OOM
-          # during the Staging scheme test run on the impersonation PR (#673).
+          # during the Staging scheme test run on the impersonation PR.
           #
           # `memory_pressure` on this runner emits
           #   "System-wide memory free percentage: N%"
@@ -229,10 +296,11 @@ jobs:
       # so Staging-specific build settings (e.g. the staging keychain service
       # key) are covered at runtime, not just compiled by Build (Staging) above.
       - name: Run tests (Staging scheme)
-        # ~180 smoke tests at 10-20 s each, one app launch apiece, now run past
-        # 45 minutes on this runner (PR #2667 was cut off twice while tests were
-        # still passing). The cap is for a hung run, not a slow suite.
-        timeout-minutes: 60
+        # ~180 smoke tests at 10-20 s each, one app launch apiece. On the hosted
+        # runner run 49222665592 was still passing tests when the old 60-minute
+        # cap cut it off, losing its result bundle, so 60 minutes is a floor and
+        # this is twice that.
+        timeout-minutes: 120
         env:
           # Full suite on the nightly schedule and when manually requested with
           # full_suite=true; smoke-only on PRs to keep them fast.
@@ -327,7 +395,7 @@ jobs:
     needs: test
     # Release-branch pushes and the nightly run (main's only full pass now).
     if: github.event_name == 'push' || github.event_name == 'schedule'
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_MACOS || ((github.event.repository.private || !github.event.repository) && '["self-hosted","macOS"]' || '"macos-26"')) }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_MACOS || '"macos-26"') }}
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -358,7 +426,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee "build/${{ matrix.configuration }}-archive.log"
 
-      # The Live Activity extension (#2351) must be embedded in both apps under
+      # The Live Activity extension must be embedded in both apps under
       # the app's own bundle ID (ScotSpinner.Levitate[.staging].widgets) — App
       # Store Connect rejects an extension whose ID isn't prefixed by its app's.
       - name: Verify widget extension
@@ -396,7 +464,7 @@ jobs:
           fi
           echo "No Missing Required Reason API warning found in the Release archive log"
 
-      # The staging QA agent's launch-token sign-in (QALaunchToken) compiles only
+      # Automated QA's staging launch-token sign-in (QALaunchToken) compiles only
       # under QA_LOGIN, which Staging.xcconfig alone sets. Fail if it ever leaks
       # into Release, either as a build setting or as code in the binary.
       - name: Verify Release has no QA login
