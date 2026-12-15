@@ -21,7 +21,17 @@ import {
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { api, GoSuperset, GoWorkoutExercise, WeekPlan, WeekPlanEntry, WeekWarning } from "@/lib/api";
-import { applyMove, canDrop, dropHint, dropPosition, inverseMove, isNoOp, moveRequest, positionOf } from "@/lib/week-plan-move.mjs";
+import {
+  applyMove,
+  canDrop,
+  choiceLocked,
+  dropHint,
+  dropToMove,
+  groupLocationOf,
+  inverseMove,
+  locationOf,
+  moveRequest,
+} from "@/lib/week-plan-move.mjs";
 import { signInHref } from "@/lib/sign-in-next.mjs";
 import { duplicateExerciseIds, rowForExercise, rowId, tabRows, warningTargets } from "@/lib/week-plan-totals.mjs";
 import TotalsPanel, { type TotalsTab } from "./totals-panel";
@@ -56,15 +66,27 @@ type ColumnMarks = {
 };
 
 /** What a drag carries, and what a drop target says about itself. */
-type DragData = { workoutId: string; exerciseId: string; name: string };
-type DropData = { workoutId: string; sectionId: string; beforeId: string | null };
+type DragData = { kind: "exercise" | "group"; workoutId: string; id: string; name: string };
+/** A place to drop: before beforeId (an exercise, or "group:<id>"), or last when null; inside group groupId when set. */
+type DropData = { workoutId: string; sectionId: string; beforeId: string | null; groupId: string | null };
 
 /**
- * A standalone exercise's part in drag and drop: dragged by its handle
- * (copied when its workout is read-only), and a drop target meaning
- * "before this exercise" in a column that takes drops.
+ * An exercise's part in drag and drop: dragged by its handle (copied when
+ * its workout is read-only), and a drop target meaning "before this
+ * exercise" (inside its group, for a member) in a column that takes drops.
+ * lockedReason, when set, is why it cannot be dragged.
  */
-type RowDnd = { workoutId: string; sectionId: string; droppable: boolean; copyOnly: boolean; hint: string | null };
+type RowDnd = {
+  workoutId: string;
+  sectionId: string;
+  groupId: string | null;
+  droppable: boolean;
+  copyOnly: boolean;
+  hint: string | null;
+  lockedReason: string | null;
+};
+
+const CHOICE_LOCKED = "A choice group needs at least two options. Add another option before moving this one out.";
 
 function ExerciseRow({ exercise, group, marks, dnd }: { exercise: GoWorkoutExercise; group?: GoSuperset; marks: ColumnMarks; dnd?: RowDnd }) {
   const name = exercise.exercise_name || exercise.movement_name;
@@ -72,12 +94,12 @@ function ExerciseRow({ exercise, group, marks, dnd }: { exercise: GoWorkoutExerc
   const highlighted = marks.highlighted?.has(exercise.id) ?? false;
   const { attributes, listeners, setNodeRef: setDragRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: `drag:${exercise.id}`,
-    data: { workoutId: dnd?.workoutId ?? "", exerciseId: exercise.id, name } satisfies DragData,
-    disabled: !dnd,
+    data: { kind: "exercise", workoutId: dnd?.workoutId ?? "", id: exercise.id, name } satisfies DragData,
+    disabled: !dnd || Boolean(dnd.lockedReason),
   });
   const { setNodeRef: setDropRef, isOver } = useDroppable({
     id: `before:${exercise.id}`,
-    data: { workoutId: dnd?.workoutId ?? "", sectionId: dnd?.sectionId ?? "", beforeId: exercise.id } satisfies DropData,
+    data: { workoutId: dnd?.workoutId ?? "", sectionId: dnd?.sectionId ?? "", beforeId: exercise.id, groupId: dnd?.groupId ?? null } satisfies DropData,
     disabled: !dnd?.droppable,
   });
   const setRef = useCallback((node: HTMLElement | null) => { setDragRef(node); setDropRef(node); }, [setDragRef, setDropRef]);
@@ -95,7 +117,18 @@ function ExerciseRow({ exercise, group, marks, dnd }: { exercise: GoWorkoutExerc
         </p>
       )}
       <div className="flex items-baseline justify-between gap-2">
-        {dnd && (
+        {dnd?.lockedReason && (
+          <button
+            type="button"
+            aria-disabled="true"
+            aria-label={`${name} can't be moved out: ${dnd.lockedReason}`}
+            title={dnd.lockedReason}
+            className="shrink-0 cursor-not-allowed rounded px-0.5 text-gray-300"
+          >
+            <span aria-hidden="true">⠿</span>
+          </button>
+        )}
+        {dnd && !dnd.lockedReason && (
           <button
             type="button"
             ref={setActivatorNodeRef}
@@ -136,7 +169,7 @@ function ExerciseRow({ exercise, group, marks, dnd }: { exercise: GoWorkoutExerc
 function SectionEnd({ workoutId, sectionId, hint }: { workoutId: string; sectionId: string; hint: string }) {
   const { setNodeRef, isOver } = useDroppable({
     id: `end:${workoutId}:${sectionId}`,
-    data: { workoutId, sectionId, beforeId: null } satisfies DropData,
+    data: { workoutId, sectionId, beforeId: null, groupId: null } satisfies DropData,
   });
   return (
     <li
@@ -145,6 +178,112 @@ function SectionEnd({ workoutId, sectionId, hint }: { workoutId: string; section
       className={`mt-1 rounded border border-dashed px-2 py-1 text-xs ${isOver ? "border-blue-600 bg-blue-50 font-medium text-blue-800" : "border-gray-300 text-gray-500"}`}
     >
       {isOver ? hint : "Drop here to add at the end"}
+    </li>
+  );
+}
+
+/** The end of a group, as a drop target: an exercise dropped here joins the group last. */
+function GroupEnd({ workoutId, sectionId, groupId, hint }: { workoutId: string; sectionId: string; groupId: string; hint: string }) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: `group-end:${groupId}`,
+    data: { workoutId, sectionId, beforeId: null, groupId } satisfies DropData,
+  });
+  return (
+    <li
+      ref={setNodeRef}
+      data-drop-group-end
+      className={`mt-1 rounded border border-dashed px-2 py-1 text-xs ${isOver ? "border-blue-600 bg-blue-50 font-medium text-blue-800" : "border-gray-300 text-gray-500"}`}
+    >
+      {isOver ? hint : "Drop here to add to this group"}
+    </li>
+  );
+}
+
+/**
+ * A superset or choice group: its header drags the whole group (copied from
+ * a read-only workout) and is a drop target meaning "before this group"; its
+ * members drag and take drops like any exercise.
+ */
+function GroupItem({
+  entry,
+  sectionId,
+  group,
+  members,
+  marks,
+  drag,
+}: {
+  entry: WeekPlanEntry;
+  sectionId: string;
+  group: GoSuperset;
+  members: GoWorkoutExercise[];
+  marks: ColumnMarks;
+  drag: { active: boolean; copy: boolean; kind: DragData["kind"] | null };
+}) {
+  const droppable = canDrop(entry);
+  const label = group.name ? `${group.name} · ${groupLabel(group)}` : groupLabel(group);
+  const name = group.name || groupLabel(group);
+  const groupDrag = useDraggable({
+    id: `drag-group:${group.id}`,
+    data: { kind: "group", workoutId: entry.workout_id, id: group.id, name } satisfies DragData,
+  });
+  const before = useDroppable({
+    id: `before-group:${group.id}`,
+    data: { workoutId: entry.workout_id, sectionId, beforeId: `group:${group.id}`, groupId: null } satisfies DropData,
+    disabled: !droppable,
+  });
+  const { setNodeRef: setDragRef, setActivatorNodeRef, attributes, listeners, isDragging } = groupDrag;
+  const { setNodeRef: setDropRef, isOver } = before;
+  const topHint = drag.active && droppable ? dropHint(entry, drag.copy) : null;
+  // A dragged group cannot go inside a group, so only an exercise drag offers places inside.
+  const insideHint = drag.active && droppable && drag.kind === "exercise" ? dropHint(entry, drag.copy, name) : null;
+  const locked = droppable && choiceLocked(group, members) ? CHOICE_LOCKED : null;
+  return (
+    <li ref={setDragRef} className={`py-1.5 ${isDragging ? "opacity-40" : ""}`} data-group-id={group.id}>
+      {isOver && (
+        <p className="mb-1 border-t-2 border-blue-600 pt-0.5 text-xs font-medium text-blue-800" data-drop-hint>
+          {topHint}
+        </p>
+      )}
+      <div role="group" aria-label={`${name}, ${groupLabel(group)}`} className="rounded-md border border-gray-300 px-2 py-1">
+        {/* The header alone is the "before this group" target, so it never overlaps a member's. */}
+        <p ref={setDropRef} className="flex items-center justify-between gap-2 text-xs font-medium text-gray-700">
+          <span className="flex items-center gap-1">
+            <button
+              type="button"
+              ref={setActivatorNodeRef}
+              {...listeners}
+              {...attributes}
+              aria-label={`${droppable ? "Move" : "Copy"} group ${name}`}
+              title={droppable ? "Drag to move the whole group; hold Alt to copy" : "Drag to copy the whole group (read-only workout)"}
+              className="cursor-grab touch-none rounded px-0.5 text-gray-400 hover:text-gray-700"
+            >
+              <span aria-hidden="true">⠿</span>
+            </button>
+            {label}
+          </span>
+          {group.is_optional && <Badge>Optional</Badge>}
+        </p>
+        <ul className="divide-y divide-gray-100">
+          {members.map((member) => (
+            <ExerciseRow
+              key={member.id}
+              exercise={member}
+              group={group}
+              marks={marks}
+              dnd={{
+                workoutId: entry.workout_id,
+                sectionId,
+                groupId: group.id,
+                droppable: droppable && drag.kind !== "group",
+                copyOnly: !droppable,
+                hint: insideHint,
+                lockedReason: locked,
+              }}
+            />
+          ))}
+          {insideHint && <GroupEnd workoutId={entry.workout_id} sectionId={sectionId} groupId={group.id} hint={insideHint} />}
+        </ul>
+      </div>
     </li>
   );
 }
@@ -158,7 +297,7 @@ function WorkoutColumn({
   entry: WeekPlanEntry;
   marks: ColumnMarks;
   includeOptional: boolean;
-  drag: { active: boolean; copy: boolean };
+  drag: { active: boolean; copy: boolean; kind: DragData["kind"] | null };
 }) {
   const headingId = `workout-${entry.workout_id}`;
   const droppable = canDrop(entry);
@@ -223,25 +362,18 @@ function WorkoutColumn({
                   key={item.exercise.id}
                   exercise={item.exercise}
                   marks={marks}
-                  dnd={{ workoutId: entry.workout_id, sectionId: section.id, droppable, copyOnly: !droppable, hint }}
+                  dnd={{ workoutId: entry.workout_id, sectionId: section.id, groupId: null, droppable, copyOnly: !droppable, hint, lockedReason: null }}
                 />
               ) : (
-                <li key={item.group.id} className="py-1.5">
-                  <div role="group" aria-label={`${item.group.name || groupLabel(item.group)}, ${groupLabel(item.group)}`} className="rounded-md border border-gray-300 px-2 py-1">
-                    <p className="flex items-center justify-between gap-2 text-xs font-medium text-gray-700">
-                      <span>
-                        {item.group.name ? `${item.group.name} · ${groupLabel(item.group)}` : groupLabel(item.group)}
-                        <span className="font-normal text-gray-400"> · can&apos;t be dragged yet</span>
-                      </span>
-                      {item.group.is_optional && <Badge>Optional</Badge>}
-                    </p>
-                    <ul className="divide-y divide-gray-100">
-                      {item.members.map((member: GoWorkoutExercise) => (
-                        <ExerciseRow key={member.id} exercise={member} group={item.group} marks={marks} />
-                      ))}
-                    </ul>
-                  </div>
-                </li>
+                <GroupItem
+                  key={item.group.id}
+                  entry={entry}
+                  sectionId={section.id}
+                  group={item.group}
+                  members={item.members}
+                  marks={marks}
+                  drag={drag}
+                />
               ),
             )}
             {hint && <SectionEnd workoutId={entry.workout_id} sectionId={section.id} hint={hint} />}
@@ -287,9 +419,7 @@ function Warnings({ warnings, entries }: { warnings: WeekWarning[]; entries: Wee
 /** The last change, and the call that undoes it. */
 type Undo = {
   label: string;
-  call:
-    | { kind: "delete"; workoutId: string; exerciseId: string }
-    | { kind: "move"; workoutId: string; exerciseId: string; body: ReturnType<typeof moveRequest> };
+  call: ReturnType<typeof inverseMove>;
 };
 
 /** Pointer drags drop where the pointer is; keyboard drags on the nearest target. */
@@ -364,9 +494,11 @@ export default function WeekPlanView({ week }: { week: string }) {
   }
 
   function onDragOver(event: DragOverEvent) {
+    const active = event.active.data.current as DragData;
     const over = event.over?.data.current as DropData | undefined;
     const target = over ? entryOf(over.workoutId) : undefined;
-    setOverHint(target ? dropHint(target, copying) : null);
+    const group = over?.groupId && active.kind === "exercise" ? target?.workout.supersets.find((g) => g.id === over.groupId) : undefined;
+    setOverHint(target ? dropHint(target, copying, group ? group.name || groupLabel(group) : undefined) : null);
   }
 
   function onDragEnd(event: DragEndEvent) {
@@ -376,30 +508,31 @@ export default function WeekPlanView({ week }: { week: string }) {
     setDragging(null);
     setOverHint(null);
     const source = entryOf(active.workoutId);
-    const target = over ? entryOf(over.workoutId) : undefined;
-    if (!plan || !over || !source || !target || !canDrop(target)) return;
-    if (over.beforeId === active.exerciseId) return;
-    const move = {
-      sourceWorkoutId: source.workout_id,
-      exerciseId: active.exerciseId,
-      targetWorkoutId: target.workout_id,
-      sectionId: over.sectionId,
-      position: dropPosition(target.workout, over.sectionId, over.beforeId, copy ? "" : active.exerciseId),
-      copy,
-      tempId: `pending-${active.exerciseId}`,
-    };
-    if (isNoOp(plan, move)) return;
-    const from = positionOf(source.workout, active.exerciseId);
+    if (!plan || !over || !source) return;
+    const move = dropToMove(plan, active, over, copy);
+    if (!move) return;
+    const from = move.kind === "group" ? groupLocationOf(source.workout, move.groupId) : locationOf(source.workout, move.exerciseId);
     const before = plan;
     setPlan(applyMove(plan, move));
-    const done = `${copy ? "Copied" : "Moved"} ${active.name} to ${target.workout.name}.`;
-    api
-      .moveWorkoutExercise(move.sourceWorkoutId, move.exerciseId, moveRequest(move))
+    const what = `${copy ? "copy" : "move"} ${move.kind === "group" ? "group " : ""}${active.name}`;
+    const target = entryOf(move.targetWorkoutId);
+    const into = move.kind === "exercise" && move.groupId ? target?.workout.supersets.find((g) => g.id === move.groupId) : undefined;
+    const done = `${copy ? "Copied" : "Moved"} ${active.name} to ${target?.workout.name}${into ? `, into ${into.name || groupLabel(into)}` : ""}.`;
+    const call =
+      move.kind === "group"
+        ? api.moveWorkoutSuperset(move.sourceWorkoutId, move.groupId, moveRequest(move))
+        : api.moveWorkoutExercise(move.sourceWorkoutId, move.exerciseId, moveRequest(move));
+    call
       .then((result) => {
-        setNotice({ text: done, undo: { label: `${copy ? "copy" : "move"} of ${active.name}`, call: inverseMove(move, from, result.id) } });
+        const copiedMembers =
+          move.kind === "group" && copy ? result.target.exercises.filter((e) => e.superset_id === result.id).map((e) => e.id) : [];
+        setNotice({
+          text: done,
+          undo: { label: `${copy ? "copy" : "move"} of ${active.name}`, call: inverseMove(move, from, result.id, copiedMembers) },
+        });
         reload();
       })
-      .catch((reason: Error & { status?: number }) => failed(reason, before, `${copy ? "copy" : "move"} ${active.name}`));
+      .catch((reason: Error & { status?: number }) => failed(reason, before, what));
   }
 
   /** A failed change: a 409 reloads the week; anything else puts it back as it was. */
@@ -417,10 +550,16 @@ export default function WeekPlanView({ week }: { week: string }) {
 
   function undo(u: Undo) {
     setNotice(null);
-    const call =
-      u.call.kind === "delete"
-        ? api.deleteWorkoutExercise(u.call.workoutId, u.call.exerciseId)
-        : api.moveWorkoutExercise(u.call.workoutId, u.call.exerciseId, u.call.body);
+    const c = u.call;
+    let call: Promise<unknown>;
+    if (c.kind === "delete") call = api.deleteWorkoutExercise(c.workoutId, c.exerciseId);
+    else if (c.kind === "move") call = api.moveWorkoutExercise(c.workoutId, c.exerciseId, c.body);
+    else if (c.kind === "move-group") call = api.moveWorkoutSuperset(c.workoutId, c.groupId, c.body);
+    // The group goes first, so its members are standalone and no choice rule stops their delete.
+    else call = c.exerciseIds.reduce<Promise<unknown>>(
+      (chain, id) => chain.then(() => api.deleteWorkoutExercise(c.workoutId, id)),
+      api.deleteWorkoutSuperset(c.workoutId, c.groupId),
+    );
     call
       .then(() => {
         setNotice({ text: `Undid the ${u.label}.` });
@@ -578,7 +717,7 @@ export default function WeekPlanView({ week }: { week: string }) {
                         entry={entry}
                         marks={marks}
                         includeOptional={includeOptional}
-                        drag={{ active: Boolean(dragging), copy: copying }}
+                        drag={{ active: Boolean(dragging), copy: copying, kind: dragging?.kind ?? null }}
                       />
                     ))}
                   </div>

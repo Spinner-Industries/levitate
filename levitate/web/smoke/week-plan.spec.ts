@@ -274,3 +274,74 @@ test("a failed move puts the exercise back and says why", async ({ page }) => {
   await expect(page.getByRole("status").filter({ hasText: "Could not move Back Squat: the target workout has no such section." })).toBeVisible();
   await expect.poll(() => columnOrder(page, "Workout with a fairly long name number 1")).toEqual(["a0", "b0", "c0", "d0"]);
 });
+
+/** Drags from the middle of from to near the top of to with the mouse, past the 5 px activation distance. */
+async function dragTo(page: Page, from: import("@playwright/test").Locator, to: import("@playwright/test").Locator) {
+  const start = (await from.boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 20, start.y + 20, { steps: 5 });
+  const end = (await to.boundingBox())!;
+  await page.mouse.move(end.x + end.width / 2, end.y + 8, { steps: 20 });
+}
+
+test("drops a standalone exercise into a superset in another workout", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const { a, b, t } = dragWeek();
+  const before = plan([a, b, t]);
+  const moved = structuredClone(before);
+  const squat = moved.entries[0].workout.exercises.shift()!;
+  const order = ["a1", "b1", "a0", "c1", "d1"];
+  moved.entries[1].workout.exercises.push({ ...squat, workout_id: b.workout_id, superset_id: "g1" } as unknown as typeof squat);
+  moved.entries[1].workout.exercises.forEach((e) => { e.sort_order = order.indexOf(e.id); });
+
+  let current = before;
+  const moves: { url: string; body: unknown }[] = [];
+  await page.context().addCookies([{ name: "levitate_session", value: "stub-token", url: "http://127.0.0.1:3000" }]);
+  await page.route("**/session-api/week-plan**", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(current) }));
+  await page.route("**/session-api/my-workouts/**/move", async (route) => {
+    moves.push({ url: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
+    current = moved;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "a0", source: {}, target: {} }) });
+  });
+  await page.goto(`/plan/week?week=${WEEK}`);
+
+  const colA = page.getByRole("region", { name: "Workout with a fairly long name number 1" });
+  const colB = page.getByRole("region", { name: "Workout with a fairly long name number 2" });
+  await dragTo(page, colA.getByRole("button", { name: "Move Back Squat" }), colB.locator('[data-exercise-id="c1"]'));
+  await expect(page.locator("[data-drag-overlay]")).toContainText("Move to Workout with a fairly long name number 2, into Pair");
+  await page.mouse.up();
+
+  await expect.poll(() => moves.length).toBe(1);
+  expect(moves[0].url).toBe(`/session-api/my-workouts/${a.workout_id}/exercises/a0/move`);
+  expect(moves[0].body).toEqual({ target_workout_id: b.workout_id, section_id: "main", superset_id: "g1", position: 2, copy: false });
+  await expect(colB.locator('[data-group-id="g1"] [data-exercise-id="a0"]')).toBeVisible();
+  await expect.poll(() => columnOrder(page, "Workout with a fairly long name number 2")).toEqual(order);
+  await expect(page.getByRole("status").filter({ hasText: "Moved Back Squat to Workout with a fairly long name number 2, into Pair." })).toBeVisible();
+});
+
+test("drags a whole group by its header to another workout", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const { a, b, t } = dragWeek();
+  const moves: { url: string; body: unknown }[] = [];
+  await page.route("**/session-api/my-workouts/**/move", async (route) => {
+    moves.push({ url: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "g0", source: {}, target: {} }) });
+  });
+  await open(page, plan([a, b, t]));
+
+  const colA = page.getByRole("region", { name: "Workout with a fairly long name number 1" });
+  const colB = page.getByRole("region", { name: "Workout with a fairly long name number 2" });
+  await dragTo(page, colA.getByRole("button", { name: "Move group Pair" }), colB.locator("[data-drop-end]"));
+  await expect(colB.locator("[data-drop-group-end]")).toHaveCount(0);
+  await page.mouse.up();
+
+  await expect.poll(() => moves.length).toBe(1);
+  expect(moves[0].url).toBe(`/session-api/my-workouts/${a.workout_id}/supersets/g0/move`);
+  expect(moves[0].body).toEqual({ target_workout_id: b.workout_id, section_id: "main", superset_id: null, position: 0, copy: false });
+  // The stub answers the reload with the week as it was, so check the change by its notice.
+  await expect(page.getByRole("status").filter({ hasText: "Moved Pair to Workout with a fairly long name number 2." })).toBeVisible();
+});

@@ -944,7 +944,7 @@ export type WorkoutMoveRequest = {
   copy: boolean;
 };
 
-/** Mirrors db.MoveResult: both workouts after a move, and the moved (or copied) exercise's id. */
+/** Mirrors db.MoveResult: both workouts after a move, and the moved (or copied) exercise's or group's id. */
 export type WorkoutMoveResult = {
   id: string;
   source: GoWorkoutDetail;
@@ -1067,6 +1067,16 @@ export const api = {
   /** Moves (or copies) one of the caller's exercises; a 409 means a workout changed since it was read. */
   moveWorkoutExercise(workoutId: string, exerciseId: string, body: WorkoutMoveRequest): Promise<WorkoutMoveResult> {
     return sendWithStatus(`/session-api/my-workouts/${workoutId}/exercises/${exerciseId}/move`, "POST", body);
+  },
+
+  /** Moves (or copies) a whole superset or choice group with its members; superset_id is ignored. */
+  moveWorkoutSuperset(workoutId: string, supersetId: string, body: WorkoutMoveRequest): Promise<WorkoutMoveResult> {
+    return sendWithStatus(`/session-api/my-workouts/${workoutId}/supersets/${supersetId}/move`, "POST", body);
+  },
+
+  /** Deletes a group from one of the caller's workouts; its members stay, as standalone exercises. */
+  deleteWorkoutSuperset(workoutId: string, supersetId: string): Promise<void> {
+    return sendWithStatus(`/session-api/my-workouts/${workoutId}/supersets/${supersetId}`, "DELETE");
   },
 
   /** Deletes an exercise from one of the caller's workouts. */
