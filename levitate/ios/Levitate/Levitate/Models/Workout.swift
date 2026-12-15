@@ -371,9 +371,13 @@ struct Workout: Identifiable, Codable, Hashable {
     let version: Int
     let createdAt: String
     let updatedAt: String
+    /// When the workout was archived (every version of it); nil when it is not.
+    /// An archived workout leaves the library and pickers, its history stays.
+    var archivedAt: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, name, notes, version
+        case archivedAt          = "archived_at"
         case workoutType         = "workout_type"
         case defaultSessionMode  = "default_session_mode"
         case defaultRestDuration = "default_rest_duration"
@@ -1164,9 +1168,12 @@ struct WorkoutDetail: Codable {
     /// "user" | "engine": who wrote this version, and why.
     var versionAuthor: String? = nil
     var versionReason: String? = nil
+    /// When the workout was archived; nil when it is not.
+    var archivedAt: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, name, notes, sections, exercises, supersets, version, origin
+        case archivedAt          = "archived_at"
         case adaptiveEnabled     = "adaptive_enabled"
         case sourceRootId        = "source_root_id"
         case versionAuthor       = "version_author"

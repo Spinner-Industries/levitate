@@ -80,6 +80,22 @@ extension APIClient {
         try await delete("/my-workouts/\(id)")
     }
 
+    /// Archives one of the user's workouts, every version of it. A workout
+    /// still planned is a 409 whose blockers `ArchiveBlocked.from` reads,
+    /// unless `unschedule` removes those plans first.
+    func archiveWorkout(id: String, unschedule: Bool = false) async throws -> Workout {
+        try await post("/my-workouts/\(id)/archive\(unschedule ? "?unschedule=true" : "")")
+    }
+
+    func unarchiveWorkout(id: String) async throws -> Workout {
+        try await post("/my-workouts/\(id)/unarchive")
+    }
+
+    /// The user's archived workouts, newest first.
+    func fetchArchivedWorkouts() async throws -> [Workout] {
+        try await get("/my-workouts?archived=only")
+    }
+
     func createWorkoutSection(workoutId: String, name: String, isOptional: Bool = false) async throws -> WorkoutSection {
         struct Body: Encodable { let name: String; let is_optional: Bool }
         return try await post("/my-workouts/\(workoutId)/sections", body: Body(name: name, is_optional: isOptional))

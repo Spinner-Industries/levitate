@@ -50,7 +50,8 @@ struct TrainView: View {
             WorkoutDetailView(
                 workout: workout,
                 onUpdated: { _ in libraryVersion += 1 },
-                onDeleted: { _ in libraryVersion += 1 }
+                onDeleted: { _ in libraryVersion += 1 },
+                onArchived: { _ in libraryVersion += 1 }
             )
         }
         .task { await inbox.load() }

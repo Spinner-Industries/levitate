@@ -102,6 +102,8 @@ struct WorkoutDetailView: View {
     private let scheduledWorkout: ScheduledWorkout?
     private let onUpdated: (Workout) -> Void
     private let onDeleted: (String) -> Void  // passes rootId
+    /// The workout was archived: it leaves the library (passes rootId). Not a delete.
+    private let onArchived: (String) -> Void
     private let reportContext: ContentReportContext?
     /// Started once the detail loads — Combine picked from Home's Start.
     private let autoStart: StartChoice?
@@ -110,7 +112,8 @@ struct WorkoutDetailView: View {
     init(workout: Workout,
          reportContext: ContentReportContext? = nil,
          onUpdated: @escaping (Workout) -> Void,
-         onDeleted: @escaping (String) -> Void) {
+         onDeleted: @escaping (String) -> Void,
+         onArchived: @escaping (String) -> Void = { _ in }) {
         self.initialWorkout = workout
         self.initialName = workout.name
         self.loadWorkoutId = workout.id
@@ -119,6 +122,7 @@ struct WorkoutDetailView: View {
         self.autoStart = nil
         self.onUpdated = onUpdated
         self.onDeleted = onDeleted
+        self.onArchived = onArchived
     }
 
     /// Opened from Home / Schedule — a scheduled instance of a workout. Editing is
@@ -147,6 +151,7 @@ struct WorkoutDetailView: View {
         }
         self.onUpdated = { _ in }
         self.onDeleted = { _ in }
+        self.onArchived = { _ in }
     }
 
     /// Opened by workout id with no schedule context (e.g. a queued workout on Home).
@@ -160,6 +165,7 @@ struct WorkoutDetailView: View {
         self.autoStart = nil
         self.onUpdated = { _ in }
         self.onDeleted = { _ in }
+        self.onArchived = { _ in }
     }
 
     private var currentWorkoutId: String { detail?.id ?? loadWorkoutId }
@@ -201,6 +207,8 @@ struct WorkoutDetailView: View {
     @State private var showAddExercise = false
     @State private var showEditWorkout = false
     @State private var showDeleteConfirm = false
+    @State private var archiveRequest: ArchiveRequest?
+    @State private var restoreError: Error?
     @State private var exerciseToEdit: WorkoutExercise?
     @State private var sessionLaunch: WorkoutSessionLaunch?
     @State private var showModeSelection = false
@@ -419,6 +427,11 @@ struct WorkoutDetailView: View {
                     }
                 }
             }
+            .archiveWorkoutFlow($archiveRequest) { _ in
+                onArchived(detailRootId)
+                dismiss()
+            }
+            .errorAlert("Couldn't Restore Workout", error: $restoreError)
             .confirmationDialog("Prepend Rotator Cuff Warm-Up?", isPresented: $showPrependWarmupConfirm, titleVisibility: .visible) {
                 Button("Prepend Warm-Up") { prependWarmup() }
                 Button("Cancel", role: .cancel) {}
@@ -648,6 +661,13 @@ struct WorkoutDetailView: View {
                                 Button("Reorder Exercises") { isReordering = true }
                                 Button("Prepend Rotator Cuff Warm-Up") { showPrependWarmupConfirm = true }
                                 Divider()
+                                if detail?.archivedAt != nil {
+                                    Button("Restore Workout") { restoreWorkout() }
+                                } else if detail?.workoutType == "personalized" {
+                                    Button("Archive Workout") {
+                                        archiveRequest = ArchiveRequest(id: currentWorkoutId, rootId: detailRootId, name: displayName)
+                                    }
+                                }
                                 Button("Delete Workout", role: .destructive) { showDeleteConfirm = true }
                             }
                             if scheduledWorkout != nil {
@@ -1689,6 +1709,18 @@ struct WorkoutDetailView: View {
             try await APIClient.shared.fetchLatestWorkoutVersionID(workoutId: $0)
         }
         await load(id: latest)
+    }
+
+    /// Brings an archived workout back to the library.
+    private func restoreWorkout() {
+        Task {
+            do {
+                _ = try await APIClient.shared.unarchiveWorkout(id: currentWorkoutId)
+                detail?.archivedAt = nil
+            } catch {
+                restoreError = error
+            }
+        }
     }
 
     private func load(id: String? = nil) async {

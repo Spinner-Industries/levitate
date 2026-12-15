@@ -222,3 +222,21 @@ func TestWeekPlan_ArchivedWorkoutStillShown(t *testing.T) {
 		t.Errorf("entries = %+v, want the archived workout flagged archived", plan.Entries)
 	}
 }
+
+// A session started before the workout was archived (on another device, say)
+// still finishes: logging takes no notice of archive state.
+func TestArchiveWorkout_ASessionInProgressStillLogs(t *testing.T) {
+	pool, ctx, store, userID, id := archiveFixture(t)
+	if _, err := store.Archive(ctx, id, userID, false); err != nil {
+		t.Fatal(err)
+	}
+	logs := db.NewWorkoutLogStore(pool)
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM workout_logs WHERE created_by=$1`, userID) })
+	log, err := logs.Create(ctx, &id, userID, "youLead", 1800, nil, nil, db.Readiness{}, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("logging a session on an archived workout: %v", err)
+	}
+	if log.WorkoutID == nil || *log.WorkoutID != id {
+		t.Errorf("log workout = %v, want %s", log.WorkoutID, id)
+	}
+}
