@@ -34,7 +34,8 @@ import {
 } from "@/lib/week-plan-move.mjs";
 import { signInHref } from "@/lib/sign-in-next.mjs";
 import { duplicateExerciseIds, rowForExercise, rowId, tabRows, warningTargets } from "@/lib/week-plan-totals.mjs";
-import TotalsPanel, { type TotalsTab } from "./totals-panel";
+import TotalsPanel, { TargetStatus, type TotalsTab } from "./totals-panel";
+import { targetSummary } from "@/lib/week-plan-targets.mjs";
 import { AddWorkoutPanel, ArchivedDrawer } from "./week-plan-library";
 import {
   addDayRequest,
@@ -592,6 +593,27 @@ function WorkoutColumn({
   );
 }
 
+/** "5 of 7 targets met", with the misses in words. */
+function TargetsSummary({ targets }: { targets: WeekPlan["targets"] }) {
+  const { text, misses } = targetSummary(targets);
+  if (!text) return null;
+  return (
+    <section aria-labelledby="targets-heading" className="rounded-md border border-gray-200 p-3 text-sm">
+      <h2 id="targets-heading" className="flex items-center gap-2 font-semibold">
+        <TargetStatus status={misses.length === 0 ? "met" : "under"} />
+        {text}
+      </h2>
+      {misses.length > 0 && (
+        <ul className="mt-1 list-disc pl-5 text-gray-700">
+          {misses.map((m: string) => (
+            <li key={m}>{m}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function Warnings({ warnings, entries }: { warnings: WeekWarning[]; entries: WeekPlanEntry[] }) {
   if (warnings.length === 0) return null;
   return (
@@ -1027,6 +1049,7 @@ export default function WeekPlanView({ week }: { week: string }) {
           ) : (
             <div className="space-y-6 lg:flex lg:items-start lg:gap-6 lg:space-y-0">
               <div className="min-w-0 flex-1 space-y-4">
+                <TargetsSummary targets={plan.targets ?? []} />
                 <Warnings warnings={plan.warnings} entries={plan.entries} />
                 <div className="flex gap-4 overflow-x-auto pb-4">
                   {plan.entries.map((entry) => (
@@ -1048,6 +1071,8 @@ export default function WeekPlanView({ week }: { week: string }) {
                   includeOptional={includeOptional}
                   selectedRowId={selectedRowId}
                   onHover={setHovered}
+                  targets={plan.targets ?? []}
+                  edit={edit}
                 />
               </aside>
             </div>

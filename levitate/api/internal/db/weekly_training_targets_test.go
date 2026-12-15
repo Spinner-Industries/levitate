@@ -23,7 +23,7 @@ func TestWeeklyTrainingTargets_CRUDAndOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
-	if created.UserID != userID || created.Kind != "body_area" || *created.BodyArea != "legs" || *created.MinPerWeek != 3 || created.MaxPerWeek != nil {
+	if created.UserID != userID || created.Kind != "body_area" || *created.BodyArea != "legs" || *created.MinPerWeek != 3 || created.MaxPerWeek != nil || created.SubjectName != "legs" {
 		t.Errorf("created = %+v", created)
 	}
 	if _, err := store.Create(ctx, userID, db.WeeklyTrainingTargetInput{Kind: "body_area", BodyArea: &legs, Unit: "sessions", MaxPerWeek: &four}); !errors.Is(err, db.ErrTargetDuplicate) {
@@ -86,5 +86,24 @@ func TestWeekPlan_LoadsTheTargets(t *testing.T) {
 	}
 	if len(plan.Targets) != 1 || *plan.Targets[0].BodyArea != "pull" {
 		t.Errorf("targets = %+v, want the pull target", plan.Targets)
+	}
+}
+
+func TestWeeklyTrainingTargets_NameTheirMovement(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := weekPlanUser(t, pool)
+	var movementID string
+	if err := pool.QueryRow(ctx, `INSERT INTO movements (name) VALUES ('Target Step-down ' || gen_random_uuid()) RETURNING id`).Scan(&movementID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM movements WHERE id=$1`, movementID) })
+	two := 2
+	created, err := db.NewWeeklyTrainingTargetStore(pool).Create(ctx, userID, db.WeeklyTrainingTargetInput{Kind: "movement", MovementID: &movementID, Unit: "sessions", MinPerWeek: &two})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(created.SubjectName) < len("Target Step-down") || created.SubjectName[:16] != "Target Step-down" {
+		t.Errorf("subject_name = %q, want the movement's name", created.SubjectName)
 	}
 }

@@ -386,3 +386,47 @@ test("quick edits send narrow requests, and a blocked archive offers to unschedu
   await expect.poll(() => calls.at(-1)?.path).toBe(`/session-api/my-workouts/${a.workout_id}/archive?unschedule=true`);
   await expect(page.getByRole("status").filter({ hasText: "Archived Workout with a fairly long name number 1." })).toBeVisible();
 });
+
+test("targets show their range and status, sum up above the columns, and set inline", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const { a, b } = dragWeek();
+  const week = {
+    ...plan([a, b]),
+    targets: [
+      { id: "t1", kind: "family", movement_id: null, family_id: "calf", body_area: null, muscle_group: null, unit: "sessions",
+        min_per_week: 3, max_per_week: null, notes: null, subject_name: "Calf Raise", actual: 2, actual_with_optional: 2, status: "under" },
+      { id: "t2", kind: "body_area", movement_id: null, family_id: null, body_area: "ankle", muscle_group: null, unit: "sets",
+        min_per_week: 4, max_per_week: 8, notes: null, subject_name: "ankle", actual: 6, actual_with_optional: 6, status: "met" },
+      { id: "t3", kind: "movement", movement_id: "pull-up", family_id: null, body_area: null, muscle_group: null, unit: "sessions",
+        min_per_week: 2, max_per_week: 4, notes: null, subject_name: "Pull-up", actual: 0, actual_with_optional: 0, status: "under" },
+    ],
+  };
+  const posts: unknown[] = [];
+  await open(page, week);
+  await page.route("**/session-api/weekly-training-targets", async (route) => {
+    posts.push(route.request().postDataJSON());
+    await route.fulfill({ status: 201, contentType: "application/json", body: "{}" });
+  });
+
+  await expect(page.getByRole("heading", { name: /1 of 3 targets met/ })).toBeVisible();
+  await expect(page.getByText("Calf Raise: 2 of 3+ sessions / week (under)")).toBeVisible();
+
+  const panel = page.getByRole("region", { name: "Weekly totals" });
+  await panel.getByRole("tab", { name: "Movements" }).click();
+  const calf = panel.getByRole("row", { name: /Calf Raise/ }).first();
+  await expect(calf.getByText("3+ sessions / week")).toBeVisible();
+  await expect(calf.locator('[data-target-status="under"]')).toHaveText(/Under/);
+  await expect(panel.locator("[data-absent-target]")).toContainText("Pull-up");
+
+  await panel.getByRole("tab", { name: "Muscle groups" }).click();
+  await panel.getByRole("button", { name: "Set a target for Thighs" }).click();
+  await panel.getByLabel("Min").fill("2");
+  await panel.getByLabel("Max").fill("1");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await expect(panel.getByRole("alert")).toHaveText("The minimum cannot be more than the maximum.");
+  await panel.getByLabel("Max").fill("3");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0]).toEqual({ kind: "muscle_group", muscle_group: "Thighs", unit: "sessions", min_per_week: 2, max_per_week: 3 });
+});

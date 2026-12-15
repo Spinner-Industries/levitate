@@ -26390,6 +26390,7 @@ components:
       - unit
       - created_at
       - updated_at
+      - subject_name
       properties:
         id:
           type: string
@@ -26458,6 +26459,9 @@ components:
         updated_at:
           type: string
           format: date-time
+        subject_name:
+          type: string
+          description: The movement's or family's name, or the body area or muscle group itself.
     WeeklyTrainingTargetRequest:
       type: object
       description: Exactly the reference for kind is set; min_per_week, max_per_week or both, not negative,

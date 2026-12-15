@@ -27,6 +27,10 @@ type WeeklyTrainingTarget struct {
 	Notes       *string   `json:"notes"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
+	// SubjectName names the subject: the movement's or family's name, or the
+	// body area or muscle group itself, so a client can list a target whose
+	// subject is not in the week.
+	SubjectName string `json:"subject_name"`
 }
 
 // WeeklyTrainingTargetInput is what a client sets on a target.
@@ -58,11 +62,14 @@ func NewWeeklyTrainingTargetStore(pool *pgxpool.Pool) *WeeklyTrainingTargetStore
 }
 
 const weeklyTrainingTargetCols = `id, user_id, kind, movement_id, family_id, body_area, muscle_group, unit,
-	min_per_week, max_per_week, notes, created_at, updated_at`
+	min_per_week, max_per_week, notes, created_at, updated_at,
+	COALESCE((SELECT m.name FROM movements m WHERE m.id = weekly_training_targets.movement_id),
+	         (SELECT f.name FROM exercise_families f WHERE f.id = weekly_training_targets.family_id),
+	         weekly_training_targets.body_area, weekly_training_targets.muscle_group, '')`
 
 func scanWeeklyTrainingTarget(row interface{ Scan(...any) error }, t *WeeklyTrainingTarget) error {
 	return row.Scan(&t.ID, &t.UserID, &t.Kind, &t.MovementID, &t.FamilyID, &t.BodyArea, &t.MuscleGroup, &t.Unit,
-		&t.MinPerWeek, &t.MaxPerWeek, &t.Notes, &t.CreatedAt, &t.UpdatedAt)
+		&t.MinPerWeek, &t.MaxPerWeek, &t.Notes, &t.CreatedAt, &t.UpdatedAt, &t.SubjectName)
 }
 
 // targetWriteError names the constraint a write broke: a duplicate subject

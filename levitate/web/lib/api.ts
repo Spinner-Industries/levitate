@@ -952,6 +952,26 @@ export type WorkoutMoveResult = {
   target: GoWorkoutDetail;
 };
 
+/** Mirrors weekstats.TargetResult: a weekly training target against the week. */
+export type WeekTarget = {
+  id: string;
+  kind: "movement" | "family" | "body_area" | "muscle_group";
+  movement_id: string | null;
+  family_id: string | null;
+  body_area: string | null;
+  muscle_group: string | null;
+  unit: "sessions" | "sets";
+  min_per_week: number | null;
+  max_per_week: number | null;
+  notes: string | null;
+  /** The movement's or family's name, or the body area or muscle group itself. */
+  subject_name: string;
+  /** From required work; it alone decides status. */
+  actual: number;
+  actual_with_optional: number;
+  status: "under" | "met" | "over";
+};
+
 /** Mirrors handlers.weekPlanResponse. */
 export type WeekPlan = {
   week_start: string;
@@ -966,6 +986,8 @@ export type WeekPlan = {
     by_body_area: WeekBodyAreaRow[];
   };
   warnings: WeekWarning[];
+  /** The user's weekly training targets against this week. */
+  targets: WeekTarget[];
 };
 
 // ---------------------------------------------------------------------------
