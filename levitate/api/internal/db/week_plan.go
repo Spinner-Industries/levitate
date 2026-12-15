@@ -67,6 +67,9 @@ func SummarizeLogged(durations []int) *LoggedDurations {
 type WeekPlanDay struct {
 	Date               string `json:"date"` // "YYYY-MM-DD"
 	ScheduledWorkoutID string `json:"scheduled_workout_id"`
+	// Notes are the scheduled row's notes, so a client moving the day can
+	// send them back with PUT /scheduled-workouts/{id}, which replaces them.
+	Notes *string `json:"notes"`
 }
 
 // WeekPlanOrphan is a scheduled row (with its date) or a This Week entry
@@ -91,6 +94,7 @@ func NewWeekPlanStore(pool *pgxpool.Pool) *WeekPlanStore {
 // latest own version (nil when the workout was deleted).
 type weekPlanRow struct {
 	scheduledID string
+	notes       *string
 	queuedID    string
 	date        *time.Time
 	workoutID   *string
@@ -109,7 +113,7 @@ func (s *WeekPlanStore) Get(ctx context.Context, userID string, weekStart time.T
 
 	var planRows []weekPlanRow
 	rows, err := s.pool.Query(ctx, `
-		SELECT sw.id, sw.date, COALESCE(lw.id, sw.workout_id), COALESCE(lw.name, w.name, '')
+		SELECT sw.id, sw.date, COALESCE(lw.id, sw.workout_id), COALESCE(lw.name, w.name, ''), sw.notes
 		FROM scheduled_workouts sw
 		LEFT JOIN workouts w ON w.id = sw.workout_id`+latestOwnVersionJoin("sw.user_id")+`
 		WHERE sw.user_id = $1 AND sw.date >= $2::date AND sw.date < $2::date + 7
@@ -123,7 +127,7 @@ func (s *WeekPlanStore) Get(ctx context.Context, userID string, weekStart time.T
 	for rows.Next() {
 		var r weekPlanRow
 		var date time.Time
-		if err := rows.Scan(&r.scheduledID, &date, &r.workoutID, &r.name); err != nil {
+		if err := rows.Scan(&r.scheduledID, &date, &r.workoutID, &r.name, &r.notes); err != nil {
 			rows.Close()
 			return plan, err
 		}
@@ -196,7 +200,7 @@ func (s *WeekPlanStore) Get(ctx context.Context, userID string, weekStart time.T
 		}
 		e := &plan.Entries[i]
 		if r.date != nil {
-			e.Days = append(e.Days, WeekPlanDay{Date: r.date.Format("2006-01-02"), ScheduledWorkoutID: r.scheduledID})
+			e.Days = append(e.Days, WeekPlanDay{Date: r.date.Format("2006-01-02"), ScheduledWorkoutID: r.scheduledID, Notes: r.notes})
 		} else {
 			e.UnscheduledCount += r.unscheduled
 			e.QueuedWorkoutIDs = append(e.QueuedWorkoutIDs, r.queuedID)

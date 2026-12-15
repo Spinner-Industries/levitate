@@ -12057,6 +12057,57 @@ paths:
                 type: string
         '500':
           $ref: '#/components/responses/InternalError'
+    patch:
+      operationId: patchWorkoutExercise
+      tags:
+      - Workouts
+      summary: Marks an exercise optional or required, changing nothing else.
+      description: For a client that holds only part of the row (the week planner), where PUT would need
+        every field back. A choice group takes no optional member (400).
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: exerciseId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - is_optional
+              properties:
+                is_optional:
+                  type: boolean
+      responses:
+        '204':
+          description: Changed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The workout has changed since it was opened (an edit to a version that is not the
+            latest); reload and retry.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/my-workouts/{id}/exercises/{exerciseId}/alternatives:
     put:
       operationId: setWorkoutExerciseAlternatives
@@ -25893,6 +25944,12 @@ components:
         scheduled_workout_id:
           type: string
           format: uuid
+        notes:
+          type:
+          - string
+          - 'null'
+          description: The scheduled row's notes; PUT /scheduled-workouts/{id} replaces them, so a client
+            moving the day sends them back.
     WeekPlanEntry:
       type: object
       required:

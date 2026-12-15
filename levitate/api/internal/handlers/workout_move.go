@@ -128,3 +128,32 @@ func (h *WorkoutHandler) MoveSuperset(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(res)
 }
+
+// PatchExercise changes only an exercise's optional flag: {"is_optional": bool}.
+// Unlike PUT, it needs nothing else from the row, so it can never clear a
+// field the client does not hold.
+func (h *WorkoutHandler) PatchExercise(w http.ResponseWriter, r *http.Request) {
+	userID := authmiddleware.GetUserID(r)
+	workoutID := chi.URLParam(r, "id")
+	exerciseID := chi.URLParam(r, "exerciseId")
+	if _, err := uuid.Parse(workoutID); err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if _, err := uuid.Parse(exerciseID); err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	var req struct {
+		IsOptional *bool `json:"is_optional"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.IsOptional == nil {
+		http.Error(w, "is_optional is required", http.StatusBadRequest)
+		return
+	}
+	if err := h.store.SetExerciseOptional(r.Context(), exerciseID, workoutID, userID, *req.IsOptional); err != nil {
+		writeMoveError(w, r, "PatchExercise", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

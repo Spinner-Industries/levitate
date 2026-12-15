@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   closestCorners,
   DndContext,
@@ -35,6 +35,19 @@ import {
 import { signInHref } from "@/lib/sign-in-next.mjs";
 import { duplicateExerciseIds, rowForExercise, rowId, tabRows, warningTargets } from "@/lib/week-plan-totals.mjs";
 import TotalsPanel, { type TotalsTab } from "./totals-panel";
+import { AddWorkoutPanel, ArchivedDrawer } from "./week-plan-library";
+import {
+  addDayRequest,
+  archiveOutcome,
+  archiveRequest,
+  assignQueueRequest,
+  blockerLabel,
+  freeDays,
+  moveDayRequest,
+  optionalRequest,
+  removeDayRequest,
+  removeExerciseRequest,
+} from "@/lib/week-plan-edits.mjs";
 import { WeekPlanReloadContext } from "./week-plan-context";
 import {
   addDays,
@@ -66,7 +79,26 @@ type ColumnMarks = {
 };
 
 /** What a drag carries, and what a drop target says about itself. */
-type DragData = { kind: "exercise" | "group"; workoutId: string; id: string; name: string };
+type DragData =
+  | { kind: "exercise" | "group"; workoutId: string; id: string; name: string }
+  // A scheduled day's badge, or a This Week entry with no day (id is the queued entry's).
+  | { kind: "day"; workoutId: string; id: string; name: string; day: WeekPlanEntry["days"][number] }
+  | { kind: "queue"; workoutId: string; id: string; name: string };
+
+/** A day on the day strip, as a place to drop a day badge. */
+type DayDropData = { kind: "day"; date: string };
+
+type EditRequest = { method: string; path: string; body?: unknown };
+
+/** The page's quick edits, for the rows and columns that offer them. */
+type Edits = {
+  week: string;
+  /** Sends req; on success says done and reloads the week. Answers whether it succeeded. */
+  edit: (req: EditRequest, done: string, what: string) => Promise<boolean>;
+  archive: (entry: WeekPlanEntry) => void;
+};
+
+const EditContext = createContext<Edits | null>(null);
 /** A place to drop: before beforeId (an exercise, or "group:<id>"), or last when null; inside group groupId when set. */
 type DropData = { workoutId: string; sectionId: string; beforeId: string | null; groupId: string | null };
 
@@ -153,6 +185,7 @@ function ExerciseRow({ exercise, group, marks, dnd }: { exercise: GoWorkoutExerc
           {marks.duplicates.has(exercise.id) && <Badge tone="amber">Duplicate</Badge>}
           {exercise.is_optional && <Badge>Optional</Badge>}
         </span>
+        {dnd?.droppable && <ExerciseMenu workoutId={dnd.workoutId} exercise={exercise} name={name} inChoice={group?.group_kind === "choice"} />}
       </div>
       {summary && <p className="text-xs text-gray-600">{summary}</p>}
       {exercise.notes && (
@@ -161,6 +194,123 @@ function ExerciseRow({ exercise, group, marks, dnd }: { exercise: GoWorkoutExerc
           <p className="mt-1 whitespace-pre-line">{exercise.notes}</p>
         </details>
       )}
+    </li>
+  );
+}
+
+/** An exercise's quick edits: optional or required, and remove (after a confirm). */
+function ExerciseMenu({ workoutId, exercise, name, inChoice }: { workoutId: string; exercise: GoWorkoutExercise; name: string; inChoice: boolean }) {
+  const edits = useContext(EditContext);
+  const [confirming, setConfirming] = useState(false);
+  if (!edits) return null;
+  const toggle = exercise.is_optional ? "Make required" : "Make optional";
+  return (
+    <details className="relative shrink-0 text-xs">
+      <summary className="cursor-pointer list-none rounded px-1 text-gray-500 hover:text-gray-900" aria-label={`Options for ${name}`}>
+        ⋯
+      </summary>
+      <div className="absolute right-0 z-10 mt-1 w-48 space-y-1 rounded-md border border-gray-300 bg-white p-2 shadow-lg">
+        {!(inChoice && !exercise.is_optional) && (
+          <button
+            type="button"
+            className="block w-full rounded px-2 py-1 text-left hover:bg-gray-100"
+            onClick={() => void edits.edit(optionalRequest(workoutId, exercise), `${name} is now ${exercise.is_optional ? "required" : "optional"}.`, `change ${name}`)}
+          >
+            {toggle}
+          </button>
+        )}
+        {confirming ? (
+          <div className="space-y-1 rounded bg-red-50 p-2" role="group" aria-label={`Remove ${name}?`}>
+            <p>Remove {name}? Its sets and notes go with it.</p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="rounded bg-red-700 px-2 py-0.5 font-medium text-white"
+                onClick={() => void edits.edit(removeExerciseRequest(workoutId, exercise.id), `Removed ${name}.`, `remove ${name}`)}
+              >
+                Remove
+              </button>
+              <button type="button" className="rounded border border-gray-300 px-2 py-0.5" onClick={() => setConfirming(false)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="block w-full rounded px-2 py-1 text-left text-red-700 hover:bg-red-50" onClick={() => setConfirming(true)}>
+            Remove…
+          </button>
+        )}
+      </div>
+    </details>
+  );
+}
+
+/** A scheduled day of a workout the caller may edit: drags to another day on the day strip, and can be removed. */
+function DayBadge({ entry, day }: { entry: WeekPlanEntry; day: WeekPlanEntry["days"][number] }) {
+  const edits = useContext(EditContext);
+  const label = dayLabel(day.date);
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `day-badge:${day.scheduled_workout_id}`,
+    data: { kind: "day", workoutId: entry.workout_id, id: day.scheduled_workout_id, name: `${entry.workout.name} on ${label}`, day } satisfies DragData,
+  });
+  return (
+    <span className={`inline-flex items-center rounded border border-blue-300 bg-blue-50 text-xs font-medium text-blue-900 ${isDragging ? "opacity-40" : ""}`}>
+      <button
+        type="button"
+        ref={setNodeRef}
+        {...listeners}
+        {...attributes}
+        className="cursor-grab touch-none px-1.5 py-0.5"
+        aria-label={`${label}: drag to another day`}
+        title="Drag onto another day of the week"
+      >
+        {label}
+      </button>
+      <button
+        type="button"
+        className="border-l border-blue-200 px-1 py-0.5 hover:bg-blue-100"
+        aria-label={`Remove ${label}`}
+        onClick={() => void edits?.edit(removeDayRequest(day), `${entry.workout.name} is no longer on ${label}.`, `remove ${label}`)}
+      >
+        ×
+      </button>
+    </span>
+  );
+}
+
+/** A This Week entry with no day yet: drags onto a day of the day strip to get one. */
+function QueueBadge({ entry }: { entry: WeekPlanEntry }) {
+  const queuedId = entry.queued_workout_ids[0];
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `queue-badge:${queuedId}`,
+    data: { kind: "queue", workoutId: entry.workout_id, id: queuedId, name: entry.workout.name } satisfies DragData,
+  });
+  return (
+    <button
+      type="button"
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      className={`cursor-grab touch-none rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-900 ${isDragging ? "opacity-40" : ""}`}
+      aria-label={`This week, no day${entry.unscheduled_count > 1 ? ` × ${entry.unscheduled_count}` : ""}: drag onto a day to schedule it`}
+      title="Drag onto a day of the week"
+    >
+      This week, no day{entry.unscheduled_count > 1 ? ` × ${entry.unscheduled_count}` : ""}
+    </button>
+  );
+}
+
+/** A day of the day strip: while a day badge is dragged, the place to drop it. */
+function DayCell({ date, accepting, children }: { date: string; accepting: boolean; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `day:${date}`, data: { kind: "day", date } satisfies DayDropData, disabled: !accepting });
+  return (
+    <li
+      ref={setNodeRef}
+      id={`day-${date}`}
+      data-day={date}
+      className={`min-w-0 scroll-mt-4 rounded-md border p-2 ${isOver ? "border-blue-600 bg-blue-50" : accepting ? "border-dashed border-blue-300" : "border-gray-200"}`}
+    >
+      {children}
     </li>
   );
 }
@@ -288,6 +438,53 @@ function GroupItem({
   );
 }
 
+/** Adding a day to a workout, and giving a This Week entry its day, without dragging. */
+function DayControls({ entry }: { entry: WeekPlanEntry }) {
+  const edits = useContext(EditContext);
+  if (!edits) return null;
+  const days = freeDays(entry, edits.week);
+  const queuedId = entry.queued_workout_ids[0];
+  const pick = (label: string, onPick: (date: string) => void, dates: string[]) => (
+    <select
+      aria-label={`${label} for ${entry.workout.name}`}
+      value=""
+      onChange={(e) => e.target.value && onPick(e.target.value)}
+      className="rounded border border-gray-300 px-1 py-0.5 text-xs text-gray-700"
+    >
+      <option value="">{label}…</option>
+      {dates.map((d) => (
+        <option key={d} value={d}>{dayLabel(d)} {Number(d.slice(8))}</option>
+      ))}
+    </select>
+  );
+  return (
+    <div className="flex flex-wrap gap-2">
+      {days.length > 0 &&
+        pick("Add a day", (date) => void edits.edit(addDayRequest(entry.workout_id, date), `${entry.workout.name} added on ${dayLabel(date)}.`, `add a day`), days)}
+      {entry.unscheduled_count > 0 && queuedId &&
+        pick("Give it a day", (date) => void edits.edit(assignQueueRequest(queuedId, date), `${entry.workout.name} scheduled on ${dayLabel(date)}.`, `schedule ${entry.workout.name}`), days)}
+    </div>
+  );
+}
+
+/** A workout's own menu: archive it. */
+function ColumnMenu({ entry }: { entry: WeekPlanEntry }) {
+  const edits = useContext(EditContext);
+  if (!edits) return null;
+  return (
+    <details className="relative shrink-0 text-xs">
+      <summary className="cursor-pointer list-none rounded px-1 text-gray-500 hover:text-gray-900" aria-label={`Options for ${entry.workout.name}`}>
+        ⋯
+      </summary>
+      <div className="absolute right-0 z-10 mt-1 w-44 rounded-md border border-gray-300 bg-white p-1 shadow-lg">
+        <button type="button" className="block w-full rounded px-2 py-1 text-left hover:bg-gray-100" onClick={() => edits.archive(entry)}>
+          Archive workout…
+        </button>
+      </div>
+    </details>
+  );
+}
+
 function WorkoutColumn({
   entry,
   marks,
@@ -314,17 +511,28 @@ function WorkoutColumn({
   const { estimate, logged } = entry;
   return (
     <section aria-labelledby={headingId} className="w-72 shrink-0 space-y-3 rounded-lg border border-gray-200 p-4">
-      <h2 id={headingId} className="scroll-mt-4 font-semibold leading-snug text-gray-900">{entry.workout.name}</h2>
+      <div className="flex items-start justify-between gap-2">
+        <h2 id={headingId} className="scroll-mt-4 font-semibold leading-snug text-gray-900">{entry.workout.name}</h2>
+        {droppable && <ColumnMenu entry={entry} />}
+      </div>
       <div className="flex flex-wrap gap-1.5">
-        {entry.days.map((day) => (
-          <Badge key={day.scheduled_workout_id} tone="blue">{dayLabel(day.date)}</Badge>
-        ))}
-        {entry.unscheduled_count > 0 && (
-          <Badge tone="amber">This week, no day{entry.unscheduled_count > 1 ? ` × ${entry.unscheduled_count}` : ""}</Badge>
+        {entry.days.map((day) =>
+          droppable ? (
+            <DayBadge key={day.scheduled_workout_id} entry={entry} day={day} />
+          ) : (
+            <Badge key={day.scheduled_workout_id} tone="blue">{dayLabel(day.date)}</Badge>
+          ),
         )}
+        {entry.unscheduled_count > 0 &&
+          (droppable && entry.queued_workout_ids.length > 0 ? (
+            <QueueBadge entry={entry} />
+          ) : (
+            <Badge tone="amber">This week, no day{entry.unscheduled_count > 1 ? ` × ${entry.unscheduled_count}` : ""}</Badge>
+          ))}
         {!entry.editable && <Badge>Read-only</Badge>}
         {entry.archived && <Badge>Archived</Badge>}
       </div>
+      {droppable && <DayControls entry={entry} />}
       {daysLine && <p className="text-xs font-medium text-gray-700">{daysLine}</p>}
       <dl className="grid grid-cols-[auto_1fr] gap-x-2 text-xs text-gray-600">
         <dt>Estimate</dt>
@@ -442,6 +650,8 @@ export default function WeekPlanView({ week }: { week: string }) {
   const [altDown, setAltDown] = useState(false);
   const [overHint, setOverHint] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; undo?: Undo } | null>(null);
+  const [archiveBlocked, setArchiveBlocked] = useState<{ entry: WeekPlanEntry; message: string; blockers: { kind: string; id: string; date?: string; week_start?: string }[] } | null>(null);
+  const [panel, setPanel] = useState<"add" | "archived" | null>(null);
   const latest = useRef({ plan, copy: false, overHint });
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -503,10 +713,16 @@ export default function WeekPlanView({ week }: { week: string }) {
 
   function onDragEnd(event: DragEndEvent) {
     const active = event.active.data.current as DragData;
-    const over = event.over?.data.current as DropData | undefined;
+    const overData = event.over?.data.current as DropData | DayDropData | undefined;
     const copy = copying;
     setDragging(null);
     setOverHint(null);
+    if (active.kind === "day" || active.kind === "queue") {
+      if (overData && "kind" in overData && overData.kind === "day") dropOnDay(active, overData.date);
+      return;
+    }
+    if (overData && "kind" in overData) return;
+    const over = overData;
     const source = entryOf(active.workoutId);
     if (!plan || !over || !source) return;
     const move = dropToMove(plan, active, over, copy);
@@ -533,6 +749,61 @@ export default function WeekPlanView({ week }: { week: string }) {
         reload();
       })
       .catch((reason: Error & { status?: number }) => failed(reason, before, what));
+  }
+
+  /** A day badge dropped on a day: the scheduled day moves, or the This Week entry gets that day. */
+  function dropOnDay(active: Extract<DragData, { kind: "day" | "queue" }>, date: string) {
+    const label = `${dayLabel(date)} ${Number(date.slice(8))}`;
+    if (active.kind === "day") {
+      if (active.day.date === date) return;
+      void edit(moveDayRequest(active.day, date), `Moved ${active.name} to ${label}.`, `move ${active.name}`);
+    } else {
+      void edit(assignQueueRequest(active.id, date), `Scheduled ${active.name} on ${label}.`, `schedule ${active.name}`);
+    }
+  }
+
+  /** Sends a quick edit; on success says done and reloads the totals, warnings and estimates with the week. */
+  async function edit(req: EditRequest, done: string, what: string): Promise<boolean> {
+    setNotice(null);
+    try {
+      const res = await api.send(req);
+      if (res.ok) {
+        setNotice({ text: done });
+        reload();
+        return true;
+      }
+      if (res.status === 401) router.replace(signInHref(`/plan/week?week=${week}`));
+      else if (res.status === 409) {
+        setNotice({ text: `Could not ${what}: ${res.text || "the workout changed elsewhere"}. The week has been reloaded.` });
+        reload();
+      } else setNotice({ text: `Could not ${what}: ${res.text || "the server did not accept it"}.` });
+    } catch {
+      setNotice({ text: `Could not ${what}: the request did not reach the server.` });
+    }
+    return false;
+  }
+
+  /** Archives a workout; when plans still hold it, lists them and offers to unschedule. */
+  async function archive(entry: WeekPlanEntry, unschedule = false) {
+    setNotice(null);
+    const name = entry.workout.name;
+    try {
+      const res = await api.send(archiveRequest(entry.workout_id, unschedule));
+      if (res.status === 401) return router.replace(signInHref(`/plan/week?week=${week}`));
+      const outcome = archiveOutcome(res.status, res.text);
+      if (outcome.kind === "archived") {
+        setArchiveBlocked(null);
+        setNotice({ text: `Archived ${name}. Find it under Archived workouts to restore it.` });
+        reload();
+      } else if (outcome.kind === "blocked") {
+        setArchiveBlocked({ entry, message: outcome.message, blockers: outcome.blockers });
+      } else {
+        setArchiveBlocked(null);
+        setNotice({ text: `Could not archive ${name}: ${outcome.message || "the server did not accept it"}.` });
+      }
+    } catch {
+      setNotice({ text: `Could not archive ${name}: the request did not reach the server.` });
+    }
   }
 
   /** A failed change: a 409 reloads the week; anything else puts it back as it was. */
@@ -630,16 +901,90 @@ export default function WeekPlanView({ week }: { week: string }) {
             Next week →
           </Link>
         </nav>
+        <div className="flex gap-2 text-sm">
+          <button
+            type="button"
+            aria-expanded={panel === "add"}
+            onClick={() => setPanel(panel === "add" ? null : "add")}
+            className="rounded-md bg-gray-900 px-3 py-1.5 font-medium text-white hover:bg-gray-700"
+          >
+            Add workout
+          </button>
+          <button
+            type="button"
+            aria-expanded={panel === "archived"}
+            onClick={() => setPanel(panel === "archived" ? null : "archived")}
+            className="rounded-md border border-gray-300 px-3 py-1.5 hover:bg-gray-50"
+          >
+            Archived workouts
+          </button>
+        </div>
       </header>
+
+      {panel === "add" && <AddWorkoutPanel week={week} edit={edit} onClose={() => setPanel(null)} />}
+      {panel === "archived" && <ArchivedDrawer edit={edit} onClose={() => setPanel(null)} />}
 
       {error && <p role="alert" className="text-red-600">{error}</p>}
       {!plan && !error && <div className="h-40 animate-pulse rounded-lg bg-gray-100" aria-label="Loading your week" />}
 
       {plan && (
-        <>
+        <EditContext.Provider value={{ week, edit, archive: (entry) => void archive(entry) }}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={collisionDetection}
+          onDragStart={onDragStart}
+          onDragOver={onDragOver}
+          onDragEnd={onDragEnd}
+          onDragCancel={() => { setDragging(null); setOverHint(null); }}
+          accessibility={{
+            announcements,
+            screenReaderInstructions: {
+              draggable: "To pick up an exercise, group or day, press Space or Enter. While dragging, use the arrow keys to move it, hold Alt to copy instead of move, and press Space or Enter to drop, or Escape to cancel.",
+            },
+          }}
+        >
+          {notice && (
+            <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-gray-300 bg-white p-2 text-sm shadow-sm">
+              <span>{notice.text}</span>
+              {notice.undo && (
+                <button type="button" onClick={() => undo(notice.undo!)} className="rounded border border-gray-400 px-2 py-0.5 font-medium hover:bg-gray-50">
+                  Undo
+                </button>
+              )}
+              <button type="button" onClick={() => setNotice(null)} className="ml-auto text-gray-500 hover:text-gray-900" aria-label="Dismiss">
+                ×
+              </button>
+            </div>
+          )}
+
+          {archiveBlocked && (
+            <div role="alert" className="space-y-2 rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
+              <p className="font-medium">
+                {archiveBlocked.entry.workout.name} is still planned, so it was not archived.
+              </p>
+              <ul className="list-disc pl-5">
+                {archiveBlocked.blockers.map((b) => (
+                  <li key={`${b.kind}-${b.id}`}>{blockerLabel(b)}</li>
+                ))}
+              </ul>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void archive(archiveBlocked.entry, true)}
+                  className="rounded-md bg-amber-800 px-3 py-1 font-medium text-white hover:bg-amber-900"
+                >
+                  Unschedule and archive
+                </button>
+                <button type="button" onClick={() => setArchiveBlocked(null)} className="rounded-md border border-amber-400 px-3 py-1 hover:bg-amber-100">
+                  Keep it
+                </button>
+              </div>
+            </div>
+          )}
+
           <ol aria-label="Days" className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
             {strip.map((day) => (
-              <li key={day.date} id={`day-${day.date}`} className="min-w-0 scroll-mt-4 rounded-md border border-gray-200 p-2">
+              <DayCell key={day.date} date={day.date} accepting={dragging?.kind === "day" || dragging?.kind === "queue"}>
                 <p className="text-xs font-semibold text-gray-700">
                   {day.label} {Number(day.date.slice(8))}
                 </p>
@@ -655,7 +1000,7 @@ export default function WeekPlanView({ week }: { week: string }) {
                     <p className="text-xs text-gray-500">{formatDuration(includeOptional ? day.withOptionalSec : day.requiredSec)}</p>
                   </>
                 )}
-              </li>
+              </DayCell>
             ))}
           </ol>
 
@@ -676,60 +1021,24 @@ export default function WeekPlanView({ week }: { week: string }) {
             <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center">
               <p className="font-medium text-gray-900">Nothing planned for this week.</p>
               <p className="mt-1 text-sm text-gray-600">
-                Schedule workouts or add them to This Week in the Levitate app, and they show up here.
+                Use Add workout to put one of your workouts on a day, or schedule from the Levitate app.
               </p>
             </div>
           ) : (
             <div className="space-y-6 lg:flex lg:items-start lg:gap-6 lg:space-y-0">
               <div className="min-w-0 flex-1 space-y-4">
                 <Warnings warnings={plan.warnings} entries={plan.entries} />
-                {notice && (
-                  <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-gray-300 bg-white p-2 text-sm shadow-sm">
-                    <span>{notice.text}</span>
-                    {notice.undo && (
-                      <button type="button" onClick={() => undo(notice.undo!)} className="rounded border border-gray-400 px-2 py-0.5 font-medium hover:bg-gray-50">
-                        Undo
-                      </button>
-                    )}
-                    <button type="button" onClick={() => setNotice(null)} className="ml-auto text-gray-500 hover:text-gray-900" aria-label="Dismiss">
-                      ×
-                    </button>
-                  </div>
-                )}
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={collisionDetection}
-                  onDragStart={onDragStart}
-                  onDragOver={onDragOver}
-                  onDragEnd={onDragEnd}
-                  onDragCancel={() => { setDragging(null); setOverHint(null); }}
-                  accessibility={{
-                    announcements,
-                    screenReaderInstructions: {
-                      draggable: "To pick up an exercise, press Space or Enter. While dragging, use the arrow keys to move it, hold Alt to copy instead of move, and press Space or Enter to drop, or Escape to cancel.",
-                    },
-                  }}
-                >
-                  <div className="flex gap-4 overflow-x-auto pb-4">
-                    {plan.entries.map((entry) => (
-                      <WorkoutColumn
-                        key={entry.workout_id}
-                        entry={entry}
-                        marks={marks}
-                        includeOptional={includeOptional}
-                        drag={{ active: Boolean(dragging), copy: copying, kind: dragging?.kind ?? null }}
-                      />
-                    ))}
-                  </div>
-                  <DragOverlay>
-                    {dragging && (
-                      <div className="w-64 rounded-md border border-gray-400 bg-white px-2 py-1.5 text-sm shadow-lg" data-drag-overlay>
-                        <p className="font-medium">{dragging.name}</p>
-                        <p className="text-xs text-gray-600">{overHint ?? (copying ? "Copy: drop on one of your workouts" : "Move: drop on one of your workouts")}</p>
-                      </div>
-                    )}
-                  </DragOverlay>
-                </DndContext>
+                <div className="flex gap-4 overflow-x-auto pb-4">
+                  {plan.entries.map((entry) => (
+                    <WorkoutColumn
+                      key={entry.workout_id}
+                      entry={entry}
+                      marks={marks}
+                      includeOptional={includeOptional}
+                      drag={{ active: dragging?.kind === "exercise" || dragging?.kind === "group", copy: copying, kind: dragging?.kind === "exercise" || dragging?.kind === "group" ? dragging.kind : null }}
+                    />
+                  ))}
+                </div>
               </div>
               <aside className="lg:sticky lg:top-4 lg:w-[26rem] lg:shrink-0">
                 <TotalsPanel
@@ -743,7 +1052,20 @@ export default function WeekPlanView({ week }: { week: string }) {
               </aside>
             </div>
           )}
-        </>
+          <DragOverlay>
+            {dragging && (
+              <div className="w-64 rounded-md border border-gray-400 bg-white px-2 py-1.5 text-sm shadow-lg" data-drag-overlay>
+                <p className="font-medium">{dragging.name}</p>
+                <p className="text-xs text-gray-600">
+                  {dragging.kind === "day" || dragging.kind === "queue"
+                    ? "Drop on a day of the week"
+                    : (overHint ?? (copying ? "Copy: drop on one of your workouts" : "Move: drop on one of your workouts"))}
+                </p>
+              </div>
+            )}
+          </DragOverlay>
+        </DndContext>
+        </EditContext.Provider>
       )}
     </div>
     </WeekPlanReloadContext.Provider>

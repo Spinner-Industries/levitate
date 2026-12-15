@@ -655,6 +655,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Post("/my-workouts/{id}/exercises", workoutHandler.AddExercise)
 				r.Put("/my-workouts/{id}/exercises/reorder", workoutHandler.ReorderExercises)
 				r.Put("/my-workouts/{id}/exercises/{exerciseId}", workoutHandler.UpdateExercise)
+				r.Patch("/my-workouts/{id}/exercises/{exerciseId}", workoutHandler.PatchExercise)
 				r.Put("/my-workouts/{id}/exercises/{exerciseId}/sets", workoutHandler.SetExerciseSets)
 				r.Put("/my-workouts/{id}/exercises/{exerciseId}/alternatives", workoutHandler.SetExerciseAlternatives)
 				r.Put("/my-workouts/{id}/exercises/{exerciseId}/interval", workoutHandler.SetExerciseInterval)

@@ -873,7 +873,8 @@ export type WeekPlanEntry = {
   workout_id: string;
   editable: boolean;
   archived: boolean;
-  days: { date: string; scheduled_workout_id: string }[];
+  /** notes: the scheduled row's notes, sent back when the day moves (PUT replaces them). */
+  days: { date: string; scheduled_workout_id: string; notes?: string | null }[];
   unscheduled_count: number;
   queued_workout_ids: string[];
   workout: GoWorkoutDetail;
@@ -1063,6 +1064,25 @@ async function lifecycle(url: string, method: "PUT" | "DELETE"): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export const api = {
+
+  /**
+   * Sends a week-planner edit ({ method, path, body? }, path under /levitate/v1)
+   * through the session proxy and answers with its status and body text,
+   * failing only when the request cannot be made.
+   */
+  async send(req: { method: string; path: string; body?: unknown }): Promise<{ ok: boolean; status: number; text: string }> {
+    const response = await fetch(`/session-api${req.path}`, {
+      method: req.method,
+      headers: req.body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: req.body === undefined ? undefined : JSON.stringify(req.body),
+    });
+    return { ok: response.ok, status: response.status, text: (await response.text()).trim() };
+  },
+
+  /** The caller's own workouts: active ones, or only the archived ones. */
+  myWorkouts(archived = false): Promise<GoWorkout[]> {
+    return getJSON(`/session-api/my-workouts${archived ? "?archived=only" : ""}`);
+  },
 
   /** Moves (or copies) one of the caller's exercises; a 409 means a workout changed since it was read. */
   moveWorkoutExercise(workoutId: string, exerciseId: string, body: WorkoutMoveRequest): Promise<WorkoutMoveResult> {

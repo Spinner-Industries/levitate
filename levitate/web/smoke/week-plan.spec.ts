@@ -345,3 +345,44 @@ test("drags a whole group by its header to another workout", async ({ page }) =>
   // The stub answers the reload with the week as it was, so check the change by its notice.
   await expect(page.getByRole("status").filter({ hasText: "Moved Pair to Workout with a fairly long name number 2." })).toBeVisible();
 });
+
+test("quick edits send narrow requests, and a blocked archive offers to unschedule", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const { a, b } = dragWeek();
+  const calls: { method: string; path: string; body: unknown }[] = [];
+  await open(page, plan([a, b]));
+  await page.route("**/session-api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/week-plan")) return route.fallback();
+    calls.push({ method: request.method(), path: url.pathname + url.search, body: request.postData() ? request.postDataJSON() : null });
+    if (url.pathname.endsWith("/archive") && !url.search.includes("unschedule")) {
+      return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({
+        error: "This workout is still planned.",
+        blockers: [{ kind: "scheduled", id: "s9", date: "2026-12-21" }, { kind: "recurring", id: "r1" }],
+      }) });
+    }
+    return route.fulfill({ status: 204, body: "" });
+  });
+
+  const colA = page.getByRole("region", { name: "Workout with a fairly long name number 1" });
+  await colA.getByLabel("Options for Back Squat").click();
+  await colA.getByRole("button", { name: "Make optional" }).click();
+  await expect.poll(() => calls.length).toBe(1);
+  expect(calls[0]).toEqual({ method: "PATCH", path: `/session-api/my-workouts/${a.workout_id}/exercises/a0`, body: { is_optional: true } });
+  await expect(page.getByRole("status").filter({ hasText: "Back Squat is now optional." })).toBeVisible();
+
+  await colA.getByRole("button", { name: "Remove Mon" }).click();
+  await expect.poll(() => calls.length).toBe(2);
+  expect(calls[1]).toMatchObject({ method: "DELETE", path: `/session-api/scheduled-workouts/${a.workout_id}-2026-12-14` });
+
+  await colA.getByLabel("Options for Workout with a fairly long name number 1").click();
+  await colA.getByRole("button", { name: "Archive workout…" }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "is still planned" });
+  await expect(alert.getByText("Scheduled on Mon 21 Dec")).toBeVisible();
+  await expect(alert.getByText("Repeats every week")).toBeVisible();
+  await alert.getByRole("button", { name: "Unschedule and archive" }).click();
+  await expect.poll(() => calls.at(-1)?.path).toBe(`/session-api/my-workouts/${a.workout_id}/archive?unschedule=true`);
+  await expect(page.getByRole("status").filter({ hasText: "Archived Workout with a fairly long name number 1." })).toBeVisible();
+});

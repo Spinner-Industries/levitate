@@ -334,3 +334,20 @@ func TestWeekPlan_CatalogForTotals(t *testing.T) {
 		t.Errorf("regions of %s = %v, want [calves]", group, got)
 	}
 }
+
+func TestWeekPlan_DayCarriesItsNotes(t *testing.T) {
+	pool := testutil.Connect(t)
+	userID := weekPlanUser(t, pool)
+	workoutID, _ := weekPlanWorkout(t, pool, userID, "Noted", "", 0)
+	id := weekPlanSchedule(t, pool, userID, &workoutID, "2026-12-15")
+	if _, err := pool.Exec(context.Background(), `UPDATE scheduled_workouts SET notes='Gym opens late' WHERE id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := db.NewWeekPlanStore(pool).Get(context.Background(), userID, weekPlanMonday)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Entries) != 1 || len(plan.Entries[0].Days) != 1 || plan.Entries[0].Days[0].Notes == nil || *plan.Entries[0].Days[0].Notes != "Gym opens late" {
+		t.Errorf("days = %+v, want the day with its notes", plan.Entries)
+	}
+}
