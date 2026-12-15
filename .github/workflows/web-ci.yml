@@ -19,9 +19,7 @@ on:
       # the same gate as main — an unchecked patch of the build users already
       # have is the worst place to skip CI.
       - 'release/**'
-    paths:
-      - 'levitate/web/**'
-      - '.github/workflows/web-ci.yml'
+    # No `paths:` here: the `changes` job filters, so the check always reports.
 
 permissions:
   contents: read
@@ -34,8 +32,59 @@ concurrency:
   cancel-in-progress: ${{ startsWith(github.event_name, 'pull_request') }}
 
 jobs:
+  # Decides whether this pull request touches the paths below. The workflow
+  # has no `paths:` filter, so that it reports on every pull request and
+  # `Web CI` can be a required check: a pull request outside these paths gets
+  # the check as skipped, which a required check counts as passing, after a few
+  # seconds on a Linux runner. A filtered-out workflow reports nothing at all,
+  # and a required check that never reports blocks the merge.
+  #
+  # Every other event (the triggers above carry their own filters) always runs.
+  changes:
+    name: Web CI paths
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      run: ${{ steps.paths.outputs.run }}
+    steps:
+      # github-script rather than the gh CLI, which a self-hosted CI_RUNNER
+      # image need not have.
+      - name: Did this pull request change them?
+        id: paths
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          # A regular expression over each changed file's path.
+          # Changes to this workflow must re-run it, otherwise a fix to the CI
+          # definition itself can't be validated before merge.
+          PATHS: '^(levitate/web/|\.github/workflows/web-ci\.yml$)'
+        with:
+          script: |
+            let run = true;
+            const pr = context.payload.pull_request;
+            if (context.eventName === 'pull_request') {
+              // A renamed file counts under both names. The API lists at most
+              // 3000 files; past that the list is incomplete, so run.
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                ...context.repo, pull_number: pr.number, per_page: 100,
+              });
+              const paths = new RegExp(process.env.PATHS);
+              const names = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
+              if (pr.changed_files < 3000 && !names.some((n) => paths.test(n))) {
+                run = false;
+              }
+            }
+            core.info(`run=${run}`);
+            core.setOutput('run', String(run));
+
   build:
-    name: Type-check & build
+    # The name of the check, and the one to require on a protected branch.
+    name: Web CI
+    needs: changes
+    # Runs unless `changes` said no. If `changes` itself failed there is no
+    # answer, and the job runs rather than pass a pull request unchecked.
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     # A healthy run is ~90s. Without a cap, a runner that is starved rather than
     # failing hangs until the platform kills it, and a runner that dies mid-step
