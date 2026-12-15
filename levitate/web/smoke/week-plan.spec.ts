@@ -167,3 +167,110 @@ test("the totals panel switches tabs, expands a body area, marks warnings and hi
   await page.getByRole("radio", { name: "Include optional" }).check();
   await expect(page.getByText("Planned time 1 h 7 min with optional")).toBeVisible();
 });
+
+/** The ids of a column's exercise rows, in the order they are drawn. */
+async function columnOrder(page: Page, name: string) {
+  return page.getByRole("region", { name }).locator("[data-exercise-id]").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-exercise-id")));
+}
+
+/** Two of the caller's workouts, then a trainer's (read-only) one; after a move the stub answers with moved. */
+function dragWeek() {
+  const a = entry(0, ["2026-12-14"]);
+  const b = entry(1, ["2026-12-15", "2026-12-18"]);
+  const t = entry(3, ["2026-12-16"], false);
+  b.workout.exercises[0].exercise_name = "Goblet Squat";
+  b.workout.exercises[3].exercise_name = "Copenhagen Plank";
+  return { a, b, t };
+}
+
+test("drags an exercise from one workout to another, then undoes it", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const { a, b, t } = dragWeek();
+  const before = plan([a, b, t]);
+  // What the API answers once a0 has moved into B before d1.
+  const moved = structuredClone(before);
+  const squat = moved.entries[0].workout.exercises.shift()!;
+  const order = ["a1", "b1", "c1", "a0", "d1"];
+  moved.entries[1].workout.exercises.splice(3, 0, { ...squat, workout_id: b.workout_id });
+  moved.entries[1].workout.exercises.forEach((e) => { e.sort_order = order.indexOf(e.id); });
+
+  let current = before;
+  const moves: { url: string; body: unknown }[] = [];
+  await page.context().addCookies([{ name: "levitate_session", value: "stub-token", url: "http://127.0.0.1:3000" }]);
+  await page.route("**/session-api/week-plan**", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(current) }));
+  await page.route("**/session-api/my-workouts/**/move", async (route) => {
+    moves.push({ url: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
+    current = moves.length === 1 ? moved : before;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "a0", source: {}, target: {} }) });
+  });
+  await page.goto(`/plan/week?week=${WEEK}`);
+
+  const colA = "Workout with a fairly long name number 1";
+  const colB = "Workout with a fairly long name number 2";
+  await expect(page.getByRole("region", { name: colB }).locator("[data-exercise-id]")).toHaveCount(4);
+
+  const handle = page.getByRole("region", { name: colA }).getByRole("button", { name: "Move Back Squat" });
+  const target = page.getByRole("region", { name: colB }).locator('[data-exercise-id="d1"]');
+  const from = (await handle.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 20, from.y + 20, { steps: 5 });
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(to.x + to.width / 2, to.y + 8, { steps: 20 });
+  await expect(page.locator("[data-drag-overlay]")).toContainText(`Move to ${colB}: applies to Tue and Fri`);
+  await page.mouse.up();
+
+  await expect.poll(() => moves.length).toBe(1);
+  expect(moves[0].url).toBe(`/session-api/my-workouts/${a.workout_id}/exercises/a0/move`);
+  expect(moves[0].body).toEqual({ target_workout_id: b.workout_id, section_id: "main", superset_id: null, position: 3, copy: false });
+  await expect.poll(() => columnOrder(page, colB)).toEqual(order);
+  await expect.poll(() => columnOrder(page, colA)).toEqual(["b0", "c0", "d0"]);
+  await expect(page.getByRole("status").filter({ hasText: `Moved Back Squat to ${colB}.` })).toBeVisible();
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => moves.length).toBe(2);
+  expect(moves[1].url).toBe(`/session-api/my-workouts/${b.workout_id}/exercises/a0/move`);
+  expect(moves[1].body).toEqual({ target_workout_id: a.workout_id, section_id: "main", superset_id: null, position: 1, copy: false });
+  await expect.poll(() => columnOrder(page, colA)).toEqual(["a0", "b0", "c0", "d0"]);
+});
+
+test("a keyboard pick-up shows drop targets on the caller's workouts only", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const { a, b, t } = dragWeek();
+  await open(page, plan([a, b, t]));
+
+  const readOnly = page.getByRole("region", { name: "Workout with a fairly long name number 4" });
+  await expect(readOnly.getByRole("button", { name: "Copy Back Squat" })).toBeVisible();
+  await page.getByRole("region", { name: "Workout with a fairly long name number 1" }).getByRole("button", { name: "Move Back Squat" }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator("[data-drag-overlay]")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Workout with a fairly long name number 2" }).locator("[data-drop-end]")).toHaveCount(1);
+  await expect(readOnly.locator("[data-drop-end]")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-drag-overlay]")).toHaveCount(0);
+});
+
+test("a failed move puts the exercise back and says why", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const { a, b, t } = dragWeek();
+  await page.route("**/session-api/my-workouts/**/move", (route) =>
+    route.fulfill({ status: 400, contentType: "text/plain", body: "the target workout has no such section" }));
+  await open(page, plan([a, b, t]));
+
+  const handle = page.getByRole("region", { name: "Workout with a fairly long name number 1" }).getByRole("button", { name: "Move Back Squat" });
+  const target = page.getByRole("region", { name: "Workout with a fairly long name number 2" }).locator('[data-exercise-id="d1"]');
+  const from = (await handle.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 20, from.y + 20, { steps: 5 });
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(to.x + to.width / 2, to.y + 8, { steps: 20 });
+  await page.mouse.up();
+
+  await expect(page.getByRole("status").filter({ hasText: "Could not move Back Squat: the target workout has no such section." })).toBeVisible();
+  await expect.poll(() => columnOrder(page, "Workout with a fairly long name number 1")).toEqual(["a0", "b0", "c0", "d0"]);
+});

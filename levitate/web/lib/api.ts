@@ -934,6 +934,23 @@ export type WeekWarning = {
   days: string[];
 };
 
+/** Body of POST /my-workouts/{id}/exercises/{exerciseId}/move. */
+export type WorkoutMoveRequest = {
+  target_workout_id: string;
+  section_id: string | null;
+  superset_id: string | null;
+  /** 1-based among the target section's top-level items; 0 puts it last. */
+  position: number;
+  copy: boolean;
+};
+
+/** Mirrors db.MoveResult: both workouts after a move, and the moved (or copied) exercise's id. */
+export type WorkoutMoveResult = {
+  id: string;
+  source: GoWorkoutDetail;
+  target: GoWorkoutDetail;
+};
+
 /** Mirrors handlers.weekPlanResponse. */
 export type WeekPlan = {
   week_start: string;
@@ -1020,6 +1037,20 @@ async function getJSON<T>(url: string): Promise<T> {
 	return response.json() as Promise<T>;
 }
 
+/** Sends a JSON request through the session proxy; a failure throws the server's error text, with the response status attached. */
+async function sendWithStatus<T>(url: string, method: "POST" | "DELETE", body?: unknown): Promise<T> {
+	const response = await fetch(url, {
+		method,
+		headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+		body: body === undefined ? undefined : JSON.stringify(body),
+	});
+	if (!response.ok) {
+		const text = (await response.text()).trim();
+		throw Object.assign(new Error(text || `${method} ${url} → ${response.status}`), { status: response.status });
+	}
+	return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
 async function lifecycle(url: string, method: "PUT" | "DELETE"): Promise<void> {
 	const response = await fetch(url, { method });
 	if (response.ok) return;
@@ -1032,6 +1063,16 @@ async function lifecycle(url: string, method: "PUT" | "DELETE"): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export const api = {
+
+  /** Moves (or copies) one of the caller's exercises; a 409 means a workout changed since it was read. */
+  moveWorkoutExercise(workoutId: string, exerciseId: string, body: WorkoutMoveRequest): Promise<WorkoutMoveResult> {
+    return sendWithStatus(`/session-api/my-workouts/${workoutId}/exercises/${exerciseId}/move`, "POST", body);
+  },
+
+  /** Deletes an exercise from one of the caller's workouts. */
+  deleteWorkoutExercise(workoutId: string, exerciseId: string): Promise<void> {
+    return sendWithStatus(`/session-api/my-workouts/${workoutId}/exercises/${exerciseId}`, "DELETE");
+  },
 
   /** The caller's week from week (a Monday, "YYYY-MM-DD"). A 401 means signed out. */
   weekPlan(week: string): Promise<WeekPlan> {
