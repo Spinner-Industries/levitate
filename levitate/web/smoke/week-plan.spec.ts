@@ -57,8 +57,27 @@ function plan(entries: ReturnType<typeof entry>[]) {
     week_start: WEEK,
     entries,
     orphans: entries.length > 1 ? [{ scheduled_workout_id: "o1", queued_workout_id: null, date: "2026-12-16", workout_name: "Old Push" }] : [],
-    totals: { required_sec: entries.length * 3600, with_optional_sec: entries.length * 4000 },
-    warnings: [],
+    totals: {
+      required_sec: entries.length * 3600,
+      with_optional_sec: entries.length * 4000,
+      by_exercise: entries.length === 0 ? [] : [
+        { key: "name:back squat", name: "Back Squat", catalog_exercise_id: null, movement_id: null, area: "legs", choice: false, sessions: 2, days: ["2026-12-14", "2026-12-17"], sets: 6, sessions_with_optional: 2, sets_with_optional: 6, exercise_ids: ["a0"] },
+        { key: "name:side plank", name: "Side Plank", catalog_exercise_id: null, movement_id: null, area: "core_back", choice: false, sessions: 0, days: [], sets: 0, sessions_with_optional: 2, sets_with_optional: 2, exercise_ids: ["d0"] },
+      ],
+      by_movement: entries.length === 0 ? [] : [
+        { key: "family:calf", kind: "family", name: "Calf Raise", family_id: "calf", movement_id: "m", area: "ankle", choice: false, sessions: 2, days: ["2026-12-14", "2026-12-17"], sets: 6, sessions_with_optional: 2, sets_with_optional: 6, exercise_ids: ["c0"] },
+      ],
+      by_muscle_group: entries.length === 0 ? [] : [
+        { muscle_group: "Thighs", sessions: 2, days: ["2026-12-14", "2026-12-17"], sets: 6, sessions_with_optional: 2, sets_with_optional: 6, exercise_ids: ["a0"] },
+      ],
+      by_body_area: entries.length === 0 ? [] : [
+        { area: "ankle", movements: ["family:calf"], sessions: 2, days: ["2026-12-14", "2026-12-17"], sets: 6, sessions_with_optional: 2, sets_with_optional: 6, exercise_ids: ["c0"] },
+      ],
+    },
+    warnings: entries.length === 0 ? [] : [
+      { kind: "same_workout_consecutive_days", message: "Workout with a fairly long name number 1 is on 2026-12-14 and 2026-12-15", workout_ids: [entries[0].workout_id], exercise_ids: [], days: ["2026-12-14", "2026-12-15"] },
+      { kind: "duplicate_exercise_in_workout", message: "Back Squat is in Workout 1 2 times", workout_ids: [entries[0].workout_id], exercise_ids: ["a0"], days: [] },
+    ],
   };
 }
 
@@ -121,4 +140,30 @@ test("a column shows its days, estimate, groups and read-only state as text", as
   await page.getByRole("link", { name: "Next week →" }).click();
   await expect(page).toHaveURL(/week=2026-12-21$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Week of 21 – 27 Dec 2026");
+});
+
+test("the totals panel switches tabs, expands a body area, marks warnings and highlights from a row", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, plan([entry(0, ["2026-12-14", "2026-12-17"])]));
+
+  const warnings = page.getByRole("region", { name: /Warnings/ });
+  await expect(warnings.getByText("Warning:").first()).toBeVisible();
+  await expect(warnings.getByRole("link", { name: "Mon 14" })).toHaveAttribute("href", "#day-2026-12-14");
+  await expect(page.getByText("Duplicate")).toBeVisible();
+
+  const panel = page.getByRole("region", { name: "Weekly totals" });
+  await expect(panel.getByRole("row", { name: /Back Squat 2 Mon, Thu 6/ })).toBeVisible();
+  await expect(panel.getByText("+2 optional").first()).toBeVisible();
+  await panel.getByRole("row", { name: /Back Squat/ }).hover();
+  await expect(page.locator("[data-highlighted]")).toHaveCount(1);
+
+  await panel.getByRole("tab", { name: "Body areas" }).click();
+  await panel.getByRole("button", { name: "Show movements in Ankle" }).click();
+  await expect(panel.getByText("Calf Raise")).toBeVisible();
+  await panel.getByRole("tab", { name: "Muscle groups" }).click();
+  await expect(panel.getByRole("row", { name: /Thighs/ })).toBeVisible();
+
+  await page.getByRole("radio", { name: "Include optional" }).check();
+  await expect(page.getByText("Planned time 1 h 7 min with optional")).toBeVisible();
 });

@@ -889,13 +889,65 @@ export type WeekPlanOrphan = {
   workout_name: string;
 };
 
-/** Mirrors handlers.weekPlanResponse; totals and warnings beyond the time are not read yet. */
+/** Mirrors weekstats.Count: how often a totals row is trained in the week. */
+export type WeekCount = {
+  sessions: number;
+  days: string[];
+  sets: number;
+  sessions_with_optional: number;
+  sets_with_optional: number;
+  /** The workout exercises counted in the row, optional ones included. */
+  exercise_ids: string[];
+};
+
+/** "legs", "ankle", "pull", "push_shoulder", "core_back", "cardio", "stretching" or "other". */
+export type WeekArea = string;
+
+export type WeekExerciseRow = WeekCount & {
+  key: string;
+  name: string;
+  catalog_exercise_id: string | null;
+  movement_id: string | null;
+  area: WeekArea;
+  choice: boolean;
+};
+
+export type WeekMovementRow = WeekCount & {
+  key: string;
+  kind: "family" | "movement" | "exercise";
+  name: string;
+  family_id: string | null;
+  movement_id: string | null;
+  area: WeekArea;
+  choice: boolean;
+};
+
+export type WeekMuscleGroupRow = WeekCount & { muscle_group: string };
+
+export type WeekBodyAreaRow = WeekCount & { area: WeekArea; movements: string[] };
+
+export type WeekWarning = {
+  kind: "same_workout_consecutive_days" | "muscle_group_consecutive_days" | "duplicate_exercise_in_workout" | "orphan_schedule";
+  message: string;
+  workout_ids: string[];
+  exercise_ids: string[];
+  days: string[];
+};
+
+/** Mirrors handlers.weekPlanResponse. */
 export type WeekPlan = {
   week_start: string;
   entries: WeekPlanEntry[];
   orphans: WeekPlanOrphan[];
-  totals: { required_sec: number; with_optional_sec: number };
-  warnings: { kind: string; message: string; workout_ids: string[]; exercise_ids: string[]; days: string[] }[];
+  totals: {
+    required_sec: number;
+    with_optional_sec: number;
+    by_exercise: WeekExerciseRow[];
+    by_movement: WeekMovementRow[];
+    by_muscle_group: WeekMuscleGroupRow[];
+    by_body_area: WeekBodyAreaRow[];
+  };
+  warnings: WeekWarning[];
 };
 
 // ---------------------------------------------------------------------------

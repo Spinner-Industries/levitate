@@ -176,20 +176,22 @@ export function sectionItems(workout) {
 
 /**
  * The seven days of the week from monday, each with the workouts scheduled
- * on it and their estimated time.
+ * on it and their estimated time, required and with optional work.
  */
 export function dayStrip(monday, entries) {
   return Array.from({ length: 7 }, (_, i) => {
     const date = addDays(monday, i);
     const workouts = [];
     let requiredSec = 0;
+    let withOptionalSec = 0;
     for (const entry of entries) {
       for (const day of entry.days) {
         if (day.date !== date) continue;
         workouts.push({ workoutId: entry.workout_id, name: entry.workout.name, scheduledWorkoutId: day.scheduled_workout_id });
         requiredSec += entry.estimate?.required_sec ?? 0;
+        withOptionalSec += entry.estimate?.with_optional_sec ?? 0;
       }
     }
-    return { date, label: dayLabel(date), workouts, requiredSec };
+    return { date, label: dayLabel(date), workouts, requiredSec, withOptionalSec };
   });
 }

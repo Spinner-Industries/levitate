@@ -402,3 +402,23 @@ func TestCompute_EmptyWeek(t *testing.T) {
 		t.Errorf("empty week = %+v, %v; want empty lists, not null", totals, warnings)
 	}
 }
+
+func TestCompute_RowsListTheirExercises(t *testing.T) {
+	totals, _ := Compute(backgroundWeek())
+
+	calf := findRow(t, totals.ByMovement, func(r MovementRow) bool { return r.Key == "family:calf-raise" })
+	if !slices.Equal(calf.ExerciseIDs, []string{"a-calf", "b-calf", "h2-calf"}) {
+		t.Errorf("Calf Raise family exercises = %v, want each workout's calf raise", calf.ExerciseIDs)
+	}
+	curl := findRow(t, totals.ByExercise, func(r ExerciseRow) bool { return r.Name == "Curl" })
+	if !slices.Equal(curl.ExerciseIDs, []string{"a-curl"}) {
+		t.Errorf("optional Curl exercises = %v, want it listed", curl.ExerciseIDs)
+	}
+	legs := findRow(t, totals.ByBodyArea, func(r BodyAreaRow) bool { return r.Area == "legs" })
+	if len(legs.ExerciseIDs) != 4 {
+		t.Errorf("legs exercises = %v, want the two squats and two step-downs", legs.ExerciseIDs)
+	}
+	if empty, _ := Compute(db.WeekPlan{}); empty.ByExercise == nil {
+		t.Fatal("no rows")
+	}
+}

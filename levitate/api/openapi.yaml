@@ -25857,6 +25857,7 @@ components:
       - sets
       - sessions_with_optional
       - sets_with_optional
+      - exercise_ids
       properties:
         sessions:
           type: integer
@@ -25874,6 +25875,12 @@ components:
           type: integer
         sets_with_optional:
           type: integer
+        exercise_ids:
+          type: array
+          description: The workout exercises counted in the row, optional ones included.
+          items:
+            type: string
+            format: uuid
     WeekPlanDay:
       type: object
       required:

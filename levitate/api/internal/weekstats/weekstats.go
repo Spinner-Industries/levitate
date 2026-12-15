@@ -68,6 +68,9 @@ type Count struct {
 	Sets                 int      `json:"sets"`
 	SessionsWithOptional int      `json:"sessions_with_optional"`
 	SetsWithOptional     int      `json:"sets_with_optional"`
+	// ExerciseIDs are the workout exercises counted in the row, optional
+	// ones included, so a client can point at them in the workouts.
+	ExerciseIDs []string `json:"exercise_ids"`
 }
 
 type ExerciseRow struct {
@@ -139,11 +142,15 @@ type counts struct {
 	days, daysWithOptional               map[string]bool
 	unscheduled, unscheduledWithOptional int
 	sets, setsWithOptional               int
+	exerciseIDs                          []string
 }
 
 func (c *counts) add(o occurrence) {
 	if c.days == nil {
 		c.days, c.daysWithOptional = map[string]bool{}, map[string]bool{}
+	}
+	if !slices.Contains(c.exerciseIDs, o.exercise.ID) {
+		c.exerciseIDs = append(c.exerciseIDs, o.exercise.ID)
 	}
 	for _, d := range o.entry.Days {
 		c.daysWithOptional[d.Date] = true
@@ -174,6 +181,7 @@ func (c *counts) count() Count {
 		Sets:                 c.sets,
 		SessionsWithOptional: len(c.daysWithOptional) + c.unscheduledWithOptional,
 		SetsWithOptional:     c.setsWithOptional,
+		ExerciseIDs:          append([]string{}, c.exerciseIDs...),
 	}
 }
 

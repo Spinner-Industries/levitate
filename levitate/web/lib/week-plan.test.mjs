@@ -128,13 +128,14 @@ test("dayStrip lists each day's workouts and estimated time", () => {
     workout_id: id,
     workout: { name },
     days: days.map((date) => ({ date, scheduled_workout_id: `${id}-${date}` })),
-    estimate: { required_sec: required, with_optional_sec: required, unestimated: [] },
+    estimate: { required_sec: required, with_optional_sec: required + 600, unestimated: [] },
   });
   const strip = dayStrip("2026-12-14", [entry("a", "Legs", ["2026-12-14", "2026-12-17"], 3600), entry("b", "Run", ["2026-12-14"], 1800)]);
   assert.equal(strip.length, 7);
   assert.equal(strip[0].label, "Mon");
   assert.deepEqual(strip[0].workouts.map((w) => w.name), ["Legs", "Run"]);
   assert.equal(strip[0].requiredSec, 5400);
+  assert.equal(strip[0].withOptionalSec, 6600);
   assert.equal(strip[3].requiredSec, 3600);
   assert.equal(strip[1].workouts.length, 0);
   assert.equal(strip[6].date, "2026-12-20");
