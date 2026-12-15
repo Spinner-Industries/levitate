@@ -12167,6 +12167,68 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
+  /levitate/v1/my-workouts/{id}/exercises/{exerciseId}/move:
+    post:
+      operationId: moveWorkoutExercise
+      tags:
+      - Workouts
+      summary: Moves or copies an exercise within a workout or to another of the caller's workouts.
+      description: A move is an in-place edit of both workouts, not a new version. The exercise keeps
+        its id, and with it its sets, loads, alternatives, interval, cardio, slot fields and
+        exclusions, notes, optional flag, photo and video, set logs and log notes. A copy inserts a
+        new exercise with the same content (not its photo or video) and leaves the source alone.
+        Both workouts must be the caller's own, latest versions; the source of a copy only has to be
+        visible to the caller. Sort orders in the sections it leaves and joins are renumbered, and
+        open suggestions on both workouts are closed. A group left with one member keeps it.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: exerciseId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkoutMoveRequest'
+      responses:
+        '200':
+          description: Both workouts after the change, and the moved row's id (the copy's, for a copy).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutMoveResult'
+        '400':
+          description: A malformed body, a target section or group the target workout does not have, or
+            a choice-group rule (a choice group keeps at least two members and takes no optional
+            exercise).
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The source or target workout has changed since it was opened (an edit to a
+            version that is not the latest); reload and retry.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/my-workouts/{id}/exercises/{exerciseId}/sets:
     put:
       operationId: setWorkoutExerciseSets
@@ -12853,6 +12915,64 @@ paths:
         '409':
           description: The workout has changed since it was opened (an edit to a version that is not the
             latest); reload and retry.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/my-workouts/{id}/supersets/{supersetId}/move:
+    post:
+      operationId: moveWorkoutSuperset
+      tags:
+      - Workouts
+      summary: Moves or copies a group and its members, in order, within a workout or to another of the
+        caller's workouts.
+      description: Like moving an exercise. The group keeps its id, kind, rounds, rests, setup, side
+        order and optional flag; its members keep theirs. `superset_id` in the body is ignored.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: supersetId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkoutMoveRequest'
+      responses:
+        '200':
+          description: Both workouts after the change, and the moved row's id (the copy's, for a copy).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutMoveResult'
+        '400':
+          description: A malformed body, a target section or group the target workout does not have, or
+            a choice-group rule (a choice group keeps at least two members and takes no optional
+            exercise).
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The source or target workout has changed since it was opened (an edit to a
+            version that is not the latest); reload and retry.
           content:
             text/plain:
               schema:
@@ -27075,6 +27195,54 @@ components:
       - total_volume_lb
       - total_volume_kg
       - created_at
+    WorkoutMoveRequest:
+      type: object
+      required:
+      - target_workout_id
+      properties:
+        target_workout_id:
+          type: string
+          format: uuid
+          description: May be the source workout.
+        section_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        section:
+          type: string
+          description: The target section's name, when section_id is not given; it must exist (create
+            sections with POST /my-workouts/{id}/sections). An exercise joining a group takes the
+            group's section.
+        superset_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The group in the target workout an exercise joins; null leaves it standalone.
+        position:
+          type: integer
+          minimum: 0
+          description: 1-based among the target section's top-level items, or among the group's
+            members; 0 or past the end puts it last.
+        copy:
+          type: boolean
+          default: false
+    WorkoutMoveResult:
+      type: object
+      required:
+      - id
+      - source
+      - target
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The moved exercise or group, or its copy.
+        source:
+          $ref: '#/components/schemas/WorkoutDetail'
+        target:
+          $ref: '#/components/schemas/WorkoutDetail'
     WorkoutRequest:
       type: object
       properties:
