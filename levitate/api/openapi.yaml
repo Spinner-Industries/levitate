@@ -389,6 +389,15 @@ paths:
           - duplicate
           - dismissed
         description: Only reports with this status. Any other value answers 400.
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - bug
+          - idea
+        description: Only reports of this kind. Any other value answers 400.
       - name: q
         in: query
         required: false
@@ -18224,7 +18233,9 @@ components:
       required:
       - id
       - user_id
+      - kind
       - description
+      - expected
       - app_version
       - build
       - os_version
@@ -18244,8 +18255,18 @@ components:
         user_id:
           type: string
           format: uuid
+        kind:
+          type: string
+          enum:
+          - bug
+          - idea
         description:
           type: string
+        expected:
+          type:
+          - string
+          - 'null'
+          description: What the person expected to happen; null when they didn't say.
         app_version:
           type: string
         build:
@@ -18290,10 +18311,25 @@ components:
       required:
       - description
       properties:
+        kind:
+          type: string
+          enum:
+          - bug
+          - idea
+          default: bug
+          description: Omitted is a bug, so app versions that don't send it keep working. Any other value
+            answers 400.
         description:
           type: string
           minLength: 10
           maxLength: 4000
+        expected:
+          type:
+          - string
+          - 'null'
+          maxLength: 1000
+          description: What the person expected to happen. Trimmed; blank is stored as null, and over 1,000
+            characters answers 400.
         app_version:
           type: string
           maxLength: 200
