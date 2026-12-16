@@ -29,12 +29,21 @@ var BugReportStatuses = []string{
 	BugReportStatusNew, BugReportStatusTriaged, BugReportStatusDuplicate, BugReportStatusDismissed,
 }
 
+// A report is a bug, or an idea for a feature.
+const (
+	BugReportKindBug  = "bug"
+	BugReportKindIdea = "idea"
+)
+
+var BugReportKinds = []string{BugReportKindBug, BugReportKindIdea}
+
 const (
 	// BugReportDailyLimit is how many reports one user may submit in 24 hours.
 	BugReportDailyLimit = 10
 
 	bugReportMinDescription = 10
 	bugReportMaxDescription = 4000
+	bugReportMaxExpected    = 1000
 	bugReportMaxScreenshot  = 400 * 1024
 	bugReportMaxLogEntries  = 200
 	bugReportMaxLogBytes    = 64 * 1024
@@ -55,7 +64,9 @@ var (
 type BugReport struct {
 	ID            string          `json:"id"`
 	UserID        string          `json:"user_id"`
+	Kind          string          `json:"kind"`
 	Description   string          `json:"description"`
+	Expected      *string         `json:"expected"`
 	AppVersion    string          `json:"app_version"`
 	Build         string          `json:"build"`
 	OSVersion     string          `json:"os_version"`
@@ -72,9 +83,12 @@ type BugReport struct {
 }
 
 // BugReportInput is what the app sends. Log is a JSON array of diagnostics
-// entries; Screenshot is a JPEG.
+// entries; Screenshot is a JPEG. An empty Kind is a bug, and an empty
+// Expected is stored as null.
 type BugReportInput struct {
+	Kind        string
 	Description string
+	Expected    string
 	AppVersion  string
 	Build       string
 	OSVersion   string
@@ -86,10 +100,20 @@ type BugReportInput struct {
 }
 
 func (in *BugReportInput) validate() error {
+	if in.Kind == "" {
+		in.Kind = BugReportKindBug
+	}
+	if !slices.Contains(BugReportKinds, in.Kind) {
+		return fmt.Errorf("%w: kind must be one of %s", ErrInvalidBugReport, strings.Join(BugReportKinds, ", "))
+	}
 	in.Description = strings.TrimSpace(in.Description)
 	if n := utf8.RuneCountInString(in.Description); n < bugReportMinDescription || n > bugReportMaxDescription {
 		return fmt.Errorf("%w: description must be %d to %d characters", ErrInvalidBugReport,
 			bugReportMinDescription, bugReportMaxDescription)
+	}
+	in.Expected = strings.TrimSpace(in.Expected)
+	if utf8.RuneCountInString(in.Expected) > bugReportMaxExpected {
+		return fmt.Errorf("%w: expected must be at most %d characters", ErrInvalidBugReport, bugReportMaxExpected)
 	}
 	for name, field := range map[string]*string{
 		"app_version": &in.AppVersion, "build": &in.Build, "os_version": &in.OSVersion,
@@ -147,11 +171,13 @@ func (t *BugReportTriage) validate() error {
 	return nil
 }
 
-// BugReportQuery filters List. An empty Status lists every status; Q matches
-// the description, screen, app version or build; ExcludeEmails leaves out
-// reports filed by the users with those addresses.
+// BugReportQuery filters List. An empty Status lists every status and an
+// empty Kind every kind; Q matches the description, screen, app version or
+// build; ExcludeEmails leaves out reports filed by the users with those
+// addresses.
 type BugReportQuery struct {
 	Status        string
+	Kind          string
 	Q             string
 	ExcludeEmails []string
 	Limit         int
@@ -168,11 +194,11 @@ func NewBugReportStore(pool *pgxpool.Pool) *BugReportStore {
 
 // bugReportCols leaves out the log and the screenshot bytes, which only the
 // detail and screenshot reads need.
-const bugReportCols = `id, user_id, description, app_version, build, os_version, device_model, environment,
+const bugReportCols = `id, user_id, kind, description, expected, app_version, build, os_version, device_model, environment,
 	screen, screenshot IS NOT NULL, status, github_issue, triage_note, created_at, triaged_at`
 
 func scanBugReport(row pgx.Row, b *BugReport, extra ...any) error {
-	return row.Scan(append([]any{&b.ID, &b.UserID, &b.Description, &b.AppVersion, &b.Build, &b.OSVersion,
+	return row.Scan(append([]any{&b.ID, &b.UserID, &b.Kind, &b.Description, &b.Expected, &b.AppVersion, &b.Build, &b.OSVersion,
 		&b.DeviceModel, &b.Environment, &b.Screen, &b.HasScreenshot, &b.Status, &b.GitHubIssue, &b.TriageNote,
 		&b.CreatedAt, &b.TriagedAt}, extra...)...)
 }
@@ -218,13 +244,13 @@ func (s *BugReportStore) Submit(ctx context.Context, id, userID string, in BugRe
 
 	var report BugReport
 	err = scanBugReport(tx.QueryRow(ctx,
-		`INSERT INTO bug_reports (id, user_id, description, app_version, build, os_version, device_model,
-		    environment, screen, log, screenshot)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		`INSERT INTO bug_reports (id, user_id, kind, description, expected, app_version, build, os_version,
+		    device_model, environment, screen, log, screenshot)
+		 VALUES ($1, $2, $3, $4, NULLIF($5::text, ''), $6, $7, $8, $9, $10, $11, $12, $13)
 		 ON CONFLICT (id) DO NOTHING
 		 RETURNING `+bugReportCols,
-		id, userID, in.Description, in.AppVersion, in.Build, in.OSVersion, in.DeviceModel, in.Environment,
-		in.Screen, in.Log, in.Screenshot,
+		id, userID, in.Kind, in.Description, in.Expected, in.AppVersion, in.Build, in.OSVersion, in.DeviceModel,
+		in.Environment, in.Screen, in.Log, in.Screenshot,
 	), &report)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Another user's submission took the id between the check and the
@@ -243,7 +269,8 @@ func (s *BugReportStore) Submit(ctx context.Context, id, userID string, in BugRe
 const bugReportSearch = ` WHERE ($1::text = '' OR status = $1::text)
 	AND ($2::text = '' OR description ILIKE '%'||$2::text||'%' OR screen ILIKE '%'||$2::text||'%'
 	     OR app_version = $2::text OR build = $2::text)
-	AND user_id NOT IN (SELECT id FROM users WHERE email = ANY($3::text[]))`
+	AND user_id NOT IN (SELECT id FROM users WHERE email = ANY($3::text[]))
+	AND ($4::text = '' OR kind = $4::text)`
 
 // List returns reports newest first, without their logs, and the total number
 // of matches.
@@ -253,12 +280,12 @@ func (s *BugReportStore) List(ctx context.Context, q BugReportQuery) ([]BugRepor
 	if exclude == nil {
 		exclude = []string{}
 	}
-	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM bug_reports`+bugReportSearch, q.Status, q.Q, exclude).Scan(&total); err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM bug_reports`+bugReportSearch, q.Status, q.Q, exclude, q.Kind).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 	rows, err := s.pool.Query(ctx,
-		`SELECT `+bugReportCols+` FROM bug_reports`+bugReportSearch+` ORDER BY created_at DESC, id DESC LIMIT $4 OFFSET $5`,
-		q.Status, q.Q, exclude, q.Limit, q.Offset)
+		`SELECT `+bugReportCols+` FROM bug_reports`+bugReportSearch+` ORDER BY created_at DESC, id DESC LIMIT $5 OFFSET $6`,
+		q.Status, q.Q, exclude, q.Kind, q.Limit, q.Offset)
 	if err != nil {
 		return nil, 0, err
 	}

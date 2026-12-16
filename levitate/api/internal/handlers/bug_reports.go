@@ -21,8 +21,8 @@ import (
 // report the store accepts, because the app drops a report on 413: a 400 KiB
 // screenshot is 546,136 bytes base64-encoded (more if the encoder escapes
 // "/"), the log up to 64 KiB, the description 4,000 code points (16 KB of
-// UTF-8, more if JSON escapes it), and about 1 KB of other fields — some
-// 630 KB at the limits. 768 KiB leaves room for escaping.
+// UTF-8, more if JSON escapes it), what they expected 1,000 code points (4 KB),
+// and about 1 KB of other fields — some 634 KB at the limits. 768 KiB leaves room for escaping.
 const bugReportMaxBody = 768 * 1024
 
 // BugReportHandler takes in-app bug reports and serves them to the
@@ -68,7 +68,10 @@ func bugReportID(w http.ResponseWriter, r *http.Request) (string, bool) {
 }
 
 type bugReportRequest struct {
+	// Kind is optional: app versions from before ideas send none, which is a bug.
+	Kind        string          `json:"kind"`
 	Description string          `json:"description"`
+	Expected    string          `json:"expected"`
 	AppVersion  string          `json:"app_version"`
 	Build       string          `json:"build"`
 	OSVersion   string          `json:"os_version"`
@@ -100,7 +103,7 @@ func (h *BugReportHandler) Submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	report, created, err := h.store.Submit(r.Context(), id.String(), authmiddleware.GetUserID(r), db.BugReportInput{
-		Description: req.Description, AppVersion: req.AppVersion, Build: req.Build, OSVersion: req.OSVersion,
+		Kind: req.Kind, Description: req.Description, Expected: req.Expected, AppVersion: req.AppVersion, Build: req.Build, OSVersion: req.OSVersion,
 		DeviceModel: req.DeviceModel, Environment: req.Environment, Screen: req.Screen, Log: req.Log,
 		Screenshot: req.Screenshot,
 	})
@@ -116,7 +119,7 @@ func (h *BugReportHandler) Submit(w http.ResponseWriter, r *http.Request) {
 	writeBugReportJSON(w, status, map[string]any{"id": report.ID, "created_at": report.CreatedAt})
 }
 
-// AdminList returns reports newest first (?status=, ?q=, ?limit=, ?offset=).
+// AdminList returns reports newest first (?status=, ?kind=, ?q=, ?limit=, ?offset=).
 // ?exclude_qa=true leaves out the QA users' reports: automated QA on
 // staging seeds reports to check the admin queue, and triage must not
 // file them as bugs or triage them out from under the check.
@@ -125,6 +128,11 @@ func (h *BugReportHandler) AdminList(w http.ResponseWriter, r *http.Request) {
 	status := query.Get("status")
 	if status != "" && !slices.Contains(db.BugReportStatuses, status) {
 		http.Error(w, "status must be one of "+strings.Join(db.BugReportStatuses, ", "), http.StatusBadRequest)
+		return
+	}
+	kind := query.Get("kind")
+	if kind != "" && !slices.Contains(db.BugReportKinds, kind) {
+		http.Error(w, "kind must be one of "+strings.Join(db.BugReportKinds, ", "), http.StatusBadRequest)
 		return
 	}
 	limit := 50
@@ -155,7 +163,7 @@ func (h *BugReportHandler) AdminList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reports, total, err := h.store.List(r.Context(), db.BugReportQuery{
-		Status: status, Q: strings.TrimSpace(query.Get("q")), ExcludeEmails: exclude, Limit: limit, Offset: offset,
+		Status: status, Kind: kind, Q: strings.TrimSpace(query.Get("q")), ExcludeEmails: exclude, Limit: limit, Offset: offset,
 	})
 	if err != nil {
 		writeBugReportStoreError(w, r, err)
