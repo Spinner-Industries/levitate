@@ -7,12 +7,13 @@ tests*. This page says what each suite covers and when CI runs it.
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| `api-ci.yml` | Pull requests touching `levitate/api` or `auth-kit` | `go build`, `go vet` and `go test -race` for both modules, against a Postgres service |
+| `ci-gate.yml` | Every pull request to `main` and `release/**` | Calls `api-ci.yml`, `web-ci.yml` and `ios-tests.yml` for the areas the pull request touches (the path lists are in `.github/scripts/ci-areas.js`); its `ci gate` check passes only when each passed or was skipped because its area is untouched |
+| `api-ci.yml` | Pull requests touching `levitate/api`, `auth-kit` or `go.work*`, through `ci-gate.yml` | `go build`, `go vet` and `go test -race` for both modules, against a Postgres service |
 | `api-smoke.yml` | API pull requests labelled `dependency:major` | The endpoint smoke tests in `levitate/api/internal/smoke` |
 | `migration-versions.yml` | Pull requests and pushes to `main` that touch migrations | Timestamped, unique, idempotent migrations (see `CLAUDE.md` → *Migrations*) |
-| `web-ci.yml` | Pull requests touching `levitate/web` | `npm run lint`, `npm test` and `npm run build` |
+| `web-ci.yml` | Pull requests touching `levitate/web`, through `ci-gate.yml` | `npm run lint`, `npm test` and `npm run build` |
 | `local-stack.yml` | Pull requests touching the API, web app, auth-kit or `docs/local-stack.md` | Starts the [local stack](local-stack.md) and smokes both apps |
-| `ios-tests.yml` | Pull requests touching `levitate/ios` or `auth-kit-swift`, and nightly | Pull requests run the unit tests and a smoke pass of the UI tests; the nightly run is the full UI suite and the performance tests |
+| `ios-tests.yml` | Pull requests touching `levitate/ios` or `auth-kit-swift`, through `ci-gate.yml`; pushes to `release/**`; nightly | Pull requests run the unit tests and a smoke pass of the UI tests; the nightly run is the full UI suite and the performance tests |
 
 ## The API
 

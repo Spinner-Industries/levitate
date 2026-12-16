@@ -1,0 +1,131 @@
+name: CI gate
+
+# The one check to require on `main` and `release/**`: `ci gate`. It reports
+# on every pull request, so it can be required (a required check that never
+# reports blocks the merge), and passes only when the CI that applies to the
+# change passed.
+#
+# `changes` works out which areas the pull request touches, from the path
+# lists in .github/scripts/ci-areas.js; the gate calls api-ci.yml, web-ci.yml
+# and ios-tests.yml for those and skips the rest, so the slow macOS iOS run
+# happens only when the iOS paths change. Those workflows have no
+# `pull_request` trigger of their own, so nothing runs twice.
+#
+# A pull request from a fork waits for approval before any of this runs, and
+# until it does `ci gate` has not reported, so it cannot pass.
+#
+# Runner: the CI_RUNNER variable when set, otherwise GitHub-hosted; the called
+# workflows choose their own.
+
+on:
+  pull_request:
+    branches:
+      - main
+      # Fixes to a shipped version land on its release branch, which needs
+      # the same gate as main — an unchecked patch of the build users already
+      # have is the worst place to skip CI.
+      - 'release/**'
+    # No `paths:` here: the gate must report on every pull request.
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the runs still queued or running for its
+# older commits: their results no longer matter. Any other event gets a group
+# of its own, so nothing else is ever cancelled or made to wait.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ startsWith(github.event_name, 'pull_request') }}
+
+jobs:
+  changes:
+    name: CI areas
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      api: ${{ steps.areas.outputs.api }}
+      web: ${{ steps.areas.outputs.web }}
+      ios: ${{ steps.areas.outputs.ios }}
+      gate: ${{ steps.areas.outputs.gate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      # github-script rather than the gh CLI, which a self-hosted CI_RUNNER
+      # image need not have.
+      - name: Which areas did this pull request change?
+        id: areas
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { areasFor } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/ci-areas.js`);
+            const pr = context.payload.pull_request;
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              ...context.repo, pull_number: pr.number, per_page: 100,
+            });
+            for (const [area, run] of Object.entries(areasFor(files, pr.changed_files))) {
+              core.info(`${area}=${run}`);
+              core.setOutput(area, String(run));
+            }
+
+  api:
+    name: API CI
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    uses: ./.github/workflows/api-ci.yml
+
+  web:
+    name: Web CI
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/web-ci.yml
+
+  ios:
+    name: iOS Tests
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    uses: ./.github/workflows/ios-tests.yml
+
+  # The tests of ci-areas.js, when it or this workflow changes.
+  gate:
+    name: CI gate self-test
+    needs: changes
+    if: needs.changes.outputs.gate == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: node --test .github/scripts/ci-areas.test.js
+
+  ci-gate:
+    # The name of the check, and the one to require on a protected branch.
+    name: ci gate
+    needs: [changes, api, web, ios, gate]
+    # always(), not !cancelled(): a cancelled run must end with this check
+    # failed, not skipped, which a required check would count as passing.
+    if: always()
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+      - name: Did the CI this pull request needs pass?
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        with:
+          script: |
+            const { failures } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/ci-areas.js`);
+            const needs = JSON.parse(process.env.NEEDS);
+            for (const [job, { result }] of Object.entries(needs)) core.info(`${job}: ${result}`);
+            const reasons = failures(needs);
+            if (reasons.length) core.setFailed(reasons.join('\n'));
