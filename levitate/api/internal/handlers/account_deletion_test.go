@@ -89,6 +89,7 @@ func TestDeleteAccountExhaustiveForeignKeyActions(t *testing.T) {
 		"ai_usage.user_id", "ai_conversations.user_id", "ai_pending_actions.user_id", "injuries.user_id",
 		"exercise_pain_logs.user_id", "queued_workouts.user_id", "recurring_workouts.user_id", "weekly_queue_items.user_id",
 		"weekly_queue_seeded.user_id", "user_documents.user_id", "user_workout_library.user_id", "progression_enrollments.user_id",
+		"weekly_training_targets.user_id",
 		"user_blocks.blocker_user_id", "user_blocks.blocked_user_id", "user_reports.reporter_user_id", "user_reports.reported_user_id",
 		"coach_profiles.id",
 		"coach_client_relationships.initiated_by",
