@@ -28,9 +28,7 @@ struct LoggedSetEditor: View {
     }
 
     private var eachSide: Bool { exercise.logsEachSide }
-    private var logsWeight: Bool {
-        exercise.resistanceType != "bodyweight" && exercise.resistanceType != "band"
-    }
+    private var logsWeight: Bool { exercise.logsWeight }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

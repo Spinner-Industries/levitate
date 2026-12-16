@@ -517,6 +517,17 @@ struct WorkoutExercise: Identifiable, Codable {
 
     var logsEachSide: Bool { laterality.logsEachSide }
 
+    /// A set of this exercise is entered with a weight: anything but a band,
+    /// and a bodyweight exercise only when its prescription loads it (a
+    /// weighted lunge or pull-up), as its Suggested row shows (#55).
+    var logsWeight: Bool {
+        switch resistanceType {
+        case "band":       return false
+        case "bodyweight": return sets?.contains { $0.targetWeight != nil } ?? false
+        default:           return true
+        }
+    }
+
     /// A timer or cardio exercise, logged as a duration.
     var isTimed: Bool { exerciseType == "timer" || exerciseType == "cardio" }
 
