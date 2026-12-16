@@ -398,7 +398,7 @@ struct WorkoutDetailView: View {
                     sections: detail?.sections ?? [],
                     members: members,
                     onReorder: { newOrder in reorderSupersetMembers(superset, newOrder: newOrder) },
-                    onRemoveMember: { exercise in assign(exercise, toSupersetId: nil) },
+                    onRemoveMember: { exercise in try await saveAssignment(exercise, toSupersetId: nil) },
                     onWorkoutReplaced: workoutReplaced
                 ) { updated in
                     if let i = detail?.supersets.firstIndex(where: { $0.id == updated.id }) {
@@ -1033,20 +1033,24 @@ struct WorkoutDetailView: View {
         showSupersetBuilder = true
     }
 
+    private func saveAssignment(_ exercise: WorkoutExercise, toSupersetId supersetId: String?) async throws {
+        let updated = try await APIClient.shared.assignExerciseToSuperset(
+            workoutId: currentWorkoutId,
+            exercise: exercise,
+            supersetId: supersetId
+        )
+        await MainActor.run {
+            if let index = detail?.exercises.firstIndex(where: { $0.id == updated.id }),
+               let current = detail?.exercises[index] {
+                detail?.exercises[index] = current.assigningSuperset(from: updated)
+            }
+        }
+    }
+
     private func assign(_ exercise: WorkoutExercise, toSupersetId supersetId: String?) {
         Task {
             do {
-                let updated = try await APIClient.shared.assignExerciseToSuperset(
-                    workoutId: currentWorkoutId,
-                    exercise: exercise,
-                    supersetId: supersetId
-                )
-                await MainActor.run {
-                    if let index = detail?.exercises.firstIndex(where: { $0.id == updated.id }),
-                       let current = detail?.exercises[index] {
-                        detail?.exercises[index] = current.assigningSuperset(from: updated)
-                    }
-                }
+                try await saveAssignment(exercise, toSupersetId: supersetId)
             } catch {
                 await MainActor.run {
                     supersetActionError = supersetId == nil
@@ -1833,7 +1837,7 @@ private struct SupersetSettingsSheet: View {
     let workoutId: String
     let sections: [WorkoutSection]
     var onReorder: ([WorkoutExercise]) -> Void
-    var onRemoveMember: (WorkoutExercise) -> Void
+    var onRemoveMember: (WorkoutExercise) async throws -> Void
     var onWorkoutReplaced: (String) -> Void
     var onSaved: (Superset) -> Void
 
@@ -1855,7 +1859,7 @@ private struct SupersetSettingsSheet: View {
     init(superset: Superset, workoutId: String, sections: [WorkoutSection],
          members: [WorkoutExercise],
          onReorder: @escaping ([WorkoutExercise]) -> Void,
-         onRemoveMember: @escaping (WorkoutExercise) -> Void,
+         onRemoveMember: @escaping (WorkoutExercise) async throws -> Void,
          onWorkoutReplaced: @escaping (String) -> Void,
          onSaved: @escaping (Superset) -> Void) {
         self.superset = superset
@@ -1947,8 +1951,7 @@ private struct SupersetSettingsSheet: View {
                     Section {
                         ForEach(orderedMembers) { ex in
                             Text(ex.displayName)
-                                .deleteDisabled(!WorkoutGroupAuthoring.canRemoveMember(
-                                    kind: groupKind, memberCount: orderedMembers.count))
+                                .deleteDisabled(!canRemoveMember)
                         }
                         .onMove(perform: moveMember)
                         .onDelete(perform: removeMembers)
@@ -1959,7 +1962,8 @@ private struct SupersetSettingsSheet: View {
                             EditButton().textCase(nil)
                         }
                     } footer: {
-                        Text(WorkoutGroupAuthoring.membersFooter(kind: groupKind, memberCount: orderedMembers.count))
+                        Text(WorkoutGroupAuthoring.membersFooter(
+                            savedKind: superset.groupKind, editedKind: groupKind, memberCount: orderedMembers.count))
                     }
                 }
                 if let errorMessage {
@@ -2018,11 +2022,35 @@ private struct SupersetSettingsSheet: View {
         onReorder(orderedMembers)
     }
 
+    private var canRemoveMember: Bool {
+        WorkoutGroupAuthoring.canRemoveMember(
+            savedKind: superset.groupKind, editedKind: groupKind, memberCount: orderedMembers.count)
+    }
+
     private func removeMembers(at offsets: IndexSet) {
-        guard WorkoutGroupAuthoring.canRemoveMember(kind: groupKind, memberCount: orderedMembers.count) else { return }
+        guard canRemoveMember else { return }
+        let before = orderedMembers
         let removed = offsets.map { orderedMembers[$0] }
         orderedMembers.remove(atOffsets: offsets)
-        removed.forEach(onRemoveMember)
+        errorMessage = nil
+        Task {
+            var removedIds: Set<String> = []
+            do {
+                for exercise in removed {
+                    try await onRemoveMember(exercise)
+                    removedIds.insert(exercise.id)
+                }
+            } catch {
+                if let latest = await APIClient.shared.replacedWorkoutVersion(of: workoutId, after: error) {
+                    await MainActor.run { onWorkoutReplaced(latest); dismiss() }
+                    return
+                }
+                await MainActor.run {
+                    orderedMembers = before.filter { !removedIds.contains($0.id) }
+                    errorMessage = "Failed to remove from group. Please try again."
+                }
+            }
+        }
     }
 
     private func save() {

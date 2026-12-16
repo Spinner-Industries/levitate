@@ -38,12 +38,29 @@ final class WorkoutGroupAuthoringTests: XCTestCase {
         XCTAssertFalse(WorkoutGroupAuthoring.canRemoveMember(kind: .choice, memberCount: 2))
     }
 
+    // A removal saves at once but a Kind change waits for Save, so a saved
+    // Choose one group switched to Superset in the sheet keeps two options.
+    func testRemovalChecksTheSavedKindAsWellAsTheEditedOne() {
+        XCTAssertFalse(WorkoutGroupAuthoring.canRemoveMember(savedKind: .choice, editedKind: .superset, memberCount: 2))
+        XCTAssertFalse(WorkoutGroupAuthoring.canRemoveMember(savedKind: .superset, editedKind: .choice, memberCount: 2))
+        XCTAssertTrue(WorkoutGroupAuthoring.canRemoveMember(savedKind: .superset, editedKind: .superset, memberCount: 2))
+        XCTAssertTrue(WorkoutGroupAuthoring.canRemoveMember(savedKind: .choice, editedKind: .superset, memberCount: 3))
+    }
+
     func testGroupSettingsFooterMentionsRemovingForEachKind() {
-        XCTAssertTrue(WorkoutGroupAuthoring.membersFooter(kind: .superset, memberCount: 2)
+        XCTAssertTrue(WorkoutGroupAuthoring.membersFooter(savedKind: .superset, editedKind: .superset, memberCount: 2)
             .contains("Swipe to remove"))
-        XCTAssertTrue(WorkoutGroupAuthoring.membersFooter(kind: .choice, memberCount: 3)
+        XCTAssertTrue(WorkoutGroupAuthoring.membersFooter(savedKind: .choice, editedKind: .choice, memberCount: 3)
             .contains("Swipe to remove"))
-        XCTAssertFalse(WorkoutGroupAuthoring.membersFooter(kind: .choice, memberCount: 2)
+        XCTAssertFalse(WorkoutGroupAuthoring.membersFooter(savedKind: .choice, editedKind: .choice, memberCount: 2)
             .contains("Swipe to remove"))
+        XCTAssertFalse(WorkoutGroupAuthoring.membersFooter(savedKind: .choice, editedKind: .superset, memberCount: 2)
+            .contains("Swipe to remove"))
+    }
+
+    // Cancel closes the sheet without saving, but a removal is already saved.
+    func testGroupSettingsFooterSaysCancelDoesNotUndoARemoval() {
+        XCTAssertTrue(WorkoutGroupAuthoring.membersFooter(savedKind: .superset, editedKind: .superset, memberCount: 3)
+            .contains("Cancel does not undo it"))
     }
 }
