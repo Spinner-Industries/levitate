@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -49,7 +50,8 @@ type WeeklyTrainingTargetInput struct {
 var (
 	// ErrTargetDuplicate is a second target for the same subject and unit.
 	ErrTargetDuplicate = errors.New("there is already a target for that subject and unit")
-	// ErrTargetSubjectNotFound is a movement or family that does not exist.
+	// ErrTargetSubjectNotFound is a movement or family that does not exist,
+	// is deleted, or is someone else's custom or unapproved one.
 	ErrTargetSubjectNotFound = errors.New("the target's movement or family does not exist")
 )
 
@@ -61,11 +63,44 @@ func NewWeeklyTrainingTargetStore(pool *pgxpool.Pool) *WeeklyTrainingTargetStore
 	return &WeeklyTrainingTargetStore{pool: pool}
 }
 
-const weeklyTrainingTargetCols = `id, user_id, kind, movement_id, family_id, body_area, muscle_group, unit,
+// A movement or family a user can see: not deleted, and approved or their
+// own custom one (the catalog's rule, as visibleFamily). %s is the user.
+const (
+	targetMovementVisible = `m.deleted_at IS NULL AND (m.catalog_status = 'approved' OR (m.is_custom AND m.created_by = %s))`
+	targetFamilyVisible   = `f.deleted_at IS NULL AND ((NOT f.is_custom AND f.catalog_status = 'approved') OR (f.is_custom AND f.created_by = %s))`
+)
+
+// The subject's name is read only while its owner can still see it.
+var weeklyTrainingTargetCols = `id, user_id, kind, movement_id, family_id, body_area, muscle_group, unit,
 	min_per_week, max_per_week, notes, created_at, updated_at,
-	COALESCE((SELECT m.name FROM movements m WHERE m.id = weekly_training_targets.movement_id),
-	         (SELECT f.name FROM exercise_families f WHERE f.id = weekly_training_targets.family_id),
+	COALESCE((SELECT m.name FROM movements m WHERE m.id = weekly_training_targets.movement_id
+	            AND ` + fmt.Sprintf(targetMovementVisible, "weekly_training_targets.user_id") + `),
+	         (SELECT f.name FROM exercise_families f WHERE f.id = weekly_training_targets.family_id
+	            AND ` + fmt.Sprintf(targetFamilyVisible, "weekly_training_targets.user_id") + `),
 	         weekly_training_targets.body_area, weekly_training_targets.muscle_group, '')`
+
+// requireVisibleSubject is ErrTargetSubjectNotFound when in names a movement
+// or family userID cannot see; a body area or muscle group passes.
+func requireVisibleSubject(ctx context.Context, q queryRower, userID string, in WeeklyTrainingTargetInput) error {
+	var query string
+	var id *string
+	switch {
+	case in.MovementID != nil:
+		query, id = `SELECT EXISTS (SELECT 1 FROM movements m WHERE m.id = $2::uuid AND `+fmt.Sprintf(targetMovementVisible, "$1")+`)`, in.MovementID
+	case in.FamilyID != nil:
+		query, id = `SELECT EXISTS (SELECT 1 FROM exercise_families f WHERE f.id = $2::uuid AND `+fmt.Sprintf(targetFamilyVisible, "$1")+`)`, in.FamilyID
+	default:
+		return nil
+	}
+	var visible bool
+	if err := q.QueryRow(ctx, query, userID, *id).Scan(&visible); err != nil {
+		return err
+	}
+	if !visible {
+		return ErrTargetSubjectNotFound
+	}
+	return nil
+}
 
 func scanWeeklyTrainingTarget(row interface{ Scan(...any) error }, t *WeeklyTrainingTarget) error {
 	return row.Scan(&t.ID, &t.UserID, &t.Kind, &t.MovementID, &t.FamilyID, &t.BodyArea, &t.MuscleGroup, &t.Unit,
@@ -115,6 +150,9 @@ func (s *WeeklyTrainingTargetStore) List(ctx context.Context, userID string) ([]
 // Create adds a target for userID; the caller has validated in.
 func (s *WeeklyTrainingTargetStore) Create(ctx context.Context, userID string, in WeeklyTrainingTargetInput) (WeeklyTrainingTarget, error) {
 	var t WeeklyTrainingTarget
+	if err := requireVisibleSubject(ctx, s.pool, userID, in); err != nil {
+		return t, err
+	}
 	err := scanWeeklyTrainingTarget(s.pool.QueryRow(ctx,
 		`INSERT INTO weekly_training_targets
 		   (user_id, kind, movement_id, family_id, body_area, muscle_group, unit, min_per_week, max_per_week, notes)
@@ -128,6 +166,9 @@ func (s *WeeklyTrainingTargetStore) Create(ctx context.Context, userID string, i
 // Update replaces target id of userID with in; pgx.ErrNoRows when it is not theirs.
 func (s *WeeklyTrainingTargetStore) Update(ctx context.Context, id, userID string, in WeeklyTrainingTargetInput) (WeeklyTrainingTarget, error) {
 	var t WeeklyTrainingTarget
+	if err := requireVisibleSubject(ctx, s.pool, userID, in); err != nil {
+		return t, err
+	}
 	err := scanWeeklyTrainingTarget(s.pool.QueryRow(ctx,
 		`UPDATE weekly_training_targets
 		 SET kind=$3, movement_id=$4, family_id=$5, body_area=$6, muscle_group=$7, unit=$8,

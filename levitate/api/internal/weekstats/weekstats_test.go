@@ -403,6 +403,54 @@ func TestCompute_EmptyWeek(t *testing.T) {
 	}
 }
 
+// A workout still to schedule counts once per session in a row, however many
+// of its exercises fall in that row.
+func TestCompute_UnscheduledCountsOncePerSession(t *testing.T) {
+	totals, _ := Compute(db.WeekPlan{WeekStart: "2026-12-14", Catalog: catalog(), Entries: []db.WeekPlanEntry{
+		entry("legs", "Legs", nil, 2, []db.WorkoutExercise{
+			ex("l-squat", "Squat", "squat", 3),
+			ex("l-step", "Step-down", "stepdown", 3),
+			catalogEx("l-back-squat", "Back Squat", "back-squat", 3),
+			catalogEx("l-standing-calf", "Standing Calf Raise", "standing-calf", 2),
+			catalogEx("l-seated-calf", "Seated Calf Raise", "seated-calf", 2),
+			optional(ex("l-squat-2", "Squat", "squat", 2)),
+		}),
+	}})
+
+	legs := findRow(t, totals.ByBodyArea, func(r BodyAreaRow) bool { return r.Area == "legs" })
+	if legs.Sessions != 2 || legs.SessionsWithOptional != 2 {
+		t.Errorf("legs sessions = %d (%d with optional), want 2: the one workout twice", legs.Sessions, legs.SessionsWithOptional)
+	}
+	if legs.Sets != 18 || legs.SetsWithOptional != 22 {
+		t.Errorf("legs sets = %d (%d with optional), want 18 (22): every set still counts", legs.Sets, legs.SetsWithOptional)
+	}
+	calf := findRow(t, totals.ByMovement, func(r MovementRow) bool { return r.Key == "family:calf-raise" })
+	if calf.Sessions != 2 {
+		t.Errorf("Calf Raise family sessions = %d, want 2", calf.Sessions)
+	}
+	thighs := findRow(t, totals.ByMuscleGroup, func(r MuscleGroupRow) bool { return r.MuscleGroup == "Thighs" })
+	if thighs.Sessions != 2 {
+		t.Errorf("Thighs sessions = %d, want 2", thighs.Sessions)
+	}
+}
+
+// An unscheduled workout whose only exercise in a row is optional counts in
+// the with-optional sessions alone.
+func TestCompute_UnscheduledOptionalOnly(t *testing.T) {
+	totals, _ := Compute(db.WeekPlan{WeekStart: "2026-12-14", Catalog: catalog(), Entries: []db.WeekPlanEntry{
+		entry("upper", "Upper", nil, 1, []db.WorkoutExercise{
+			ex("u-row", "Row", "row", 3),
+			optional(ex("u-curl", "Curl", "curl", 2)),
+			optional(ex("u-curl-2", "Curl", "curl", 2)),
+		}),
+	}})
+
+	curl := findRow(t, totals.ByMovement, func(r MovementRow) bool { return r.Key == "movement:curl" })
+	if curl.Sessions != 0 || curl.SessionsWithOptional != 1 {
+		t.Errorf("Curl sessions = %d (%d with optional), want 0 (1)", curl.Sessions, curl.SessionsWithOptional)
+	}
+}
+
 func TestCompute_RowsListTheirExercises(t *testing.T) {
 	totals, _ := Compute(backgroundWeek())
 

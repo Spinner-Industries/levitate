@@ -197,6 +197,9 @@ func (h *QueuedWorkoutHandler) Assign(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "pinned to weekdays: change its days instead", http.StatusConflict)
 			return
 		}
+		if writeWorkoutArchived(w, err) {
+			return
+		}
 		telemetry.Logf(r.Context(), "QueuedWorkoutHandler.Assign: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return

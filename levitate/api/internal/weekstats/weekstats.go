@@ -146,8 +146,10 @@ type occurrence struct {
 
 // counts is a row's count while it is being added up.
 type counts struct {
-	days, daysWithOptional               map[string]bool
-	unscheduled, unscheduledWithOptional int
+	days, daysWithOptional map[string]bool
+	// An entry's unscheduled sessions, counted once however many of its
+	// exercises fall in the row.
+	unscheduled, unscheduledWithOptional map[*db.WeekPlanEntry]int
 	sets, setsWithOptional               int
 	exerciseIDs                          []string
 }
@@ -155,6 +157,7 @@ type counts struct {
 func (c *counts) add(o occurrence) {
 	if c.days == nil {
 		c.days, c.daysWithOptional = map[string]bool{}, map[string]bool{}
+		c.unscheduled, c.unscheduledWithOptional = map[*db.WeekPlanEntry]int{}, map[*db.WeekPlanEntry]int{}
 	}
 	if !slices.Contains(c.exerciseIDs, o.exercise.ID) {
 		c.exerciseIDs = append(c.exerciseIDs, o.exercise.ID)
@@ -168,10 +171,10 @@ func (c *counts) add(o occurrence) {
 		}
 	}
 	n := o.entry.UnscheduledCount
-	c.unscheduledWithOptional += n
+	c.unscheduledWithOptional[o.entry] = n
 	c.setsWithOptional += o.sets * n
 	if !o.optional {
-		c.unscheduled += n
+		c.unscheduled[o.entry] = n
 		c.sets += o.sets * n
 	}
 }
@@ -182,11 +185,18 @@ func (c *counts) count() Count {
 		days = append(days, d)
 	}
 	slices.Sort(days)
+	unscheduled, unscheduledWithOptional := 0, 0
+	for _, n := range c.unscheduled {
+		unscheduled += n
+	}
+	for _, n := range c.unscheduledWithOptional {
+		unscheduledWithOptional += n
+	}
 	return Count{
-		Sessions:             len(c.days) + c.unscheduled,
+		Sessions:             len(c.days) + unscheduled,
 		Days:                 days,
 		Sets:                 c.sets,
-		SessionsWithOptional: len(c.daysWithOptional) + c.unscheduledWithOptional,
+		SessionsWithOptional: len(c.daysWithOptional) + unscheduledWithOptional,
 		SetsWithOptional:     c.setsWithOptional,
 		ExerciseIDs:          append([]string{}, c.exerciseIDs...),
 	}

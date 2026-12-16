@@ -161,3 +161,37 @@ func TestArchiveWorkout_PlannedIsConflictUntilUnscheduled(t *testing.T) {
 		t.Errorf("scheduled rows left = %d (%v), want the past one", left, err)
 	}
 }
+
+// Assigning a This Week entry of an archived workout is refused before the
+// entry changes: it keeps its sessions and no schedule is made.
+func TestArchiveWorkout_AssignQueuedIsConflict(t *testing.T) {
+	pool := testutil.Connect(t)
+	testutil.Truncate(t, pool, "queued_workouts", "scheduled_workouts", "workout_exercises", "workouts", "users")
+	srv := testutil.NewServer(t, pool, testSecret)
+	ctx := context.Background()
+
+	userID := testutil.User(t, pool)
+	token := testutil.SignedToken(t, userID, testSecret)
+	id := createTestWorkout(t, pool, userID, "Archived")
+	var entry string
+	if err := pool.QueryRow(ctx, `INSERT INTO queued_workouts (user_id, workout_id, workout_name, times_per_week, week_start)
+		VALUES ($1, $2, 'Archived', 2, CURRENT_DATE - EXTRACT(DOW FROM CURRENT_DATE)::int) RETURNING id`, userID, id).Scan(&entry); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE workouts SET archived_at = now() WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+
+	resp := doRequest(t, "POST", srv.URL+"/levitate/v1/queued-workouts/"+entry+"/assign", token, `{"date":"2026-12-17"}`)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("assign of an archived workout: got %d, want 409", resp.StatusCode)
+	}
+	var times, scheduled int
+	if err := pool.QueryRow(ctx, `SELECT times_per_week FROM queued_workouts WHERE id = $1`, entry).Scan(&times); err != nil || times != 2 {
+		t.Errorf("entry times_per_week = %d (%v), want 2: unchanged", times, err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM scheduled_workouts WHERE user_id = $1`, userID).Scan(&scheduled); err != nil || scheduled != 0 {
+		t.Errorf("schedules = %d (%v), want none", scheduled, err)
+	}
+}

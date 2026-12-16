@@ -14151,7 +14151,7 @@ paths:
       tags:
       - This week
       summary: Schedules one session of a This Week entry on a date.
-      description: Decrements the entry's times_per_week, deleting the entry when it reaches zero.
+      description: Decrements the entry's times_per_week, deleting the entry when it reaches zero. A refused assign (409) leaves the entry as it was.
       security:
       - bearer: []
       parameters:

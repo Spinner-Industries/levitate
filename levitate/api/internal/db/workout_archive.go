@@ -158,6 +158,14 @@ func (s *WorkoutStore) Archive(ctx context.Context, id, userID string, unschedul
 			return Workout{}, err
 		}
 	}
+	// Earlier weeks' entries are not blockers, but RegenerateWeek copies any
+	// that still repeat into the coming week; stop them repeating.
+	if _, err := tx.Exec(ctx,
+		`UPDATE queued_workouts SET repeat_weekly = false, updated_at = now()
+		 WHERE user_id = $1 AND repeat_weekly AND workout_id IN (`+lineageOf+`)`,
+		userID, rootID); err != nil {
+		return Workout{}, err
+	}
 	if _, err := tx.Exec(ctx,
 		`UPDATE workouts SET archived_at = now() WHERE root_id = $2 AND created_by = $1 AND archived_at IS NULL`,
 		userID, rootID); err != nil {

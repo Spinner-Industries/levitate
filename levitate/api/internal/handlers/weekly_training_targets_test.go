@@ -1,8 +1,11 @@
 package handlers_test
 
 import (
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
@@ -99,5 +102,86 @@ func TestWeeklyTrainingTargets_CRUD(t *testing.T) {
 	del.Body.Close()
 	if del.StatusCode != http.StatusNoContent {
 		t.Errorf("delete: got %d, want 204", del.StatusCode)
+	}
+}
+
+// A target names only a movement or family the caller can see: approved, or
+// their own custom one, and not deleted. Anything else is refused as if it
+// did not exist, so its name never reaches the caller.
+func TestWeeklyTrainingTargets_SubjectMustBeVisible(t *testing.T) {
+	pool := testutil.Connect(t)
+	testutil.Truncate(t, pool, "weekly_training_targets", "exercise_families", "movements", "users")
+	srv := testutil.NewServer(t, pool, testSecret)
+	base := srv.URL + "/levitate/v1/weekly-training-targets"
+	ctx := context.Background()
+
+	userID := testutil.User(t, pool)
+	otherID := testutil.User(t, pool)
+	token := testutil.SignedToken(t, userID, testSecret)
+	insertID := func(query string, args ...any) string {
+		t.Helper()
+		var id string
+		if err := pool.QueryRow(ctx, query+` RETURNING id`, args...).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	othersMovement := insertID(`INSERT INTO movements (name, is_custom, catalog_status, created_by) VALUES ('Secret Lift', true, 'private', $1)`, otherID)
+	othersFamily := insertID(`INSERT INTO exercise_families (name, is_custom, catalog_status, created_by) VALUES ('Secret Family', true, 'private', $1)`, otherID)
+	pendingFamily := insertID(`INSERT INTO exercise_families (name, is_custom, catalog_status) VALUES ('Pending Family', false, 'pending')`)
+	deletedFamily := insertID(`INSERT INTO exercise_families (name, is_custom, catalog_status, deleted_at) VALUES ('Deleted Family', false, 'approved', now())`)
+	ownFamily := insertID(`INSERT INTO exercise_families (name, is_custom, catalog_status, created_by) VALUES ('My Family', true, 'private', $1)`, userID)
+	ownMovement := insertID(`INSERT INTO movements (name, is_custom, catalog_status, created_by) VALUES ('My Lift', true, 'private', $1)`, userID)
+
+	target := func(kind, field, id string) string {
+		return `{"kind":"` + kind + `","` + field + `":"` + id + `","unit":"sets","min_per_week":2}`
+	}
+	for _, c := range []struct {
+		name, body string
+		want       int
+	}{
+		{"another user's private movement", target("movement", "movement_id", othersMovement), http.StatusBadRequest},
+		{"another user's private family", target("family", "family_id", othersFamily), http.StatusBadRequest},
+		{"unapproved family", target("family", "family_id", pendingFamily), http.StatusBadRequest},
+		{"deleted family", target("family", "family_id", deletedFamily), http.StatusBadRequest},
+		{"own custom family", target("family", "family_id", ownFamily), http.StatusCreated},
+		{"own custom movement", target("movement", "movement_id", ownMovement), http.StatusCreated},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := doRequest(t, "POST", base, token, c.body)
+			defer r.Body.Close()
+			if r.StatusCode != c.want {
+				t.Fatalf("got %d, want %d", r.StatusCode, c.want)
+			}
+			if body, _ := io.ReadAll(r.Body); strings.Contains(string(body), "Secret") {
+				t.Errorf("response names the hidden subject: %s", body)
+			}
+		})
+	}
+
+	// Moving an existing target onto a hidden subject is refused the same way.
+	list := doRequest(t, "GET", base, token, "")
+	defer list.Body.Close()
+	var targets []struct {
+		ID          string `json:"id"`
+		SubjectName string `json:"subject_name"`
+	}
+	if err := json.NewDecoder(list.Body).Decode(&targets); err != nil || len(targets) != 2 {
+		t.Fatalf("list = %+v (%v), want the two own targets", targets, err)
+	}
+	r := doRequest(t, "PUT", base+"/"+targets[0].ID, token, target("family", "family_id", othersFamily))
+	r.Body.Close()
+	if r.StatusCode != http.StatusBadRequest {
+		t.Errorf("update onto another user's family: got %d, want 400", r.StatusCode)
+	}
+
+	// A subject deleted after the target was set no longer gives its name.
+	if _, err := pool.Exec(ctx, `UPDATE exercise_families SET deleted_at = now() WHERE id = $1`, ownFamily); err != nil {
+		t.Fatal(err)
+	}
+	list2 := doRequest(t, "GET", base, token, "")
+	defer list2.Body.Close()
+	if body, _ := io.ReadAll(list2.Body); strings.Contains(string(body), "My Family") {
+		t.Errorf("list still names the deleted family: %s", body)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -238,5 +239,46 @@ func TestArchiveWorkout_ASessionInProgressStillLogs(t *testing.T) {
 	}
 	if log.WorkoutID == nil || *log.WorkoutID != id {
 		t.Errorf("log workout = %v, want %s", log.WorkoutID, id)
+	}
+}
+
+// A weekly-repeating queue entry of an archived workout is not copied into
+// the coming week: Archive stops it repeating, and RegenerateWeek skips an
+// archived workout's row that still repeats.
+func TestArchiveWorkout_StopsWeeklyRepeat(t *testing.T) {
+	pool, ctx, store, userID, id := archiveFixture(t)
+	queue := db.NewQueuedWorkoutStore(pool)
+	thisWeek := thisSundayTest(time.Now())
+	lastWeek := thisWeek.AddDate(0, 0, -7)
+
+	// Last week's entry does not block archiving, but it still repeats.
+	entry, err := queue.Create(ctx, userID, &id, "Old Push", true, 1, nil, lastWeek)
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if _, err := store.Archive(ctx, id, userID, false); err != nil {
+		t.Fatalf("Archive: %v", err)
+	}
+	var repeats bool
+	if err := pool.QueryRow(ctx, `SELECT repeat_weekly FROM queued_workouts WHERE id=$1`, entry.ID).Scan(&repeats); err != nil {
+		t.Fatal(err)
+	}
+	if repeats {
+		t.Error("last week's entry still repeats after archiving")
+	}
+
+	// A row that still repeats, as one written before this fix, is skipped too.
+	if _, err := pool.Exec(ctx, `UPDATE queued_workouts SET repeat_weekly = true WHERE id=$1`, entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := queue.RegenerateWeek(ctx, thisWeek); err != nil {
+		t.Fatalf("RegenerateWeek: %v", err)
+	}
+	items, err := queue.List(ctx, userID, thisWeek)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if len(items) != 0 {
+		t.Errorf("this week's queue = %+v, want the archived workout not queued again", items)
 	}
 }
