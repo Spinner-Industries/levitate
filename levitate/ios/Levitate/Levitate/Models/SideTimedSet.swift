@@ -39,3 +39,16 @@ struct SideTimedSet: Equatable {
         )
     }
 }
+
+extension ExerciseInput {
+    /// The seconds a You Lead timer counts down from: the number in the field
+    /// beside the timer (the R row for the right side, the L or only row
+    /// otherwise), or the exercise's target when that field holds no positive
+    /// number. Nil when the exercise has no target, so its timer counts up.
+    func countdownSeconds(for exercise: WorkoutExercise, side: TimedSide?) -> Int? {
+        guard let target = exercise.timedTarget else { return nil }
+        let text = side == .right ? durationRightText : durationText
+        guard let typed = Int(text.trimmingCharacters(in: .whitespaces)), typed > 0 else { return target }
+        return typed
+    }
+}

@@ -48,4 +48,55 @@ final class SideTimedSetTests: XCTestCase {
         XCTAssertEqual(set.rir, 2)
         XCTAssertEqual(set.rirRight, 1)
     }
+
+    // MARK: - Countdown length (#54)
+
+    func testLeftTimerCountsTheEditedLeftField() throws {
+        var input = ExerciseInput(durationText: "50")
+        input.durationRightText = "40"
+        let ex = try exercise(duration: 40, laterality: .unilateral)
+        XCTAssertEqual(input.countdownSeconds(for: ex, side: .left), 50)
+    }
+
+    func testRightTimerCountsTheEditedRightField() throws {
+        var input = ExerciseInput(durationText: "40")
+        input.durationRightText = "35"
+        let ex = try exercise(duration: 40, laterality: .unilateral)
+        XCTAssertEqual(input.countdownSeconds(for: ex, side: .right), 35)
+    }
+
+    func testOneRowTimerCountsTheEditedField() throws {
+        let ex = try exercise(duration: 40, laterality: .bilateral)
+        XCTAssertEqual(ExerciseInput(durationText: "55").countdownSeconds(for: ex, side: nil), 55)
+    }
+
+    func testFieldWithSpacesStillCounts() throws {
+        let ex = try exercise(duration: 40, laterality: .unilateral)
+        XCTAssertEqual(ExerciseInput(durationText: " 50 ").countdownSeconds(for: ex, side: .left), 50)
+    }
+
+    func testEmptyOrZeroFieldFallsBackToTheTarget() throws {
+        let ex = try exercise(duration: 40, laterality: .unilateral)
+        XCTAssertEqual(ExerciseInput(durationText: "").countdownSeconds(for: ex, side: .left), 40)
+        XCTAssertEqual(ExerciseInput(durationText: "0").countdownSeconds(for: ex, side: .left), 40)
+        XCTAssertEqual(ExerciseInput(durationText: "abc").countdownSeconds(for: ex, side: .left), 40)
+    }
+
+    func testNoTargetStaysAStopwatchWhateverTheField() throws {
+        let ex = try exercise(duration: nil, laterality: .unilateral)
+        XCTAssertNil(ExerciseInput(durationText: "50").countdownSeconds(for: ex, side: .left))
+    }
+
+    // MARK: - Fixtures
+
+    private func exercise(duration: Int?, laterality: Laterality) throws -> WorkoutExercise {
+        let json = #"""
+        {"id": "we-1", "workout_id": "workout-1", "movement_id": null, "movement_name": "Side Plank",
+         "exercise_name": "Side Plank", "exercise_type": "timer", "section": "main", "section_id": null,
+         "sort_order": 0, "suggested_sets": 3, "suggested_duration": \#(duration.map(String.init) ?? "null"),
+         "rest_duration": null, "has_photo": false,
+         "laterality": "\#(laterality.rawValue)", "is_bilateral": \#(laterality.isBilateral)}
+        """#
+        return try JSONDecoder().decode(WorkoutExercise.self, from: Data(json.utf8))
+    }
 }

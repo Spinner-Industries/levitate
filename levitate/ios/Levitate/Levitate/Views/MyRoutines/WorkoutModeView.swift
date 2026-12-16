@@ -161,6 +161,8 @@ struct WorkoutModeView: View {
     @State private var timerSecondsRemaining = 0
     @State private var exerciseTimerTask: Task<Void, Never>? = nil
     @State private var exerciseTimerEndDate: Date? = nil
+    /// The seconds the running countdown started from: the field's, or the target.
+    @State private var exerciseTimerTarget: Int? = nil
     // Set instead of the end date when the exercise has no target: the timer counts up.
     @State private var exerciseTimerStartDate: Date? = nil
     @State private var timerSecondsCounted = 0
@@ -598,7 +600,7 @@ struct WorkoutModeView: View {
                         timerSecondsRemaining = remaining
                         if remaining == 0, let id = activeTimerExerciseID,
                            let exercise = sessionExercises.first(where: { $0.id == id }),
-                           let duration = exercise.suggestedDuration {
+                           let duration = exerciseTimerTarget {
                             autoLogTimerSet(for: exercise, fullDuration: duration)
                         }
                     }
@@ -2442,10 +2444,12 @@ struct WorkoutModeView: View {
         cancelExerciseTimer()
         activeTimerExerciseID = exercise.id
         activeTimerSide = exercise.logsEachSide ? side : nil
-        guard let duration = exercise.timedTarget else {
+        let input = inputState[exercise.id] ?? ExerciseInput()
+        guard let duration = input.countdownSeconds(for: exercise, side: activeTimerSide) else {
             startStopwatch()
             return
         }
+        exerciseTimerTarget = duration
         timerSecondsRemaining = duration
         let endDate = Date().addingTimeInterval(TimeInterval(duration))
         exerciseTimerEndDate = endDate
@@ -2481,7 +2485,7 @@ struct WorkoutModeView: View {
     private func stopExerciseTimerEarly(for exercise: WorkoutExercise) {
         let remaining = exerciseTimerEndDate.map { max(0, Int($0.timeIntervalSinceNow)) } ?? timerSecondsRemaining
         let counted = exerciseTimerStartDate.map { Int(Date().timeIntervalSince($0)) } ?? timerSecondsCounted
-        let elapsed = GuidedTimedSet.elapsed(target: exercise.timedTarget, remaining: remaining, counted: counted)
+        let elapsed = GuidedTimedSet.elapsed(target: exerciseTimerTarget, remaining: remaining, counted: counted)
         let side = activeTimerSide
         cancelExerciseTimer()
         if let side {
@@ -2518,6 +2522,7 @@ struct WorkoutModeView: View {
         activeTimerSide = nil
         timerSecondsRemaining = 0
         exerciseTimerEndDate = nil
+        exerciseTimerTarget = nil
         if let side {
             finishTimedSide(side, seconds: fullDuration, for: exercise, endedEarly: false)
             return
@@ -2578,6 +2583,7 @@ struct WorkoutModeView: View {
         activeTimerSide = nil
         timerSecondsRemaining = 0
         exerciseTimerEndDate = nil
+        exerciseTimerTarget = nil
         exerciseTimerStartDate = nil
         timerSecondsCounted = 0
     }
