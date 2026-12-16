@@ -137,7 +137,12 @@ final class AppLeadsModeUITests: XCTestCase {
                 Thread.sleep(forTimeInterval: 0.25)
                 chip = chips.allElementsBoundByIndex.first(where: \.isHittable)
             }
-            (chip ?? chips.firstMatch).tap()
+            // Still none on a loaded runner: tapping one that is not hittable
+            // fails the test outright (continueAfterFailure is off), so the
+            // attempts left would never run. Wait again in the next attempt;
+            // the assertions after the loop fail the test if none lands.
+            guard let chip else { continue }
+            chip.tap()
             let reason = app.buttons["Out of time"]
             // A dropped tap opens no menu; open it again, as a dropped pick is
             // picked again. The assertions after the loop fail the test if no
