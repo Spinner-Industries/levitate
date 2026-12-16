@@ -24,4 +24,26 @@ final class WorkoutGroupAuthoringTests: XCTestCase {
         XCTAssertTrue(WorkoutGroupAuthoring.offersRemoveFromGroup(supersetId: "group-1"))
         XCTAssertFalse(WorkoutGroupAuthoring.offersRemoveFromGroup(supersetId: nil))
     }
+
+    // Group Settings removes a member only while the group keeps enough
+    // members for its kind: a superset keeps one, a Choose one group two.
+    func testSupersetMemberCanBeRemovedWhileOneRemains() {
+        XCTAssertTrue(WorkoutGroupAuthoring.canRemoveMember(kind: .superset, memberCount: 3))
+        XCTAssertTrue(WorkoutGroupAuthoring.canRemoveMember(kind: .superset, memberCount: 2))
+        XCTAssertFalse(WorkoutGroupAuthoring.canRemoveMember(kind: .superset, memberCount: 1))
+    }
+
+    func testChoiceMemberCanBeRemovedOnlyWhileTwoOptionsRemain() {
+        XCTAssertTrue(WorkoutGroupAuthoring.canRemoveMember(kind: .choice, memberCount: 3))
+        XCTAssertFalse(WorkoutGroupAuthoring.canRemoveMember(kind: .choice, memberCount: 2))
+    }
+
+    func testGroupSettingsFooterMentionsRemovingForEachKind() {
+        XCTAssertTrue(WorkoutGroupAuthoring.membersFooter(kind: .superset, memberCount: 2)
+            .contains("Swipe to remove"))
+        XCTAssertTrue(WorkoutGroupAuthoring.membersFooter(kind: .choice, memberCount: 3)
+            .contains("Swipe to remove"))
+        XCTAssertFalse(WorkoutGroupAuthoring.membersFooter(kind: .choice, memberCount: 2)
+            .contains("Swipe to remove"))
+    }
 }

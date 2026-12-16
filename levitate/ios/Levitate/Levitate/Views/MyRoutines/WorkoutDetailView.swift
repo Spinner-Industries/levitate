@@ -398,6 +398,7 @@ struct WorkoutDetailView: View {
                     sections: detail?.sections ?? [],
                     members: members,
                     onReorder: { newOrder in reorderSupersetMembers(superset, newOrder: newOrder) },
+                    onRemoveMember: { exercise in assign(exercise, toSupersetId: nil) },
                     onWorkoutReplaced: workoutReplaced
                 ) { updated in
                     if let i = detail?.supersets.firstIndex(where: { $0.id == updated.id }) {
@@ -1832,6 +1833,7 @@ private struct SupersetSettingsSheet: View {
     let workoutId: String
     let sections: [WorkoutSection]
     var onReorder: ([WorkoutExercise]) -> Void
+    var onRemoveMember: (WorkoutExercise) -> Void
     var onWorkoutReplaced: (String) -> Void
     var onSaved: (Superset) -> Void
 
@@ -1853,12 +1855,14 @@ private struct SupersetSettingsSheet: View {
     init(superset: Superset, workoutId: String, sections: [WorkoutSection],
          members: [WorkoutExercise],
          onReorder: @escaping ([WorkoutExercise]) -> Void,
+         onRemoveMember: @escaping (WorkoutExercise) -> Void,
          onWorkoutReplaced: @escaping (String) -> Void,
          onSaved: @escaping (Superset) -> Void) {
         self.superset = superset
         self.workoutId = workoutId
         self.sections = WorkoutSection.ordered(sections)
         self.onReorder = onReorder
+        self.onRemoveMember = onRemoveMember
         self.onWorkoutReplaced = onWorkoutReplaced
         self.onSaved = onSaved
         _name = State(initialValue: superset.name)
@@ -1943,8 +1947,11 @@ private struct SupersetSettingsSheet: View {
                     Section {
                         ForEach(orderedMembers) { ex in
                             Text(ex.displayName)
+                                .deleteDisabled(!WorkoutGroupAuthoring.canRemoveMember(
+                                    kind: groupKind, memberCount: orderedMembers.count))
                         }
                         .onMove(perform: moveMember)
+                        .onDelete(perform: removeMembers)
                     } header: {
                         HStack {
                             Text("Exercises")
@@ -1952,9 +1959,7 @@ private struct SupersetSettingsSheet: View {
                             EditButton().textCase(nil)
                         }
                     } footer: {
-                        Text(groupKind == .choice
-                             ? "Drag to reorder how the options are listed."
-                             : "Drag to reorder how exercises rotate within the superset.")
+                        Text(WorkoutGroupAuthoring.membersFooter(kind: groupKind, memberCount: orderedMembers.count))
                     }
                 }
                 if let errorMessage {
@@ -2011,6 +2016,13 @@ private struct SupersetSettingsSheet: View {
     private func moveMember(from source: IndexSet, to destination: Int) {
         orderedMembers.move(fromOffsets: source, toOffset: destination)
         onReorder(orderedMembers)
+    }
+
+    private func removeMembers(at offsets: IndexSet) {
+        guard WorkoutGroupAuthoring.canRemoveMember(kind: groupKind, memberCount: orderedMembers.count) else { return }
+        let removed = offsets.map { orderedMembers[$0] }
+        orderedMembers.remove(atOffsets: offsets)
+        removed.forEach(onRemoveMember)
     }
 
     private func save() {
