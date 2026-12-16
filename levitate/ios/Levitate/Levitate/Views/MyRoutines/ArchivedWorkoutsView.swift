@@ -43,6 +43,7 @@ struct ArchivedWorkoutsView: View {
             }
         }
         .navigationTitle("Archived")
+        .bugReportToolbarItem()
         .navigationBarTitleDisplayMode(.inline)
         .errorAlert("Couldn't Restore Workout", error: $restoreError)
         .task { await load() }

@@ -72,7 +72,7 @@ struct MyWorkoutsView: View {
                             }
                             .swipeActions(edge: .leading) {
                                 Button("Archive") { archiveRequest = ArchiveRequest(workout) }
-                                    .tint(.orange)
+                                    .tint(Color.Theme.warning)
                             }
                         }
                         .onDelete { offsets in
