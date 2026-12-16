@@ -73,8 +73,10 @@ final class WorkoutModeUITests: XCTestCase {
         app.buttons["posePreviewDone"].tap()
         XCTAssertTrue(preview.waitForNonExistence(timeout: 5))
 
+        // Generous: the hosted macOS runner can starve the app for seconds at
+        // a time, and the clock only has to move at all.
         let advanced = expectation(for: NSPredicate(format: "label != %@", before), evaluatedWith: elapsed)
-        wait(for: [advanced], timeout: 5)
+        wait(for: [advanced], timeout: 15)
     }
 
     // MARK: - Details disclosure

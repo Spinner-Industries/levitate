@@ -146,7 +146,9 @@ final class ShareCardLinkUITests: XCTestCase {
         } else {
             cards.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         }
-        XCTAssertEqual(cards.value as? String, "1")
+        // The switch's value updates a beat after the tap on a slow runner.
+        let on = NSPredicate(format: "value == '1'")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: on, object: cards)], timeout: 5), .completed)
         XCTAssertTrue(save.isEnabled)
         save.tap()
         XCTAssertTrue(element("editPublicProfileLink").waitForExistence(timeout: 5), "saved and back on Profile")
