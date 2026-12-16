@@ -200,6 +200,10 @@ final class BugReportTests: XCTestCase {
         XCTAssertEqual(
             DiagnosticsEntry(at: openedAt, kind: .sync, error: "http_503", operation: "workout_log.save").summary,
             "workout_log.save failed: http_503")
+        XCTAssertEqual(
+            DiagnosticsEntry(at: openedAt, kind: .audio, error: "NSOSStatusErrorDomain_561015905",
+                             operation: "workout_sound.start").summary,
+            "workout_sound.start failed: NSOSStatusErrorDomain_561015905")
     }
 
     // MARK: - Screenshot

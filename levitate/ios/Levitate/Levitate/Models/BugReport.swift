@@ -194,6 +194,8 @@ extension DiagnosticsEntry {
             return "Couldn't read \(method ?? "?") \(path ?? "?"): \(error ?? "unknown")"
         case .sync:
             return "\(operation ?? "Save") failed: \(error ?? "unknown")"
+        case .audio:
+            return "\(operation ?? "Sound") failed: \(error ?? "unknown")"
         }
     }
 }
