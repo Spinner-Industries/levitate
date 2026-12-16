@@ -51,6 +51,9 @@ func (h *RecurringWorkoutHandler) Create(w http.ResponseWriter, r *http.Request)
 	}
 	item, err := h.store.Create(r.Context(), userID, req.WorkoutID, req.TimesPerWeek, req.SortOrder)
 	if err != nil {
+		if writeWorkoutArchived(w, err) {
+			return
+		}
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.Error(w, "workout not found", http.StatusNotFound)
 			return
@@ -78,6 +81,9 @@ func (h *RecurringWorkoutHandler) Update(w http.ResponseWriter, r *http.Request)
 	}
 	item, err := h.store.Update(r.Context(), id, userID, req.WorkoutID, req.TimesPerWeek, req.SortOrder)
 	if err != nil {
+		if writeWorkoutArchived(w, err) {
+			return
+		}
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.Error(w, "not found", http.StatusNotFound)
 			return

@@ -29,10 +29,13 @@ export default function AppleSignIn({
   servicesId,
   redirectUri,
   sdkStub,
+  next = "/",
 }: {
   servicesId: string;
   redirectUri: string;
   sdkStub: boolean;
+  /** Where to go once signed in: the page that sent the visitor here. */
+  next?: string;
 }) {
   const router = useRouter();
   const [sdkReady, setSdkReady] = useState(false);
@@ -54,7 +57,7 @@ export default function AppleSignIn({
           setError(data.error ?? "Apple sign-in failed. Please try again.");
           return;
         }
-        router.push("/");
+        router.push(next);
         router.refresh();
       } catch {
         setError("Network error. Please try again.");
@@ -62,7 +65,7 @@ export default function AppleSignIn({
         setLoading(false);
       }
     },
-    [router]
+    [router, next]
   );
 
   useEffect(() => {

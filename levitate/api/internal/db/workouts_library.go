@@ -71,14 +71,14 @@ func (s *WorkoutStore) ListLibrary(ctx context.Context, userID string) ([]Workou
 	rows, err := s.pool.Query(ctx, `
 		SELECT w.id, w.name, w.workout_type, w.default_session_mode, w.default_rest_duration, w.setup_duration,
 		       w.notes, w.sport_id, w.sport_name, w.created_by, w.root_id, w.version,
-		       w.created_at, w.updated_at, w.edit_permission, w.catalog_status, w.catalog_note, w.origin, w.adaptive_enabled, w.source_root_id, w.version_author, w.version_reason,
+		       w.created_at, w.updated_at, w.edit_permission, w.catalog_status, w.catalog_note, w.origin, w.adaptive_enabled, w.source_root_id, w.version_author, w.version_reason, w.archived_at,
 		       (SELECT COUNT(*) FROM workout_exercises WHERE workout_id = w.id) AS exercise_count
 		FROM user_workout_library ul
 		JOIN (
 		    SELECT DISTINCT ON (root_id)
 		           id, name, workout_type, default_session_mode, default_rest_duration, setup_duration,
 		           notes, sport_id, sport_name, created_by, root_id, version, created_at, updated_at,
-		           edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason, deleted_at
+		           edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason, archived_at, deleted_at
 		    FROM workouts w
 		    WHERE workout_type = 'professional'
 		    ORDER BY root_id, version DESC

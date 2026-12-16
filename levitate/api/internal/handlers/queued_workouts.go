@@ -103,6 +103,9 @@ func (h *QueuedWorkoutHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	q, err := h.store.Create(r.Context(), userID, req.WorkoutID, req.WorkoutName, req.RepeatWeekly, req.TimesPerWeek, weekdays, thisSunday())
 	if err != nil {
+		if writeWorkoutArchived(w, err) {
+			return
+		}
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.Error(w, "workout not found", http.StatusNotFound)
 			return
@@ -194,6 +197,9 @@ func (h *QueuedWorkoutHandler) Assign(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "pinned to weekdays: change its days instead", http.StatusConflict)
 			return
 		}
+		if writeWorkoutArchived(w, err) {
+			return
+		}
 		telemetry.Logf(r.Context(), "QueuedWorkoutHandler.Assign: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
@@ -201,6 +207,9 @@ func (h *QueuedWorkoutHandler) Assign(w http.ResponseWriter, r *http.Request) {
 
 	sw, err := h.swStore.Create(r.Context(), userID, workoutID, req.Date, nil)
 	if err != nil {
+		if writeWorkoutArchived(w, err) {
+			return
+		}
 		telemetry.Logf(r.Context(), "QueuedWorkoutHandler.Assign: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return

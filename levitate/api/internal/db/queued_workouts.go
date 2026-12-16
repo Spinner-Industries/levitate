@@ -77,6 +77,9 @@ func (s *QueuedWorkoutStore) List(ctx context.Context, userID string, weekStart 
 // Create adds an entry to weekStart's week. A non-empty weekdays pins it, and
 // its times per week is then the number of pinned days.
 func (s *QueuedWorkoutStore) Create(ctx context.Context, userID string, workoutID *string, workoutName string, repeatWeekly bool, timesPerWeek int, weekdays []int, weekStart time.Time) (QueuedWorkout, error) {
+	if err := requireNotArchived(ctx, s.pool, workoutID); err != nil {
+		return QueuedWorkout{}, err
+	}
 	if weekdays == nil {
 		weekdays = []int{}
 	}
@@ -158,7 +161,8 @@ func (s *QueuedWorkoutStore) Delete(ctx context.Context, id, userID string) erro
 
 // RegenerateWeek copies repeat_weekly rows from the previous week into weekStart,
 // pinned days included; the new week starts with none of them done or skipped.
-// The partial unique index on repeated_from_id makes this idempotent.
+// A row of an archived workout is not copied. The partial unique index on
+// repeated_from_id makes this idempotent.
 func (s *QueuedWorkoutStore) RegenerateWeek(ctx context.Context, weekStart time.Time) error {
 	prevWeek := weekStart.AddDate(0, 0, -7)
 	_, err := s.pool.Exec(ctx, `
@@ -167,6 +171,7 @@ func (s *QueuedWorkoutStore) RegenerateWeek(ctx context.Context, weekStart time.
 		SELECT  user_id, workout_id, workout_name, repeat_weekly, times_per_week, weekdays, $1::date,  sort_order, id
 		FROM queued_workouts
 		WHERE repeat_weekly = true AND week_start = $2::date
+		  AND NOT EXISTS (SELECT 1 FROM workouts w WHERE w.id = queued_workouts.workout_id AND w.archived_at IS NOT NULL)
 		ON CONFLICT (repeated_from_id) WHERE repeated_from_id IS NOT NULL DO NOTHING`,
 		weekStart, prevWeek,
 	)
@@ -200,6 +205,11 @@ func (s *QueuedWorkoutStore) AssignOne(ctx context.Context, id, userID string) (
 	}
 	if pinned {
 		return nil, ErrQueuedWorkoutPinned
+	}
+	// Refused before the queue changes: assigning creates a schedule, which an
+	// archived workout cannot have.
+	if err := requireNotArchived(ctx, s.pool, workoutID); err != nil {
+		return nil, err
 	}
 	if timesPerWeek <= 1 {
 		_, err = s.pool.Exec(ctx,

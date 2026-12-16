@@ -47,6 +47,12 @@ export default async function RootLayout({
             {isSignedIn ? (
               <>
                 <Link
+                  href="/plan/week"
+                  className="text-sm text-gray-500 hover:text-gray-900"
+                >
+                  Week
+                </Link>
+                <Link
                   href="/admin/exercises"
                   className="text-sm text-gray-500 hover:text-gray-900"
                 >

@@ -11502,6 +11502,17 @@ paths:
       summary: Lists the caller's own workouts.
       security:
       - bearer: []
+      parameters:
+      - name: archived
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - only
+          - include
+        description: Archived workouts are left out by default; `only` returns just them, `include`
+          both.
       responses:
         '200':
           description: The workouts.
@@ -11511,6 +11522,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Workout'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -11716,6 +11729,54 @@ paths:
             text/plain:
               schema:
                 type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/my-workouts/{id}/archive:
+    post:
+      operationId: archiveMyWorkout
+      tags:
+      - Workouts
+      summary: Archives one of the caller's personal workouts, every version of it.
+      description: An archived workout is left out of GET /my-workouts (see `archived`) and the
+        pickers, and cannot be scheduled, queued or set to recur; its detail, history, records and
+        logs keep working, and new versions stay archived. A workout still planned (a schedule from
+        today on that has not been logged, a This Week entry for this week or later, or an active
+        recurrence) is a 409 listing them, unless `unschedule=true`, which deletes those schedules
+        and queue entries and ends the recurrences in the same transaction. Past schedules and logs
+        are never touched.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: unschedule
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: The latest version, archived.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The workout is still planned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutArchiveBlocked'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/my-workouts/{id}/best-sets:
@@ -12005,6 +12066,57 @@ paths:
                 type: string
         '500':
           $ref: '#/components/responses/InternalError'
+    patch:
+      operationId: patchWorkoutExercise
+      tags:
+      - Workouts
+      summary: Marks an exercise optional or required, changing nothing else.
+      description: For a client that holds only part of the row (the week planner), where PUT would need
+        every field back. A choice group takes no optional member (400).
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: exerciseId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - is_optional
+              properties:
+                is_optional:
+                  type: boolean
+      responses:
+        '204':
+          description: Changed.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The workout has changed since it was opened (an edit to a version that is not the
+            latest); reload and retry.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/my-workouts/{id}/exercises/{exerciseId}/alternatives:
     put:
       operationId: setWorkoutExerciseAlternatives
@@ -12174,6 +12286,68 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/my-workouts/{id}/exercises/{exerciseId}/move:
+    post:
+      operationId: moveWorkoutExercise
+      tags:
+      - Workouts
+      summary: Moves or copies an exercise within a workout or to another of the caller's workouts.
+      description: A move is an in-place edit of both workouts, not a new version. The exercise keeps
+        its id, and with it its sets, loads, alternatives, interval, cardio, slot fields and
+        exclusions, notes, optional flag, photo and video, set logs and log notes. A copy inserts a
+        new exercise with the same content (not its photo or video) and leaves the source alone.
+        Both workouts must be the caller's own, latest versions; the source of a copy only has to be
+        visible to the caller. Sort orders in the sections it leaves and joins are renumbered, and
+        open suggestions on both workouts are closed. A group left with one member keeps it.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: exerciseId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkoutMoveRequest'
+      responses:
+        '200':
+          description: Both workouts after the change, and the moved row's id (the copy's, for a copy).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutMoveResult'
+        '400':
+          description: A malformed body, a target section or group the target workout does not have, or
+            a choice-group rule (a choice group keeps at least two members and takes no optional
+            exercise).
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The source or target workout has changed since it was opened (an edit to a
+            version that is not the latest); reload and retry.
+          content:
+            text/plain:
+              schema:
+                type: string
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/my-workouts/{id}/exercises/{exerciseId}/sets:
@@ -12866,6 +13040,93 @@ paths:
             text/plain:
               schema:
                 type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/my-workouts/{id}/supersets/{supersetId}/move:
+    post:
+      operationId: moveWorkoutSuperset
+      tags:
+      - Workouts
+      summary: Moves or copies a group and its members, in order, within a workout or to another of the
+        caller's workouts.
+      description: Like moving an exercise. The group keeps its id, kind, rounds, rests, setup, side
+        order and optional flag; its members keep theirs. `superset_id` in the body is ignored.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: supersetId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkoutMoveRequest'
+      responses:
+        '200':
+          description: Both workouts after the change, and the moved row's id (the copy's, for a copy).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutMoveResult'
+        '400':
+          description: A malformed body, a target section or group the target workout does not have, or
+            a choice-group rule (a choice group keeps at least two members and takes no optional
+            exercise).
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The source or target workout has changed since it was opened (an edit to a
+            version that is not the latest); reload and retry.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/my-workouts/{id}/unarchive:
+    post:
+      operationId: unarchiveMyWorkout
+      tags:
+      - Workouts
+      summary: Restores an archived workout, every version of it.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The latest version, restored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workout'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/my-workouts/{id}/versions:
@@ -13820,6 +14081,12 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '409':
+          description: The workout is archived; restore it first.
+          content:
+            text/plain:
+              schema:
+                type: string
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/queued-workouts/{id}:
@@ -13893,7 +14160,7 @@ paths:
       tags:
       - This week
       summary: Schedules one session of a This Week entry on a date.
-      description: Decrements the entry's times_per_week, deleting the entry when it reaches zero.
+      description: Decrements the entry's times_per_week, deleting the entry when it reaches zero. A refused assign (409) leaves the entry as it was.
       security:
       - bearer: []
       parameters:
@@ -13931,7 +14198,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The entry is pinned to weekdays; change its days instead.
+          description: The workout is archived (restore it first), or the entry is pinned to weekdays; change its days instead.
           content:
             text/plain:
               schema:
@@ -14081,6 +14348,12 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '409':
+          description: The workout is archived; restore it first.
+          content:
+            text/plain:
+              schema:
+                type: string
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/recurring-workouts/{id}:
@@ -14122,6 +14395,12 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '409':
+          description: The workout is archived; restore it first.
+          content:
+            text/plain:
+              schema:
+                type: string
         '500':
           $ref: '#/components/responses/InternalError'
     delete:
@@ -14575,6 +14854,12 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           description: The workout's content contains prohibited text.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '409':
+          description: The workout is archived; restore it first.
           content:
             text/plain:
               schema:
@@ -16703,6 +16988,41 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /levitate/v1/week-plan:
+    get:
+      operationId: getWeekPlan
+      tags:
+      - Scheduling
+      summary: Returns the caller's week, one entry per workout with its days and content.
+      description: Scheduled workouts dated in the week and This Week entries for it, one entry per
+        workout lineage resolved to the caller's latest version, each with the workout in the
+        `GET /my-workouts/{id}` shape. Rows whose workout was deleted or can no longer be read are
+        returned as orphans.
+      security:
+      - bearer: []
+      parameters:
+      - name: week_start
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: The Monday the week starts on; defaults to this week's Monday (UTC).
+      responses:
+        '200':
+          description: The week.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeekPlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/weekly-queue:
     get:
       operationId: listWeeklyQueue
@@ -16851,6 +17171,12 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '409':
+          description: The workout is archived; restore it first.
+          content:
+            text/plain:
+              schema:
+                type: string
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/weight-types:
@@ -16876,6 +17202,132 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/weekly-training-targets:
+    get:
+      operationId: listWeeklyTrainingTargets
+      tags:
+      - Scheduling
+      summary: Lists the caller's weekly training targets.
+      description: Standing weekly doses (sessions or sets per week of a movement, family, body area or
+        muscle group). GET /week-plan reports each against the week it shows.
+      security:
+      - bearer: []
+      responses:
+        '200':
+          description: The targets, oldest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WeeklyTrainingTarget'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createWeeklyTrainingTarget
+      tags:
+      - Scheduling
+      summary: Adds a weekly training target.
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeeklyTrainingTargetRequest'
+      responses:
+        '201':
+          description: The target.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklyTrainingTarget'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: The caller already has a target for that subject and unit.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/weekly-training-targets/{id}:
+    put:
+      operationId: updateWeeklyTrainingTarget
+      tags:
+      - Scheduling
+      summary: Replaces one of the caller's weekly training targets.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WeeklyTrainingTargetRequest'
+      responses:
+        '200':
+          description: The target.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklyTrainingTarget'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The caller already has a target for that subject and unit.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteWeeklyTrainingTarget
+      tags:
+      - Scheduling
+      summary: Deletes one of the caller's weekly training targets.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/workout-exercises/{exerciseId}/photo:
@@ -21395,6 +21847,21 @@ components:
           type: number
         unit:
           type: string
+    LoggedDurations:
+      type: object
+      description: Logged session lengths in seconds, newest first.
+      required:
+      - sessions
+      - median_sec
+      - last_sec
+      properties:
+        sessions:
+          type: integer
+        median_sec:
+          type: integer
+        last_sec:
+          type: integer
+          description: The newest session's length.
     MachineType:
       type: object
       required:
@@ -25534,6 +26001,362 @@ components:
         date:
           type: string
           format: date
+    WeekPlan:
+      type: object
+      required:
+      - week_start
+      - entries
+      - orphans
+      - totals
+      - warnings
+      - targets
+      properties:
+        week_start:
+          type: string
+          format: date
+          description: The Monday the week starts on.
+        totals:
+          $ref: '#/components/schemas/WeekPlanTotals'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanWarning'
+        targets:
+          type: array
+          description: The caller's weekly training targets against this week.
+          items:
+            $ref: '#/components/schemas/WeekPlanTarget'
+        entries:
+          type: array
+          description: Ordered by first scheduled day, then name; entries with no day last.
+          items:
+            $ref: '#/components/schemas/WeekPlanEntry'
+        orphans:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanOrphan'
+    WeekPlanArea:
+      type: string
+      enum:
+      - legs
+      - ankle
+      - pull
+      - push_shoulder
+      - core_back
+      - cardio
+      - stretching
+      - other
+      description: cardio for cardio, distance and interval exercises; stretching when the movement's
+        category or the section says stretch, mobility, flexibility or cool-down; otherwise from the
+        primary muscles' body regions. See the `internal/weekstats` package doc.
+    WeekPlanBodyAreaRow:
+      allOf:
+      - $ref: '#/components/schemas/WeekPlanCount'
+      - type: object
+        required:
+        - area
+        - movements
+        properties:
+          area:
+            $ref: '#/components/schemas/WeekPlanArea'
+          movements:
+            type: array
+            description: The `by_movement` keys counted in the area. Its sets are the sum of those
+              rows' sets, counting each choice group once through its first member.
+            items:
+              type: string
+    WeekPlanCount:
+      type: object
+      description: How often a row is trained in the week. A workout counts once per day it is
+        scheduled plus once per unscheduled session; optional work counts only in the
+        `_with_optional` pair.
+      required:
+      - sessions
+      - days
+      - sets
+      - sessions_with_optional
+      - sets_with_optional
+      - exercise_ids
+      properties:
+        sessions:
+          type: integer
+          description: Distinct days trained, plus unscheduled sessions.
+        days:
+          type: array
+          items:
+            type: string
+            format: date
+        sets:
+          type: integer
+          description: Weekly prescribed sets; a superset member with at most one set row does one
+            set per round.
+        sessions_with_optional:
+          type: integer
+        sets_with_optional:
+          type: integer
+        exercise_ids:
+          type: array
+          description: The workout exercises counted in the row, optional ones included.
+          items:
+            type: string
+            format: uuid
+    WeekPlanDay:
+      type: object
+      required:
+      - date
+      - scheduled_workout_id
+      properties:
+        date:
+          type: string
+          format: date
+        scheduled_workout_id:
+          type: string
+          format: uuid
+        notes:
+          type:
+          - string
+          - 'null'
+          description: The scheduled row's notes; PUT /scheduled-workouts/{id} replaces them, so a client
+            moving the day sends them back.
+    WeekPlanEntry:
+      type: object
+      required:
+      - workout_id
+      - editable
+      - archived
+      - days
+      - unscheduled_count
+      - queued_workout_ids
+      - workout
+      - estimate
+      - logged
+      properties:
+        workout_id:
+          type: string
+          format: uuid
+          description: The resolved version; the same as workout.id.
+        editable:
+          type: boolean
+          description: True only when the caller owns the workout.
+        archived:
+          type: boolean
+          description: The workout was archived after it was planned; it is still shown where it is
+            scheduled.
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanDay'
+        unscheduled_count:
+          type: integer
+          description: Sessions in This Week with no day yet (their times_per_week, summed).
+        queued_workout_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        workout:
+          $ref: '#/components/schemas/WorkoutDetail'
+        estimate:
+          $ref: '#/components/schemas/WorkoutEstimate'
+        logged:
+          description: The caller's last 5 logged sessions of this workout's lineage, any version
+            (sessions of 0 s skipped); null when never logged.
+          oneOf:
+          - $ref: '#/components/schemas/LoggedDurations'
+          - type: 'null'
+    WeekPlanExerciseRow:
+      allOf:
+      - $ref: '#/components/schemas/WeekPlanCount'
+      - type: object
+        required:
+        - key
+        - name
+        - catalog_exercise_id
+        - movement_id
+        - area
+        - choice
+        properties:
+          key:
+            type: string
+            description: '`exercise:<catalog exercise id>`, or `name:<lowercase name>` when there is
+              none.'
+          name:
+            type: string
+          catalog_exercise_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          movement_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          area:
+            $ref: '#/components/schemas/WeekPlanArea'
+          choice:
+            type: boolean
+            description: A member of a choice group; a separate row from the same exercise done
+              outside one.
+    WeekPlanMovementRow:
+      allOf:
+      - $ref: '#/components/schemas/WeekPlanCount'
+      - type: object
+        required:
+        - key
+        - kind
+        - name
+        - family_id
+        - movement_id
+        - area
+        - choice
+        properties:
+          key:
+            type: string
+            description: '`family:<id>` when the exercise belongs to a family, else `movement:<id>`,
+              else the exercise key.'
+          kind:
+            type: string
+            enum:
+            - family
+            - movement
+            - exercise
+          name:
+            type: string
+          family_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          movement_id:
+            type:
+            - string
+            - 'null'
+            format: uuid
+          area:
+            $ref: '#/components/schemas/WeekPlanArea'
+          choice:
+            type: boolean
+    WeekPlanMuscleGroupRow:
+      allOf:
+      - $ref: '#/components/schemas/WeekPlanCount'
+      - type: object
+        required:
+        - muscle_group
+        properties:
+          muscle_group:
+            type: string
+            description: From the movement's primary muscles only, or a body-area slot's groups. A
+              choice group counts once, through its first member.
+    WeekPlanOrphan:
+      type: object
+      description: A scheduled row (with its date) or a This Week entry (without one) whose workout
+        was deleted or can no longer be read.
+      properties:
+        scheduled_workout_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        queued_workout_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        date:
+          type:
+          - string
+          - 'null'
+          format: date
+        workout_name:
+          type: string
+    WeekPlanTarget:
+      allOf:
+      - $ref: '#/components/schemas/WeeklyTrainingTarget'
+      - type: object
+        required:
+        - actual
+        - actual_with_optional
+        - status
+        properties:
+          actual:
+            type: integer
+            description: This week's sessions or sets from required work. A choice group counts once.
+          actual_with_optional:
+            type: integer
+            description: The same, counting optional work too; it never decides status.
+          status:
+            type: string
+            enum:
+            - under
+            - met
+            - over
+            description: under below min_per_week, over above max_per_week, met otherwise.
+    WeekPlanTotals:
+      type: object
+      description: The week's estimated seconds, counting a workout once per day it is scheduled
+        and once per unscheduled session.
+      required:
+      - required_sec
+      - with_optional_sec
+      - by_exercise
+      - by_movement
+      - by_muscle_group
+      - by_body_area
+      properties:
+        required_sec:
+          type: integer
+        with_optional_sec:
+          type: integer
+        by_exercise:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanExerciseRow'
+        by_movement:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanMovementRow'
+        by_muscle_group:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanMuscleGroupRow'
+        by_body_area:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeekPlanBodyAreaRow'
+    WeekPlanWarning:
+      type: object
+      required:
+      - kind
+      - message
+      - workout_ids
+      - exercise_ids
+      - days
+      properties:
+        kind:
+          type: string
+          enum:
+          - same_workout_consecutive_days
+          - muscle_group_consecutive_days
+          - duplicate_exercise_in_workout
+          - orphan_schedule
+        message:
+          type: string
+        workout_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        exercise_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        days:
+          type: array
+          items:
+            type: string
+            format: date
     WeeklyBoard:
       type: object
       required:
@@ -25593,6 +26416,151 @@ components:
       - recurring_id
       - is_missed
       - created_at
+    WeeklyTrainingTarget:
+      type: object
+      description: A standing weekly dose. Exactly the reference for its kind is set.
+      required:
+      - id
+      - user_id
+      - kind
+      - unit
+      - created_at
+      - updated_at
+      - subject_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - movement
+          - family
+          - body_area
+          - muscle_group
+        movement_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        family_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        body_area:
+          type:
+          - string
+          - 'null'
+          enum:
+          - legs
+          - ankle
+          - pull
+          - push_shoulder
+          - core_back
+          - cardio
+          - stretching
+          - null
+          description: One of the areas the week-plan totals bucket by. Measured as the by_body_area row
+            (sessions are the distinct days the area is trained on).
+        muscle_group:
+          type:
+          - string
+          - 'null'
+        unit:
+          type: string
+          enum:
+          - sessions
+          - sets
+        min_per_week:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        max_per_week:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        notes:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        subject_name:
+          type: string
+          description: The movement's or family's name, or the body area or muscle group itself.
+    WeeklyTrainingTargetRequest:
+      type: object
+      description: Exactly the reference for kind is set; min_per_week, max_per_week or both, not negative,
+        the minimum no more than the maximum.
+      required:
+      - kind
+      - unit
+      properties:
+        kind:
+          type: string
+          enum:
+          - movement
+          - family
+          - body_area
+          - muscle_group
+        movement_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        family_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        body_area:
+          type:
+          - string
+          - 'null'
+          enum:
+          - legs
+          - ankle
+          - pull
+          - push_shoulder
+          - core_back
+          - cardio
+          - stretching
+          - null
+          description: One of the areas the week-plan totals bucket by. Measured as the by_body_area row
+            (sessions are the distinct days the area is trained on).
+        muscle_group:
+          type:
+          - string
+          - 'null'
+        unit:
+          type: string
+          enum:
+          - sessions
+          - sets
+        min_per_week:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        max_per_week:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        notes:
+          type:
+          - string
+          - 'null'
     WeightType:
       type: object
       required:
@@ -25722,6 +26690,14 @@ components:
           type:
           - string
           - 'null'
+        archived_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the workout was archived (every version of it); null when it is not.
+            An archived workout is left out of GET /my-workouts and cannot be scheduled, queued or
+            recur until restored.
       required:
       - id
       - name
@@ -25746,6 +26722,41 @@ components:
       - source_root_id
       - version_author
       - version_reason
+      - archived_at
+    WorkoutArchiveBlocked:
+      type: object
+      required:
+      - error
+      - blockers
+      properties:
+        error:
+          type: string
+        blockers:
+          type: array
+          items:
+            type: object
+            required:
+            - kind
+            - id
+            properties:
+              kind:
+                type: string
+                enum:
+                - scheduled
+                - queued
+                - recurring
+              id:
+                type: string
+                format: uuid
+                description: The scheduled_workouts, queued_workouts or recurring_workouts row.
+              date:
+                type: string
+                format: date
+                description: A schedule's day.
+              week_start:
+                type: string
+                format: date
+                description: A This Week entry's week.
     WorkoutDeletePreview:
       type: object
       description: What a hard delete of a workout would remove.
@@ -25781,6 +26792,26 @@ components:
         - exercises
         - supersets
         - sections
+    WorkoutEstimate:
+      type: object
+      description: A workout's estimated length in seconds, by the rules in the `internal/estimate`
+        package doc.
+      required:
+      - required_sec
+      - with_optional_sec
+      - unestimated
+      properties:
+        required_sec:
+          type: integer
+          description: Without optional exercises, groups and sections.
+        with_optional_sec:
+          type: integer
+        unestimated:
+          type: array
+          description: Exercises with nothing to time, such as a distance with no duration.
+          items:
+            type: string
+            format: uuid
     WorkoutExercise:
       type: object
       description: One exercise, or exercise slot, in a workout.
@@ -26731,6 +27762,54 @@ components:
       - total_volume_lb
       - total_volume_kg
       - created_at
+    WorkoutMoveRequest:
+      type: object
+      required:
+      - target_workout_id
+      properties:
+        target_workout_id:
+          type: string
+          format: uuid
+          description: May be the source workout.
+        section_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        section:
+          type: string
+          description: The target section's name, when section_id is not given; it must exist (create
+            sections with POST /my-workouts/{id}/sections). An exercise joining a group takes the
+            group's section.
+        superset_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The group in the target workout an exercise joins; null leaves it standalone.
+        position:
+          type: integer
+          minimum: 0
+          description: 1-based among the target section's top-level items, or among the group's
+            members; 0 or past the end puts it last.
+        copy:
+          type: boolean
+          default: false
+    WorkoutMoveResult:
+      type: object
+      required:
+      - id
+      - source
+      - target
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The moved exercise or group, or its copy.
+        source:
+          $ref: '#/components/schemas/WorkoutDetail'
+        target:
+          $ref: '#/components/schemas/WorkoutDetail'
     WorkoutRequest:
       type: object
       properties:

@@ -12,7 +12,32 @@ struct MyWorkoutsLibrary {
         async let fetchPersonalized = APIClient.shared.fetchMyWorkouts()
         async let fetchProfessional = APIClient.shared.fetchMyProfessionalWorkouts()
         let (allMine, professional) = try await (fetchPersonalized, fetchProfessional)
-        return MyWorkoutsLibrary(personalized: allMine.filter { $0.workoutType == "personalized" }, professional: professional)
+        return make(mine: allMine, professional: professional)
+    }
+
+    /// The library from a fetch. An archived workout is never listed, even
+    /// one a response still reports (`archived_at` set): it has left the
+    /// library, not been deleted, and its history stays reachable.
+    static func make(mine: [Workout], professional: [Workout]) -> MyWorkoutsLibrary {
+        MyWorkoutsLibrary(
+            personalized: mine.filter { $0.workoutType == "personalized" && $0.archivedAt == nil },
+            professional: professional
+        )
+    }
+
+    /// The library once the user's workout with this lineage is archived.
+    func archiving(rootId: String) -> MyWorkoutsLibrary {
+        var library = self
+        library.personalized.removeAll { $0.rootId == rootId }
+        return library
+    }
+
+    /// The library with a restored workout back at the top.
+    func restoring(_ workout: Workout) -> MyWorkoutsLibrary {
+        var library = self
+        library.personalized.removeAll { $0.rootId == workout.rootId }
+        library.personalized.insert(workout, at: 0)
+        return library
     }
 }
 
@@ -23,6 +48,7 @@ struct MyWorkoutsView: View {
     // Bumped when a delete fails: rebuilds the List, whose swipe already took the row away.
     @State private var listVersion = 0
     @State private var removeError: Error?
+    @State private var archiveRequest: ArchiveRequest?
     @Environment(AppNavigation.self) private var navigation: AppNavigation?
     private let fetchLibrary: () async throws -> MyWorkoutsLibrary
     private let deleteWorkout: (Workout) async throws -> Void
@@ -43,6 +69,10 @@ struct MyWorkoutsView: View {
                         ForEach(library.personalized) { workout in
                             NavigationLink(value: workout) {
                                 workoutRow(workout)
+                            }
+                            .swipeActions(edge: .leading) {
+                                Button("Archive") { archiveRequest = ArchiveRequest(workout) }
+                                    .tint(Color.Theme.warning)
                             }
                         }
                         .onDelete { offsets in
@@ -91,6 +121,16 @@ struct MyWorkoutsView: View {
                         Image(systemName: "plus")
                     }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        ArchivedWorkoutsView(onRestored: { restored in
+                            editLibrary { $0 = $0.restoring(restored) }
+                        })
+                    } label: {
+                        Label("Archived", systemImage: "archivebox")
+                    }
+                    .accessibilityIdentifier("archivedWorkoutsButton")
+                }
             }
             .navigationDestination(for: Workout.self) { workout in
                 WorkoutDetailView(
@@ -104,6 +144,9 @@ struct MyWorkoutsView: View {
                     },
                     onDeleted: { deletedRootId in
                         editLibrary { $0.personalized.removeAll { $0.rootId == deletedRootId } }
+                    },
+                    onArchived: { archivedRootId in
+                        editLibrary { $0 = $0.archiving(rootId: archivedRootId) }
                     }
                 )
             }
@@ -114,6 +157,9 @@ struct MyWorkoutsView: View {
             }
             .errorAlert("Couldn't Delete Workout", error: $deleteError)
             .errorAlert("Couldn't Remove Workout", error: $removeError)
+            .archiveWorkoutFlow($archiveRequest) { archived in
+                editLibrary { $0 = $0.archiving(rootId: archived.rootId) }
+            }
             .onChange(of: navigation?.createWorkout, initial: true) { _, create in
                 guard create == true else { return }
                 showAdd = true

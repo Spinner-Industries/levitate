@@ -50,7 +50,8 @@ def parse_coverage(path):
     cov = {}
     with open(path) as f:
         for line in f:
-            m = re.match(r"^ok\s+(\S+)\s+coverage:\s+([\d.]+)%", line)
+            # go test puts the elapsed time (or "(cached)") between the package and its coverage.
+            m = re.match(r"^ok\s+(\S+)\s+(?:\S+\s+)?coverage:\s+([\d.]+)%", line)
             if m:
                 cov[m.group(1)] = float(m.group(2))
     return cov
