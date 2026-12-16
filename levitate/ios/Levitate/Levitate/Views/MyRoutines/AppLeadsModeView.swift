@@ -2874,7 +2874,11 @@ struct AppLeadsModeView: View {
                 await MainActor.run { setupSecondsRemaining -= 1 }
             }
         }
-        await MainActor.run { isInSetup = false }
+        await MainActor.run {
+            // Only when it runs out: skipSetup has already cleared isInSetup.
+            if isInSetup && !Task.isCancelled { WorkoutSoundPlayer.shared.playRestComplete() }
+            isInSetup = false
+        }
     }
 
     private func skipSetup() {

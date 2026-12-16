@@ -361,7 +361,7 @@ export type AdminUserUpdate = {
 /** One diagnostics log entry an in-app bug report carries. */
 export type BugReportLogEntry = {
   at: string;
-  kind: "screen" | "request" | "decode" | "sync";
+  kind: "screen" | "request" | "decode" | "sync" | "audio";
   screen?: string;
   method?: string;
   path?: string;
@@ -996,13 +996,13 @@ export type WeekPlan = {
 
 async function get<T>(
   path: string,
-  opts?: { token?: string; serverSide?: boolean },
+  opts?: { token?: string; serverSide?: boolean; cache?: "no-store" },
 ): Promise<T> {
   const url = base(opts?.serverSide ?? true) + path;
   const headers: HeadersInit = { "Content-Type": "application/json", ...POSE_VERSION_HEADER };
   if (opts?.token) headers["Authorization"] = `Bearer ${opts.token}`;
 
-  const res = await fetch(url, { headers, next: { revalidate: 60 } });
+  const res = await fetch(url, { headers, ...(opts?.cache ? { cache: opts.cache } : { next: { revalidate: 60 } }) });
   if (!res.ok) throw new Error(`GET ${path} → ${res.status}`);
   return res.json() as Promise<T>;
 }
@@ -1229,10 +1229,14 @@ export const api = {
     return res.json() as Promise<PublicPost>;
   },
 
-  /** Fetch a movement by slug — used by SSR exercise pages. */
+  /**
+   * Fetch a movement by slug — used by SSR exercise pages. Never cached: a
+   * source added, verified or deleted must show on the next load.
+   */
   getMovementBySlug(slug: string): Promise<MovementPageResponse> {
     return get<MovementPageResponse>(`/movements/${slug}`, {
       serverSide: true,
+      cache: "no-store",
     });
   },
 
