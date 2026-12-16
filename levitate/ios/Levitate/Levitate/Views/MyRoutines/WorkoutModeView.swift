@@ -2554,10 +2554,7 @@ struct WorkoutModeView: View {
     /// chimes; one ended early rests after the set, as a whole set does.
     private func finishTimedSide(_ side: TimedSide, seconds: Int, for exercise: WorkoutExercise, endedEarly: Bool) {
         var input = inputState[exercise.id] ?? ExerciseInput()
-        switch side {
-        case .left: input.durationText = String(seconds)
-        case .right: input.durationRightText = String(seconds)
-        }
+        input.recordTimedSide(side, seconds: seconds, endedEarly: endedEarly, for: exercise)
         inputState[exercise.id] = input
         var timed = sideTimedSets[exercise.id] ?? SideTimedSet()
         let set = timed.record(seconds, for: side, input: input)

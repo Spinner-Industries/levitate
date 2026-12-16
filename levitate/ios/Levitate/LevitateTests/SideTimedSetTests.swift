@@ -87,6 +87,40 @@ final class SideTimedSetTests: XCTestCase {
         XCTAssertNil(ExerciseInput(durationText: "50").countdownSeconds(for: ex, side: .left))
     }
 
+    // MARK: - Writing a timed side back (#54 review)
+
+    func testSideStoppedEarlyDoesNotShortenItsNextCountdown() throws {
+        let ex = try exercise(duration: 40, laterality: .unilateral)
+        var input = ExerciseInput(durationText: "40")
+        input.durationRightText = "40"
+        input.recordTimedSide(.left, seconds: 15, endedEarly: true, for: ex)
+        XCTAssertEqual(input.durationText, "40")
+        XCTAssertEqual(input.countdownSeconds(for: ex, side: .left), 40)
+    }
+
+    func testSideStoppedEarlyKeepsAnEditedLength() throws {
+        let ex = try exercise(duration: 40, laterality: .unilateral)
+        var input = ExerciseInput(durationText: "50")
+        input.recordTimedSide(.left, seconds: 15, endedEarly: true, for: ex)
+        XCTAssertEqual(input.countdownSeconds(for: ex, side: .left), 50)
+    }
+
+    func testSideRunToTimeFillsItsField() throws {
+        let ex = try exercise(duration: 40, laterality: .unilateral)
+        var input = ExerciseInput(durationText: "50")
+        input.durationRightText = "40"
+        input.recordTimedSide(.right, seconds: 45, endedEarly: false, for: ex)
+        XCTAssertEqual(input.durationRightText, "45")
+        XCTAssertEqual(input.durationText, "50")
+    }
+
+    func testStopwatchSideFillsItsField() throws {
+        let ex = try exercise(duration: nil, laterality: .unilateral)
+        var input = ExerciseInput()
+        input.recordTimedSide(.left, seconds: 22, endedEarly: true, for: ex)
+        XCTAssertEqual(input.durationText, "22")
+    }
+
     // MARK: - Fixtures
 
     private func exercise(duration: Int?, laterality: Laterality) throws -> WorkoutExercise {
