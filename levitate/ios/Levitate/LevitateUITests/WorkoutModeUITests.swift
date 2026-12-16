@@ -126,7 +126,13 @@ final class WorkoutModeUITests: XCTestCase {
                 !addNote.frame.isInfinite && !addNote.frame.isEmpty
             }, object: nil)
             XCTAssertEqual(XCTWaiter().wait(for: [laidOut], timeout: 5), .completed, "Add Note never laid out")
-            addNote.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            // Tap the centre it was laid out at, not the item: an item coordinate
+            // resolves the item again at tap time, and if the menu is animating
+            // by then its frame is infinite and XCTest raises instead of tapping.
+            let frame = addNote.frame
+            guard !frame.isInfinite, !frame.isEmpty else { continue }
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
             if noteSheet.waitForExistence(timeout: 5) { break }
         }
         XCTAssertTrue(noteSheet.exists, "the note sheet never opened from the ellipsis menu")
