@@ -45,6 +45,21 @@ final class BugReportQueueTests: XCTestCase {
         XCTAssertEqual(relaunched.pending, [made])
     }
 
+    func testOfflineReportKeepsKindAndExpectedAcrossARelaunch() async {
+        responses = [URLError(.notConnectedToInternet)]
+        let queue = makeQueue()
+        let bug = BugReport.make(kind: .bug, description: "The rest timer froze.", expected: "It keeps counting.",
+                                 screenshot: nil, log: [], screen: "Home")
+        let idea = BugReport.make(kind: .idea, description: "Let me reorder exercises.", screenshot: nil,
+                                  log: [], screen: "Home")
+        _ = await queue.submit(bug)
+        _ = await queue.submit(idea)
+
+        let relaunched = makeQueue()
+        XCTAssertEqual(relaunched.pending.map(\.kind), [.bug, .idea])
+        XCTAssertEqual(relaunched.pending.map(\.expected), ["It keeps counting.", nil])
+    }
+
     func testRetrySendsTheSameIDSoTheAPIStoresItOnce() async {
         responses = [URLError(.timedOut), nil]
         let queue = makeQueue()

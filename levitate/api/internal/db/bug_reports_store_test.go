@@ -102,6 +102,8 @@ func TestBugReportStore_SubmitValidates(t *testing.T) {
 		"log too large":        func(in *db.BugReportInput) { in.Log = json.RawMessage(`["` + strings.Repeat("x", 64*1024) + `"]`) },
 		"not a JPEG":           func(in *db.BugReportInput) { in.Screenshot = []byte("\x89PNG\r\n\x1a\n") },
 		"screenshot too large": func(in *db.BugReportInput) { in.Screenshot = append(bytes.Clone(testJPEG), make([]byte, 400*1024)...) },
+		"unknown kind":         func(in *db.BugReportInput) { in.Kind = "question" },
+		"long expected":        func(in *db.BugReportInput) { in.Expected = strings.Repeat("é", 1001) },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -123,6 +125,42 @@ func TestBugReportStore_SubmitAcceptsMinimalReport(t *testing.T) {
 	got, err := store.Get(context.Background(), report.ID)
 	if err != nil || string(got.Log) != "[]" {
 		t.Fatalf("Get log = %s, err = %v; want []", got.Log, err)
+	}
+}
+
+func TestBugReportStore_SubmitKindAndExpected(t *testing.T) {
+	_, store, userID := setupBugReports(t)
+	ctx := context.Background()
+
+	// An app that sends neither field files a bug with no expectation.
+	plain := submitBugReport(t, store, userID, bugReportInput())
+	if plain.Kind != db.BugReportKindBug || plain.Expected != nil {
+		t.Fatalf("Submit without kind = kind %q expected %v, want bug and nil", plain.Kind, plain.Expected)
+	}
+
+	in := bugReportInput()
+	in.Expected = "  The timer to keep counting down.  "
+	bug := submitBugReport(t, store, userID, in)
+	if bug.Kind != db.BugReportKindBug || bug.Expected == nil || *bug.Expected != "The timer to keep counting down." {
+		t.Fatalf("Submit with expected = %+v", bug)
+	}
+	got, err := store.Get(ctx, bug.ID)
+	if err != nil || got.Expected == nil || *got.Expected != "The timer to keep counting down." {
+		t.Fatalf("Get expected = %v err %v", got.Expected, err)
+	}
+
+	in = bugReportInput()
+	in.Kind = db.BugReportKindIdea
+	in.Expected = "   "
+	idea := submitBugReport(t, store, userID, in)
+	if idea.Kind != db.BugReportKindIdea || idea.Expected != nil {
+		t.Fatalf("Submit idea with blank expected = kind %q expected %v, want idea and nil", idea.Kind, idea.Expected)
+	}
+
+	in = bugReportInput()
+	in.Expected = strings.Repeat("é", 1000)
+	if atLimit := submitBugReport(t, store, userID, in); atLimit.Expected == nil {
+		t.Fatalf("Submit with 1,000-character expected lost it")
 	}
 }
 
@@ -183,6 +221,18 @@ func TestBugReportStore_ListFiltersAndPages(t *testing.T) {
 	byScreen, total, err := store.List(ctx, db.BugReportQuery{Q: "workoutsession", Limit: 10})
 	if err != nil || total != 3 || len(byScreen) != 3 {
 		t.Fatalf("List q=screen = %v total %d err %v; want 3", byScreen, total, err)
+	}
+
+	ideaInput := bugReportInput()
+	ideaInput.Kind = db.BugReportKindIdea
+	idea := submitBugReport(t, store, userID, ideaInput)
+	ideas, total, err := store.List(ctx, db.BugReportQuery{Kind: db.BugReportKindIdea, Limit: 10})
+	if err != nil || total != 1 || len(ideas) != 1 || ideas[0].ID != idea.ID || ideas[0].Kind != db.BugReportKindIdea {
+		t.Fatalf("List kind=idea = %v total %d err %v; want the idea", ideas, total, err)
+	}
+	bugs, total, err := store.List(ctx, db.BugReportQuery{Kind: db.BugReportKindBug, Limit: 10})
+	if err != nil || total != 3 || len(bugs) != 3 {
+		t.Fatalf("List kind=bug = %v total %d err %v; want 3", bugs, total, err)
 	}
 }
 
