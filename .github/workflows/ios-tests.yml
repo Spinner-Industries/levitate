@@ -248,12 +248,19 @@ jobs:
           # Full suite on the nightly schedule and when manually requested with
           # full_suite=true; smoke-only on PRs to keep them fast.
           RUN_FULL_SUITE: ${{ (github.event_name == 'schedule' || github.event.inputs.full_suite == 'true') && '1' || '0' }}
+        # A failed test runs once more before it fails the step. On the hosted
+        # runner a different one or two of the ~180 fail each run, on branches
+        # that change no app code ("Timed out while evaluating UI query", a
+        # control not yet hittable), and `ci gate` turns any of them into a
+        # blocked pull request. A regression fails both attempts.
         run: |
           exec bash levitate/ios/scripts/ci-xcodebuild.sh test \
             -project levitate/ios/Levitate/Levitate.xcodeproj \
             -scheme "Levitate (Staging)" \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -resultBundlePath TestResults-Staging.xcresult \
+            -retry-tests-on-failure \
+            -test-iterations 2 \
             -skip-testing "LevitateUITests/LevitatePerformanceTests" \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
