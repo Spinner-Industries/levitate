@@ -1,6 +1,6 @@
 import XCTest
 
-/// Push (#2571), as Bea Basic under `--ui-testing-social`: Profile →
+/// Push, as Bea Basic under `--ui-testing-social`: Profile →
 /// Notifications saves each toggle, and a push payload delivered at launch
 /// (`--ui-testing-push-payload=<json>`, as `xcrun simctl push` would deliver
 /// it) opens the screen its kind names.
@@ -71,7 +71,7 @@ final class PushNotificationsUITests: XCTestCase {
         for group in ["follows", "fist_bumps", "comments", "shares"] {
             XCTAssertEqual(app.switches["notificationPref-\(group)"].value as? String, "1", "\(group) on by default")
         }
-        XCTAssertTrue(app.switches["notificationPref-coach_messages"].exists, "coach messages are offered to everyone (ADR 069)")
+        XCTAssertTrue(app.switches["notificationPref-coach_messages"].exists, "coach messages are offered to everyone")
 
         flip(comments)
         let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: comments)

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A rest countdown's digits inside a ring that drains as the rest runs down
-/// (#2263). The ring tweens across each one-second tick so it drains smoothly,
+/// A rest countdown's digits inside a ring that drains as the rest runs down.
+/// The ring tweens across each one-second tick so it drains smoothly,
 /// and turns to the warning colour for the last five seconds. With Reduce
 /// Motion on there is no tween: the ring steps once per tick.
 struct RestRingView<Content: View>: View {

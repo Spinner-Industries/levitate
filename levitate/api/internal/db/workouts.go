@@ -158,11 +158,14 @@ type Workout struct {
 	SourceRootID        *string   `json:"source_root_id"`
 	VersionAuthor       string    `json:"version_author"`
 	VersionReason       *string   `json:"version_reason"`
+	// ArchivedAt is when the lineage was archived: hidden from My Workouts
+	// and the pickers until restored. Every version carries it.
+	ArchivedAt *time.Time `json:"archived_at"`
 }
 
 // WorkoutExercise is one exercise slot in a workout.
 //
-// # Superset contract (#223 — Option A)
+// # Superset contract (Option A)
 //
 // When SupersetID is non-nil, this exercise belongs to a Superset group.
 // In that case SuggestedSets MUST be nil and is ignored by all read paths;
@@ -205,14 +208,14 @@ type WorkoutExercise struct {
 	HasPhoto             bool            `json:"has_photo"`
 	MovementInstructions json.RawMessage `json:"movement_instructions"`
 	CatalogExerciseID    *string         `json:"catalog_exercise_id"`
-	// Pose is the figure (ADR 055): the slot's family, else the catalog
+	// Pose is the figure: the slot's family, else the catalog
 	// exercise's family, else the movement unless that family is custom or
-	// 'none' (#3134). A custom exercise is matched only for the workout's owner.
+	// 'none'. A custom exercise is matched only for the workout's owner.
 	Pose *Pose `json:"pose"`
 	// SlotKind is "exercise" for a concrete exercise, "movement" for a
-	// movement slot whose exercise the trainee picks at workout time (ADR 039),
-	// "family" for a family slot whose equipment they pick (ADR 040), or
-	// "body_area" for a body-area slot naming muscle groups (ADR 041).
+	// movement slot whose exercise the trainee picks at workout time,
+	// "family" for a family slot whose equipment they pick, or
+	// "body_area" for a body-area slot naming muscle groups.
 	SlotKind            string   `json:"slot_kind"`
 	FamilyID            *string  `json:"family_id"`
 	MuscleGroups        []string `json:"muscle_groups"`
@@ -343,7 +346,7 @@ type WorkoutExerciseCardioInput struct {
 // Superset groups two or more WorkoutExercise rows that are performed together
 // in rotation.
 //
-// # Superset contract (#223 — Option A)
+// # Superset contract (Option A)
 //
 // Rounds is the authoritative set count for every exercise in this group.
 // WorkoutExercise.SuggestedSets MUST be nil for grouped exercises; all read
@@ -417,7 +420,7 @@ func workoutDeletePreview(ctx context.Context, q queryRower, id string) (Workout
 
 const workoutCols = `id, name, workout_type, default_session_mode, default_rest_duration, setup_duration,
 	notes, sport_id, sport_name, created_by, root_id, version, created_at, updated_at, edit_permission, catalog_status, catalog_note,
-	origin, adaptive_enabled, source_root_id, version_author, version_reason`
+	origin, adaptive_enabled, source_root_id, version_author, version_reason, archived_at`
 
 func scanWorkoutWithCount(row interface {
 	Scan(...any) error
@@ -426,7 +429,7 @@ func scanWorkoutWithCount(row interface {
 		&w.ID, &w.Name, &w.WorkoutType, &w.DefaultSessionMode, &w.DefaultRestDuration, &w.SetupDuration,
 		&w.Notes, &w.SportID, &w.SportName, &w.CreatedBy, &w.RootID, &w.Version,
 		&w.CreatedAt, &w.UpdatedAt, &w.EditPermission, &w.CatalogStatus, &w.CatalogNote,
-		&w.Origin, &w.AdaptiveEnabled, &w.SourceRootID, &w.VersionAuthor, &w.VersionReason, &w.ExerciseCount,
+		&w.Origin, &w.AdaptiveEnabled, &w.SourceRootID, &w.VersionAuthor, &w.VersionReason, &w.ArchivedAt, &w.ExerciseCount,
 	)
 }
 
@@ -437,7 +440,7 @@ func scanWorkout(row interface {
 		&w.ID, &w.Name, &w.WorkoutType, &w.DefaultSessionMode, &w.DefaultRestDuration, &w.SetupDuration,
 		&w.Notes, &w.SportID, &w.SportName, &w.CreatedBy, &w.RootID, &w.Version,
 		&w.CreatedAt, &w.UpdatedAt, &w.EditPermission, &w.CatalogStatus, &w.CatalogNote,
-		&w.Origin, &w.AdaptiveEnabled, &w.SourceRootID, &w.VersionAuthor, &w.VersionReason,
+		&w.Origin, &w.AdaptiveEnabled, &w.SourceRootID, &w.VersionAuthor, &w.VersionReason, &w.ArchivedAt,
 	)
 }
 
@@ -536,11 +539,11 @@ func resolveWorkoutSection(ctx context.Context, tx pgx.Tx, workoutID, legacyName
 	return id, canonicalName, err
 }
 
-func (s *WorkoutStore) fetchSections(ctx context.Context, workoutID string) ([]WorkoutSection, error) {
+func (s *WorkoutStore) fetchSections(ctx context.Context, workoutIDs ...string) ([]WorkoutSection, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, workout_id, name, sort_order, is_optional, session_mode, created_at, updated_at
-		FROM workout_sections WHERE workout_id=$1
-		ORDER BY sort_order, id`, workoutID)
+		FROM workout_sections WHERE workout_id = ANY($1::uuid[])
+		ORDER BY sort_order, id`, workoutIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -556,14 +559,14 @@ func (s *WorkoutStore) fetchSections(ctx context.Context, workoutID string) ([]W
 	return sections, rows.Err()
 }
 
-// fetchSupersets retrieves all supersets for the given workout.
-func (s *WorkoutStore) fetchSupersets(ctx context.Context, workoutID string) ([]Superset, error) {
+// fetchSupersets retrieves all supersets for the given workouts.
+func (s *WorkoutStore) fetchSupersets(ctx context.Context, workoutIDs ...string) ([]Superset, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT id, workout_id, name, section, section_id, sort_order, rounds, group_kind, is_optional, rest_between_exercises_sec, rest_after_round_sec, setup_sec, side_order, created_at
 		 FROM workout_supersets
-		 WHERE workout_id = $1
+		 WHERE workout_id = ANY($1::uuid[])
 		 ORDER BY section, sort_order, created_at`,
-		workoutID,
+		workoutIDs,
 	)
 	if err != nil {
 		return nil, err

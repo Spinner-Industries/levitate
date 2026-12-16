@@ -76,7 +76,7 @@ final class WorkoutLogGroupingTests: XCTestCase {
         XCTAssertEqual(groups.map(\.workoutID), ["workout-a", "workout-b"])
     }
 
-    /// #3103: a saved log is matched to its group by workout, so a group
+    /// A saved log is matched to its group by workout, so a group
     /// added or reordered before a retry doesn't skip the wrong one.
     func testSavedLogKeyFollowsTheWorkoutNotTheGroupsPosition() {
         let first = exercise(id: "exercise-a", workoutID: "workout-a")

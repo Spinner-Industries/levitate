@@ -32,7 +32,7 @@ export type AppConfig = {
   app_store_url: string;
 };
 
-/** Mirrors db.PublicPost: GET /posts/{id}/public, unauthenticated (ADR 060). */
+/** Mirrors db.PublicPost: GET /posts/{id}/public, unauthenticated. */
 export type PublicPost = {
   id: string;
   handle: string | null;
@@ -42,15 +42,15 @@ export type PublicPost = {
   duration_seconds: number;
   volume_lb: number;
   volume_kg: number;
-  /** Display names of the others who trained in the same together session (ADR 063). */
+  /** Display names of the others who trained in the same together session. */
   trained_with?: string[];
 };
 
-/** A pose's load (ADR 065): barbell and single frames place "load", dumbbells "rload" and "lload". */
+/** A pose's load: barbell and single frames place "load", dumbbells "rload" and "lload". */
 export type PoseLoad = "none" | "barbell" | "dumbbells" | "single";
 
 /**
- * Mirrors db.Pose (ADR 065): two frames of joint → [x, y, z] on a 160 box,
+ * Mirrors db.Pose: two frames of joint → [x, y, z] on a 160 box,
  * drawn at a yaw. The API serves this shape because every request sends
  * X-Pose-Version: 2.
  */
@@ -65,7 +65,7 @@ export type GoPose = {
   yaw: number;
 };
 
-/** The ADR 055 side-view pose: the pattern icons, and what the editor edits until it is 3D. */
+/** The original side-view pose: the pattern icons, and what the editor edits until it is 3D. */
 export type GoPoseV1 = {
   v: 1;
   frames: Record<string, [number, number]>[];
@@ -74,7 +74,7 @@ export type GoPoseV1 = {
   bench?: [number, number][];
 };
 
-/** Asks the API for v2 poses (ADR 065); without it every pose is its v1 projection. */
+/** Asks the API for v2 poses; without it every pose is its v1 projection. */
 export const POSE_VERSION_HEADER = { "X-Pose-Version": "2" };
 
 /** Mirrors db.PoseEntry: a movement or family in the pose editor and queue. */
@@ -132,14 +132,14 @@ export type GoExercise = {
   created_by: string | null;
   movement_notes: string | null;
   movement_category: string | null;
-  /** The family this row is one equipment version of (ADR 040). */
+  /** The family this row is one equipment version of. */
   family_id?: string | null;
   family_name?: string | null;
-  /** The family's other names, sorted (ADR 068). */
+  /** The family's other names, sorted. */
   aliases?: string[];
 };
 
-/** Mirrors db.ExerciseFamily JSON: an exercise and its visible equipment versions (ADR 040). */
+/** Mirrors db.ExerciseFamily JSON: an exercise and its visible equipment versions. */
 export type GoExerciseFamily = {
   id: string;
   name: string;
@@ -147,7 +147,7 @@ export type GoExerciseFamily = {
   movement_name: string | null;
   is_custom: boolean;
   catalog_status: string;
-  /** Other names for the exercise, sorted (ADR 068). */
+  /** Other names for the exercise, sorted. */
   aliases?: string[];
   versions: GoExerciseFamilyVersion[];
 };
@@ -358,10 +358,10 @@ export type AdminUserUpdate = {
   suspension_reason?: string;
 };
 
-/** One diagnostics log entry an in-app bug report carries (ADR 045). */
+/** One diagnostics log entry an in-app bug report carries. */
 export type BugReportLogEntry = {
   at: string;
-  kind: "screen" | "request" | "decode" | "sync";
+  kind: "screen" | "request" | "decode" | "sync" | "audio";
   screen?: string;
   method?: string;
   path?: string;
@@ -397,11 +397,15 @@ export type ExerciseFlagAction = "edit" | "none";
 
 export type BugReportStatus = "new" | "triaged" | "duplicate" | "dismissed";
 
+export type BugReportKind = "bug" | "idea";
+
 /** Mirrors db.BugReport. `log` is only on the detail response. */
 export type BugReport = {
   id: string;
   user_id: string;
+  kind: BugReportKind;
   description: string;
+  expected: string | null;
   app_version: string;
   build: string;
   os_version: string;
@@ -499,6 +503,8 @@ export type GoWorkout = {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  /** When the workout was archived; null or absent when it is not. */
+  archived_at?: string | null;
 };
 
 /** Per-set ramp row for a workout exercise. */
@@ -513,10 +519,13 @@ export type GoWorkoutExerciseSet = {
   tempo: string | null;
   target_rpe_lo: number | null;
   target_rpe_hi: number | null;
+  target_weight?: number | null;
+  /** "lb" when null. */
+  target_weight_unit?: string | null;
   weight_hint: string | null;
   rest_after_sec: number | null;
   notes: string | null;
-  /** A movement slot set's target weight per equipment type (ADR 039). */
+  /** A movement slot set's target weight per equipment type. */
   loads?: GoWorkoutExerciseSetLoad[];
 };
 
@@ -559,9 +568,9 @@ export type GoWorkoutExercise = {
   is_optional: boolean;
   catalog_exercise_id: string | null;
   sets: GoWorkoutExerciseSet[];
-  /** "movement" for "Any <movement>": the trainee picks the exercise (ADR 039).
-   * "family" for "<Exercise> — any equipment": the trainee picks the equipment (ADR 040).
-   * "body_area" for "Any <muscle groups>": the trainee picks a movement and exercise (ADR 041). */
+  /** "movement" for "Any <movement>": the trainee picks the exercise.
+   * "family" for "<Exercise> — any equipment": the trainee picks the equipment.
+   * "body_area" for "Any <muscle groups>": the trainee picks a movement and exercise. */
   slot_kind?: "exercise" | "movement" | "family" | "body_area";
   family_id?: string | null;
   /** A body-area slot's muscle groups, e.g. ["Hamstrings", "Hips / Glutes"]. */
@@ -571,6 +580,8 @@ export type GoWorkoutExercise = {
   excluded_exercise_ids?: string[];
   excluded_exercises?: GoSlotExercise[];
   options?: GoSlotExercise[];
+  interval?: { work_duration_sec: number; rest_duration_sec: number; rounds: number } | null;
+  cardio?: { modality: string } | null;
 };
 
 /** Superset group inside a workout. */
@@ -595,7 +606,7 @@ export type GoWorkoutSection = {
   name: string;
   sort_order: number;
   is_optional: boolean;
-  /** How the section runs in a session; null is the athlete's choice (ADR 062). */
+  /** How the section runs in a session; null is the athlete's choice. */
   session_mode: "youLead" | "appLeads" | null;
 };
 
@@ -639,7 +650,7 @@ export type GoMovement = {
   cues?: string | null;
   current_revision_id?: string | null;
   created_at: string;
-  /** The movement's figure (ADR 055); null when it has none. */
+  /** The movement's figure; null when it has none. */
   pose?: GoPose | null;
   pose_source?: "movement" | null;
 };
@@ -795,12 +806,12 @@ export type ContributorRevision = {
 
 
 // ---------------------------------------------------------------------------
-// Science library (epic #1630)
+// Science library
 // ---------------------------------------------------------------------------
 
 export type StudyStatus = "draft" | "published" | "archived";
 
-/** Where a study is in the draft queue (ADR 046); null when nothing is pending. */
+/** Where a study is in the draft queue; null when nothing is pending. */
 export type StudyDraftState = "queued" | "drafting" | "failed" | null;
 
 /** Mirrors db.Study JSON. */
@@ -858,18 +869,144 @@ export type StudyDraftResult =
   | { status: "exists"; studyId: string | null };
 
 // ---------------------------------------------------------------------------
+// Week planner: GET /week-plan (the caller's own week)
+// ---------------------------------------------------------------------------
+
+/** Mirrors handlers.weekPlanEntry. */
+export type WeekPlanEntry = {
+  workout_id: string;
+  editable: boolean;
+  archived: boolean;
+  /** notes: the scheduled row's notes, sent back when the day moves (PUT replaces them). */
+  days: { date: string; scheduled_workout_id: string; notes?: string | null }[];
+  unscheduled_count: number;
+  queued_workout_ids: string[];
+  workout: GoWorkoutDetail;
+  logged: { sessions: number; median_sec: number; last_sec: number } | null;
+  estimate: { required_sec: number; with_optional_sec: number; unestimated: string[] };
+};
+
+/** Mirrors db.WeekPlanOrphan. */
+export type WeekPlanOrphan = {
+  scheduled_workout_id: string | null;
+  queued_workout_id: string | null;
+  date: string | null;
+  workout_name: string;
+};
+
+/** Mirrors weekstats.Count: how often a totals row is trained in the week. */
+export type WeekCount = {
+  sessions: number;
+  days: string[];
+  sets: number;
+  sessions_with_optional: number;
+  sets_with_optional: number;
+  /** The workout exercises counted in the row, optional ones included. */
+  exercise_ids: string[];
+};
+
+/** "legs", "ankle", "pull", "push_shoulder", "core_back", "cardio", "stretching" or "other". */
+export type WeekArea = string;
+
+export type WeekExerciseRow = WeekCount & {
+  key: string;
+  name: string;
+  catalog_exercise_id: string | null;
+  movement_id: string | null;
+  area: WeekArea;
+  choice: boolean;
+};
+
+export type WeekMovementRow = WeekCount & {
+  key: string;
+  kind: "family" | "movement" | "exercise";
+  name: string;
+  family_id: string | null;
+  movement_id: string | null;
+  area: WeekArea;
+  choice: boolean;
+};
+
+export type WeekMuscleGroupRow = WeekCount & { muscle_group: string };
+
+export type WeekBodyAreaRow = WeekCount & { area: WeekArea; movements: string[] };
+
+export type WeekWarning = {
+  kind: "same_workout_consecutive_days" | "muscle_group_consecutive_days" | "duplicate_exercise_in_workout" | "orphan_schedule";
+  message: string;
+  workout_ids: string[];
+  exercise_ids: string[];
+  days: string[];
+};
+
+/** Body of POST /my-workouts/{id}/exercises/{exerciseId}/move. */
+export type WorkoutMoveRequest = {
+  target_workout_id: string;
+  section_id: string | null;
+  superset_id: string | null;
+  /** 1-based among the target section's top-level items; 0 puts it last. */
+  position: number;
+  copy: boolean;
+};
+
+/** Mirrors db.MoveResult: both workouts after a move, and the moved (or copied) exercise's or group's id. */
+export type WorkoutMoveResult = {
+  id: string;
+  source: GoWorkoutDetail;
+  target: GoWorkoutDetail;
+};
+
+/** Mirrors weekstats.TargetResult: a weekly training target against the week. */
+export type WeekTarget = {
+  id: string;
+  kind: "movement" | "family" | "body_area" | "muscle_group";
+  movement_id: string | null;
+  family_id: string | null;
+  body_area: string | null;
+  muscle_group: string | null;
+  unit: "sessions" | "sets";
+  min_per_week: number | null;
+  max_per_week: number | null;
+  notes: string | null;
+  /** The movement's or family's name, or the body area or muscle group itself. */
+  subject_name: string;
+  /** From required work; it alone decides status. */
+  actual: number;
+  actual_with_optional: number;
+  status: "under" | "met" | "over";
+};
+
+/** Mirrors handlers.weekPlanResponse. */
+export type WeekPlan = {
+  week_start: string;
+  entries: WeekPlanEntry[];
+  orphans: WeekPlanOrphan[];
+  totals: {
+    required_sec: number;
+    with_optional_sec: number;
+    by_exercise: WeekExerciseRow[];
+    by_movement: WeekMovementRow[];
+    by_muscle_group: WeekMuscleGroupRow[];
+    by_body_area: WeekBodyAreaRow[];
+  };
+  warnings: WeekWarning[];
+  /** The user's weekly training targets against this week. */
+  targets: WeekTarget[];
+};
+
+// ---------------------------------------------------------------------------
 // Fetch helpers
 // ---------------------------------------------------------------------------
 
 async function get<T>(
   path: string,
-  opts?: { token?: string; serverSide?: boolean },
+  opts?: { token?: string; serverSide?: boolean; cache?: "no-store" },
 ): Promise<T> {
   const url = base(opts?.serverSide ?? true) + path;
   const headers: HeadersInit = { "Content-Type": "application/json", ...POSE_VERSION_HEADER };
   if (opts?.token) headers["Authorization"] = `Bearer ${opts.token}`;
 
-  const res = await fetch(url, { headers, next: { revalidate: 60 } });
+  const res = await fetch(url, { headers, ...(opts?.cache ? { cache: opts.cache } : { next: { revalidate: 60 } }) });
   if (!res.ok) throw new Error(`GET ${path} → ${res.status}`);
   return res.json() as Promise<T>;
 }
@@ -927,6 +1064,20 @@ async function getJSON<T>(url: string): Promise<T> {
 	return response.json() as Promise<T>;
 }
 
+/** Sends a JSON request through the session proxy; a failure throws the server's error text, with the response status attached. */
+async function sendWithStatus<T>(url: string, method: "POST" | "DELETE", body?: unknown): Promise<T> {
+	const response = await fetch(url, {
+		method,
+		headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+		body: body === undefined ? undefined : JSON.stringify(body),
+	});
+	if (!response.ok) {
+		const text = (await response.text()).trim();
+		throw Object.assign(new Error(text || `${method} ${url} → ${response.status}`), { status: response.status });
+	}
+	return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
 async function lifecycle(url: string, method: "PUT" | "DELETE"): Promise<void> {
 	const response = await fetch(url, { method });
 	if (response.ok) return;
@@ -939,6 +1090,50 @@ async function lifecycle(url: string, method: "PUT" | "DELETE"): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export const api = {
+
+  /**
+   * Sends a week-planner edit ({ method, path, body? }, path under /levitate/v1)
+   * through the session proxy and answers with its status and body text,
+   * failing only when the request cannot be made.
+   */
+  async send(req: { method: string; path: string; body?: unknown }): Promise<{ ok: boolean; status: number; text: string }> {
+    const response = await fetch(`/session-api${req.path}`, {
+      method: req.method,
+      headers: req.body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: req.body === undefined ? undefined : JSON.stringify(req.body),
+    });
+    return { ok: response.ok, status: response.status, text: (await response.text()).trim() };
+  },
+
+  /** The caller's own workouts: active ones, or only the archived ones. */
+  myWorkouts(archived = false): Promise<GoWorkout[]> {
+    return getJSON(`/session-api/my-workouts${archived ? "?archived=only" : ""}`);
+  },
+
+  /** Moves (or copies) one of the caller's exercises; a 409 means a workout changed since it was read. */
+  moveWorkoutExercise(workoutId: string, exerciseId: string, body: WorkoutMoveRequest): Promise<WorkoutMoveResult> {
+    return sendWithStatus(`/session-api/my-workouts/${workoutId}/exercises/${exerciseId}/move`, "POST", body);
+  },
+
+  /** Moves (or copies) a whole superset or choice group with its members; superset_id is ignored. */
+  moveWorkoutSuperset(workoutId: string, supersetId: string, body: WorkoutMoveRequest): Promise<WorkoutMoveResult> {
+    return sendWithStatus(`/session-api/my-workouts/${workoutId}/supersets/${supersetId}/move`, "POST", body);
+  },
+
+  /** Deletes a group from one of the caller's workouts; its members stay, as standalone exercises. */
+  deleteWorkoutSuperset(workoutId: string, supersetId: string): Promise<void> {
+    return sendWithStatus(`/session-api/my-workouts/${workoutId}/supersets/${supersetId}`, "DELETE");
+  },
+
+  /** Deletes an exercise from one of the caller's workouts. */
+  deleteWorkoutExercise(workoutId: string, exerciseId: string): Promise<void> {
+    return sendWithStatus(`/session-api/my-workouts/${workoutId}/exercises/${exerciseId}`, "DELETE");
+  },
+
+  /** The caller's week from week (a Monday, "YYYY-MM-DD"). A 401 means signed out. */
+  weekPlan(week: string): Promise<WeekPlan> {
+    return getJSON(`/session-api/week-plan?week_start=${encodeURIComponent(week)}`);
+  },
 
   scienceFeed(query: string, cursor?: string | null): Promise<ScienceFeedPage> {
     const params = new URLSearchParams();
@@ -1038,10 +1233,14 @@ export const api = {
     return res.json() as Promise<PublicPost>;
   },
 
-  /** Fetch a movement by slug — used by SSR exercise pages. */
+  /**
+   * Fetch a movement by slug — used by SSR exercise pages. Never cached: a
+   * source added, verified or deleted must show on the next load.
+   */
   getMovementBySlug(slug: string): Promise<MovementPageResponse> {
     return get<MovementPageResponse>(`/movements/${slug}`, {
       serverSide: true,
+      cache: "no-store",
     });
   },
 
@@ -1273,7 +1472,7 @@ export const api = {
     });
   },
 
-  /** Families visible to the admin with their versions, optionally one movement's (ADR 040). */
+  /** Families visible to the admin with their versions, optionally one movement's. */
   listExerciseFamilies(movementId?: string | null): Promise<GoExerciseFamily[]> {
     const query = movementId ? `?movement_id=${encodeURIComponent(movementId)}` : "";
     return fetch(`/session-api/exercise-families${query}`, { cache: "no-store" }).then((res) => {
@@ -1282,7 +1481,7 @@ export const api = {
     });
   },
 
-  /** Replaces a catalog family's aliases (ADR 068). */
+  /** Replaces a catalog family's aliases. */
   patchExerciseFamilyAliases(familyId: string, aliases: string[]): Promise<FamilyAliasesResult> {
     return fetch(`/session-api/admin/exercise-families/${familyId}`, {
       method: "PATCH",
@@ -1297,7 +1496,7 @@ export const api = {
     });
   },
 
-  /** Adds an equipment version of an exercise; an admin's is approved catalog (ADR 040). */
+  /** Adds an equipment version of an exercise; an admin's is approved catalog. */
   createExerciseVariant(id: string, body: ExerciseVariantBody): Promise<ExerciseVariantResult> {
     return fetch(`/session-api/exercises/${id}/variants`, {
       method: "POST",
@@ -1612,7 +1811,7 @@ export const api = {
 		return lifecycle(`/session-api/admin/progressions/${id}`, "DELETE");
 	},
 
-	// ── Admin: poses (ADR 055) ───────────────────────────────────────────────
+	// ── Admin: poses ───────────────────────────────────────────────
 
 	listAdminPoses(query: string): Promise<{ poses: AdminPoseEntry[]; total: number }> {
 		return getJSON(`/session-api/admin/poses?${query}`);
@@ -1681,7 +1880,7 @@ export const api = {
 		return sendJSON(`/session-api/admin/exercises/${id}/flags/resolve`, "PUT", { action });
 	},
 
-	// ── Admin: bug reports (ADR 045) ─────────────────────────────────────────
+	// ── Admin: bug reports ─────────────────────────────────────────
 
 	listBugReports(query: string): Promise<{ bug_reports: BugReport[]; total: number }> {
 		return fetch(`/session-api/admin/bug-reports?${query}`, { cache: "no-store" }).then((res) => {

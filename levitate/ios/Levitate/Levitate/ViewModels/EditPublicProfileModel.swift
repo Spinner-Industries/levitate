@@ -3,7 +3,7 @@ import Combine
 import Foundation
 import UIKit
 
-/// The Edit Public Profile form (ADR 060, #2549): handle with a live
+/// The Edit Public Profile form: handle with a live
 /// availability check, display name, bio, avatar, and the privacy settings.
 @MainActor
 final class EditPublicProfileModel: ObservableObject {
@@ -187,7 +187,7 @@ final class EditPublicProfileModel: ObservableObject {
     }
 
     /// A user who has not picked a handle is asked to before any social
-    /// screen (ADR 064: social is for everyone).
+    /// screen (social is for everyone).
     static func needsHandlePrompt(profile: UserProfile?) -> Bool {
         guard let profile else { return false }
         return (profile.handle ?? "").isEmpty

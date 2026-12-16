@@ -166,6 +166,9 @@ func (s *ScheduledWorkoutStore) ListByEnrollment(ctx context.Context, enrollment
 // Create inserts a new standalone scheduled workout for the given user.
 // workoutID may be nil when scheduling a plan session that has no associated workout.
 func (s *ScheduledWorkoutStore) Create(ctx context.Context, userID string, workoutID *string, date string, notes *string) (*ScheduledWorkout, error) {
+	if err := requireNotArchived(ctx, s.pool, workoutID); err != nil {
+		return nil, err
+	}
 	var sw ScheduledWorkout
 	err := scanScheduledWorkout(s.pool.QueryRow(ctx,
 		`WITH allowed AS (SELECT w.id FROM workouts w WHERE w.id=$2::uuid AND NOT EXISTS

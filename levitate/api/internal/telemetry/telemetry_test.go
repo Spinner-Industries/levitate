@@ -81,7 +81,7 @@ func TestMiddlewareRecordsAppVersion(t *testing.T) {
 	}
 }
 
-// The access log is read by the health monitor's Claude run (#3381), and the
+// The access log may be read by automated log monitoring, and the
 // path is the one field anyone on the internet chooses. A decoded newline must
 // not start a line of its own, and a long path must not fill the log.
 func TestMiddlewareLogsPathOnOneLineTruncated(t *testing.T) {
@@ -135,7 +135,7 @@ func appVersionMetricAttributes(t *testing.T, data metricdata.ResourceMetrics) a
 
 // increase() and rate() only count the change between samples, so a series
 // that first appears at 1 hides its first request. Every series must export a
-// 0 before it carries a count (#2813).
+// 0 before it carries a count.
 func TestRequestCounterExportsZeroBeforeFirstCount(t *testing.T) {
 	reader := metric.NewManualReader()
 	provider := metric.NewMeterProvider(metric.WithReader(reader))
@@ -210,7 +210,7 @@ func requestCountsByStatus(t *testing.T, data metricdata.ResourceMetrics) map[st
 // The duration histogram is in seconds, but the SDK's default boundaries
 // (0, 5, 10, 25, …) are sized for milliseconds, so every sub-5s request landed
 // in the (0, 5] bucket and histogram_quantile(0.95, …) read 4.75s for a
-// handler that takes 72µs (#2965).
+// handler that takes 72µs.
 func TestDurationHistogramUsesSecondBuckets(t *testing.T) {
 	reader := metric.NewManualReader()
 	provider := metric.NewMeterProvider(metric.WithReader(reader))
@@ -245,7 +245,7 @@ func TestDurationHistogramUsesSecondBuckets(t *testing.T) {
 			dp := hist.DataPoints[0]
 			want := []float64{0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10}
 			if !slices.Equal(dp.Bounds, want) {
-				t.Fatalf("bounds = %v, want %v (#2981)", dp.Bounds, want)
+				t.Fatalf("bounds = %v, want %v", dp.Bounds, want)
 			}
 			if dp.Bounds[0] > 0.005 {
 				t.Fatalf("first bound %v s cannot resolve a fast handler", dp.Bounds[0])
@@ -260,7 +260,7 @@ func TestDurationHistogramUsesSecondBuckets(t *testing.T) {
 }
 
 // A registered gauge reads its value on each collection, and a failed read
-// leaves that collection without the series rather than reporting 0 (#3403).
+// leaves that collection without the series rather than reporting 0.
 func TestRegisteredGaugeReadsOnCollection(t *testing.T) {
 	value, fail := 90000.0, false
 	gauges = nil

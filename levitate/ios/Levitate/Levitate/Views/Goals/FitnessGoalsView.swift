@@ -94,7 +94,7 @@ struct FitnessGoalsView: View {
     private func activeGoalRows(_ activeGoals: [FitnessGoal]) -> some View {
         ForEach(activeGoals) { goal in
             // One element with the Button trait: VoiceOver reads the row
-            // whole and says it can be activated to open Edit Goal (#2922).
+            // whole and says it can be activated to open Edit Goal.
             GoalRow(goal: goal)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -207,7 +207,7 @@ struct GoalCategoryOption: Identifiable {
     let id: String       // the API value sent to /fitness-goals
     let displayName: String
     let color: Color
-    /// The badge's text, readable on `color` at 15% (#2923).
+    /// The badge's text, readable on `color` at 15%.
     let textColor: Color
 
     static let all: [GoalCategoryOption] = [

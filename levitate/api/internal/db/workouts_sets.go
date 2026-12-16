@@ -7,8 +7,8 @@ import (
 )
 
 // fetchSetsForWorkout retrieves all per-set prescription rows for every exercise
-// in the given workout, keyed by exercise ID. One query for all exercises avoids N+1.
-func (s *WorkoutStore) fetchSetsForWorkout(ctx context.Context, workoutID string) (map[string][]WorkoutExerciseSet, error) {
+// in the given workouts, keyed by exercise ID. One query for all exercises avoids N+1.
+func (s *WorkoutStore) fetchSetsForWorkout(ctx context.Context, workoutIDs ...string) (map[string][]WorkoutExerciseSet, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT wes.id, wes.workout_exercise_id, wes.set_index, wes.set_type,
 		       wes.reps_lo, wes.reps_hi, wes.duration_sec, wes.tempo,
@@ -16,9 +16,9 @@ func (s *WorkoutStore) fetchSetsForWorkout(ctx context.Context, workoutID string
 		       wes.rest_after_sec, wes.notes, wes.created_at
 		FROM workout_exercise_sets wes
 		JOIN workout_exercises we ON we.id = wes.workout_exercise_id
-		WHERE we.workout_id = $1
+		WHERE we.workout_id = ANY($1::uuid[])
 		ORDER BY wes.workout_exercise_id, wes.set_index`,
-		workoutID,
+		workoutIDs,
 	)
 	if err != nil {
 		return nil, err
@@ -42,7 +42,7 @@ func (s *WorkoutStore) fetchSetsForWorkout(ctx context.Context, workoutID string
 		return nil, err
 	}
 	rows.Close()
-	loads, err := fetchSetLoads(ctx, s.pool, "we.workout_id", workoutID)
+	loads, err := fetchSetLoads(ctx, s.pool, "we.workout_id", workoutIDs...)
 	if err != nil {
 		return nil, err
 	}
@@ -53,18 +53,18 @@ func (s *WorkoutStore) fetchSetsForWorkout(ctx context.Context, workoutID string
 }
 
 // fetchSetLoads returns the per-equipment loads of every set whose filter
-// column ("we.workout_id" or "wes.workout_exercise_id") equals id, keyed by
-// set ID.
+// column ("we.workout_id" or "wes.workout_exercise_id") is one of ids, keyed
+// by set ID.
 func fetchSetLoads(ctx context.Context, q interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
-}, filter, id string) (map[string][]WorkoutExerciseSetLoad, error) {
+}, filter string, ids ...string) (map[string][]WorkoutExerciseSetLoad, error) {
 	rows, err := q.Query(ctx, `
 		SELECT l.workout_exercise_set_id, l.equipment_type, l.target_weight, l.target_weight_unit
 		FROM workout_exercise_set_loads l
 		JOIN workout_exercise_sets wes ON wes.id = l.workout_exercise_set_id
 		JOIN workout_exercises we ON we.id = wes.workout_exercise_id
-		WHERE `+filter+` = $1
-		ORDER BY l.workout_exercise_set_id, l.equipment_type`, id)
+		WHERE `+filter+` = ANY($1::uuid[])
+		ORDER BY l.workout_exercise_set_id, l.equipment_type`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -93,8 +93,8 @@ func attachSetLoads(sets []WorkoutExerciseSet, loads map[string][]WorkoutExercis
 }
 
 // populateSets attaches per-set rows to a slice of exercises in-place.
-func (s *WorkoutStore) populateSets(ctx context.Context, exercises []WorkoutExercise, workoutID string) error {
-	setsMap, err := s.fetchSetsForWorkout(ctx, workoutID)
+func (s *WorkoutStore) populateSets(ctx context.Context, exercises []WorkoutExercise, workoutIDs ...string) error {
+	setsMap, err := s.fetchSetsForWorkout(ctx, workoutIDs...)
 	if err != nil {
 		return err
 	}

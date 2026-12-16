@@ -15,7 +15,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-// lookups are the only rows the public migrations insert (#3199): enum-like
+// lookups are the only rows the public migrations insert: enum-like
 // lists the API and apps read. Everything else in a fresh database is the
 // test set.
 var lookups = map[string]int{

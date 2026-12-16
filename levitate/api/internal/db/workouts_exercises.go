@@ -32,7 +32,7 @@ func (s *WorkoutStore) AddExerciseWithSectionAndOptional(ctx context.Context, wo
 }
 
 // AddExerciseWithSlot inserts an exercise, applies its movement slot fields
-// (ADR 039) and, when sets is non-nil, writes its sets, all in one
+// and, when sets is non-nil, writes its sets, all in one
 // transaction, so a write that breaks a slot rule leaves nothing behind.
 func (s *WorkoutStore) AddExerciseWithSlot(ctx context.Context, workoutID, userID string,
 	movementID *string, movementName, exerciseName, exerciseType, section string, sectionID *string,
@@ -158,7 +158,7 @@ func (s *WorkoutStore) UpdateExerciseWithSectionAndOptional(ctx context.Context,
 }
 
 // UpdateExerciseWithSlot is UpdateExerciseWithSectionAndOptional plus the
-// movement slot fields (ADR 039) and, when sets is non-nil, the exercise's
+// movement slot fields and, when sets is non-nil, the exercise's
 // sets, all in one transaction. Omitted slot fields keep their stored values.
 func (s *WorkoutStore) UpdateExerciseWithSlot(ctx context.Context, exerciseID, workoutID, userID string,
 	movementID *string, movementName, exerciseName, exerciseType, section string, sectionID *string,
@@ -330,6 +330,36 @@ func (s *WorkoutStore) DeleteExercise(ctx context.Context, exerciseID, workoutID
 	}
 	if tag.RowsAffected() == 0 {
 		return pgx.ErrNoRows
+	}
+	return tx.Commit(ctx)
+}
+
+// SetExerciseOptional marks an exercise of a workout owned by userID optional
+// or required and changes nothing else, so a client that holds only part of
+// the row can toggle it. A choice group takes no optional member.
+func (s *WorkoutStore) SetExerciseOptional(ctx context.Context, exerciseID, workoutID, userID string, optional bool) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if err := requireLatestOwnedVersion(ctx, tx, workoutID, userID); err != nil {
+		return err
+	}
+	var groupID *string
+	if err := tx.QueryRow(ctx,
+		`SELECT superset_id FROM workout_exercises WHERE id=$1 AND workout_id=$2 FOR UPDATE`, exerciseID, workoutID,
+	).Scan(&groupID); err != nil {
+		return err
+	}
+	if err := validateChoiceAssignment(ctx, tx, groupID, optional); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE workout_exercises SET is_optional=$3, updated_at=now() WHERE id=$1 AND workout_id=$2`,
+		exerciseID, workoutID, optional,
+	); err != nil {
+		return err
 	}
 	return tx.Commit(ctx)
 }

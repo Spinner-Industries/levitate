@@ -59,7 +59,7 @@ func TestRunStagingScreenshotFixture_PopulatesFreePersona(t *testing.T) {
 
 	// The fixture's 19 logs and 171 sets — six full weeks plus the capture
 	// week's Monday, the one session before Wednesday — and the posted session
-	// the persona seed gives Free (one log, two sets; ADR 064).
+	// the persona seed gives Free (one log, two sets).
 	for table, want := range map[string]int{
 		"gyms": 1, "workouts": 3, "workout_exercises": 9,
 		"workout_logs": 20, "set_logs": 173, "scheduled_workouts": 3,

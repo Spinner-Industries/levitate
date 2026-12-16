@@ -1,5 +1,5 @@
 -- +goose Up
--- Coach notes (ADR 071): what the coach keeps across conversations. A memory
+-- Coach notes: what the coach keeps across conversations. A memory
 -- is a durable fact, a thread is something waiting on the owner or the coach
 -- (open until resolved, with an optional outcome), and a summary is what one
 -- conversation covered. Caps per user (200 memories, 50 open threads, 100

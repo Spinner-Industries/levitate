@@ -63,6 +63,9 @@ func (s *RecurringWorkoutStore) List(ctx context.Context, userID string) ([]Recu
 }
 
 func (s *RecurringWorkoutStore) Create(ctx context.Context, userID string, workoutID *string, timesPerWeek, sortOrder int) (*RecurringWorkout, error) {
+	if err := requireNotArchived(ctx, s.pool, workoutID); err != nil {
+		return nil, err
+	}
 	var rw RecurringWorkout
 	err := scanRecurringWorkout(s.pool.QueryRow(ctx,
 		`WITH allowed AS (SELECT w.id FROM workouts w WHERE w.id=$2::uuid AND NOT EXISTS
@@ -85,6 +88,9 @@ func (s *RecurringWorkoutStore) Create(ctx context.Context, userID string, worko
 }
 
 func (s *RecurringWorkoutStore) Update(ctx context.Context, id, userID string, workoutID *string, timesPerWeek, sortOrder int) (*RecurringWorkout, error) {
+	if err := requireNotArchived(ctx, s.pool, workoutID); err != nil {
+		return nil, err
+	}
 	var rw RecurringWorkout
 	err := scanRecurringWorkout(s.pool.QueryRow(ctx,
 		`WITH allowed AS (SELECT w.id FROM workouts w WHERE w.id=$3::uuid AND NOT EXISTS

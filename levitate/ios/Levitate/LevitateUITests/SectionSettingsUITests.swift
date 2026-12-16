@@ -1,6 +1,6 @@
 import XCTest
 
-/// Section Settings' How it runs (ADR 062, #2665), on Edit Workout with
+/// Section Settings' How it runs, on Edit Workout with
 /// `--ui-testing-section-settings`: two sections, Main and Finisher, saved
 /// locally as the API would answer.
 final class SectionSettingsUITests: XCTestCase {

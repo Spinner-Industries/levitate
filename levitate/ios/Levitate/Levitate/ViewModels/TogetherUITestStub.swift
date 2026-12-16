@@ -29,7 +29,7 @@ final class TogetherUITestStub: TogetherSource {
     static let shared = TogetherUITestStub()
 
     private var sessions: [UUID: TogetherSession] = [:]
-    /// Each hosted session's steps, for the clock (#2676).
+    /// Each hosted session's steps, for the clock.
     private var steps: [UUID: [TogetherStep]] = [:]
 
     init() {
@@ -182,7 +182,7 @@ final class TogetherUITestStub: TogetherSource {
     }
 }
 
-// MARK: - The shared clock (#2676)
+// MARK: - The shared clock
 
 /// The clock for UI tests: the server's clock is the phone's (offset zero).
 /// Logging a set marks the user logged; the partner logs at the next read,
@@ -335,7 +335,7 @@ extension TogetherUITestStub: TogetherLiveSource {
     }
 }
 
-// MARK: - Finishing together (#2678)
+// MARK: - Finishing together
 
 extension TogetherUITestStub {
     /// The finish screen's group summary: the signed-in user and Pat Pro,

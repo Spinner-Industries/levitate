@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 // Read APP_STORE_URL per request, never at build time.
 export const dynamic = "force-dynamic";
 
-// The together-session join page (ADR 063): where a /t/<code> link or QR
+// The together-session join page: where a /t/<code> link or QR
 // lands when the app is not installed. Like the invite page it shows the
 // code large, to type in after an App Store install drops the link. It shows
 // nothing about the session and makes no API call.

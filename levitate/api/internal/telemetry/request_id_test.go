@@ -97,7 +97,7 @@ func TestAccessLogIncludesRequestID(t *testing.T) {
 	if !strings.Contains(logs.String(), "request_id=req-123") {
 		t.Fatalf("access log %q does not contain request_id=req-123", logs.String())
 	}
-	// The Grafana panel's regexp expects these three fields adjacent and in
+	// A log dashboard's regexp expects these three fields adjacent and in
 	// this order; request_id must not land between them.
 	if !strings.Contains(logs.String(), "app_version=unknown app_build=unknown user=unknown") {
 		t.Fatalf("access log %q broke the app_version/app_build/user field order", logs.String())

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Which kinds of push the user wants (#2570, #2571), by the API's groups.
+/// Which kinds of push the user wants, by the API's groups.
 /// Every group is on until turned off.
 struct NotificationPrefs: Codable, Equatable {
     var follows: Bool

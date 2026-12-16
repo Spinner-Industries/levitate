@@ -6,7 +6,7 @@ import (
 )
 
 // FinalWorkingSet is one session's last working set of a movement, with the
-// prescription it was logged against (ADR 031 Task 16). TargetWeight is in
+// prescription it was logged against. TargetWeight is in
 // WeightUnit. RIR is the harder side's for a unilateral set.
 type FinalWorkingSet struct {
 	WorkoutLogID   string

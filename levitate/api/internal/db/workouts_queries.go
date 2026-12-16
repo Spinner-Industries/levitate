@@ -17,11 +17,11 @@ func (s *WorkoutStore) ListProfessional(ctx context.Context, userID string, spor
 	q := `
 	SELECT id, name, workout_type, default_session_mode, default_rest_duration, setup_duration,
 	       notes, sport_id, sport_name, created_by, root_id, version, created_at, updated_at,
-	       edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason, exercise_count
+	       edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason, archived_at, exercise_count
 	FROM (
 	    SELECT id, name, workout_type, default_session_mode, default_rest_duration, setup_duration,
 	           notes, sport_id, sport_name, created_by, root_id, version, created_at, updated_at,
-	           edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason,
+	           edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason, archived_at,
 	           (SELECT COUNT(*) FROM workout_exercises WHERE workout_id = w.id) AS exercise_count,
 	           w.deleted_at IS NULL AS active,
 	           NOT EXISTS (SELECT 1 FROM workout_exercises we JOIN movements m ON m.id=we.movement_id WHERE we.workout_id=w.id AND m.deleted_at IS NOT NULL) AS movements_active,
@@ -131,19 +131,22 @@ func (s *WorkoutStore) GetPublic(ctx context.Context, id, userID string) (Workou
 // exercise count, newest first.
 //
 // Workouts owned by someone else but scheduled for the user (e.g. assigned by a
-// coach via the trainer importer) are deliberately NOT included here — they are
+// coach or by a trainer import) are deliberately NOT included here — they are
 // surfaced only in the user's schedule, not under "My Workouts", since the user
 // does not own them. The client still reads their full detail on demand via
 // GetWithExercises, whose auth grants access to scheduled-but-unowned workouts.
-func (s *WorkoutStore) ListMine(ctx context.Context, userID string) ([]Workout, error) {
+//
+// archived picks archived lineages: left out (ArchivedExclude, the default),
+// only them, or both.
+func (s *WorkoutStore) ListMine(ctx context.Context, userID string, archived ArchivedFilter) ([]Workout, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT id, name, workout_type, default_session_mode, default_rest_duration, setup_duration,
 		        notes, sport_id, sport_name, created_by, root_id, version, created_at, updated_at,
-		        edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason, exercise_count
+		        edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason, archived_at, exercise_count
 		 FROM (
 		     SELECT id, name, workout_type, default_session_mode, default_rest_duration, setup_duration,
 		            notes, sport_id, sport_name, created_by, root_id, version, created_at, updated_at,
-		            edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason,
+		            edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason, archived_at,
 		            (SELECT COUNT(*) FROM workout_exercises WHERE workout_id = w.id) AS exercise_count,
 		            w.deleted_at IS NULL AS active,
 		            NOT EXISTS (SELECT 1 FROM workout_exercises we JOIN movements m ON m.id=we.movement_id WHERE we.workout_id=w.id AND m.deleted_at IS NOT NULL) AS movements_active,
@@ -151,7 +154,7 @@ func (s *WorkoutStore) ListMine(ctx context.Context, userID string) ([]Workout, 
 		     FROM workouts w
 		     WHERE created_by = $1
 		 ) combined
-		 WHERE rn = 1 AND active AND movements_active
+		 WHERE rn = 1 AND active AND movements_active`+archived.where()+`
 		 ORDER BY created_at DESC`,
 		userID,
 	)

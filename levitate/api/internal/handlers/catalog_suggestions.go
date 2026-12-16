@@ -29,10 +29,10 @@ func NewCatalogSuggestionHandler(store *db.CatalogSuggestionStore, dispatcher *C
 func (h *CatalogSuggestionHandler) Create(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)
 	// The catalog agent files suggestions; the staging QA user may too, to seed
-	// one a verification check needs (ADR 043). Its token only exists on staging:
+	// one a verification check needs. Its token only exists on staging:
 	// config.QALoginFromEnv refuses the QA login anywhere else. A production QA
 	// login, if one is ever added, must sign in a different, non-admin user — the
-	// QA agent refuses this one on production — so this grant stays staging's.
+	// QA tooling refuses this one on production — so this grant stays staging's.
 	if userID != serviceAgentUserID && userID != qaUserID {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return

@@ -12,7 +12,7 @@ import (
 // EntitlementHandler serves GET /user-entitlements for the 1.2 and 1.3 apps
 // only. They hide features unless this route says the user may have them, so
 // it answers coach — the top level, which holds Plus — for everyone, now that
-// every feature is free (ADR 069). The 1.4 app never calls it. Delete it once
+// every feature is free. The 1.4 app never calls it. Delete it once
 // APP_CONFIG_MIN_SUPPORTED_VERSION is at least 1.4.0.
 type EntitlementHandler struct {
 	store *db.EntitlementStore

@@ -12,7 +12,7 @@ func (s *WorkoutStore) Create(ctx context.Context, userID, name, workoutType, de
 }
 
 // CreateWithOrigin is Create with an explicit origin. adaptive_enabled starts
-// true only for origin = 'ai' (ADR 031 Task 14).
+// true only for origin = 'ai'.
 func (s *WorkoutStore) CreateWithOrigin(ctx context.Context, userID, name, workoutType, defaultSessionMode, editPermission, origin string, defaultRestDuration, setupDuration int, notes, sportID *string) (Workout, error) {
 	if !ValidWorkoutOrigin(origin) {
 		return Workout{}, ErrInvalidWorkoutOrigin
@@ -134,9 +134,9 @@ func (s *WorkoutStore) Update(ctx context.Context, id, userID, name, defaultSess
 		`INSERT INTO workouts
 		   (name, workout_type, default_session_mode, default_rest_duration, setup_duration,
 		    notes, sport_id, sport_name, created_by, root_id, version, edit_permission,
-		    origin, adaptive_enabled, source_root_id)
+		    origin, adaptive_enabled, source_root_id, archived_at)
 		 SELECT $1, workout_type, $2, $3, $4, $5, $6, $7, created_by, $8, $9, $10,
-		        origin, adaptive_enabled, source_root_id
+		        origin, adaptive_enabled, source_root_id, archived_at
 		 FROM workouts WHERE id = $11
 		 RETURNING `+workoutCols,
 		name, defaultSessionMode, defaultRestDuration, setupDuration, notes, sportID, sportName,
@@ -205,199 +205,149 @@ func copyWorkoutContent(ctx context.Context, tx pgx.Tx, fromID, toID string) (ma
 	}
 
 	// Copy supersets into the new version, building an old→new ID map.
+	type placedRow struct {
+		id, section               string
+		oldSectionID, oldSuperset *string
+		sortOrder                 int
+	}
+	collect := func(sql string, withSuperset bool) ([]placedRow, error) {
+		rows, err := tx.Query(ctx, sql, fromID)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var out []placedRow
+		for rows.Next() {
+			var r placedRow
+			dest := []any{&r.id, &r.section, &r.oldSectionID, &r.sortOrder}
+			if withSuperset {
+				dest = append(dest, &r.oldSuperset)
+			}
+			if err := rows.Scan(dest...); err != nil {
+				return nil, err
+			}
+			out = append(out, r)
+		}
+		return out, rows.Err()
+	}
+	mapped := func(m map[string]string, old *string) *string {
+		if old == nil {
+			return nil
+		}
+		if id, ok := m[*old]; ok {
+			return &id
+		}
+		return nil
+	}
+
 	supersetIDMap := map[string]string{}
-	ssRows, err := tx.Query(ctx,
-		`SELECT id, name, section, section_id, sort_order, rounds, group_kind, is_optional, rest_between_exercises_sec, rest_after_round_sec, setup_sec, side_order FROM workout_supersets WHERE workout_id = $1`, fromID)
+	oldSupersets, err := collect(`SELECT id, section, section_id, sort_order FROM workout_supersets WHERE workout_id = $1`, false)
 	if err != nil {
 		return nil, err
 	}
-	type supersetRow struct {
-		id, name, section       string
-		oldSectionID            *string
-		sortOrder               int
-		rounds                  int
-		groupKind               string
-		isOptional              bool
-		restBetweenExercisesSec int
-		restAfterRoundSec       int
-		setupSec                int
-		sideOrder               string
-	}
-	var oldSupersets []supersetRow
-	for ssRows.Next() {
-		var r supersetRow
-		if err := ssRows.Scan(&r.id, &r.name, &r.section, &r.oldSectionID, &r.sortOrder, &r.rounds, &r.groupKind, &r.isOptional, &r.restBetweenExercisesSec, &r.restAfterRoundSec, &r.setupSec, &r.sideOrder); err != nil {
-			ssRows.Close()
-			return nil, err
-		}
-		oldSupersets = append(oldSupersets, r)
-	}
-	ssRows.Close()
-
 	for _, ss := range oldSupersets {
-		var newSectionID *string
-		if ss.oldSectionID != nil {
-			if mapped, ok := sectionIDMap[*ss.oldSectionID]; ok {
-				newSectionID = &mapped
-			}
-		}
-		var newID string
-		if err := tx.QueryRow(ctx,
-			`INSERT INTO workout_supersets (workout_id, name, section, section_id, sort_order, rounds, group_kind, is_optional, rest_between_exercises_sec, rest_after_round_sec, setup_sec, side_order)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
-			toID, ss.name, ss.section, newSectionID, ss.sortOrder, ss.rounds, ss.groupKind, ss.isOptional, ss.restBetweenExercisesSec, ss.restAfterRoundSec, ss.setupSec, ss.sideOrder,
-		).Scan(&newID); err != nil {
+		newID, err := copyWorkoutSuperset(ctx, tx, ss.id, toID, ss.section, mapped(sectionIDMap, ss.oldSectionID), ss.sortOrder)
+		if err != nil {
 			return nil, err
 		}
 		supersetIDMap[ss.id] = newID
 	}
 
 	// Copy exercises into the new version, remapping section_id and superset_id references.
-	exRows, err := tx.Query(ctx,
-		`SELECT id, movement_id, movement_name, exercise_name, exercise_type, section, section_id,
-		        sort_order, suggested_sets, suggested_reps, resistance_type, weight_type, laterality,
-		        suggested_duration, suggested_distance, distance_unit, rest_duration, inter_side_rest_sec,
-		        notes, superset_id, is_optional, slot_kind, default_exercise_id, family_id, muscle_groups
-		 FROM workout_exercises WHERE workout_id = $1`, fromID)
+	oldExercises, err := collect(`SELECT id, section, section_id, sort_order, superset_id FROM workout_exercises WHERE workout_id = $1`, true)
 	if err != nil {
 		return nil, err
 	}
-	type exRow struct {
-		id                           string
-		movementID                   *string
-		movementName, exerciseName   string
-		exerciseType, section        string
-		oldSectionID                 *string
-		sortOrder                    int
-		suggestedSets, suggestedReps *int
-		resistanceType, weightType   *string
-		laterality                   string
-		suggestedDuration            *int
-		suggestedDistance            *float64
-		distanceUnit                 *string
-		restDuration                 *int
-		interSideRestSec             *int
-		notes, oldSupersetID         *string
-		isOptional                   bool
-		slotKind                     string
-		defaultExerciseID            *string
-		familyID                     *string
-		muscleGroups                 []string
-	}
-	var exercises []exRow
-	for exRows.Next() {
-		var e exRow
-		if err := exRows.Scan(
-			&e.id, &e.movementID, &e.movementName, &e.exerciseName, &e.exerciseType, &e.section,
-			&e.oldSectionID,
-			&e.sortOrder, &e.suggestedSets, &e.suggestedReps, &e.resistanceType, &e.weightType, &e.laterality,
-			&e.suggestedDuration, &e.suggestedDistance, &e.distanceUnit, &e.restDuration, &e.interSideRestSec,
-			&e.notes, &e.oldSupersetID, &e.isOptional, &e.slotKind, &e.defaultExerciseID, &e.familyID, &e.muscleGroups,
-		); err != nil {
-			exRows.Close()
+	for _, e := range oldExercises {
+		newID, err := copyWorkoutExercise(ctx, tx, e.id, toID, e.section, mapped(sectionIDMap, e.oldSectionID), mapped(supersetIDMap, e.oldSuperset), e.sortOrder)
+		if err != nil {
 			return nil, err
 		}
-		exercises = append(exercises, e)
-	}
-	exRows.Close()
-
-	for _, e := range exercises {
-		var newSectionID *string
-		if e.oldSectionID != nil {
-			if mapped, ok := sectionIDMap[*e.oldSectionID]; ok {
-				newSectionID = &mapped
-			}
-		}
-		var newSupersetID *string
-		if e.oldSupersetID != nil {
-			if mapped, ok := supersetIDMap[*e.oldSupersetID]; ok {
-				newSupersetID = &mapped
-			}
-		}
-		var newExerciseID string
-		if err := tx.QueryRow(ctx,
-			`INSERT INTO workout_exercises
-			   (workout_id, movement_id, movement_name, exercise_name, exercise_type, section, section_id,
-			    sort_order, suggested_sets, suggested_reps, resistance_type, weight_type, laterality, is_bilateral,
-			    suggested_duration, suggested_distance, distance_unit, rest_duration, inter_side_rest_sec,
-			    notes, superset_id, is_optional, slot_kind, default_exercise_id, family_id, muscle_groups)
-			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,($13::text = 'bilateral'),$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
-			 RETURNING id`,
-			toID, e.movementID, e.movementName, e.exerciseName, e.exerciseType, e.section, newSectionID,
-			e.sortOrder, e.suggestedSets, e.suggestedReps, e.resistanceType, e.weightType, e.laterality,
-			e.suggestedDuration, e.suggestedDistance, e.distanceUnit, e.restDuration, e.interSideRestSec,
-			e.notes, newSupersetID, e.isOptional, e.slotKind, e.defaultExerciseID, e.familyID, e.muscleGroups,
-		).Scan(&newExerciseID); err != nil {
-			return nil, err
-		}
-		exerciseIDMap[e.id] = newExerciseID
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO workout_exercise_sets
-			  (workout_exercise_id, set_index, set_type, reps_lo, reps_hi, duration_sec, tempo,
-			   target_rpe_lo, target_rpe_hi, target_rir_lo, target_rir_hi, target_weight, target_weight_unit,
-			   weight_hint, rest_after_sec, notes)
-			SELECT $1, set_index, set_type, reps_lo, reps_hi, duration_sec, tempo,
-			       target_rpe_lo, target_rpe_hi, target_rir_lo, target_rir_hi, target_weight, target_weight_unit,
-			       weight_hint, rest_after_sec, notes
-			FROM workout_exercise_sets
-			WHERE workout_exercise_id = $2`,
-			newExerciseID, e.id,
-		); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO workout_exercise_set_loads
-			  (workout_exercise_set_id, equipment_type, target_weight, target_weight_unit)
-			SELECT ns.id, l.equipment_type, l.target_weight, l.target_weight_unit
-			FROM workout_exercise_set_loads l
-			JOIN workout_exercise_sets os ON os.id = l.workout_exercise_set_id
-			JOIN workout_exercise_sets ns ON ns.workout_exercise_id = $1 AND ns.set_index = os.set_index
-			WHERE os.workout_exercise_id = $2`,
-			newExerciseID, e.id,
-		); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO workout_exercise_exclusions (workout_exercise_id, exercise_id)
-			SELECT $1, exercise_id
-			FROM workout_exercise_exclusions
-			WHERE workout_exercise_id = $2`,
-			newExerciseID, e.id,
-		); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO workout_exercise_alternatives
-			  (workout_exercise_id, movement_id, movement_name, sort_order, notes)
-			SELECT $1, movement_id, movement_name, sort_order, notes
-			FROM workout_exercise_alternatives
-			WHERE workout_exercise_id = $2`,
-			newExerciseID, e.id,
-		); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO workout_exercise_intervals
-			  (workout_exercise_id, work_duration_sec, rest_duration_sec, rounds, notes)
-			SELECT $1, work_duration_sec, rest_duration_sec, rounds, notes
-			FROM workout_exercise_intervals
-			WHERE workout_exercise_id = $2`,
-			newExerciseID, e.id,
-		); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO workout_exercise_cardio (workout_exercise_id, modality, notes)
-			SELECT $1, modality, notes
-			FROM workout_exercise_cardio
-			WHERE workout_exercise_id = $2`,
-			newExerciseID, e.id,
-		); err != nil {
-			return nil, err
-		}
+		exerciseIDMap[e.id] = newID
 	}
 
 	return exerciseIDMap, nil
+}
+
+// copyWorkoutSuperset copies group fromID into workout toID at the given
+// section and position, returning the new group's ID. Every copy of a group
+// goes through it, so its column list is the one to extend.
+func copyWorkoutSuperset(ctx context.Context, tx pgx.Tx, fromID, toID, section string, sectionID *string, sortOrder int) (string, error) {
+	var newID string
+	err := tx.QueryRow(ctx,
+		`INSERT INTO workout_supersets (workout_id, name, section, section_id, sort_order, rounds, group_kind, is_optional, rest_between_exercises_sec, rest_after_round_sec, setup_sec, side_order)
+		 SELECT $2, name, $3, $4, $5, rounds, group_kind, is_optional, rest_between_exercises_sec, rest_after_round_sec, setup_sec, side_order
+		 FROM workout_supersets WHERE id = $1
+		 RETURNING id`,
+		fromID, toID, section, sectionID, sortOrder,
+	).Scan(&newID)
+	return newID, err
+}
+
+// copyWorkoutExercise copies workout exercise fromID, with its sets, loads,
+// slot exclusions, alternatives, interval and cardio, into workout toID at
+// the given section, group and position, returning the new exercise's ID.
+// Every copy of an exercise goes through it, so its column list is the one
+// to extend.
+func copyWorkoutExercise(ctx context.Context, tx pgx.Tx, fromID, toID, section string, sectionID, supersetID *string, sortOrder int) (string, error) {
+	var newExerciseID string
+	if err := tx.QueryRow(ctx,
+		`INSERT INTO workout_exercises
+		   (workout_id, movement_id, movement_name, exercise_name, exercise_type, section, section_id,
+		    sort_order, suggested_sets, suggested_reps, resistance_type, weight_type, laterality, is_bilateral,
+		    suggested_duration, suggested_distance, distance_unit, rest_duration, inter_side_rest_sec,
+		    notes, superset_id, is_optional, slot_kind, default_exercise_id, family_id, muscle_groups)
+		 SELECT $2, movement_id, movement_name, exercise_name, exercise_type, $3, $4,
+		        $5, suggested_sets, suggested_reps, resistance_type, weight_type, laterality, (laterality = 'bilateral'),
+		        suggested_duration, suggested_distance, distance_unit, rest_duration, inter_side_rest_sec,
+		        notes, $6, is_optional, slot_kind, default_exercise_id, family_id, muscle_groups
+		 FROM workout_exercises WHERE id = $1
+		 RETURNING id`,
+		fromID, toID, section, sectionID, sortOrder, supersetID,
+	).Scan(&newExerciseID); err != nil {
+		return "", err
+	}
+	for _, q := range []string{`
+		INSERT INTO workout_exercise_sets
+		  (workout_exercise_id, set_index, set_type, reps_lo, reps_hi, duration_sec, tempo,
+		   target_rpe_lo, target_rpe_hi, target_rir_lo, target_rir_hi, target_weight, target_weight_unit,
+		   weight_hint, rest_after_sec, notes)
+		SELECT $1, set_index, set_type, reps_lo, reps_hi, duration_sec, tempo,
+		       target_rpe_lo, target_rpe_hi, target_rir_lo, target_rir_hi, target_weight, target_weight_unit,
+		       weight_hint, rest_after_sec, notes
+		FROM workout_exercise_sets
+		WHERE workout_exercise_id = $2`, `
+		INSERT INTO workout_exercise_set_loads
+		  (workout_exercise_set_id, equipment_type, target_weight, target_weight_unit)
+		SELECT ns.id, l.equipment_type, l.target_weight, l.target_weight_unit
+		FROM workout_exercise_set_loads l
+		JOIN workout_exercise_sets os ON os.id = l.workout_exercise_set_id
+		JOIN workout_exercise_sets ns ON ns.workout_exercise_id = $1 AND ns.set_index = os.set_index
+		WHERE os.workout_exercise_id = $2`, `
+		INSERT INTO workout_exercise_exclusions (workout_exercise_id, exercise_id)
+		SELECT $1, exercise_id
+		FROM workout_exercise_exclusions
+		WHERE workout_exercise_id = $2`, `
+		INSERT INTO workout_exercise_alternatives
+		  (workout_exercise_id, movement_id, movement_name, sort_order, notes)
+		SELECT $1, movement_id, movement_name, sort_order, notes
+		FROM workout_exercise_alternatives
+		WHERE workout_exercise_id = $2`, `
+		INSERT INTO workout_exercise_intervals
+		  (workout_exercise_id, work_duration_sec, rest_duration_sec, rounds, notes)
+		SELECT $1, work_duration_sec, rest_duration_sec, rounds, notes
+		FROM workout_exercise_intervals
+		WHERE workout_exercise_id = $2`, `
+		INSERT INTO workout_exercise_cardio (workout_exercise_id, modality, notes)
+		SELECT $1, modality, notes
+		FROM workout_exercise_cardio
+		WHERE workout_exercise_id = $2`,
+	} {
+		if _, err := tx.Exec(ctx, q, newExerciseID, fromID); err != nil {
+			return "", err
+		}
+	}
+	return newExerciseID, nil
 }
 
 // Clone copies a workout the user may see — their own, one their coach

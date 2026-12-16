@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-/// Another user's profile as `GET /users/{id}` and `/users/search` return it (ADR 060).
+/// Another user's profile as `GET /users/{id}` and `/users/search` return it.
 struct PublicProfile: Codable, Sendable, Identifiable, Equatable {
     var id: UUID
     var handle: String?
@@ -113,7 +113,7 @@ struct PublicProfileUpdate: Encodable, Equatable {
     }
 }
 
-/// Avatars are resized on the device (ADR 060): a centred square, 512 px, as
+/// Avatars are resized on the device: a centred square, 512 px, as
 /// a JPEG under the API's 200 KB limit.
 enum AvatarImage {
     static let pixelSize: CGFloat = 512

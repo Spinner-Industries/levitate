@@ -73,8 +73,5 @@ __pycache__/
 .claude/scheduled_tasks.lock
 .venv
 
-# Compiled Go binaries (build via Dockerfile or `go build`)
-/levitate-health-monitor
-
 # App Store screenshot captures (levitate/scripts/app-store-screenshots.sh)
 /app-store-screenshots/

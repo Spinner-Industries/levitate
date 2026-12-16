@@ -63,7 +63,7 @@ final class SessionInputPrimingTests: XCTestCase {
 
         XCTAssertEqual(next.repsText, "12", "set 2 opens on the reps set 1 actually did, not the prescription's 8")
         XCTAssertEqual(next.weightText, "135")
-        XCTAssertNil(next.rir, "effort is cleared after every set (#767)")
+        XCTAssertNil(next.rir, "effort is cleared after every set")
     }
 
     func testNextSetFollowsAPyramidPrescription() throws {

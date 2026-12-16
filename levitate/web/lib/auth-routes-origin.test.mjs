@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { isSameOrigin } from "./same-origin.mjs";
 
-// #3383: another site must not be able to sign a browser in (or out) by
+// Another site must not be able to sign a browser in (or out) by
 // posting to the web's auth routes, so each checks the origin before anything
 // else, as /session-api does.
 

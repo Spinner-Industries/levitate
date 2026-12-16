@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 031 Task 5. A numeric target load for per-set prescriptions, alongside the
+-- A numeric target load for per-set prescriptions, alongside the
 -- free-text weight_hint (which stays for notes like "bodyweight" or "light band").
 -- A load is meaningless without its unit, so the unit is stored with it.
 ALTER TABLE workout_exercise_sets ADD COLUMN IF NOT EXISTS target_weight DOUBLE PRECISION;

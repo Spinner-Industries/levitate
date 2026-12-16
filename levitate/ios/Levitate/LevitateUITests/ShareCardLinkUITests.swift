@@ -1,6 +1,6 @@
 import XCTest
 
-/// The share card's link (#2568). On the finish screen
+/// The share card's link. On the finish screen
 /// (`--ui-testing-finish-share`, signed in as Bea Basic), Share makes the post
 /// behind the link first; under `--ui-testing-social` a probe stands in for
 /// the system share sheet and lists what it was handed. A link opened at

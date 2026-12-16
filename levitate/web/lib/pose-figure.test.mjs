@@ -7,16 +7,15 @@ import {
   interpolateFrame, liftPose, loadParts, projectPoint, projectPose, squareBounds, traceLine,
 } from "./pose-figure.mjs";
 
-// ADR 055 / 065: the "technical" figure drawn from pose data, shared by the
-// admin editor (#2255) and the public exercise page (#2257); since #2708 a
-// v2 pose drawn at any yaw.
+// The "technical" figure drawn from pose data, shared by the
+// admin editor and the public exercise page: a v2 pose drawn at any yaw.
 
 const frameA = { h: [80, 26], s: [80, 39], e: [80, 59], w: [80, 78], p: [80, 77], k: [80, 111], a: [80, 145], hl: [75, 150], t: [92, 150], load: [80, 80] };
 const frameB = { ...frameA, p: [60, 99], w: [94, 121], load: [94, 124] };
 const pose = { v: 1, frames: [frameA, frameB], load: true, trace: ["load", "hip"] };
 const lifted = liftPose(pose);
 
-// The shared v1 → v2 fixture (#2707); the Go and Swift lifts test against it too.
+// The shared v1 → v2 fixture; the Go and Swift lifts test against it too.
 const fixture = JSON.parse(readFileSync(new URL("../../api/internal/db/testdata/lift-fixture.json", import.meta.url), "utf8"));
 
 /** A standing v2 frame, both sides symmetrical: the right side at z = 80 + dz. */
@@ -204,7 +203,7 @@ test("frame bounds crop to the projected figure with padding", () => {
 
 // --- v1 equivalence -------------------------------------------------------
 
-// The v1 renderer as it was before ADR 065, kept as the reference a lifted
+// The v1 renderer as it was before 3D poses, kept as the reference a lifted
 // pose drawn at yaw 0 must match.
 function v1FigureParts(frame, { load = false } = {}) {
   const offset = ([x, y]) => [x - 3, y - 2];

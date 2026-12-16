@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// Progress → Friends (#2556): the posts of the people the user follows and
+/// Progress → Friends: the posts of the people the user follows and
 /// their own, newest first, a page at a time.
 @MainActor
 final class FriendsFeedModel: ObservableObject {

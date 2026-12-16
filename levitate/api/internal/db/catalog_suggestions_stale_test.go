@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// #3260: trashing or deleting a movement, exercise or family rejects the
+// Trashing or deleting a movement, exercise or family rejects the
 // pending suggestions that target it, and approving one that still names a
 // trashed or missing row is refused before anything is written.
 

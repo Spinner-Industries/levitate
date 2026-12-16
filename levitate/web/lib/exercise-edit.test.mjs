@@ -5,7 +5,7 @@ import test from "node:test";
 const source = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 // The web app signs in with an httpOnly session cookie; nothing writes a token
-// to localStorage, so a signed-in admin saw "Sign in required" (#2815).
+// to localStorage, so a signed-in admin saw "Sign in required".
 test("the exercise edit page reads sign-in from the session cookie", () => {
   const page = source("../app/exercises/[slug]/edit/page.tsx");
   const form = source("../app/exercises/[slug]/edit/EditForm.tsx");
@@ -25,7 +25,7 @@ test("exercise sources read sign-in from the session cookie", () => {
 });
 
 // A source URL is contributed data on a public page: link it only when it is
-// http or https (#3388).
+// http or https.
 test("exercise sources link through the sourceURL allowlist", () => {
   const sources = source("../app/exercises/[slug]/SourcesSection.tsx");
   assert.match(sources, /href=\{sourceURL\(src\.url\)!\}/);
@@ -33,7 +33,7 @@ test("exercise sources link through the sourceURL allowlist", () => {
 });
 
 // Adding a source is admin only in the API, so a basic user who filled in the
-// form got a bare 403 (#3388): the page asks for the role and the button and
+// form got a bare 403: the page asks for the role and the button and
 // form follow it, not sign-in alone.
 test("only admins are offered the add-source form", () => {
   const page = source("../app/exercises/[slug]/page.tsx");

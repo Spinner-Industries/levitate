@@ -1,7 +1,7 @@
 import AuthKit
 import Foundation
 
-// MARK: - Activity posts and the feed (#2554, #2555)
+// MARK: - Activity posts and the feed
 
 extension APIClient {
     func fetchFeed(cursor: String?, limit: Int) async throws -> PostPage {
@@ -83,7 +83,7 @@ struct APIFeedSource: FeedSource {
         try await APIClient.shared.deleteComment(id: id)
     }
 
-    /// A feed comment needs no coaching relationship (#2555).
+    /// A feed comment needs no coaching relationship.
     func reportComment(_ comment: PostComment, reason: String) async throws {
         try await APIClient.shared.reportUser(
             reportedUserId: comment.author.id.uuidString.lowercased(), relationshipId: "", reason: reason,
@@ -91,7 +91,7 @@ struct APIFeedSource: FeedSource {
         )
     }
 
-    /// A post report names the post, so an admin can remove it (#3404).
+    /// A post report names the post, so an admin can remove it.
     func reportPost(_ post: ActivityPost, reason: String) async throws {
         try await APIClient.shared.reportUser(
             reportedUserId: post.author.id.uuidString.lowercased(), relationshipId: "", reason: reason,
@@ -107,12 +107,12 @@ enum FeedSources {
     }
 }
 
-// MARK: - Sharing a finished workout (#2558)
+// MARK: - Sharing a finished workout
 
 extension APIClient {
     /// `POST /workout-logs/{id}/post`: 201 with the new post, or 200 with the
     /// one already made from that log. A private post is only the share
-    /// card's link (#2568); posting its log to followers makes it public.
+    /// card's link; posting its log to followers makes it public.
     func shareWorkoutLog(id: String, caption: String?, isPrivate: Bool) async throws -> ActivityPost {
         struct Body: Encodable {
             let caption: String?
@@ -152,7 +152,7 @@ enum WorkoutShareSources {
     }
 }
 
-// MARK: - The weekly board (#2573, #2574)
+// MARK: - The weekly board
 
 extension APIClient {
     /// `GET /board/weekly?tz=`: the week starts Monday 00:00 in `timeZone`.

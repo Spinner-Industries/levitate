@@ -2,7 +2,7 @@ import AuthKit
 import XCTest
 @testable import Levitate
 
-/// The 'This Week' board card (ADR 060, #2574): decoding `GET /board/weekly`,
+/// The 'This Week' board card: decoding `GET /board/weekly`,
 /// a row's text, loading in the device's time zone, joining, and the
 /// `board_opt_in` setting.
 @MainActor

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Browsing by muscle (#2260): the body map to tap a muscle on. Tapping one
+/// Browsing by muscle: the body map to tap a muscle on. Tapping one
 /// calls `onSelect` with its `body_region` and dismisses.
 struct MuscleMapPickerSheet: View {
     @Environment(\.dismiss) private var dismiss

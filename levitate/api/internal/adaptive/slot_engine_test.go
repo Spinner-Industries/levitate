@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ADR 039 Task 3: a movement slot's loads progress per equipment type.
+// A movement slot's loads progress per equipment type.
 
 type slotBench struct {
 	t           *testing.T
@@ -38,7 +38,7 @@ func newSlotBench(t *testing.T, origin string, startedOn *time.Time) *slotBench 
 }
 
 // newKindBench is newSlotBench for a slot of kind: a movement slot, or a family
-// slot (ADR 040) whose barbell and dumbbell versions share one name.
+// slot whose barbell and dumbbell versions share one name.
 func newKindBench(t *testing.T, origin string, startedOn *time.Time, kind string) *slotBench {
 	t.Helper()
 	pool := testutil.Connect(t)
@@ -384,7 +384,7 @@ func TestEngine_PainOnASlotSuggestsHidingTheExercise(t *testing.T) {
 	}
 }
 
-// ADR 040 Task 2: a family slot progresses per equipment version exactly as a
+// A family slot progresses per equipment version exactly as a
 // movement slot does.
 func TestEngine_FamilySlotRaisesOnlyTheLoggedEquipmentsLoad(t *testing.T) {
 	f := newKindBench(t, "ai", experienced, "family")

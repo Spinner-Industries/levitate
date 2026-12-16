@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ADR 031 Task 14: workout origin and the adaptive opt-in flag.
+// Workout origin and the adaptive opt-in flag.
 
 var (
 	ErrInvalidWorkoutOrigin = errors.New("origin must be user, ai, marketplace, coach, shared or together")
@@ -22,8 +22,8 @@ var (
 	ErrAdaptiveWriteNotAllowed = errors.New("workout is not opted in to adaptive changes")
 )
 
-// OriginShared is the origin of a copy made by accepting a workout share
-// (ADR 064): it cannot be sent on or published.
+// OriginShared is the origin of a copy made by accepting a workout share:
+// it cannot be sent on or published.
 const OriginShared = "shared"
 
 // ErrSharedWorkout refuses sending on or publishing a workout whose origin is
@@ -31,7 +31,7 @@ const OriginShared = "shared"
 var ErrSharedWorkout = errors.New("a workout someone sent you cannot be sent on or published")
 
 // OriginTogether is the origin of a session copy: the copy of the host's
-// workout made when someone joins a together session (ADR 063). Like a
+// workout made when someone joins a together session. Like a
 // shared copy it cannot be sent on or published.
 const OriginTogether = "together"
 

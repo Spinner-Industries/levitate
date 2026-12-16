@@ -2,7 +2,7 @@ import XCTest
 import Foundation
 @testable import Levitate
 
-/// ADR 031 Task 5: each logged set snapshots the prescription shown when it was logged.
+/// Each logged set snapshots the prescription shown when it was logged.
 final class PrescribedTargetTests: XCTestCase {
 
     func testPerSetRowSnapshotsBothBoundsAndLoad() throws {

@@ -104,7 +104,7 @@ var validSourceTypes = map[string]bool{
 }
 
 // isWebURL reports whether raw is an absolute http or https URL: the public
-// exercise page links to it, so no javascript: or data: scheme (#3388).
+// exercise page links to it, so no javascript: or data: scheme.
 func isWebURL(raw string) bool {
 	u, err := url.Parse(raw)
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""

@@ -12,7 +12,7 @@ final class PrivacyManifestTests: XCTestCase {
         return try XCTUnwrap(manifest["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
     }
 
-    /// The app uploads MetricKit crash reports against the account (ADR 048).
+    /// The app uploads MetricKit crash reports against the account.
     func testCrashDataIsLinkedForAppFunctionalityWithoutTracking() throws {
         let crash = try XCTUnwrap(collectedDataTypes().first {
             $0["NSPrivacyCollectedDataType"] as? String == "NSPrivacyCollectedDataTypeCrashData"

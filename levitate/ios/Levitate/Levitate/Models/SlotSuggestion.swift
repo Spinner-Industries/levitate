@@ -1,12 +1,12 @@
 import Foundation
 
-// Tier 1–2 slots in workout mode (ADR 041): a card with the server's
+// Tier 1–2 slots in workout mode: a card with the server's
 // suggestion, Shuffle for the next one, and Change to drill down from the
 // slot's tier to equipment.
 
 enum SlotSuggestionCard {
     /// Movement and body-area slots get the card; a family slot keeps its
-    /// equipment menu (ADR 040).
+    /// equipment menu.
     static func applies(to slot: WorkoutExercise) -> Bool {
         slot.isMovementSlot || slot.isBodyAreaSlot
     }
@@ -76,7 +76,7 @@ enum SlotShuffle {
         excluded.contains(picked) ? [picked] : excluded + [picked]
     }
 
-    /// Shuffle for a slot added mid-session (#2205), which the server doesn't
+    /// Shuffle for a slot added mid-session, which the server doesn't
     /// have: the first option not excluded, starting over once all are.
     static func localPick(_ options: [MovementSlotOption], exclude: [String]) -> String? {
         (options.first { !exclude.contains($0.exerciseId) } ?? options.first)?.exerciseId
@@ -85,7 +85,7 @@ enum SlotShuffle {
 
 enum SlotSuggestionPrefill {
     /// The last set logged for the exact exercise a slot now runs as, from
-    /// the recent-sets map, for the weight pre-fill (ADR 041).
+    /// the recent-sets map, for the weight pre-fill.
     static func lastLogged(for picked: WorkoutExercise, in recentSets: [String: [SetLog]]) -> SetLog? {
         let keys = RecentSetsMapper.lookupKeys(for: picked, loggedMovementName: picked.exerciseName)
         let history = keys.lazy.compactMap { recentSets[$0] }.first ?? []

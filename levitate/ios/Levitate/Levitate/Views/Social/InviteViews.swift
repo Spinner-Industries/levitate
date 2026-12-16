@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 'Have an invite code?' (ADR 060): a code typed by hand, for when the App
+/// 'Have an invite code?': a code typed by hand, for when the App
 /// Store install dropped the invite link. The code is handed back on Save
 /// and redeemed by `InviteRedemptionModel` once the user is signed in.
 struct InviteCodeEntrySheet: View {
@@ -49,8 +49,7 @@ struct InviteCodeEntrySheet: View {
 }
 
 /// The confirmation after an invite is redeemed: who invited the user, and
-/// that they now follow each other. Nothing is locked, so it names no grants
-/// (ADR 069).
+/// that they now follow each other. Nothing is locked, so it names no grants.
 struct InviteRedeemedView: View {
     let redeemed: RedeemedInvite
     let onDone: () -> Void

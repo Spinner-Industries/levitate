@@ -2,7 +2,7 @@ import AuthKit
 import Foundation
 import Observation
 
-/// What App Leads hands a session it follows (#2676): which session, who the
+/// What App Leads hands a session it follows: which session, who the
 /// user is, and the state the lobby last saw, if any.
 struct TogetherLaunch: Equatable {
     var sessionID: UUID
@@ -10,7 +10,7 @@ struct TogetherLaunch: Equatable {
     var initial: TogetherSession?
 }
 
-/// Follows a together session for App Leads (ADR 063, #2676): its state
+/// Follows a together session for App Leads: its state
 /// document over Server-Sent Events, reconnecting with backoff, and from
 /// `GET /together/{id}` every two seconds while the stream is down. It keeps
 /// the clock offset from each document's `server_now`, drops any document

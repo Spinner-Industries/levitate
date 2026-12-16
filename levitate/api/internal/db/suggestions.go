@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// The suggestion surface (ADR 031 Task 21). On a workout the engine may not
+// The suggestion surface. On a workout the engine may not
 // write to, its decisions are kept here as suggestions the user accepts,
 // rejects or overrides; every answer to every rule's suggestion is recorded in
 // suggestion_decisions, the dataset for judging whether a rule works.
@@ -62,7 +62,7 @@ type EngineSuggestion struct {
 	SuggestedValue    float64 `json:"suggested_value"`
 	Unit              *string `json:"unit"`
 	// EquipmentType names the equipment whose movement slot loads a load
-	// progression suggestion steps (ADR 039); nil for a plain exercise.
+	// progression suggestion steps; nil for a plain exercise.
 	EquipmentType *string                   `json:"equipment_type"`
 	Sets          []WorkoutExerciseSetInput `json:"sets"`
 	Decision      *string                   `json:"decision"`
@@ -174,15 +174,16 @@ func (s *SuggestionStore) Reopen(ctx context.Context, id, userID string) error {
 const newerVersionOf = `SELECT 1 FROM workouts w JOIN workouts l ON l.root_id = w.root_id AND l.version > w.version
 	WHERE w.id = es.workout_id`
 
-// supersedeSuggestions closes the open suggestions on every version of
-// workoutID's lineage older than it, inside the transaction that wrote it as a
-// new version. They point at exercises of a version that is no longer the
-// latest, so they could never be shown or answered.
+// supersedeSuggestions closes the open suggestions on workoutID and every
+// older version of its lineage, inside the transaction that wrote it as a new
+// version or changed it in place. They point at exercises of a version that
+// is no longer the latest, or that an in-place move changed, so they could
+// never be shown or answered as made. A new version has none of its own yet.
 func supersedeSuggestions(ctx context.Context, tx pgx.Tx, workoutID string) error {
 	_, err := tx.Exec(ctx,
 		`UPDATE engine_suggestions es SET superseded_at = now()
 		 WHERE es.decision IS NULL AND es.superseded_at IS NULL AND es.workout_id IN (
-		   SELECT o.id FROM workouts n JOIN workouts o ON o.root_id = n.root_id AND o.version < n.version
+		   SELECT o.id FROM workouts n JOIN workouts o ON o.root_id = n.root_id AND o.version <= n.version
 		   WHERE n.id = $1)`, workoutID)
 	return err
 }

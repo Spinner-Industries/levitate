@@ -70,7 +70,7 @@ func (h *CoachClientRelationshipHandler) ClientRequest(w http.ResponseWriter, r 
 }
 
 // coachCapacity is the most active clients a coach may have. Every coach gets
-// the top coaching tier's 25, whatever their entitlements (ADR 069).
+// the top coaching tier's 25, whatever their entitlements.
 const coachCapacity = 25
 
 // List returns all relationships where the current user is coach or client.
@@ -122,7 +122,7 @@ func (h *CoachClientRelationshipHandler) Update(w http.ResponseWriter, r *http.R
 			return
 		}
 		// Only the client accepts: a coach accepting a client's request is
-		// the paid app's (ADR 069). Neither the coach nor a non-party learns
+		// the paid app's. Neither the coach nor a non-party learns
 		// anything from the checks below.
 		if userID != ccr.ClientUserID {
 			http.Error(w, "not found", http.StatusNotFound)

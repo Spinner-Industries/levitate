@@ -77,7 +77,7 @@ final class GuidedWorkoutSlotTests: XCTestCase {
         XCTAssertEqual(state.activeSlots.map(\.id), ["optional", "superset", "choice", "required"])
     }
 
-    /// A resumed session (#2354) skips what the draft skipped, with nothing to undo.
+    /// A resumed session skips what the draft skipped, with nothing to undo.
     func testRestoredSkipsLeaveThoseSlotsOutWithoutAnUndo() throws {
         var state = try makeState()
         state.restoreSkips(slotIDs: ["choice"], sectionIDs: ["optional-section"])

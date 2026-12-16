@@ -2,7 +2,7 @@ import AuthKit
 import Foundation
 import Combine
 
-/// The Reports screen (ADR 047): turns the persisted settings into a query and
+/// The Reports screen: turns the persisted settings into a query and
 /// loads the report. Online-only; nothing is cached.
 @MainActor
 final class ReportsViewModel: ObservableObject {
@@ -44,7 +44,7 @@ final class ReportsViewModel: ObservableObject {
 
     // MARK: - Query building
 
-    /// The server's limits (ADR 047); a custom range is clamped to them rather
+    /// The server's limits; a custom range is clamped to them rather
     /// than sent to be refused.
     static let maxRangeYears = 2
     static let maxDayBuckets = 400

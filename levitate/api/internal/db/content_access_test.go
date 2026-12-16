@@ -282,8 +282,8 @@ func TestSchedulingWrites_OtherUsersPersonalWorkoutRefused(t *testing.T) {
 		t.Errorf("owner weekly Add(personal): %v", err)
 	}
 
-	// A coach's workout on a client's calendar (assigned before ADR 069 took
-	// assigning out of the free app): the client may queue it too.
+	// A coach's workout on a client's calendar (assigned before coaching left
+	// the free app): the client may queue it too.
 	if _, err := pool.Exec(ctx, `INSERT INTO coach_client_relationships (coach_user_id, client_user_id, status, accepted_at)
 		VALUES ($1, $2, 'active', now())`, ownerID, otherID); err != nil {
 		t.Fatal(err)
@@ -380,7 +380,7 @@ func TestScheduledRowGrantsAccessOnlyFromCoachOrProgression(t *testing.T) {
 			t.Errorf("ScheduleWeek(foreign root, own progression %s): got %v, want no rows", structure, err)
 		}
 	}
-	// A third user's private progression cannot be enrolled in (#3239); an
+	// A third user's private progression cannot be enrolled in; an
 	// enrollment that predates that rule still grants no foreign root.
 	thirdProgression := progression(thirdID, listsRoot, false)
 	if _, _, err := enrollments.Create(ctx, otherID, thirdProgression, "2026-12-07"); !errors.Is(err, pgx.ErrNoRows) {

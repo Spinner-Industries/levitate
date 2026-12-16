@@ -1,6 +1,6 @@
 import Foundation
 
-/// A badge tier the user earned (ADR 052): from `createWorkoutLog`'s
+/// A badge tier the user earned: from `createWorkoutLog`'s
 /// `badges_earned`, and `GET /badges`. `subject` is the history key for
 /// movement badges and empty otherwise.
 struct EarnedBadge: Codable, Hashable, Identifiable {
@@ -129,7 +129,7 @@ extension EarnedBadge {
 }
 
 /// Where the user stands in one family, or one movement for movement badges,
-/// from `GET /badges` (ADR 052). Tonnage figures are kilograms. `nextTier` is
+/// from `GET /badges`. Tonnage figures are kilograms. `nextTier` is
 /// nil once every tier is earned.
 struct BadgeProgress: Decodable, Equatable {
     let badgeKey: String

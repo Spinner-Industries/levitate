@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension View {
-    /// Puts the bug-report button in this screen's navigation bar (ADR 045).
+    /// Puts the bug-report button in this screen's navigation bar.
     ///
     /// Toolbar items don't carry down a `NavigationStack` or into sheets, so
     /// every screen with a navigation bar adds its own;
@@ -23,7 +23,7 @@ private struct BugReportToolbarItem: ViewModifier {
                     Button { BugReporter.shared.present() } label: {
                         Image(systemName: "ladybug")
                     }
-                    // Held at the workout toolbar's cap so it can't crowd the timer there (#2119).
+                    // Held at the workout toolbar's cap so it can't crowd the timer there.
                     .dynamicTypeSize(...WorkoutModeView.toolbarTypeSizeLimit)
                     .accessibilityShowsLargeContentViewer { Label("Report a Problem", systemImage: "ladybug") }
                     .accessibilityLabel("Report a Problem")

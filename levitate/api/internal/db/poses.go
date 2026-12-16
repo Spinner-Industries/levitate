@@ -7,8 +7,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Pose statuses (ADR 055): a pose starts generated and becomes reviewed when
-// an admin saves it from the editor. None (#3134) means no honest figure: no
+// Pose statuses: a pose starts generated and becomes reviewed when
+// an admin saves it from the editor. None means no honest figure: no
 // pose is served, and a family with it does not inherit its movement's.
 const (
 	PoseStatusGenerated = "generated"
@@ -19,7 +19,7 @@ const (
 // PoseEntry is one row of the admin pose queue: a movement or an exercise
 // family with its own pose and the one it resolves to. A catalog family with
 // no pose of its own inherits its movement's only once reviewed, the verdict
-// that the movement's figure fits (#3259); until then it resolves to none.
+// that the movement's figure fits; until then it resolves to none.
 // A family always reports its own status, and a custom family never inherits.
 type PoseEntry struct {
 	Kind         string  `json:"kind"`
@@ -133,7 +133,7 @@ func (s *PoseStore) SetFamilyPose(ctx context.Context, id string, pose *Pose, st
 		WHERE id = $1 AND deleted_at IS NULL RETURNING id`, id, pose, status)
 }
 
-// ClearFamilyPose is the verdict "the movement's figure fits" (#3259): it
+// ClearFamilyPose is the verdict "the movement's figure fits": it
 // removes any pose of the family's own and marks it reviewed, so it inherits
 // its movement's pose. A missing or deleted family is pgx.ErrNoRows.
 func (s *PoseStore) ClearFamilyPose(ctx context.Context, id string) (PoseEntry, error) {

@@ -46,7 +46,7 @@ func QALoginFromEnv() (QALogin, error) {
 }
 
 // MinStagingSecretLength is the shortest STAGING_DEBUG_SECRET or
-// QA_LOGIN_SECRET a staging API will start with (#3385). Either one mints a
+// QA_LOGIN_SECRET a staging API will start with. Either one mints a
 // session for any user on a public host, so a value short enough to guess
 // must never be deployed.
 const MinStagingSecretLength = 32
@@ -74,7 +74,7 @@ func checkSecretLength(name, secret string) error {
 }
 
 // TogetherQABotUserFromEnv reads TOGETHER_QA_BOT_USER, the user the staging
-// partner bot plays in together sessions (ADR 063): "" when unset, which
+// partner bot plays in together sessions: "" when unset, which
 // means no bot. Like QA login it is an error — fatal to the server — outside
 // staging, and so is a value that is not a user id.
 func TogetherQABotUserFromEnv() (string, error) {
@@ -92,7 +92,7 @@ func TogetherQABotUserFromEnv() (string, error) {
 }
 
 // OutwardSendsOffFromEnv reads OUTWARD_SENDS_OFF, the switch that makes the
-// API a copy that sends nothing outward (ADR 073): no push, no Apple calls
+// API a copy that sends nothing outward: no push, no Apple calls
 // made for a user, no model calls and no paper lookups, whatever credentials
 // are present. Unset or "false" leaves sends on. Any value but "true" or
 // "false" is an error — fatal to the server — so a typo cannot leave a copy

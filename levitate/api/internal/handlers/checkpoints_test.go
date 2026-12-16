@@ -11,7 +11,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// ADR 031 Task 13: fixed-load AMRAP checkpoints.
+// Fixed-load AMRAP checkpoints.
 
 func setupCheckpoints(t *testing.T) (srvURL, token string) {
 	t.Helper()

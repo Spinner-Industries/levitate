@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ADR 031 Task 21: engine suggestions and decision telemetry.
+// Engine suggestions and decision telemetry.
 
 func TestSuggestionStore_SuggestKeepsOneOpenPerExercise(t *testing.T) {
 	f := newEscalationFixture(t)
@@ -144,7 +144,7 @@ func openSuggestion(t *testing.T, f *escalationFixture, workoutID string) db.Eng
 	return sg
 }
 
-// #1660: every write of a new version closes the open suggestions on the
+// Every write of a new version closes the open suggestions on the
 // versions before it, and leaves answered ones as they were.
 func TestSuggestionStore_NewVersionSupersedesOpenSuggestions(t *testing.T) {
 	f := newEscalationFixture(t)
@@ -210,7 +210,7 @@ func TestSuggestionStore_NewVersionSupersedesOpenSuggestions(t *testing.T) {
 	}
 }
 
-// #1660: releasing a claim reopens the suggestion on the latest version, and
+// Releasing a claim reopens the suggestion on the latest version, and
 // closes it as superseded if a newer version was written while it was claimed.
 func TestSuggestionStore_Reopen(t *testing.T) {
 	f := newEscalationFixture(t)

@@ -186,7 +186,7 @@ final class LevitateUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Train"].waitForExistence(timeout: 5))
     }
 
-    // The schedule's Upcoming and History are Train sub-tabs (#2371).
+    // The schedule's Upcoming and History are Train sub-tabs.
     func testTrainHoldsTheSchedule() throws {
         app.launchArguments = ["--ui-testing"]
         app.launch()
@@ -225,7 +225,7 @@ final class LevitateUITests: XCTestCase {
 
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
-        // My Coaches lives in the Profile hub (ADR 060); --ui-testing-coach
+        // My Coaches lives in the Profile hub; --ui-testing-coach
         // gives the session the profile the hub renders from.
         tabBar.buttons["Profile"].tap()
 
@@ -241,7 +241,7 @@ final class LevitateUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["My Coaches"].waitForExistence(timeout: 5))
     }
 
-    /// Every account can have a coach (ADR 069).
+    /// Every account can have a coach.
     func testFreeTierProfileHasMyCoaches() throws {
         app.launchArguments = ["--ui-testing", "--ui-testing-free-tier"]
         app.launch()
@@ -258,6 +258,6 @@ final class LevitateUITests: XCTestCase {
             app.swipeUp()
         }
         XCTAssertTrue(coaches.waitForExistence(timeout: 5), "every account has the My Coaches row")
-        XCTAssertFalse(app.buttons["Coach"].exists, "the coach's own page left with ADR 069")
+        XCTAssertFalse(app.buttons["Coach"].exists, "the coach's own page has left the free app")
     }
 }

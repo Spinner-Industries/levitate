@@ -2,8 +2,8 @@ import XCTest
 import SwiftUI
 @testable import Levitate
 
-/// Workout Detail keeps each element in its own space at accessibility sizes
-/// (#2114): rows stack instead of squeezing a name between capsules or buttons.
+/// Workout Detail keeps each element in its own space at accessibility sizes:
+/// rows stack instead of squeezing a name between capsules or buttons.
 final class WorkoutDetailLayoutTests: XCTestCase {
 
     private let standardSizes: [DynamicTypeSize] = [.xSmall, .large, .xxxLarge]
@@ -22,7 +22,7 @@ final class WorkoutDetailLayoutTests: XCTestCase {
 
     /// Exercise row tags are capsules at standard sizes and square off at
     /// accessibility sizes, where a wrapped tag's letters ran under the round
-    /// ends (#2218). A two-line-tall rect tells the two shapes apart.
+    /// ends. A two-line-tall rect tells the two shapes apart.
     func testRowTagsSquareOffAtAccessibilitySizes() {
         let rect = CGRect(x: 0, y: 0, width: 80, height: 40)
         let capsule = Capsule().path(in: rect)
@@ -56,7 +56,7 @@ final class WorkoutDetailLayoutTests: XCTestCase {
 
     /// The Start Workout choices stay a confirmation dialog at standard sizes and
     /// open in a full-height sheet at accessibility sizes, where the dialog's
-    /// popover had room for about one choice (#2220).
+    /// popover had room for about one choice.
     func testStartChoicesUseSheetOnlyAtAccessibilitySizes() {
         for size in standardSizes {
             XCTAssertFalse(WorkoutDetailView.startChoicesUseSheet(at: size), "\(size)")

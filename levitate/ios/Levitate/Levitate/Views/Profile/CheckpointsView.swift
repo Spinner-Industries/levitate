@@ -1,7 +1,7 @@
 import SwiftUI
 import AuthKit
 
-/// Fixed-load AMRAP checkpoints (ADR 031 Task 13): one lift per slot, tested
+/// Fixed-load AMRAP checkpoints: one lift per slot, tested
 /// every 6–8 weeks as reps achieved at the same load. Slots inside six weeks
 /// of their last checkpoint are not offered.
 struct CheckpointsView: View {

@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// QAResetHandler lets the staging QA agent set the stage for a check that needs
+// QAResetHandler lets automated QA on staging set the stage for a check that needs
 // a state its users have long left behind: no open adaptive offer
 // (POST /qa/reset-offers, either QA user), or a brand-new account
 // (POST /qa/reset, the second QA user only — the primary, with its months of

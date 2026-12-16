@@ -3,7 +3,7 @@ import Foundation
 import AuthKit
 @testable import Levitate
 
-/// ADR 057 (#2367): loading, empty, loaded and failed stay distinct, so a
+/// Loading, empty, loaded and failed stay distinct, so a
 /// failed load never reads as an empty list.
 final class LoadStateTests: XCTestCase {
 

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// #2711 (ADR 065): turning an exercise figure by dragging it, by VoiceOver,
+/// Turning an exercise figure by dragging it, by VoiceOver,
 /// and back to its default view.
 final class PoseTurnTests: XCTestCase {
     func testADragTurnsOneFullTurnPerFigureWidth() {

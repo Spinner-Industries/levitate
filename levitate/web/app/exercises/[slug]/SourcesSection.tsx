@@ -85,7 +85,7 @@ export default function SourcesSection({ movementId, initialSources, signedIn, i
   }
 
   // Asked inline: window.confirm returns false unasked where native dialogs
-  // are suppressed, so the delete silently never ran (#1610).
+  // are suppressed, so the delete silently never ran.
   function confirmDelete(sourceId: string) {
     if (!signedIn) return;
     confirmAction.ask("Remove this source?", "Remove", () => handleDelete(sourceId), sourceId);

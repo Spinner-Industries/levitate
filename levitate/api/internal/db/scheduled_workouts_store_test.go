@@ -65,7 +65,7 @@ func TestScheduleWeek_OtherUsersLogDoesNotPinScheduledWorkout(t *testing.T) {
 	}
 }
 
-// #3047: a week can only place workouts the user may see, their own, or those
+// A week can only place workouts the user may see, their own, or those
 // the enrolled progression references.
 func TestScheduleWeek_WorkoutMustBeReachable(t *testing.T) {
 	pool := testutil.Connect(t)

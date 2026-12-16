@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ADR 031 Task 18: what the volume escalation rule reads, and its record.
+// What the volume escalation rule reads, and its record.
 
 type escalationFixture struct {
 	t       *testing.T

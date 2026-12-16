@@ -49,7 +49,7 @@ func NewMovementRevisionStore(pool *pgxpool.Pool) *MovementRevisionStore {
 }
 
 // ContributorRevision is one approved revision on a contributor's public
-// profile page: no review note or reviewer (#3388).
+// profile page: no review note or reviewer.
 type ContributorRevision struct {
 	ID            string    `json:"id"`
 	MovementID    string    `json:"movement_id"`

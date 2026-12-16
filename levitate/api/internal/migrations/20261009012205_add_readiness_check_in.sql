@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 031 Task 9: an optional, self-reported readiness check-in asked when a
+-- An optional, self-reported readiness check-in asked when a
 -- session starts. Each answer is a 1–5 ordinal: sleep quality (1 poor, 5 great),
 -- soreness of the muscles being trained (1 none, 5 very sore) and energy
 -- (1 drained, 5 great). Nullable: every question is skippable, the check-in can

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// ADR 031 Task 16: the training start date and the engine's adjustment reason.
+/// The training start date and the engine's adjustment reason.
 final class LoadProgressionTests: XCTestCase {
     func testTrainingStartRoundTripsTheCalendarDay() throws {
         let picked = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2023, month: 4, day: 15, hour: 23, minute: 30)))

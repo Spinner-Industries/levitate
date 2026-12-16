@@ -24,7 +24,7 @@ type ScienceSource interface {
 // becomes a 502 rather than a hung admin page.
 const scienceRequestTimeout = 25 * time.Second
 
-// AdminScienceHandler serves the admin paper feed and lookup (epic #1630).
+// AdminScienceHandler serves the admin paper feed and lookup.
 type AdminScienceHandler struct {
 	source  ScienceSource
 	studies *db.StudyStore

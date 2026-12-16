@@ -13,7 +13,7 @@ import (
 // ErrInvalidBoardTZ rejects a board time zone Postgres does not name.
 var ErrInvalidBoardTZ = errors.New("tz must be an IANA time zone name")
 
-// WeeklyBoard is the friends-only weekly board (ADR 060): the viewer and the
+// WeeklyBoard is the friends-only weekly board: the viewer and the
 // mutual follows who have joined it, this week from Monday 00:00 in TZ.
 // Entries are empty while the viewer has not joined.
 type WeeklyBoard struct {
@@ -25,7 +25,7 @@ type WeeklyBoard struct {
 
 // BoardEntry is one member's week. Sessions and volume are this week's logs,
 // volume totalled as the workout-log list totals it; StreakWeeks is the
-// streak the streak badge measures (ADR 052), in UTC weeks.
+// streak the streak badge measures, in UTC weeks.
 type BoardEntry struct {
 	UserID          string     `json:"user_id"`
 	Handle          *string    `json:"handle"`

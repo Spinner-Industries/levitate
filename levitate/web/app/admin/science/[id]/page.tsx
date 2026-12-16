@@ -37,7 +37,7 @@ export default function AdminStudyPage({ params }: { params: Promise<{ id: strin
     api.studyTags().then(setTaxonomy).catch(() => setTaxonomy([]));
   }, [id]);
 
-  // While Claude drafts the study (ADR 046), reload it until the draft lands
+  // While Claude drafts the study, reload it until the draft lands
   // or fails; the fields stay locked until then.
   const pending = study !== null && draftPending(study);
   useEffect(() => {

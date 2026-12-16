@@ -1,6 +1,6 @@
 import XCTest
 
-/// The 'This Week' board card at the top of Progress → Friends (#2574),
+/// The 'This Week' board card at the top of Progress → Friends,
 /// against `FeedUITestStub`'s board over the staging personas: Bea Basic and
 /// Pat Pro are friends and both on the board, Pat ahead; Ada Admin has not
 /// joined.

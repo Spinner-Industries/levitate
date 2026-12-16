@@ -1,7 +1,7 @@
 import Foundation
 import AuthKit
 
-/// Crash reports waiting to reach the API (ADR 048), on the same pattern as
+/// Crash reports waiting to reach the API, on the same pattern as
 /// `BugReportQueue`. MetricKit delivers a diagnostic once, at launch, perhaps
 /// offline or before sign-in, so each report is saved here before it is sent
 /// and keeps its id across retries. Nothing is sent without a session: a
@@ -43,7 +43,7 @@ final class CrashReportQueue {
     private var inFlight: Set<UUID> = []
     private(set) var pending: [CrashReport] = []
     /// The account whose expired session left these reports here. Until that
-    /// account signs back in, nothing is sent (#3106).
+    /// account signs back in, nothing is sent.
     private(set) var heldFor: UUID?
 
     init(

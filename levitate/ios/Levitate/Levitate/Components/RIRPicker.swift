@@ -18,7 +18,7 @@ struct RIRPicker: View {
                     Text("RIR").font(.caption).foregroundStyle(.secondary)
                 }
                 // A Menu with its own label rather than a menu-style Picker: the system
-                // picker's label shrinks to a dot when its row is tight (#2117).
+                // picker's label shrinks to a dot when its row is tight.
                 Menu {
                     Picker("Reps in reserve", selection: $selection) {
                         Section(RepsInReserve.explainer) {
@@ -73,10 +73,10 @@ struct RIRExplainer: View {
     }
 }
 
-/// Reps in reserve as a row of segments, always on screen in the input row
-/// (#2348); it replaced the sheet that asked before an exercise's final set.
+/// Reps in reserve as a row of segments, always on screen in the input row;
+/// it replaced the sheet that asked before an exercise's final set.
 /// Blank records nothing, and tapping the selected value clears it. The input
-/// row clears it after every logged set (#767). Logged rows keep `RIRPicker`.
+/// row clears it after every logged set. Logged rows keep `RIRPicker`.
 struct RIRSegmentedControl: View {
     @Binding var selection: Int?
     /// "L" or "R" on an exercise logged side by side.

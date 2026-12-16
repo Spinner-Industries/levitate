@@ -1,5 +1,5 @@
 -- +goose Up
--- #2547 (ADR 060): one-way follows. A follow of a profile with
+-- One-way follows. A follow of a profile with
 -- follow_approval on starts 'pending' (a follow request) and becomes 'active'
 -- when accepted; a declined request is deleted. A block in either direction
 -- deletes the rows both ways.

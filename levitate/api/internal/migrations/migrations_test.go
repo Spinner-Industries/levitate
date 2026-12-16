@@ -1116,6 +1116,7 @@ func TestUserForeignKeyDeleteActions(t *testing.T) {
 		"weekly_goals.user_id":                        cascade,
 		"weekly_queue_items.user_id":                  cascade,
 		"weekly_queue_seeded.user_id":                 cascade,
+		"weekly_training_targets.user_id":             cascade,
 		"workout_logs.created_by":                     setNull,
 		"workout_shares.from_user_id":                 cascade,
 		"workout_shares.to_user_id":                   cascade,
@@ -1273,7 +1274,7 @@ var hotTableIndexRE = regexp.MustCompile(`(?is)^CREATE\s+(UNIQUE\s+)?INDEX\b.*?\
 // TestHotTableIndexesBuildConcurrently fails when a timestamped migration
 // builds an index on set_logs or workout_logs without CONCURRENTLY in a
 // `-- +goose NO TRANSACTION` file. A plain build takes a SHARE lock that
-// blocks every insert and update on the table until it finishes (#3089).
+// blocks every insert and update on the table until it finishes.
 func TestHotTableIndexesBuildConcurrently(t *testing.T) {
 	paths, err := filepath.Glob("[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_*.sql")
 	if err != nil {

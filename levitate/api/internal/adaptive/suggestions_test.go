@@ -7,7 +7,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// ADR 031 Task 21: the suggestion surface's pure parts.
+// The suggestion surface's pure parts.
 
 func TestDisabledRulesFromEnv(t *testing.T) {
 	cfg, err := ConfigFromEnv(func(k string) string {

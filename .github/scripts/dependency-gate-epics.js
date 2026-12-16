@@ -48,7 +48,7 @@ module.exports = async ({ github, context }) => {
     });
     await github.rest.issues.createComment({
       owner, repo, issue_number: issue.number,
-      body: `🤖 All dependencies (${deps.map(n => '#' + n).join(', ')}) are closed — marking \`ready\` for the sprint runner.`,
+      body: `🤖 All dependencies (${deps.map(n => '#' + n).join(', ')}) are closed — marking \`ready\`.`,
     });
     console.log(`Promoted epic #${issue.number} to ready.`);
   }

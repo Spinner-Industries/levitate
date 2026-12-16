@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The plates for the weight in a bar exercise's field (#2359), with the
+/// The plates for the weight in a bar exercise's field, with the
 /// closest loadable weight when the plates can't make it.
 struct PlateCalculatorSheet: View {
     @Binding var weightText: String

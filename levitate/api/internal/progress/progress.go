@@ -1,4 +1,4 @@
-// Package progress decides whether a strength trend is real (ADR 031 Task 11).
+// Package progress decides whether a strength trend is real.
 // It fits ordinary least squares to each session's best e1RM against elapsed
 // days and only claims a change that clears the user's own typical error.
 package progress

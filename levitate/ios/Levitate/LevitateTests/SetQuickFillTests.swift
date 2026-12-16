@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// Quick-fill for a set's inputs (#2346): the stepper increments, and copying a
+/// Quick-fill for a set's inputs: the stepper increments, and copying a
 /// Last Session row.
 final class SetQuickFillTests: XCTestCase {
 
@@ -87,7 +87,7 @@ final class SetQuickFillTests: XCTestCase {
         XCTAssertEqual(input.weightRightText, "27.5")
     }
 
-    // MARK: - Left row fills the right (#2502)
+    // MARK: - Left row fills the right
 
     private func unilateral(reps: String = "", weight: String = "",
                             repsRight: String = "", weightRight: String = "") -> ExerciseInput {
@@ -111,12 +111,12 @@ final class SetQuickFillTests: XCTestCase {
         XCTAssertEqual(SetQuickFill.mirrored(right: "8", oldLeft: "10", newLeft: "12", setByHand: true), "8")
     }
 
-    /// A different R value the user didn't enter (history, #2648) still follows.
+    /// A different R value the user didn't enter (history) still follows.
     func testMirrorFollowsADifferentRightSideTheUserDidNotEnter() {
         XCTAssertEqual(SetQuickFill.mirrored(right: "9", oldLeft: "10", newLeft: "7", setByHand: false), "7")
     }
 
-    /// QA #2648: primed from history as L 10 / blank, R 9 / 0, typing 7 @ 50 on
+    /// Found in QA: primed from history as L 10 / blank, R 9 / 0, typing 7 @ 50 on
     /// L carries to R.
     func testTypingTheLeftOverHistoryPrimedValuesFillsTheRight() {
         var input = unilateral(reps: "10", weight: "", repsRight: "9", weightRight: "0")

@@ -279,7 +279,7 @@ func hasSuspendedUser(ctx context.Context, q queryRower, firstUserID, secondUser
 // coach's current active count is below cap. The count check and update run inside a
 // single serializable transaction to prevent TOCTOU races on concurrent accepts.
 // Only the client accepts, and only a coach's invite: a coach accepting a
-// client's request is the paid app's (ADR 069).
+// client's request is the paid app's.
 func (s *CoachClientRelationshipStore) UpdateWithCapacityCheck(ctx context.Context, id, coachUserID, userID, status string, cap int) (CoachClientRelationship, error) {
 	for attempt := 0; ; attempt++ {
 		r, err := s.updateWithCapacityCheckOnce(ctx, id, coachUserID, userID, status, cap)

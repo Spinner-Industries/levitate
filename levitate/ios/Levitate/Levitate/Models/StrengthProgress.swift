@@ -1,8 +1,8 @@
 import Foundation
 import SwiftUI
 
-/// One movement's e1RM trend on one side, from `GET /progress` (ADR 031 Tasks 11
-/// and 12). The server decides whether a change is real; the app only words it.
+/// One movement's e1RM trend on one side, from `GET /progress`.
+/// The server decides whether a change is real; the app only words it.
 struct MovementTrend: Identifiable, Decodable, Equatable {
     let historyKey: String
     let movementName: String
@@ -128,7 +128,7 @@ enum StrengthProgress {
 
     /// The trend chart's plot height. At accessibility sizes the axis labels
     /// grow several-fold, so a fixed plot leaves a thin strip whose labels
-    /// stack on top of each other (#2274); it grows with them instead.
+    /// stack on top of each other; it grows with them instead.
     static func chartPlotHeight(at size: DynamicTypeSize) -> CGFloat {
         size.isAccessibilitySize ? 320 : 160
     }

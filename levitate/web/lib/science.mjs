@@ -1,4 +1,4 @@
-// Science library admin (epic #1630): the logic behind /admin/science.
+// Science library admin: the logic behind /admin/science.
 
 /** The feed's query selector; "" runs every configured PubMed search. */
 export const FEED_QUERIES = [
@@ -115,8 +115,8 @@ export function draftConflictId(body) {
   }
 }
 
-// The draft queue (ADR 046): Draft and Redraft queue the study, and the
-// catalog-cleaner's science worker drafts it within about 10 minutes.
+// The draft queue: Draft and Redraft queue the study, and the
+// science drafting worker drafts it within about 10 minutes.
 
 /** How often an open study is reloaded while its draft is pending. */
 export const DRAFT_POLL_MS = 5000;

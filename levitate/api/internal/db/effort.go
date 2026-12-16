@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// Set-level effort is stored in two vocabularies, permanently (ADR 031): legacy
+// Set-level effort is stored in two vocabularies, permanently: legacy
 // RPE and reps in reserve (RIR, 0–5 where 5 means "5 or more"). Every write
 // that carries either one populates both, so RPE-speaking clients and
 // RIR-speaking clients each round-trip their own values exactly.

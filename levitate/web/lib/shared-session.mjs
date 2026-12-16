@@ -1,4 +1,4 @@
-// The share-card page /w/<post id> (ADR 060): the link on a session's share
+// The share-card page /w/<post id>: the link on a session's share
 // card. Post ids are UUIDs, as the API issues them.
 const POST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

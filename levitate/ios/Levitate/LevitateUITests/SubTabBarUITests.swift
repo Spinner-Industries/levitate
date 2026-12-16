@@ -1,6 +1,6 @@
 import XCTest
 
-/// The shared SubTabBar (#2372) on every tab that has sub-tabs: tapping one
+/// The shared SubTabBar on every tab that has sub-tabs: tapping one
 /// selects it and only it, and at the largest accessibility size the bar stays
 /// one scrolling row pinned under the navigation bar.
 final class SubTabBarUITests: XCTestCase {
@@ -43,7 +43,7 @@ final class SubTabBarUITests: XCTestCase {
     }
 
     /// Exercises and Movements sit under the sub-tab bar, not at the top of
-    /// Train's stack, so their search field has to be pinned open (#2900).
+    /// Train's stack, so their search field has to be pinned open.
     func testTrainExercisesAndMovementsShowSearchField() throws {
         app.launch()
         open("Train")
@@ -83,7 +83,7 @@ final class SubTabBarUITests: XCTestCase {
             XCTAssertTrue(tab.isHittable, "\(name) can't be reached")
             // One row: a tab never wraps below the first. Measured against the
             // first tab now, not before the loop: Exercises and Movements show
-            // their search drawer, which moves the whole bar down (#2902).
+            // their search drawer, which moves the whole bar down.
             XCTAssertEqual(tab.frame.midY, first.frame.midY, accuracy: 1, "\(name) left the row")
             XCTAssertGreaterThanOrEqual(tab.frame.minY, app.navigationBars["Train"].frame.maxY - 1, "\(name) is under the navigation bar")
             XCTAssertGreaterThanOrEqual(tab.frame.height, 44, "\(name) is under the minimum tap target")

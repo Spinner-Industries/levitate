@@ -1,4 +1,4 @@
-// The pose review queue (#2256, ADR 055): catalog movements and families with
+// The pose review queue: catalog movements and families with
 // their pose, grouped by movement pattern, each linking to the editor.
 
 export const POSES_HREF = "/admin/poses";
@@ -32,7 +32,7 @@ export function patternOptions(entries) {
 
 /**
  * A movement is the pattern; a family inherits it, overrides it with its own
- * pose, or has no pose: no figure, or no verdict yet (#3259).
+ * pose, or has no pose: no figure, or no verdict yet.
  */
 export function poseFlag(entry) {
   if (entry.kind === "movement") return "pattern";
@@ -43,8 +43,8 @@ export function poseFlag(entry) {
 const STATUS_LABELS = { generated: "Needs review", reviewed: "Reviewed", none: "No figure" };
 
 /**
- * A status as the queue and editor show it: generated is "Needs review"
- * (#3259), none (#3134) is "No figure".
+ * A status as the queue and editor show it: generated is "Needs review",
+ * none is "No figure".
  */
 export function poseStatusLabel(status) {
   return STATUS_LABELS[status] ?? status;

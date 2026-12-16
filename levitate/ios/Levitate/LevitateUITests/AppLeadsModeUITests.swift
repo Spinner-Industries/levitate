@@ -60,7 +60,7 @@ final class AppLeadsModeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Pause"].exists)
     }
 
-    /// The ladybug sits in the top bar next to Cancel and opens the report sheet (#2288).
+    /// The ladybug sits in the top bar next to Cancel and opens the report sheet.
     func testBugButtonInToolbarOpensReportSheet() throws {
         let bug = app.navigationBars.firstMatch.buttons["bugReportButton"]
         XCTAssertTrue(bug.waitForExistence(timeout: 5))
@@ -68,12 +68,12 @@ final class AppLeadsModeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["bugReportDescription"].waitForExistence(timeout: 5))
     }
 
-    /// #2345: the keyboard's Done button puts it away, leaving Log Set tappable.
+    /// The keyboard's Done button puts it away, leaving Log Set tappable.
     func testKeyboardDoneDismissesKeyboardAndLeavesLogSetTappable() throws {
         assertKeyboardDoneDismisses(in: app)
     }
 
-    /// #2381: the action bar sits wholly above the keyboard whenever it rises from
+    /// The action bar sits wholly above the keyboard whenever it rises from
     /// nothing, not only when focus moves between fields with it already up.
     func testActionBarClearsKeyboardEachTimeItRises() throws {
         let reps = app.textFields["repsField"].firstMatch
@@ -97,7 +97,7 @@ final class AppLeadsModeUITests: XCTestCase {
         }
     }
 
-    /// #2348: a short set shows "Why short?" instead of opening a sheet.
+    /// A short set shows "Why short?" instead of opening a sheet.
     func testShortSetShowsWhyShortChipWithoutASheet() throws {
         let reps = app.textFields["repsField"].firstMatch
         XCTAssertTrue(reps.waitForExistence(timeout: 5))
@@ -137,7 +137,12 @@ final class AppLeadsModeUITests: XCTestCase {
                 Thread.sleep(forTimeInterval: 0.25)
                 chip = chips.allElementsBoundByIndex.first(where: \.isHittable)
             }
-            (chip ?? chips.firstMatch).tap()
+            // Still none on a loaded runner: tapping one that is not hittable
+            // fails the test outright (continueAfterFailure is off), so the
+            // attempts left would never run. Wait again in the next attempt;
+            // the assertions after the loop fail the test if none lands.
+            guard let chip else { continue }
+            chip.tap()
             let reason = app.buttons["Out of time"]
             // A dropped tap opens no menu; open it again, as a dropped pick is
             // picked again. The assertions after the loop fail the test if no
@@ -174,7 +179,7 @@ final class AppLeadsModeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Log Set"].waitForExistence(timeout: 3))
     }
 
-    /// #2349: tapping +15 s during a rest grows the countdown.
+    /// Tapping +15 s during a rest grows the countdown.
     func testPlusFifteenGrowsTheRestCountdown() throws {
         XCTAssertTrue(app.buttons["Log Set"].waitForExistence(timeout: 5))
         app.buttons["Log Set"].tap()
@@ -286,7 +291,7 @@ final class AppLeadsModeUITests: XCTestCase {
     }
 
     /// After advancing to the timer exercise, the exercise name and Stop Early
-    /// button are both hittable — the image fix from PR #138 should hold here.
+    /// button are both hittable — the earlier image fix should hold here.
     func testTimerExerciseFitsOnScreen() throws {
         logPushUpsSetsAndMoveOn()
         let title = app.staticTexts["exerciseTitle"]
@@ -443,7 +448,7 @@ final class AppLeadsModeUITests: XCTestCase {
 
 // MARK: - Large Text UI Tests
 
-/// App Leads at the largest accessibility text size (#2656): the action bar
+/// App Leads at the largest accessibility text size: the action bar
 /// stacks so Log Set keeps its label, the exercise header keeps whole words,
 /// and the set inputs scroll into view above the bar.
 final class AppLeadsModeLargeTextUITests: XCTestCase {

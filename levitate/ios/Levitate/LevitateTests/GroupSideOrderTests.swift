@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// A group run a side at a time — all left, then all right (#3288): the
+/// A group run a side at a time — all left, then all right: the
 /// order, the rests, the logged set, and what follows it (Together steps,
 /// the step counter, the duration estimate, the rest You lead starts).
 @MainActor

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Home's together block (#2675): together sessions the user was invited to,
+/// Home's together block: together sessions the user was invited to,
 /// for anyone who missed the push, each with Join; and "Join a Workout" with a
 /// code, which everyone can use.
 struct TogetherHomeSection: View {

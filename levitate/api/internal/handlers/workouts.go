@@ -321,9 +321,17 @@ func (h *WorkoutHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 // MyList returns all workouts created by the authenticated user.
+//
+// Optional query param: archived — "only" for archived workouts alone,
+// "include" for both; archived workouts are left out by default.
 func (h *WorkoutHandler) MyList(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)
-	workouts, err := h.store.ListMine(r.Context(), userID)
+	archived := db.ArchivedFilter(r.URL.Query().Get("archived"))
+	if !archived.Valid() {
+		http.Error(w, "archived must be only or include", http.StatusBadRequest)
+		return
+	}
+	workouts, err := h.store.ListMine(r.Context(), userID, archived)
 	if err != nil {
 		telemetry.Logf(r.Context(), "WorkoutHandler.MyList: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)
@@ -703,7 +711,7 @@ type workoutExerciseRequest struct {
 	Alternatives      *[]workoutExerciseAlternativeRequest `json:"alternatives"`
 	Interval          *workoutExerciseIntervalRequest      `json:"interval"`
 	Cardio            *workoutExerciseCardioRequest        `json:"cardio"`
-	// Movement, family and body-area slot fields (ADRs 039-041). On update an
+	// Movement, family and body-area slot fields. On update an
 	// omitted field keeps the stored value; a null default_exercise_id clears it.
 	SlotKind            *string        `json:"slot_kind"`
 	FamilyID            *string        `json:"family_id"`
@@ -742,7 +750,7 @@ func (h *WorkoutHandler) GetExercisePhoto(w http.ResponseWriter, r *http.Request
 	w.Write(photo)
 }
 
-// SuggestSlotExercise is Shuffle (ADR 041): the next suggestion for a
+// SuggestSlotExercise is Shuffle: the next suggestion for a
 // movement or body-area slot, leaving out every exercise id in ?exclude=
 // (comma-separated) until none are left.
 func (h *WorkoutHandler) SuggestSlotExercise(w http.ResponseWriter, r *http.Request) {

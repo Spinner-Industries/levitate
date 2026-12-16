@@ -2,12 +2,12 @@ import Foundation
 import AuthKit
 import SwiftUI
 
-/// One line of the diagnostics log a bug report carries (ADR 045). Every field
+/// One line of the diagnostics log a bug report carries. Every field
 /// is either a developer-chosen name or something the app measured; nothing
 /// here can hold a body, a header, a token, a query string or typed text.
 struct DiagnosticsEntry: Codable, Equatable {
     enum Kind: String, Codable {
-        case screen, request, decode, sync
+        case screen, request, decode, sync, audio
     }
 
     let at: Date
@@ -110,6 +110,14 @@ final class DiagnosticsLog {
     /// is reduced to a code or type name.
     func recordSyncError(_ operation: StaticString, error: Error) {
         append(DiagnosticsEntry(at: now(), kind: .sync, error: Self.describe(error), operation: "\(operation)"))
+    }
+
+    /// Records a sound that could not play. `operation` is a literal, and the
+    /// error is reduced to its domain and code.
+    func recordAudioError(_ operation: StaticString, error: Error) {
+        let error = error as NSError
+        let code = String("\(error.domain)_\(error.code)".prefix(Self.maxFieldLength))
+        append(DiagnosticsEntry(at: now(), kind: .audio, error: code, operation: "\(operation)"))
     }
 
     // MARK: - Redaction

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Progress → Friends (#2556): the 'This Week' board card (#2574), then
+/// Progress → Friends: the 'This Week' board card, then
 /// workouts the people the user follows have shared, and their own, newest
 /// first. Pull to refresh; the next page loads when the end of the list
 /// comes into view.
@@ -10,7 +10,7 @@ struct FriendsFeedView: View {
     @EnvironmentObject private var userSession: UserSession
     @AppStorage("weightUnit") private var weightUnit = "lb"
     @State private var openPost: ActivityPost?
-    /// Someone a post names as trained with, opened from it (#2678).
+    /// Someone a post names as trained with, opened from it.
     @State private var openProfile: UUID?
     @State private var showFindPeople = false
 
@@ -69,7 +69,7 @@ struct FriendsFeedView: View {
 
     /// Built by hand rather than as a ContentUnavailableView: inside a List
     /// row that view cut its title to one line, and a NavigationLink there
-    /// renders as a plain chevron row whatever its button style (#2740).
+    /// renders as a plain chevron row whatever its button style.
     private var emptyFeed: some View {
         VStack(spacing: 12) {
             Image(systemName: "person.2")
@@ -151,7 +151,7 @@ struct PostCell: View {
         .accessibilityIdentifier("postAuthor-\(postKey)")
     }
 
-    /// "with @sam and @bea" (ADR 063, #2678): each handle opens the profile.
+    /// "with @sam and @bea": each handle opens the profile.
     private var trainedWith: some View {
         HStack(spacing: 4) {
             Image(systemName: "person.2.fill")

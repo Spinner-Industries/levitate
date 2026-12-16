@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ADR 031 Task 16: the load progression rule end to end, from logged sessions
+// The load progression rule end to end, from logged sessions
 // to a new workout version.
 
 type benchFixture struct {

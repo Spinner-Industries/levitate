@@ -1,6 +1,6 @@
 import XCTest
 
-/// ADR 057 (#2367–#2370): each screen against `LoadFailureUITestStub`, whose
+/// Load-failure states: each screen against `LoadFailureUITestStub`, whose
 /// first load fails and whose retry succeeds. The failure must read as a
 /// failure with a Retry, not as the screen's empty state.
 final class LoadStateUITests: XCTestCase {
@@ -106,7 +106,7 @@ final class LoadStateUITests: XCTestCase {
         )
     }
 
-    // MARK: - My Routines, Marketplace and the pickers (#2369)
+    // MARK: - My Routines, Marketplace and the pickers
 
     func testFailedMyWorkoutsLoadThenAFailingDeleteKeepsTheRow() throws {
         launch("myWorkouts")
@@ -146,9 +146,9 @@ final class LoadStateUITests: XCTestCase {
 
     /// Train hosts Exercises and Movements under a `switch` in its own
     /// NavigationStack, where `.searchable` never reached the navigation bar;
-    /// the field is laid out in the view itself (#2895, #2908). The host puts
+    /// the field is laid out in the view itself. The host puts
     /// them under Train's sub-tab bar, and the field must show without
-    /// scrolling (#2901).
+    /// scrolling.
     func testMyExercisesSearchShowsNoResultsThenClears() throws {
         launch("myExercises")
         assertFailsThenRecovers(failedTitle: "Couldn't Load Exercises", emptyText: "No Exercises",
@@ -166,7 +166,7 @@ final class LoadStateUITests: XCTestCase {
     }
 
     /// With rows in the list the default drawer started hidden, and pulling
-    /// the list down didn't reveal it (#2902).
+    /// the list down didn't reveal it.
     func testMyExercisesSearchWithRowsShowsNoResultsThenRestoresList() throws {
         launch("myExercisesList")
         let row = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Bicep Curl'")).firstMatch
@@ -196,7 +196,7 @@ final class LoadStateUITests: XCTestCase {
         search.typeText("zzqx")
         XCTAssertTrue(app.staticTexts["No results for \"zzqx\"."].waitForExistence(timeout: 5), file: file, line: line)
         XCTAssertFalse(row.exists, file: file, line: line)
-        // A search hiding the user's exercises says so, not "No Exercises" (#2894, #2915).
+        // A search hiding the user's exercises says so, not "No Exercises".
         if let noResultsTitle {
             XCTAssertTrue(app.staticTexts[noResultsTitle].exists, file: file, line: line)
             XCTAssertFalse(app.staticTexts["No Exercises"].exists, file: file, line: line)
@@ -256,7 +256,7 @@ final class LoadStateUITests: XCTestCase {
     }
 
     /// A search with no results offers Create, like the exercise picker, and the
-    /// new movement opens named after the search (#2363).
+    /// new movement opens named after the search.
     func testMovementPickerNoResultsOffersCreate() throws {
         launch("movementPicker")
         assertFailsThenRecovers(failedTitle: "Couldn't Load Movements", emptyText: "No Movements",
@@ -284,7 +284,7 @@ final class LoadStateUITests: XCTestCase {
         )
     }
 
-    // MARK: - Profile, Goals, Equipment and Coach (#2370)
+    // MARK: - Profile, Goals, Equipment and Coach
 
     func testFailedGoalsLoadThenAFailingCompleteKeepsTheGoal() throws {
         launch("goals")
@@ -328,7 +328,7 @@ final class LoadStateUITests: XCTestCase {
                                 recovered: app.staticTexts["No Documents"])
     }
 
-    /// Through the real Profile entry (ADR 060), not a fixture route.
+    /// Through the real Profile entry, not a fixture route.
     func testFailedCoachLoadShowsRetryNotNoCoaches() throws {
         app.launchArguments = ["--ui-testing", "--ui-testing-coach-load-failure"]
         app.launch()
@@ -343,6 +343,11 @@ final class LoadStateUITests: XCTestCase {
         }
         XCTAssertTrue(coaches.waitForExistence(timeout: 5))
         coaches.tap()
+        // A tap while the swiped list is still settling can miss the row, so
+        // tap again if My Coaches didn't open.
+        let coachesScreen = app.navigationBars["My Coaches"]
+        if !coachesScreen.waitForExistence(timeout: 5) { coaches.tap() }
+        XCTAssertTrue(coachesScreen.waitForExistence(timeout: 5), "My Coaches never opened")
         assertFailsThenRecovers(failedTitle: "Couldn't Load Coaches",
                                 emptyText: "No coaches yet. Find one in Library under Coaches.",
                                 recovered: app.staticTexts["No coaches yet. Find one in Library under Coaches."])

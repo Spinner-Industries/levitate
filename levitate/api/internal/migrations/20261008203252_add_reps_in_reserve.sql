@@ -1,7 +1,7 @@
 -- +goose NO TRANSACTION
 -- +goose Up
 -- Reps in reserve (0–5, where 5 means "5 or more") alongside set-level RPE.
--- Both vocabularies are kept permanently (ADR 031): the API converts between
+-- Both vocabularies are kept permanently: the API converts between
 -- them on every write, so nothing here is dropped. RPE → RIR clamps to 0–5,
 -- and the prescription bounds invert (target_rir_lo comes from target_rpe_hi).
 -- RPE 0 is not backfilled: the scale starts at 1, and older iOS builds wrote

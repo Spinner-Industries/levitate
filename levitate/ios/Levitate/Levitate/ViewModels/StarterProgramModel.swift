@@ -10,7 +10,7 @@ struct ScheduleAssignment: Equatable {
     let date: String
 }
 
-/// The starter program step of onboarding (ADR 057, #2366): which Marketplace
+/// The starter program step of onboarding: which Marketplace
 /// programs fit the user's focus, and how week one goes on the calendar.
 enum StarterPrograms {
     enum Choices: Equatable {

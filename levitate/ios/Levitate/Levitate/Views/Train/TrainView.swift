@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// The user's own training: their workouts and progressions, the schedule's
-/// Upcoming and History (the Schedule tab until #2371), and the exercises and
-/// movements they've made. Workouts friends sent show above it all
-/// (#2567).
+/// Upcoming and History (once the Schedule tab), and the exercises and
+/// movements they've made. Workouts friends sent show above it all.
 struct TrainView: View {
     enum Tab: String, CaseIterable {
         case workouts     = "Workouts"
@@ -51,7 +50,8 @@ struct TrainView: View {
             WorkoutDetailView(
                 workout: workout,
                 onUpdated: { _ in libraryVersion += 1 },
-                onDeleted: { _ in libraryVersion += 1 }
+                onDeleted: { _ in libraryVersion += 1 },
+                onArchived: { _ in libraryVersion += 1 }
             )
         }
         .task { await inbox.load() }
@@ -59,7 +59,7 @@ struct TrainView: View {
             guard let tab else { return }
             selectedTab = tab
             navigation?.trainTab = nil
-            // Sent here by a pushed share (#2571): show the one just sent.
+            // Sent here by a pushed share: show the one just sent.
             Task { await inbox.load() }
         }
     }

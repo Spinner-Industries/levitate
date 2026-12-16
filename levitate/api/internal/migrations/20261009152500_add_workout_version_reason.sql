@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 031 Task 15: who wrote each workout version and why. 'engine' versions
+-- Who wrote each workout version and why. 'engine' versions
 -- are the adaptive engine's auto-adjustments and always carry the engine's
 -- one-sentence reason; 'user' versions are edits and reverts.
 ALTER TABLE workouts

@@ -1,5 +1,5 @@
 -- +goose Up
--- #3444: a movement inserted without a slug (the ADR 041 pattern movements,
+-- A movement inserted without a slug (the pattern movements,
 -- the test set) had no detail page, so /movements drew it as a dead card.
 -- Derive a slug from the name the way 052 and the API's toSlug/reserveSlug
 -- do: the base, else base-2, base-3, … for the first one free.

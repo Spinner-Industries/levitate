@@ -225,11 +225,11 @@ func (s *WorkoutStore) AdminList(ctx context.Context, catalogStatus, createdBy s
 	q := `
 	SELECT id, name, workout_type, default_session_mode, default_rest_duration, setup_duration,
 	       notes, sport_id, sport_name, created_by, root_id, version, created_at, updated_at,
-	       edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason, exercise_count
+	       edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason, archived_at, exercise_count
 	FROM (
 	    SELECT id, name, workout_type, default_session_mode, default_rest_duration, setup_duration,
 	           notes, sport_id, sport_name, created_by, root_id, version, created_at, updated_at,
-	           edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason,
+	           edit_permission, catalog_status, catalog_note, origin, adaptive_enabled, source_root_id, version_author, version_reason, archived_at,
 	           (SELECT COUNT(*) FROM workout_exercises WHERE workout_id = w.id) AS exercise_count,
 	           w.deleted_at IS NULL AS active,
 	           NOT EXISTS (SELECT 1 FROM workout_exercises we JOIN movements m ON m.id=we.movement_id WHERE we.workout_id=w.id AND m.deleted_at IS NOT NULL) AS movements_active,

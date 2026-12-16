@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Notification kinds (ADR 060). Each belongs to one preference group.
+// Notification kinds. Each belongs to one preference group.
 const (
 	NotificationFollowRequest  = "follow_request"
 	NotificationNewFollower    = "new_follower"
@@ -23,7 +23,7 @@ const (
 	NotificationTogetherInvite = "together_invite"
 )
 
-// Admin notification kinds (#3403): sent to every admin, not governed by
+// Admin notification kinds: sent to every admin, not governed by
 // notification preferences, which are a user's social settings.
 const (
 	NotificationUserReport  = "user_report"

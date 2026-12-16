@@ -201,7 +201,7 @@ final class WorkoutSectionOrderingTests: XCTestCase {
         XCTAssertEqual(reordered.map(\.id), ["section-id", "main-id"])
     }
 
-    // MARK: - How it runs (ADR 062, #2665)
+    // MARK: - How it runs
 
     func testSectionSessionModeRoundTripsWhenPresent() throws {
         let json = #"{"id":"s","name":"Finisher","sort_order":2,"is_optional":false,"session_mode":"appLeads"}"#

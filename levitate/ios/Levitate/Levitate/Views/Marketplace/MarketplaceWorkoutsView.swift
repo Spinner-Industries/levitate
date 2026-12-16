@@ -121,7 +121,7 @@ struct WorkoutMarketRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// At accessibility sizes the Free badge and exercise count drop below the
-    /// name instead of squeezing it into a mid-word wrap beside them (#2884).
+    /// name instead of squeezing it into a mid-word wrap beside them.
     static func stacksDetails(at size: DynamicTypeSize) -> Bool {
         size.isAccessibilitySize
     }

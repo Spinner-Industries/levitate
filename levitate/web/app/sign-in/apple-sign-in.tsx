@@ -29,10 +29,13 @@ export default function AppleSignIn({
   servicesId,
   redirectUri,
   sdkStub,
+  next = "/",
 }: {
   servicesId: string;
   redirectUri: string;
   sdkStub: boolean;
+  /** Where to go once signed in: the page that sent the visitor here. */
+  next?: string;
 }) {
   const router = useRouter();
   const [sdkReady, setSdkReady] = useState(false);
@@ -54,7 +57,7 @@ export default function AppleSignIn({
           setError(data.error ?? "Apple sign-in failed. Please try again.");
           return;
         }
-        router.push("/");
+        router.push(next);
         router.refresh();
       } catch {
         setError("Network error. Please try again.");
@@ -62,7 +65,7 @@ export default function AppleSignIn({
         setLoading(false);
       }
     },
-    [router]
+    [router, next]
   );
 
   useEffect(() => {
@@ -70,7 +73,7 @@ export default function AppleSignIn({
 
     // Apple matches redirect_uri exactly, and matches it twice: once here and
     // again when the API exchanges the authorization code. The deployed value
-    // comes from APPLE_REDIRECT_URI, which Helm feeds to the web and the API
+    // comes from APPLE_REDIRECT_URI, which the deployment sets for the web and the API
     // from one source, so the two can't drift. A trailing slash breaks the
     // match, so the value is the bare origin. Local dev, which has no such env
     // var, falls back to the current origin.

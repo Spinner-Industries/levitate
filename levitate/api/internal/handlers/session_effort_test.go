@@ -9,7 +9,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// ADR 031 Task 7: one whole-session effort rating, and a session load the API
+// One whole-session effort rating, and a session load the API
 // derives from it (session_rpe × duration_seconds / 60), never stores.
 
 // postSessionLog creates a free-form 45:30 log with the given extra top-level

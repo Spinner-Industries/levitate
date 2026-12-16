@@ -1,15 +1,18 @@
-// Helpers for the admin bug-report queue (ADR 045).
+// Helpers for the admin bug-report queue.
 
 export const BUG_REPORT_STATUSES = ["new", "triaged", "duplicate", "dismissed"];
 
-// How far either side of a log entry's time the Loki query looks; the app's
+export const BUG_REPORT_KINDS = ["bug", "idea"];
+
+// How far either side of a log entry's time the log query looks; the app's
 // clock and the server's can disagree by a little.
 const LOKI_WINDOW_MS = 5 * 60 * 1000;
 
 /** The query string for GET /admin/bug-reports. */
-export function bugReportsQuery({ status = "", q = "", limit = 50, offset = 0 } = {}) {
+export function bugReportsQuery({ status = "", kind = "", q = "", limit = 50, offset = 0 } = {}) {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
+  if (kind) params.set("kind", kind);
   if (q.trim()) params.set("q", q.trim());
   params.set("limit", String(limit));
   if (offset > 0) params.set("offset", String(offset));

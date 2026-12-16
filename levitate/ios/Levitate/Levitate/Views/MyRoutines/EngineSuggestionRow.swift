@@ -1,8 +1,8 @@
 import SwiftUI
 import AuthKit
 
-/// One engine suggestion on a workout that is not opted in to adaptive changes
-/// (ADR 031 Task 21): the reason, the suggested value pre-filled and editable,
+/// One engine suggestion on a workout that is not opted in to adaptive changes:
+/// the reason, the suggested value pre-filled and editable,
 /// one tap to accept (or apply an edited value), one tap to reject.
 struct EngineSuggestionRow: View {
     let suggestion: EngineSuggestion
@@ -22,7 +22,7 @@ struct EngineSuggestionRow: View {
     private var pending: SuggestionDecision? { suggestion.decision(for: entry) }
 
     /// At accessibility sizes "Now …", a 70-point value field and Accept can't
-    /// share a line, so "Now …" takes its own and the field widens (#2114).
+    /// share a line, so "Now …" takes its own and the field widens.
     static func stacksValueRow(at size: DynamicTypeSize) -> Bool {
         size.isAccessibilitySize
     }

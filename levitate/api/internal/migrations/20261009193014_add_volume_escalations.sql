@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 031 Task 18: each time the engine added working sets to a muscle
+-- Each time the engine added working sets to a muscle
 -- group's primary movement on a stalled trend. The latest row per muscle group
 -- spaces escalations a week apart; weekly_sets_before/after record the dose
 -- change the reason reported.

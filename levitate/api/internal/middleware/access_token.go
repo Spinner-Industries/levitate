@@ -14,7 +14,7 @@ import (
 
 type accessTokenKey struct{}
 
-// Authenticates accepts a personal access token (ADR 070) or a JWT. A bearer
+// Authenticates accepts a personal access token or a JWT. A bearer
 // value starting db.AccessTokenPrefix is looked up by hash and, when live,
 // puts its user's id on the context where authmiddleware.GetUserID reads it;
 // anything else goes to auth-kit's JWT check, with Tokens' issuer, audience

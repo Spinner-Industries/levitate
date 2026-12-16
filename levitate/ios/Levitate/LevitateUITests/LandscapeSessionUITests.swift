@@ -1,6 +1,6 @@
 import XCTest
 
-/// Workout Mode and App Leads in landscape (#2360): Workout Mode lists the
+/// Workout Mode and App Leads in landscape: Workout Mode lists the
 /// exercises on the left and works the active one on the right; App Leads keeps
 /// the rest countdown beside the inputs instead of over them.
 final class LandscapeSessionUITests: XCTestCase {

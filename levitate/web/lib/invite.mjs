@@ -1,4 +1,4 @@
-// Invite codes (ADR 060): eight characters from an alphabet without 0, O, 1
+// Invite codes: eight characters from an alphabet without 0, O, 1
 // and I, matching db.ValidInviteCode in the API.
 const INVITE_CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 

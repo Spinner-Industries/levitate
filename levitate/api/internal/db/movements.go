@@ -716,7 +716,7 @@ type serializableBeginner interface {
 
 // Delete permanently deletes a movement, active or soft-deleted, with guarded
 // resolution. Active movements skip the soft-delete step so a referenced
-// movement can be removed in one operation (#1431).
+// movement can be removed in one operation.
 func (s *MovementStore) Delete(ctx context.Context, id, deletedBy string, expected MovementDeletePreview, resolution *MovementDeleteResolution) error {
 	err := s.deleteOnce(ctx, id, deletedBy, expected, resolution)
 	if !isSerializationFailure(err) {
@@ -774,7 +774,7 @@ func (s *MovementStore) deleteOnce(ctx context.Context, id, deletedBy string, ex
 	if err != nil { return err }
 
 	if resolution != nil && resolution.ReassignTo != nil {
-		// Exercise families move with their exercises (ADR 040); a catalog
+		// Exercise families move with their exercises; a catalog
 		// family that would collide with one already on the replacement
 		// merges into it.
 		if err := retireFamilies(ctx, tx, sourceName, deletedBy, `
@@ -792,7 +792,7 @@ func (s *MovementStore) deleteOnce(ctx context.Context, id, deletedBy string, ex
 			UPDATE exercise_families f SET deleted_at = now(), updated_at = now() FROM merged m WHERE f.id = m.from_id
 			RETURNING f.id, f.name`,
 			id, *resolution.ReassignTo); err != nil { return err }
-		// A moved family's figure verdict was for its old movement (#3261).
+		// A moved family's figure verdict was for its old movement.
 		rows, err := tx.Query(ctx,
 			`UPDATE exercise_families SET movement_id=$2, updated_at=now() WHERE movement_id=$1 AND deleted_at IS NULL RETURNING id`,
 			id, *resolution.ReassignTo)

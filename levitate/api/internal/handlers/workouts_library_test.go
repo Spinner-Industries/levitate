@@ -223,7 +223,7 @@ func TestWorkouts_LibraryAdd(t *testing.T) {
 }
 
 // Only an approved listing, or the caller's own, can be added: a library entry
-// makes the workout visible, schedulable and clonable (#3237).
+// makes the workout visible, schedulable and clonable.
 func TestWorkouts_LibraryAdd_UnapprovedOtherUsers(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)

@@ -2,7 +2,7 @@ import XCTest
 import Foundation
 @testable import Levitate
 
-/// ADR 031 Task 7: one whole-session effort rating; the API derives the load.
+/// One whole-session effort rating; the API derives the load.
 final class SessionEffortTests: XCTestCase {
 
     // MARK: - Scale

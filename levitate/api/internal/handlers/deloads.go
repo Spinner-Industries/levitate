@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// DeloadHandler serves the deloads the adaptive engine offers (ADR 031 Task 17).
+// DeloadHandler serves the deloads the adaptive engine offers.
 type DeloadHandler struct {
 	engine *adaptive.Engine
 }

@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ADR 039 Task 2: authoring movement slots, their options and default
+// Authoring movement slots, their options and default
 // selection on workout detail, and logging a slot set.
 
 type slotFixture struct {
@@ -225,7 +225,7 @@ func TestMovementSlots_DetailOptionsAndSelection(t *testing.T) {
 		t.Errorf("set 1 loads = %v, want two", setLoads(e, 1))
 	}
 
-	// The default wins over the exercise logged last time (ADR 041).
+	// The default wins over the exercise logged last time.
 	if status := f.logSet(t, slotID, fmt.Sprintf(`,"chosen_exercise_id":%q`, f.barbellID)); status != http.StatusCreated {
 		t.Fatalf("log barbell: got %d", status)
 	}

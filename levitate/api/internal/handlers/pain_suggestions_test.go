@@ -9,7 +9,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// ADR 031 Task 19: pain suggestions made after POST /workout-logs, and
+// Pain suggestions made after POST /workout-logs, and
 // GET /pain-suggestions and POST /pain-suggestions/{id}/dismiss.
 
 func painJSON(movement string) string {

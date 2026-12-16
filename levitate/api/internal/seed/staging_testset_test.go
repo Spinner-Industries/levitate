@@ -9,7 +9,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// The staging seed names only exercises the public test set has (#3199), so
+// The staging seed names only exercises the public test set has, so
 // it works on a database built from the public tree as well as on staging's.
 func TestRunStagingPersonas_UsesOnlyTestSetExercises(t *testing.T) {
 	pool := testutil.Connect(t)

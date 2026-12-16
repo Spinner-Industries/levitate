@@ -2,7 +2,7 @@ import XCTest
 import Foundation
 @testable import Levitate
 
-/// ADR 031 Task 9: an optional, skippable pre-session readiness check-in.
+/// An optional, skippable pre-session readiness check-in.
 final class ReadinessCheckInTests: XCTestCase {
 
     func testScaleIsOneThroughFive() {

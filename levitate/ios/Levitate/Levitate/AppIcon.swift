@@ -1,4 +1,4 @@
-/// The one SF Symbol for each concept the app names (ADR 057, #2376), so the
+/// The one SF Symbol for each concept the app names, so the
 /// tabs, Profile, admin, Train and the pickers draw a band, a machine or a
 /// workout the same way everywhere, and no two concepts share a symbol.
 ///

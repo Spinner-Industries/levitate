@@ -2,7 +2,7 @@ import AuthKit
 import XCTest
 @testable import Levitate
 
-/// Follows on iOS (ADR 060, #2550): decoding, the Follow button's states, and
+/// Follows on iOS: decoding, the Follow button's states, and
 /// the models behind someone's profile, the Requests inbox, the follow lists
 /// and Find People.
 @MainActor

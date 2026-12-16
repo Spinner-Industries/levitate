@@ -1,7 +1,7 @@
-// The curated movement and progression icon (#2265), shared with iOS
+// The curated movement and progression icon, shared with iOS
 // (Models/MovementIcon.swift). The stored value stays a string:
 // `equipment:<name>` for one of the equipment SVGs (public/equipment/),
-// `pattern:<template>` for a movement-pattern figure (ADR 055, frame B), and
+// `pattern:<template>` for a movement-pattern figure (frame B), and
 // anything else is an SF Symbol name, which the web can only show as text.
 
 import { PATTERN_POSES } from "./pattern-icons.mjs";

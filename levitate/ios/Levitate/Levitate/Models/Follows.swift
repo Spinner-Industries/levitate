@@ -1,6 +1,6 @@
 import Foundation
 
-/// A row of `user_follows` as the follow endpoints return it (ADR 060).
+/// A row of `user_follows` as the follow endpoints return it.
 struct Follow: Codable, Sendable, Equatable {
     var id: UUID
     var followerID: UUID
@@ -21,7 +21,7 @@ struct FollowRequest: Codable, Sendable, Identifiable, Equatable {
     var user: PublicProfile
 }
 
-/// Someone the user has blocked, in `GET /user-blocks` (#3406).
+/// Someone the user has blocked, in `GET /user-blocks`.
 struct BlockedUser: Codable, Sendable, Identifiable, Equatable {
     var user: PublicProfile
 

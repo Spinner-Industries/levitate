@@ -2,7 +2,7 @@ import XCTest
 import Foundation
 @testable import Levitate
 
-/// ADR 057 (#2368): This Week's optimistic remove and repeat toggle, and the
+/// This Week's optimistic remove and repeat toggle, and the
 /// rollback when the API call fails.
 final class WeekPlanTests: XCTestCase {
 

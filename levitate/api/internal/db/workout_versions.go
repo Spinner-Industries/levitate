@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// ADR 031 Task 15: AI adaptive workouts, engine-written versions, history and revert.
+// AI adaptive workouts, engine-written versions, history and revert.
 
 var (
 	ErrAdjustmentReasonRequired = errors.New("an adaptive adjustment needs a reason")
@@ -214,10 +214,10 @@ func insertWorkoutVersion(ctx context.Context, tx pgx.Tx, contentFromID, lineage
 		`INSERT INTO workouts
 		   (name, workout_type, default_session_mode, default_rest_duration, setup_duration,
 		    notes, sport_id, sport_name, created_by, root_id, version, edit_permission,
-		    origin, adaptive_enabled, source_root_id, version_author, version_reason)
+		    origin, adaptive_enabled, source_root_id, version_author, version_reason, archived_at)
 		 SELECT c.name, c.workout_type, c.default_session_mode, c.default_rest_duration, c.setup_duration,
 		        c.notes, c.sport_id, c.sport_name, c.created_by, c.root_id, $3, c.edit_permission,
-		        l.origin, l.adaptive_enabled, l.source_root_id, $4, $5
+		        l.origin, l.adaptive_enabled, l.source_root_id, $4, $5, l.archived_at
 		 FROM workouts c, workouts l
 		 WHERE c.id = $1 AND l.id = $2
 		 RETURNING `+workoutCols,

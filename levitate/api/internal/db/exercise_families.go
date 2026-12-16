@@ -11,12 +11,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Exercise families (ADR 040): a family is the exercise ("Deadlift") and each
+// Exercise families: a family is the exercise ("Deadlift") and each
 // exercises row is one equipment version of it. exercises.movement_id is kept
 // equal to the family's movement_id by the writes in this file. A family's
-// pose is its own if set, else its movement's (ADR 055) once the family is
-// reviewed (#3259); a custom family's is only its own, and a catalog family
-// without a pose of its own still at generated, or at none (#3134), has none.
+// pose is its own if set, else its movement's once the family is
+// reviewed; a custom family's is only its own, and a catalog family
+// without a pose of its own still at generated, or at none, has none.
 
 // ExerciseFamilyConflictError reports an update that would give a catalog
 // family the name and movement of another catalog family.
@@ -73,7 +73,7 @@ type ExerciseFamilyVersion struct {
 
 // ExerciseFamilyUpdate is an admin edit of a family; nil fields keep the
 // stored value. Aliases replaces the family's aliases and AddAliases adds the
-// ones it lacks (ADR 068).
+// ones it lacks.
 type ExerciseFamilyUpdate struct {
 	Name         *string
 	MovementID   *string
@@ -98,7 +98,7 @@ const exerciseFamilyCols = `f.id, f.name, f.movement_id, (SELECT name FROM movem
 	     WHEN (SELECT pose FROM movements WHERE id = f.movement_id AND NOT f.is_custom AND f.pose_status = 'reviewed') IS NOT NULL THEN 'movement' END,
 	ARRAY(SELECT a.alias FROM exercise_family_aliases a WHERE a.family_id = f.id ORDER BY lower(a.alias), a.alias)`
 
-// visibleFamily and visibleVersion are the ADR 040 visibility rules for the
+// visibleFamily and visibleVersion are the visibility rules for the
 // user in $1: approved catalog rows, plus that user's own private rows.
 const visibleFamily = `f.deleted_at IS NULL
 	AND ((f.is_custom = false AND f.catalog_status = 'approved') OR (f.is_custom = true AND f.created_by = $1))`
@@ -260,7 +260,7 @@ func (s *ExerciseFamilyStore) AdminUpdate(ctx context.Context, id, userID string
 	}
 
 	// A catalog family moved onto a movement that already has a catalog
-	// family of its name merges into that one (ADR 041); a rename that
+	// family of its name merges into that one; a rename that
 	// collides is still a conflict.
 	survivorID := ""
 	if !isCustom && (nameChanged || movementChanged) {
@@ -384,7 +384,7 @@ func (s *ExerciseFamilyStore) AdminUpdate(ctx context.Context, id, userID string
 }
 
 // relinkMovementSlots carries movement slots on the family's old movement
-// through a relink (ADR 041). A slot whose catalog options — approved,
+// through a relink. A slot whose catalog options — approved,
 // non-deleted catalog versions of the movement, minus its exclusions; private
 // versions differ per user and are ignored — are all the family's becomes a
 // family slot on targetFamilyID, keeping its sets, loads, exclusions and
@@ -439,9 +439,9 @@ func relinkMovementSlots(ctx context.Context, tx pgx.Tx, familyID, targetFamilyI
 }
 
 // mergeExerciseFamily folds catalog family fromID into survivorID on
-// movementID (ADR 041 family merge): the versions and family slots move, the
+// movementID (a family merge): the versions and family slots move, the
 // survivor takes the merged family's notes and instructions only where its own
-// are empty and all its aliases (ADR 068), the merged family is soft-deleted,
+// are empty and all its aliases, the merged family is soft-deleted,
 // and its pending suggestions are rejected. The suggestion being approved, if one led here, is locked by its
 // approval and skipped.
 func mergeExerciseFamily(ctx context.Context, tx pgx.Tx, fromID, survivorID, movementID, movementName, reviewerID string) error {
@@ -481,7 +481,7 @@ func mergeExerciseFamily(ctx context.Context, tx pgx.Tx, fromID, survivorID, mov
 }
 
 // resetFamilyFigure puts a catalog family renamed or moved onto another
-// movement back in the figure pass's queue (#3261): a verdict on its
+// movement back in the figure pass's queue: a verdict on its
 // movement's figure (reviewed or none, with no pose of its own) was for its
 // old name or movement, so it returns to generated and shows no figure until
 // judged again, and its figure reviews are cleared so the pass takes it up.
@@ -504,7 +504,7 @@ func resetFamilyFigure(ctx context.Context, tx pgx.Tx, familyID string) error {
 // private family, and for a catalog exercise a new catalog family. Every
 // exercise insert or update calls it in the write's transaction, which is what
 // keeps exercises.movement_id equal to the family's. A catalog exercise whose
-// name is another family's alias returns *FamilyAliasConflictError (ADR 068).
+// name is another family's alias returns *FamilyAliasConflictError.
 func assignExerciseFamily(ctx context.Context, tx pgx.Tx, exerciseID string) error {
 	var name, catalogStatus string
 	var movementID, createdBy, currentFamilyID *string

@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 039: a movement slot's loads progress per equipment type, so a load
+-- A movement slot's loads progress per equipment type, so a load
 -- progression suggestion names the equipment it steps, and one may be open per
 -- exercise, rule and equipment.
 ALTER TABLE engine_suggestions ADD COLUMN IF NOT EXISTS equipment_type TEXT;

@@ -17,7 +17,7 @@ const (
 	RecordUnitMetres  = "m"
 )
 
-// PersonalRecord is one best (ADR 052). Set records name the set that holds
+// PersonalRecord is one best. Set records name the set that holds
 // them; the session-volume record names the workout log.
 type PersonalRecord struct {
 	Value        float64   `json:"value"`
@@ -66,7 +66,7 @@ func (s *PersonalRecordStore) ByExercise(ctx context.Context, userID string) ([]
 }
 
 // LogRecord is a record one workout log set: its best of Kind for the
-// movement beat every earlier log's (ADR 060).
+// movement beat every earlier log's.
 type LogRecord struct {
 	HistoryKey   string  `json:"history_key"`
 	MovementName string  `json:"movement_name"`

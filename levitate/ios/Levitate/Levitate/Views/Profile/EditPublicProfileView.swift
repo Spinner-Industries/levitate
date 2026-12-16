@@ -1,9 +1,9 @@
 import PhotosUI
 import SwiftUI
 
-/// Profile → Public Profile (ADR 060, #2549): the handle, display name, bio and
+/// Profile → Public Profile: the handle, display name, bio and
 /// avatar other users see, and who may follow and see activity. For every
-/// level (ADR 064).
+/// level.
 struct EditPublicProfileView: View {
     @EnvironmentObject var userSession: UserSession
     @Environment(\.dismiss) private var dismiss

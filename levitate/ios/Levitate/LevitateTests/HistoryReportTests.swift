@@ -2,7 +2,7 @@ import XCTest
 import Foundation
 @testable import Levitate
 
-/// ADR 047: the Reports screen's query building, chart series collapse,
+/// The Reports screen's query building, chart series collapse,
 /// decoding and formatting.
 @MainActor
 final class HistoryReportTests: XCTestCase {

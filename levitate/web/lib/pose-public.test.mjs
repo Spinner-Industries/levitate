@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-// #2257 (ADR 055): the public exercise page shows the static figure (frame B,
+// The public exercise page shows the static figure (frame B,
 // fitted) beside the name, as server-rendered SVG with no client JS.
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -29,7 +29,7 @@ test("the movement payload carries the resolved pose", () => {
   assert.match(movementType, /pose_source\?: "movement" \| null;/);
 });
 
-// #2708 (ADR 065): the web reads v2 poses and draws them at any yaw.
+// The web reads v2 poses and draws them at any yaw.
 
 const proxy = read("../app/session-api/[...path]/route.ts");
 const client = read("../app/pose-figure-client.tsx");

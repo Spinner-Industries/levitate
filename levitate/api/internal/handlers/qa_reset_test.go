@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// qaSecondToken signs in as the second QA user, as the QA agent's as_second does.
+// qaSecondToken signs in as the second QA user, as automated QA's as_second does.
 func qaSecondToken(t *testing.T, srvURL string) (token, userID string) {
 	t.Helper()
 	resp := postQALogin(t, srvURL, `{"secret":"`+qaSecret+`","user":"second"}`)
@@ -56,7 +56,7 @@ func qaWorkout(t *testing.T, url, token string) string {
 	return w.ID
 }
 
-// #2076: "an account at exactly 9 workouts" is the second QA user, seeded.
+// "an account at exactly 9 workouts" is the second QA user, seeded.
 func TestQAHistory_TheSecondUserMaySeedItsOwnHistory(t *testing.T) {
 	url, _ := qaResetServer(t)
 	token, _ := qaSecondToken(t, url)
@@ -68,7 +68,7 @@ func TestQAHistory_TheSecondUserMaySeedItsOwnHistory(t *testing.T) {
 	}
 }
 
-// #1627: an open deload offer, and the 42-day spacing after it, kept a deload
+// An open deload offer, and the 42-day spacing after it, kept a deload
 // check from ever seeing a fresh offer.
 func TestQAReset_OffersMovesDeloadsPastTheSpacingAndClearsPainSuggestions(t *testing.T) {
 	url, pool := qaResetServer(t)
@@ -121,7 +121,7 @@ func TestQAReset_OffersMovesDeloadsPastTheSpacingAndClearsPainSuggestions(t *tes
 	}
 }
 
-// #2076: "a brand-new account" is the second QA user, reset.
+// "a brand-new account" is the second QA user, reset.
 func TestQAReset_TheSecondUserStartsOverUnderTheSameID(t *testing.T) {
 	url, _ := qaResetServer(t)
 	token, id := qaSecondToken(t, url)

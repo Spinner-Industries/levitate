@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// The invite landing page (ADR 060): where an invite link lands when the app
+// The invite landing page: where an invite link lands when the app
 // is not installed. The code is the fallback for an App Store install, which
 // drops the link, so it is shown large with a Copy button.
 export default async function InvitePage({ params }: { params: Promise<{ code: string }> }) {

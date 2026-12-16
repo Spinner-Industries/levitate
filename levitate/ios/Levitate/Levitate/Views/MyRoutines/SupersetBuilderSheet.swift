@@ -101,7 +101,7 @@ struct SupersetBuilderSheet: View {
     }
 
     /// The full title must fit between Cancel + bug report and Create. Shrinking
-    /// it (#2302) and breaking it onto two lines (#2315) both still truncated
+    /// it and breaking it onto two lines both still truncated
     /// "New Choose One Group", because the principal item gets one line of the
     /// width left by the widest side — so Cancel is an icon, narrowing that side.
     static func title(for kind: SupersetGroupKind) -> String {

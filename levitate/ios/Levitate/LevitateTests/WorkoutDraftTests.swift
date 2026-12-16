@@ -108,7 +108,7 @@ final class WorkoutDraftTests: XCTestCase {
         XCTAssertEqual(loaded.guidedPosition, saved.guidedPosition)
     }
 
-    /// ADR 062: the Guided sections already offered survive a relaunch, and a
+    /// The Guided sections already offered survive a relaunch, and a
     /// draft written before they were saved still loads.
     func testOfferedGuidedSectionsSurviveAndOlderDraftsStillLoad() throws {
         let store = makeStore()
@@ -125,7 +125,7 @@ final class WorkoutDraftTests: XCTestCase {
     }
 
     /// A session that followed a group keeps its sets and the session id,
-    /// so Resume rejoins (#2676); an older draft loads with none.
+    /// so Resume rejoins; an older draft loads with none.
     func testTogetherSessionSurvivesAndOlderDraftsStillLoad() throws {
         let store = makeStore()
         var saved = draft()
@@ -141,7 +141,7 @@ final class WorkoutDraftTests: XCTestCase {
         XCTAssertNil(try XCTUnwrap(store.load()).togetherSessionID)
     }
 
-    /// #3103: a combined session whose Save failed after its first log keeps
+    /// A combined session whose Save failed after its first log keeps
     /// that log in the draft, so a retry after Resume doesn't post it again;
     /// an older draft loads with none.
     func testSavedLogsSurviveAndOlderDraftsStillLoad() throws {
@@ -190,7 +190,7 @@ final class WorkoutDraftTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
     }
 
-    // MARK: - Sign-out (#3105)
+    // MARK: - Sign-out
 
     func testSameUserSigningBackInKeepsTheDraft() {
         let store = makeStore()

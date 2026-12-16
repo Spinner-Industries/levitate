@@ -5,7 +5,7 @@ import { appSiteAssociation } from "@/lib/app-site-association.mjs";
 export const dynamic = "force-dynamic";
 
 /**
- * Universal links (ADR 060). Apple fetches this without following redirects
+ * Universal links. Apple fetches this without following redirects
  * and wants JSON. A deployment with no app IDs configured serves a 404.
  */
 export function GET() {

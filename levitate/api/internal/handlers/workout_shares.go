@@ -31,7 +31,7 @@ func NewWorkoutShareHandler(store *db.WorkoutShareStore, workouts *db.WorkoutSto
 // the caller already sent this workout to that person. A workout the caller
 // may not see, or a recipient who does not exist or is hidden from them, is a
 // 404; a recipient who does not follow the caller back, or a workout whose
-// origin is shared (ADR 064) or together (ADR 063), is a 403. A missing or
+// origin is shared or together, is a 403. A missing or
 // own to_user_id, or a message over 500 characters or rejected by the UGC
 // filter, is a 400.
 func (h *WorkoutShareHandler) Share(w http.ResponseWriter, r *http.Request) {

@@ -174,7 +174,7 @@ const supersedeCatalogSuggestions = `
 	      UNION ALL SELECT 1 FROM exercise_families f WHERE s.entity_type = 'family' AND f.id = ref.id))`
 
 // StaleCatalogSuggestionError refuses to approve a suggestion that names a
-// row which has gone to the trash, or gone, since it was written (#3260).
+// row which has gone to the trash, or gone, since it was written.
 type StaleCatalogSuggestionError struct {
 	Message string
 }
@@ -241,7 +241,7 @@ func checkCatalogSuggestionReferences(ctx context.Context, tx pgx.Tx, suggestion
 // rejectCatalogSuggestionsFor rejects, with note, every pending suggestion
 // that targets row id — as its entity_id or related_entity_id, or as the
 // movement_id or family_id in its payload — in the transaction that trashes,
-// deletes or merges that row (#3260). SKIP LOCKED passes over a suggestion an
+// deletes or merges that row. SKIP LOCKED passes over a suggestion an
 // approval holds: that is the one whose dispatch is making this change. That
 // holds because dispatch writes in its own transactions; run it inside
 // Approve's, and the suggestion being approved would reject itself.

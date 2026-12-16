@@ -389,7 +389,7 @@ func TestCatalogReviews_RecordValidation(t *testing.T) {
 	}
 }
 
-// ADR 068: the alias pass records the families it asked and reads back the
+// The alias pass records the families it asked and reads back the
 // ones asked recently; family reviews never enter the review queue.
 func TestCatalogReviews_RecentFamilies(t *testing.T) {
 	pool := testutil.Connect(t)
@@ -446,7 +446,7 @@ func TestCatalogReviews_RecentFamilies(t *testing.T) {
 	}
 }
 
-// #3261: the figure pass records its verdicts as movement_figure and
+// The figure pass records its verdicts as movement_figure and
 // family_figure reviews, which take only a verdict outcome, read back through
 // recent, and stay out of the review queue and the alias pass's family list.
 func TestCatalogReviews_FigureReviews(t *testing.T) {

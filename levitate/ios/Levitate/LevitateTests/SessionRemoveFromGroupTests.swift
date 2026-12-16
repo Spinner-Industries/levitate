@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// Taking an exercise out of its group mid-workout (#3282): the session's
+/// Taking an exercise out of its group mid-workout: the session's
 /// list and its current row follow, and nothing is saved to the workout.
 final class SessionRemoveFromGroupTests: XCTestCase {
     private let section = WorkoutSection(id: "s", name: "Main", sortOrder: 0)

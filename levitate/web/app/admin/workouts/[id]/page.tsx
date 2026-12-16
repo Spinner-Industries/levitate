@@ -72,8 +72,8 @@ function SessionModeBadge({ mode }: { mode: GoWorkoutSection["session_mode"] }) 
 
 /**
  * A slot's per-equipment loads, hidden exercises and default: a movement
- * slot's (ADR 039), a family slot's, whose versions are named by their
- * equipment (ADR 040), or a body-area slot's, which takes no loads (ADR 041).
+ * slot's, a family slot's, whose versions are named by their
+ * equipment, or a body-area slot's, which takes no loads.
  */
 function MovementSlotDetails({ exercise }: { exercise: GoWorkoutExercise }) {
   const family = isFamilySlot(exercise);

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the local stack (docker-compose.yml beside this script, #3186) and
+# Starts the local stack (docker-compose.yml beside this script) and
 # checks that the API and the web app serve the test set, then stops it.
 # Run from anywhere; COMPOSE_FILE, if set, is read relative to this directory.
 # Used by .github/workflows/local-stack.yml and by the export's checks.

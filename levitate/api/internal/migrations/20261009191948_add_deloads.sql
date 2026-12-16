@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 031 Task 17: deloads the engine offered. One row per offer: which signal
+-- Deloads the engine offered. One row per offer: which signal
 -- fired and the sentence shown to the user, the seven days it covers, and the
 -- user's answer (NULL until accepted or dismissed). starts_at also spaces
 -- offers: none is made within 42 days of the previous one's start, whatever

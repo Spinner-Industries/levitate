@@ -1,11 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// The finish screen's shareable summary (ADR 057, #2357): the workout, its
+/// The finish screen's shareable summary: the workout, its
 /// date, duration and volume, the personal records it set, and the muscles it
 /// worked. Drawn at a fixed 1080 × 1350 in the app's own colours for the
 /// current appearance, and carries no personal data beyond first names: the
-/// user's, and those of anyone they trained with (ADR 063, #2678).
+/// user's, and those of anyone they trained with.
 struct WorkoutShareCard: View {
     static let size = CGSize(width: 1080, height: 1350)
 

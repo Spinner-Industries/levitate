@@ -1,5 +1,5 @@
 -- +goose Up
--- #2555 (ADR 060): a feed comment (activity_post_comments.id) can be the
+-- A feed comment (activity_post_comments.id) can be the
 -- content target of a user report.
 ALTER TABLE user_reports DROP CONSTRAINT IF EXISTS user_reports_content_target_check;
 ALTER TABLE user_reports ADD CONSTRAINT user_reports_content_target_check CHECK (

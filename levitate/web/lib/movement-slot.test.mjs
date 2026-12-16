@@ -11,7 +11,7 @@ import {
   slotTitle,
 } from "./movement-slot.mjs";
 
-// ADR 039 Task 6: the admin workout view renders a movement slot read-only.
+// The admin workout view renders a movement slot read-only.
 
 const page = readFileSync(new URL("../app/admin/workouts/[id]/page.tsx", import.meta.url), "utf8");
 const api = readFileSync(new URL("./api.ts", import.meta.url), "utf8");
@@ -79,7 +79,7 @@ test("the workout view renders slots with their loads, hidden exercises and defa
 });
 
 test("a choose-one group renders its slot members as slots", () => {
-  // #1815: an "Any" slot may be a choice option; SupersetBlock hands every
+  // An "Any" slot may be a choice option; SupersetBlock hands every
   // member to ExerciseRow, which titles slots and shows their loads.
   const start = page.indexOf("function SupersetBlock");
   const block = page.slice(start, page.indexOf("function WorkoutStructure"));

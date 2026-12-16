@@ -6,7 +6,7 @@ const page = readFileSync(new URL("../app/movements/page.tsx", import.meta.url),
 
 // A placeholder is not a label, and an unlabelled select is named only by its
 // selected option ("All categories"), so screen readers can't tell what each
-// filter filters (#2990, WCAG 4.1.2 / 3.3.2).
+// filter filters (WCAG 4.1.2 / 3.3.2).
 test("the movements search box and filter selects have accessible names", () => {
   const controls = page.match(/<(input|select)\b[\s\S]*?className=/g) ?? [];
   assert.equal(controls.length, 3);

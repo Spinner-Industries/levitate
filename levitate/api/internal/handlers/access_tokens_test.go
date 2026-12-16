@@ -10,7 +10,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-// A personal access token (ADR 070) authenticates the same routes a JWT does,
+// A personal access token authenticates the same routes a JWT does,
 // as its user, and never an admin route.
 
 func accessToken(t *testing.T, userID string) string {

@@ -14,7 +14,7 @@ import (
 const togetherSubBuffer = 32
 
 // TogetherHub fans a together session's state document out to its open
-// streams and runs the timer that ends each phase (ADR 063). It holds
+// streams and runs the timer that ends each phase. It holds
 // nothing the database does not: the store applies every transition due on
 // any read, so a restarted API, with a new hub, loses nothing.
 type TogetherHub struct {

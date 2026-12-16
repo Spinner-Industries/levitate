@@ -13,7 +13,7 @@ func str(v string) *string   { return &v }
 
 func approx(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
-// ADR 031 Task 10: e1RM = weight × (1 + (reps + rir) / 30).
+// E1RM = weight × (1 + (reps + rir) / 30).
 func TestEstimateE1RM_Formula(t *testing.T) {
 	for _, tc := range []struct {
 		weight    float64

@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// Which card a focused logging field scrolls to (#2345).
+/// Which card a focused logging field scrolls to.
 final class SetInputFocusTests: XCTestCase {
 
     func testLoggingFieldsScrollToTheirCardsLogSet() {

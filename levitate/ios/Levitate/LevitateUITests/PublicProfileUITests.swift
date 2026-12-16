@@ -1,6 +1,6 @@
 import XCTest
 
-/// Profile → Public Profile (#2549) against `SocialUITestStub`: a plus user
+/// Profile → Public Profile against `SocialUITestStub`: a plus user
 /// with no handle and an uploaded avatar picks a handle, and the Profile
 /// header then shows `@handle` beside the avatar. "taken_handle" is the one
 /// handle the stub says someone else holds.
@@ -60,7 +60,7 @@ final class PublicProfileUITests: XCTestCase {
         XCTAssertTrue(app.buttons["editPublicProfileLink"].label.contains("Edit Public Profile"))
     }
 
-    /// Social is for every level (ADR 064), so a free user sets up a public
+    /// Social is for every level, so a free user sets up a public
     /// profile like anyone else.
     func testFreeUserSeesThePublicProfile() throws {
         app.launchArguments = ["--ui-testing", "--ui-testing-free-tier"]

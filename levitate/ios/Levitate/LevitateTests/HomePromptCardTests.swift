@@ -5,7 +5,7 @@ import SwiftUI
 final class HomePromptCardTests: XCTestCase {
     /// Home's prompt cards keep icon, text and buttons on one row up to the largest
     /// standard size; accessibility sizes stack them so the text no longer breaks
-    /// mid-word in the column left between the icon and the buttons (#2146).
+    /// mid-word in the column left between the icon and the buttons.
     func testPromptCardsStackOnlyAtAccessibilitySizes() {
         for size in [DynamicTypeSize.xSmall, .large, .xxxLarge] {
             XCTAssertFalse(HomeView.promptCardStacks(at: size), "\(size)")

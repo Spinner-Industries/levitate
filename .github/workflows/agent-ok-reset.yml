@@ -1,20 +1,19 @@
 name: Agent OK reset
 
-# `agent-ok` lets the agents read and run a fork pull request's head (#3191,
-# agents_common/trust.py). It approves a commit, not a time (#3392): when the
-# label goes on, this records the head it was added at in a comment, and the
-# agents act only while the head is still that commit. A commit's dates are
-# the fork author's to write, so neither side reads them.
+# `agent-ok` lets automation read and run a fork pull request's head. It
+# approves a commit, not a time: when the label goes on, this records the head
+# it was added at in a comment, and automation acts only while the head is
+# still that commit. A commit's dates are the fork author's to write, so
+# neither side reads them.
 #
 # A push to the fork takes the label off too, so a maintainer sees it needs
-# re-adding. That is a courtesy, not the gate: the agents compare commits, so
-# a push the removal misses is still never run. It runs on every fork push,
+# re-adding. That is a courtesy, not the gate: automation compares commits,
+# so a push the removal misses is still never run. It runs on every fork push,
 # whatever the payload's labels say (the label may have gone on after the
 # push), and fails when it cannot remove it.
 #
 # pull_request_target runs this file from the base branch and checks nothing
-# out, so the fork's code never runs here. GitHub-hosted: a fork's event never
-# reaches the home runners (ADR 069).
+# out, so the fork's code never runs here. It runs on a GitHub-hosted runner.
 
 on:
   pull_request_target:
@@ -38,12 +37,12 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
-        # The marker must open the comment: the agents read it only from
-        # github-actions and only there (trust.approved_sha).
+        # The marker must open the comment: automation reads it only from
+        # github-actions and only there.
         run: |
           gh api "repos/$REPO/issues/$PR/comments" --silent \
             -f body="<!-- agent-ok-approved: $SHA -->
-          🤖 \`agent-ok\` approves commit $SHA for the agents. They act on this commit only; a push to the fork needs a new \`agent-ok\`."
+          🤖 \`agent-ok\` approves commit $SHA for automation. It acts on this commit only; a push to the fork needs a new \`agent-ok\`."
 
   reset:
     name: drop agent-ok after a fork push

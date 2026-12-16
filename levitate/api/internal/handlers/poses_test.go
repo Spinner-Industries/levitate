@@ -11,13 +11,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// ADR 055: movement and family payloads carry the resolved pose.
+// Movement and family payloads carry the resolved pose.
 
 const testPose = `{"v":1,"load":true,"trace":["load","hip"],"frames":[
 	{"h":[80,20],"s":[80,40],"e":[82,60],"w":[84,80],"p":[78,90],"k":[80,120],"a":[80,145],"hl":[76,150],"t":[92,150],"load":[84,80]},
 	{"h":[80,30],"s":[80,50],"e":[82,70],"w":[84,90],"p":[78,90],"k":[80,120],"a":[80,145],"hl":[76,150],"t":[92,150],"load":[84,90]}]}`
 
-// testPoseV2 is testPose lifted to v2 (ADR 065), and testPoseV2Unloaded the
+// testPoseV2 is testPose lifted to v2, and testPoseV2Unloaded the
 // same figure with no load.
 const testPoseV2 = `{"v":2,"load":"barbell","trace":["load","hip"],"yaw":0,"frames":[
 	{"h":[80,20,80],"rs":[80,40,94],"re":[82,60,94],"rw":[84,80,94],"rp":[78,90,88],"rk":[80,120,88],"ra":[80,145,88],"rhl":[76,150,88],"rt":[92,150,88],"ls":[80,40,66],"le":[82,60,66],"lw":[84,80,66],"lp":[78,90,72],"lk":[80,120,72],"la":[80,145,72],"lhl":[76,150,72],"lt":[92,150,72],"load":[84,80,80]},
@@ -44,7 +44,7 @@ func TestExerciseFamilies_GetCarriesPose(t *testing.T) {
 		t.Errorf("another user's private family: got %d, want 404", status)
 	}
 
-	// #3259: a family without a verdict serves no pose, though its movement
+	// A family without a verdict serves no pose, though its movement
 	// has one; reviewed, it serves the movement's.
 	status, body := f.do(t, "GET", "/exercise-families/"+f.familyID, f.token, "")
 	if status != http.StatusOK {
@@ -119,7 +119,7 @@ func (f familySlotFixture) getWithPoseVersion(t *testing.T, path, token, version
 	return resp.Header, body
 }
 
-// ADR 065: every payload with a pose serves v2 to a request with
+// Every payload with a pose serves v2 to a request with
 // X-Pose-Version: 2 and the v1 projection to any other, whichever version
 // the row holds; a v1 row is lifted. The admin pose endpoints always serve v2.
 func TestPoses_ServedByVersionHeader(t *testing.T) {

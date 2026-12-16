@@ -39,9 +39,9 @@ func NewBoardHandler(store *db.BoardStore) *BoardHandler {
 	return &BoardHandler{store: store, cache: map[boardCacheKey]boardCacheEntry{}}
 }
 
-// Weekly handles GET /board/weekly?tz=: the friends-only weekly board (ADR
-// 060) for the week starting Monday 00:00 in tz (an IANA name, UTC by
-// default), cached per user for five minutes. An unknown tz is a 400.
+// Weekly handles GET /board/weekly?tz=: the friends-only weekly board for the
+// week starting Monday 00:00 in tz (an IANA name, UTC by default), cached per
+// user for five minutes. An unknown tz is a 400.
 func (h *BoardHandler) Weekly(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)
 	tz := r.URL.Query().Get("tz")

@@ -85,6 +85,9 @@ func (h *ScheduledWorkoutHandler) Create(w http.ResponseWriter, r *http.Request)
 	}
 	item, err := h.store.Create(r.Context(), userID, workoutID, req.Date, req.Notes)
 	if err != nil {
+		if writeWorkoutArchived(w, err) {
+			return
+		}
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.Error(w, "workout not found", http.StatusNotFound)
 			return

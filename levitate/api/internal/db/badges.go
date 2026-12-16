@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Badge families (ADR 052). A badge is earned once per tier, and per subject
+// Badge families. A badge is earned once per tier, and per subject
 // for movement badges, whose subject is the history_key.
 const (
 	BadgeWorkouts         = "workouts"

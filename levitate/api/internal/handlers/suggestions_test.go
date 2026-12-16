@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// ADR 031 Task 21: engine decisions on a workout that is not opted in become
+// Engine decisions on a workout that is not opted in become
 // suggestions; accept, reject and override are recorded per rule.
 
 type suggestionSetup struct {
@@ -219,7 +219,7 @@ func TestSuggestions_ConcurrentAcceptsApplyOnce(t *testing.T) {
 	}
 }
 
-// #1660: a suggestion on a version the user has since replaced is closed by
+// A suggestion on a version the user has since replaced is closed by
 // that edit: it is no longer listed, and answering it is a 409 that leaves it
 // without a decision.
 func TestSuggestions_ReplacedVersionSupersedesSuggestion(t *testing.T) {
@@ -249,7 +249,7 @@ func TestSuggestions_ReplacedVersionSupersedesSuggestion(t *testing.T) {
 	}
 }
 
-// #1660: when the write behind an accept fails, the claim is released, so the
+// When the write behind an accept fails, the claim is released, so the
 // suggestion is open again and the answer can be retried.
 func TestSuggestions_FailedApplyReleasesTheClaim(t *testing.T) {
 	s := newSuggestionSetup(t)

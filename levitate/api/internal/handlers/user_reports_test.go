@@ -205,7 +205,7 @@ func TestUserReports_AdminResolveSuspendUser(t *testing.T) {
 		t.Fatalf("resolution_action: got %v", result["resolution_action"])
 	}
 
-	// The suspension revoked the session the user had (#3389)...
+	// The suspension revoked the session the user had...
 	revoked := doRequest(t, http.MethodGet, srv.URL+"/levitate/v1/home",
 		testutil.SignedToken(t, reportedID, testSecret), "")
 	revoked.Body.Close()

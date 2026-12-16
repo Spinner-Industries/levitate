@@ -8,7 +8,7 @@
 // The empty $() separates the two slashes so the value resolves in full.
 PRODUCTION_WEB_HOST = localhost
 STAGING_WEB_HOST = localhost
-// Hosts a deployment used before its current ones (#3379): links shared on
+// Hosts a deployment used before its current ones: links shared on
 // them still open the app (associated domains and LevitateLinkHosts). With
 // none, they repeat the current hosts.
 PRODUCTION_PREVIOUS_WEB_HOST = $(PRODUCTION_WEB_HOST)

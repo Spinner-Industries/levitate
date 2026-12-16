@@ -1,6 +1,6 @@
 import Foundation
 
-/// The logging field holding the keyboard in a workout session (#2345). The
+/// The logging field holding the keyboard in a workout session. The
 /// screen owns one as its `@FocusState`, so a single keyboard Done button can put
 /// the keyboard away whichever card's field is up, and the screen knows which
 /// card to bring into view.
@@ -11,7 +11,7 @@ struct SetInputFocus: Hashable {
 
     let exerciseID: String
     let field: Field
-    /// Set when the field is in a logged set's inline editor (#2347), so it
+    /// Set when the field is in a logged set's inline editor, so it
     /// doesn't share its focus value with the logging row's field.
     var setID: UUID? = nil
 

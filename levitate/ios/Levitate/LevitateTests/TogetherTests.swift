@@ -2,7 +2,7 @@ import AuthKit
 import XCTest
 @testable import Levitate
 
-/// Starting and joining a workout together (ADR 063, #2675): the flat step
+/// Starting and joining a workout together: the flat step
 /// list the host posts, join codes and links, the invite push, and the lobby
 /// model.
 @MainActor

@@ -9,7 +9,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 )
 
-// ADR 039 Task 3: the pure parts of per-equipment progression for slots.
+// The pure parts of per-equipment progression for slots.
 
 func slotSet(index int, setType string, barbell, dumbbell float64) db.WorkoutExerciseSet {
 	return db.WorkoutExerciseSet{SetIndex: index, SetType: setType, Loads: []db.WorkoutExerciseSetLoad{
@@ -87,7 +87,7 @@ func TestSlotPainCopyOffersHidingTheExercise(t *testing.T) {
 	}
 }
 
-// ADR 041: a slot with no loads, and any body-area slot, makes no load step.
+// A slot with no loads, and any body-area slot, makes no load step.
 func TestPlanExercise_LoadlessSlotsMakeNoLoadStep(t *testing.T) {
 	lo, hi, rir := 8, 8, 2
 	working := db.WorkoutExerciseSet{SetIndex: 0, SetType: "working", RepsLo: &lo, RepsHi: &hi, TargetRirLo: &rir, TargetRirHi: &rir}

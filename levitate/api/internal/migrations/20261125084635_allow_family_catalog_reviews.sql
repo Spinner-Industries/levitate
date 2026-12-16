@@ -1,5 +1,5 @@
 -- +goose Up
--- ADR 068: the alias pass records each exercise family it asked, so it asks
+-- The alias pass records each exercise family it asked, so it asks
 -- again only after reReviewAfterDays. The review queue joins on entity_type,
 -- so family rows never enter it.
 ALTER TABLE catalog_reviews DROP CONSTRAINT IF EXISTS catalog_reviews_entity_type_check;

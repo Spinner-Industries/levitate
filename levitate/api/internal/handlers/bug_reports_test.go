@@ -44,6 +44,11 @@ func setupBugReportsAPI(t *testing.T) *bugReportFixture {
 }
 
 func bugReportBody(description string, screenshot []byte) string {
+	return bugReportBodyWith(description, screenshot, nil)
+}
+
+// bugReportBodyWith is bugReportBody with extra fields set on top.
+func bugReportBodyWith(description string, screenshot []byte, extra map[string]any) string {
 	body := map[string]any{
 		"description": description, "app_version": "1.1.0", "build": "700", "os_version": "26.1",
 		"device_model": "iPhone17,1", "environment": "staging", "screen": "WorkoutSession",
@@ -51,6 +56,9 @@ func bugReportBody(description string, screenshot []byte) string {
 	}
 	if screenshot != nil {
 		body["screenshot"] = base64.StdEncoding.EncodeToString(screenshot)
+	}
+	for key, value := range extra {
+		body[key] = value
 	}
 	raw, _ := json.Marshal(body)
 	return string(raw)
@@ -128,6 +136,8 @@ func TestBugReports_SubmitRejectsBadInput(t *testing.T) {
 		{"short description", uuid.NewString(), bugReportBody("broken", nil), http.StatusBadRequest},
 		{"not a JPEG", uuid.NewString(), bugReportBody("The timer froze mid-set.", []byte("\x89PNG\r\n\x1a\n")), http.StatusBadRequest},
 		{"screenshot over 400 KB", uuid.NewString(), bugReportBody("The timer froze mid-set.", append(bytes.Clone(bugReportJPEG), make([]byte, 401*1024)...)), http.StatusBadRequest},
+		{"unknown kind", uuid.NewString(), bugReportBodyWith("The timer froze mid-set.", nil, map[string]any{"kind": "question"}), http.StatusBadRequest},
+		{"expected over 1,000 characters", uuid.NewString(), bugReportBodyWith("The timer froze mid-set.", nil, map[string]any{"expected": strings.Repeat("x", 1001)}), http.StatusBadRequest},
 		{"body over 768 KB", uuid.NewString(), bugReportBody(strings.Repeat("x", 769*1024), nil), http.StatusRequestEntityTooLarge},
 	}
 	for _, tc := range cases {
@@ -150,7 +160,8 @@ func TestBugReports_SubmitAcceptsReportAtEveryLimit(t *testing.T) {
 	log := logPrefix + strings.Repeat("x", 64*1024-len(logPrefix)-len(logSuffix)) + logSuffix
 
 	var body map[string]any
-	if err := json.Unmarshal([]byte(bugReportBody(description, screenshot)), &body); err != nil {
+	if err := json.Unmarshal([]byte(bugReportBodyWith(description, screenshot,
+		map[string]any{"expected": strings.Repeat("🏋", 1000)})), &body); err != nil {
 		t.Fatal(err)
 	}
 	body["log"] = json.RawMessage(log)
@@ -256,6 +267,71 @@ func TestBugReports_AdminListAndDetail(t *testing.T) {
 	}
 }
 
+func TestBugReports_KindAndExpected(t *testing.T) {
+	f := setupBugReportsAPI(t)
+	// An app version that sends neither field files a bug.
+	plain := f.submit(bugReportBody("The timer froze mid-set.", nil))
+	bug := f.submit(bugReportBodyWith("The history chart is blank.", nil,
+		map[string]any{"kind": "bug", "expected": "  My last ten workouts.  "}))
+	idea := f.submit(bugReportBodyWith("Let me reorder exercises mid-workout.", nil, map[string]any{"kind": "idea"}))
+
+	type row struct {
+		ID       string  `json:"id"`
+		Kind     string  `json:"kind"`
+		Expected *string `json:"expected"`
+	}
+	detail := func(id string) row {
+		t.Helper()
+		status, body := f.do(http.MethodGet, "/admin/bug-reports/"+id, f.adminToken, "")
+		var got row
+		if status != http.StatusOK || json.Unmarshal([]byte(body), &got) != nil {
+			t.Fatalf("GET detail = %d %s", status, body)
+		}
+		if !strings.Contains(body, `"expected":`) {
+			t.Errorf("GET detail leaves out expected: %s", body)
+		}
+		return got
+	}
+	if got := detail(plain); got.Kind != "bug" || got.Expected != nil {
+		t.Errorf("report without kind = %+v, want a bug with no expectation", got)
+	}
+	if got := detail(bug); got.Kind != "bug" || got.Expected == nil || *got.Expected != "My last ten workouts." {
+		t.Errorf("bug with expected = %+v", got)
+	}
+	if got := detail(idea); got.Kind != "idea" || got.Expected != nil {
+		t.Errorf("idea = %+v", got)
+	}
+
+	list := func(query string) []row {
+		t.Helper()
+		status, body := f.do(http.MethodGet, "/admin/bug-reports"+query, f.adminToken, "")
+		var out struct {
+			BugReports []row `json:"bug_reports"`
+			Total      int   `json:"total"`
+		}
+		if status != http.StatusOK || json.Unmarshal([]byte(body), &out) != nil || out.Total != len(out.BugReports) {
+			t.Fatalf("GET list%s = %d %s", query, status, body)
+		}
+		return out.BugReports
+	}
+	if got := list("?kind=idea"); len(got) != 1 || got[0].ID != idea || got[0].Kind != "idea" {
+		t.Errorf("GET list kind=idea = %+v, want [%s]", got, idea)
+	}
+	got := list("?kind=bug")
+	if len(got) != 2 || got[0].ID != bug || got[1].ID != plain {
+		t.Fatalf("GET list kind=bug = %+v, want [%s %s]", got, bug, plain)
+	}
+	if got[0].Expected == nil || *got[0].Expected != "My last ten workouts." {
+		t.Errorf("GET list row expected = %v", got[0].Expected)
+	}
+	if got := list(""); len(got) != 3 {
+		t.Errorf("GET list = %+v, want all 3", got)
+	}
+	if status, body := f.do(http.MethodGet, "/admin/bug-reports?kind=question", f.adminToken, ""); status != http.StatusBadRequest {
+		t.Errorf("GET list kind=question = %d %s, want 400", status, body)
+	}
+}
+
 func TestBugReports_AdminScreenshot(t *testing.T) {
 	f := setupBugReportsAPI(t)
 	withShot := f.submit(bugReportBody("The timer froze mid-set.", bugReportJPEG))
@@ -293,8 +369,8 @@ func TestBugReports_AdminUpdate(t *testing.T) {
 	}
 }
 
-// The staging QA agent seeds bug reports to check the admin queue; the
-// bug-triager lists with exclude_qa=true so it never files them as bugs.
+// Automated QA on staging seeds bug reports to check the admin queue;
+// triage lists with exclude_qa=true so it never files them as bugs.
 func TestBugReports_AdminListExcludesQAReports(t *testing.T) {
 	url, pool := qaResetServer(t)
 	testutil.Truncate(t, pool, "bug_reports")
