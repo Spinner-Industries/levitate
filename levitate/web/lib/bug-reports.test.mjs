@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  age, bugReportsQuery, firstLine, issueURL, logRow, lokiExploreURL, lokiNamespace, parseIssue,
+  age, BUG_REPORT_KINDS, bugReportsQuery, firstLine, issueURL, logRow, lokiExploreURL, lokiNamespace, parseIssue,
 } from "./bug-reports.mjs";
 
 const GRAFANA = "https://grafana.example";
@@ -10,6 +10,11 @@ const ISSUES = "https://github.com/example/levitate/issues";
 test("builds the list query, leaving out empty filters", () => {
   assert.equal(bugReportsQuery(), "limit=50");
   assert.equal(bugReportsQuery({ status: "new", q: "  timer ", limit: 25, offset: 50 }), "status=new&q=timer&limit=25&offset=50");
+  assert.equal(bugReportsQuery({ status: "new", kind: "idea" }), "status=new&kind=idea&limit=50");
+});
+
+test("lists the kinds the API accepts, bug first", () => {
+  assert.deepEqual(BUG_REPORT_KINDS, ["bug", "idea"]);
 });
 
 test("takes the first line of a description and cuts it", () => {

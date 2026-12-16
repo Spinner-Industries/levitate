@@ -397,11 +397,15 @@ export type ExerciseFlagAction = "edit" | "none";
 
 export type BugReportStatus = "new" | "triaged" | "duplicate" | "dismissed";
 
+export type BugReportKind = "bug" | "idea";
+
 /** Mirrors db.BugReport. `log` is only on the detail response. */
 export type BugReport = {
   id: string;
   user_id: string;
+  kind: BugReportKind;
   description: string;
+  expected: string | null;
   app_version: string;
   build: string;
   os_version: string;

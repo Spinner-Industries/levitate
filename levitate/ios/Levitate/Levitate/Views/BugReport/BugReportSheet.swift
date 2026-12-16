@@ -23,8 +23,9 @@ enum BugReportSheetPhase: Equatable {
     }
 }
 
-/// The report sheet: the screenshot (removable), what went wrong, and exactly
-/// what else is sent.
+/// The report sheet: a bug or an idea, the screenshot (removable), what went
+/// wrong and what was expected (or what the app should do), and exactly what
+/// else is sent.
 struct BugReportSheet: View {
     let screenshot: UIImage
     /// nil when the screenshot couldn't be made small enough to send.
@@ -36,13 +37,16 @@ struct BugReportSheet: View {
     @State private var log = DiagnosticsLog.shared.entries
     @State private var screen = DiagnosticsLog.shared.currentScreen
     @State private var openedAt = Date()
+    @State private var kind = BugReport.Kind.bug
     @State private var text = ""
+    @State private var expected = ""
     @State private var removeScreenshot = false
     @State private var phase = BugReportSheetPhase.editing(notice: nil)
     @FocusState private var isTextFocused: Bool
 
     private var report: BugReport {
-        BugReport.make(description: text, screenshot: removeScreenshot ? nil : screenshotJPEG,
+        BugReport.make(kind: kind, description: text, expected: expected,
+                       screenshot: removeScreenshot ? nil : screenshotJPEG,
                        log: log, screen: screen, now: openedAt)
     }
 
@@ -86,6 +90,16 @@ struct BugReportSheet: View {
 
     private var form: some View {
         Form {
+            Section {
+                Picker("Type", selection: $kind) {
+                    ForEach(BugReport.Kind.allCases, id: \.self) { option in
+                        Text(option.label).tag(option)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("bugReportKind")
+            }
+
             if case .editing(let notice?) = phase {
                 Section {
                     Label(notice, systemImage: "exclamationmark.triangle")
@@ -94,7 +108,7 @@ struct BugReportSheet: View {
             }
 
             Section {
-                TextField("Describe the problem", text: $text, axis: .vertical)
+                TextField(kind == .bug ? "Describe the problem" : "Describe your idea", text: $text, axis: .vertical)
                     .lineLimit(4...10)
                     .focused($isTextFocused)
                     .onChange(of: text) { _, newValue in
@@ -104,9 +118,27 @@ struct BugReportSheet: View {
                     }
                     .accessibilityIdentifier("bugReportDescription")
             } header: {
-                Text("What went wrong?")
+                Text(kind.prompt)
             } footer: {
                 Text("At least \(BugReport.descriptionLimits.lowerBound) characters. \(BugReport.descriptionLength(text))/\(BugReport.descriptionLimits.upperBound)")
+            }
+
+            if kind.asksWhatWasExpected {
+                Section {
+                    TextField("Optional", text: $expected, axis: .vertical)
+                        .lineLimit(2...6)
+                        .onChange(of: expected) { _, newValue in
+                            if BugReport.descriptionLength(newValue) > BugReport.expectedLimit {
+                                expected = BugReport.truncated(newValue, limit: BugReport.expectedLimit)
+                            }
+                        }
+                        .accessibilityLabel("What did you expect?")
+                        .accessibilityIdentifier("bugReportExpected")
+                } header: {
+                    Text("What did you expect?")
+                } footer: {
+                    Text("\(BugReport.descriptionLength(expected))/\(BugReport.expectedLimit)")
+                }
             }
 
             Section("Screenshot") {
@@ -162,7 +194,7 @@ struct BugReportSheet: View {
                 .font(.system(size: 48))
                 .foregroundStyle(Color.Theme.danger)
                 .accessibilityHidden(true)
-            Text("Thanks — this helps us fix it.")
+            Text(kind == .bug ? "Thanks — this helps us fix it." : "Thanks — this helps us shape the app.")
                 .font(.title3.weight(.semibold))
                 .multilineTextAlignment(.center)
             if queued {

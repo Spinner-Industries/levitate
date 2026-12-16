@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, BugReport, BugReportStatus } from "@/lib/api";
 import { BUG_REPORT_STATUSES, issueURL, logRow, lokiExploreURL, parseIssue } from "@/lib/bug-reports.mjs";
-import { BugReportStatusBadge } from "@/app/admin/bug-reports/status-badge";
+import { BugReportKindBadge, BugReportStatusBadge } from "@/app/admin/bug-reports/status-badge";
 
 // The links come from the server page, and only for an admin.
 export default function BugReportDetail({ id, grafanaURL, issuesURL }: { id: string; grafanaURL: string; issuesURL: string }) {
@@ -72,6 +72,7 @@ export default function BugReportDetail({ id, grafanaURL, issuesURL }: { id: str
         <h1 className="text-2xl font-bold">Bug report</h1>
         <p className="mt-1 font-mono text-xs text-gray-400">{report.id}</p>
       </div>
+      <BugReportKindBadge kind={report.kind} />
       <BugReportStatusBadge status={report.status} />
       {linkedIssue && <a href={linkedIssue} target="_blank" rel="noreferrer" className="text-sm text-blue-700 hover:underline">#{report.github_issue}</a>}
     </div>
@@ -80,9 +81,14 @@ export default function BugReportDetail({ id, grafanaURL, issuesURL }: { id: str
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="space-y-6">
         <section className="rounded-lg border">
-          <h2 className="border-b bg-gray-50 px-4 py-2 text-sm font-semibold">What went wrong</h2>
+          <h2 className="border-b bg-gray-50 px-4 py-2 text-sm font-semibold">{report.kind === "idea" ? "What would you like the app to do?" : "What went wrong?"}</h2>
           <p className="whitespace-pre-wrap px-4 py-3 text-sm">{report.description}</p>
         </section>
+
+        {report.expected && <section className="rounded-lg border">
+          <h2 className="border-b bg-gray-50 px-4 py-2 text-sm font-semibold">What did you expect?</h2>
+          <p className="whitespace-pre-wrap px-4 py-3 text-sm">{report.expected}</p>
+        </section>}
 
         <section className="rounded-lg border">
           <h2 className="border-b bg-gray-50 px-4 py-2 text-sm font-semibold">Device</h2>
