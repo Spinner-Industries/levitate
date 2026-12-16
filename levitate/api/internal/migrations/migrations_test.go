@@ -1116,6 +1116,7 @@ func TestUserForeignKeyDeleteActions(t *testing.T) {
 		"weekly_goals.user_id":                        cascade,
 		"weekly_queue_items.user_id":                  cascade,
 		"weekly_queue_seeded.user_id":                 cascade,
+		"weekly_training_targets.user_id":             cascade,
 		"workout_logs.created_by":                     setNull,
 		"workout_shares.from_user_id":                 cascade,
 		"workout_shares.to_user_id":                   cascade,

@@ -1,4 +1,5 @@
 import SwiftUI
+import AuthKit
 
 /// A workout the user asked to archive, from the library or its detail.
 struct ArchiveRequest: Identifiable, Equatable {
