@@ -125,6 +125,7 @@ struct ActivityDetailView: View {
                 }
             }
             .navigationTitle(activity.name)
+            .bugReportToolbarItem()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -249,6 +250,7 @@ struct ActivityEditorSheet: View {
                 }
             }
             .navigationTitle(activity == nil ? "Add Activity" : "Edit Activity")
+            .bugReportToolbarItem()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
