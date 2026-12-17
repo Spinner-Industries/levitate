@@ -9,6 +9,7 @@ import (
 	"errors"
 
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/strava"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/telemetry"
 	"github.com/jackc/pgx/v5"
 )
@@ -58,6 +59,9 @@ func FromEnv(getenv func(string) string, tokenKey, sendsOff bool) *Registry {
 	for _, k := range known {
 		p := Provider{Name: k.name, Label: k.label, ClientID: getenv(k.idEnv), clientSecret: getenv(k.secretEnv)}
 		p.Available = tokenKey && !sendsOff && p.ClientID != "" && p.clientSecret != ""
+		if p.Name == strava.Provider {
+			p.Revoke = strava.FromEnv(getenv).Revoke
+		}
 		r.providers = append(r.providers, p)
 	}
 	return r

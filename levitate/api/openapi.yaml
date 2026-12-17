@@ -9283,6 +9283,108 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+  /levitate/v1/integrations/strava/connect:
+    get:
+      operationId: connectStrava
+      tags:
+      - Integrations
+      summary: Starts connecting the caller's Strava account.
+      description: Redirects to Strava's authorization page with a signed state bound to the
+        caller, asking for `read` and `activity:read`. Strava sends the browser back to
+        `PUBLIC_SITE_URL` + `/api/integrations/strava/callback`.
+      security:
+      - bearer: []
+      parameters:
+      - name: include_private
+        in: query
+        required: false
+        description: '`true` asks for `activity:read_all` instead, which includes the activities
+          the athlete keeps private.'
+        schema:
+          type: boolean
+      - name: client
+        in: query
+        required: false
+        description: '`app` ends the flow at the iOS app''s `levitate://integrations` callback
+          instead of the web Integrations page.'
+        schema:
+          type: string
+          enum:
+          - app
+      responses:
+        '302':
+          description: To Strava's authorization page.
+          headers:
+            Location:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: Strava is not available on this server (see `GET /integrations`).
+          content:
+            text/plain:
+              schema:
+                type: string
+  /levitate/v1/integrations/strava/callback:
+    get:
+      operationId: stravaCallback
+      tags:
+      - Integrations
+      summary: Where Strava sends the browser back after its authorization page.
+      description: |
+        Public: Strava sends the browser here without a session, so the signed,
+        single-use `state` says whose connection it is. Checks the state,
+        exchanges the code, stores the tokens and the athlete's id and name,
+        then redirects to `PUBLIC_SITE_URL` + `/settings/integrations` (or
+        `levitate://integrations` when `client=app`) with `provider=strava`
+        and `result`: `connected`, `denied` (the athlete declined),
+        `missing_scope` (granted without `activity:read` or
+        `activity:read_all`), `invalid_state`, `expired`, `unavailable` or
+        `failed`. Anything but `connected` stores nothing. No token is in the
+        redirect.
+      security: []
+      parameters:
+      - name: state
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: scope
+        in: query
+        required: false
+        description: The scopes the athlete granted, comma-separated.
+        schema:
+          type: string
+      - name: error
+        in: query
+        required: false
+        description: '`access_denied` when the athlete declined.'
+        schema:
+          type: string
+      - name: client
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - app
+      responses:
+        '302':
+          description: To the web Integrations page or the app, with the result.
+          headers:
+            Location:
+              schema:
+                type: string
   /levitate/v1/integrations/{provider}:
     delete:
       operationId: disconnectIntegration

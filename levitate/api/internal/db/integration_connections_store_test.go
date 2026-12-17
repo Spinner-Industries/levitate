@@ -191,3 +191,77 @@ func TestIntegrationConnectionStore_OffWithoutKey(t *testing.T) {
 		t.Errorf("List without a key: got %v err=%v, want the row (it holds no token)", list, err)
 	}
 }
+
+func TestIntegrationConnectionStore_LockTokens(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := testutil.User(t, pool)
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM users WHERE id=$1`, userID) })
+
+	store := db.NewIntegrationConnectionStore(pool, integrationCipher(t))
+	keep := func(db.IntegrationTokens) (*db.IntegrationTokens, error) { return nil, nil }
+	if _, err := store.LockTokens(ctx, userID, "strava", keep); !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("LockTokens with no row: got %v, want ErrNoRows", err)
+	}
+	if _, err := store.Save(ctx, userID, stravaInput("42", "a1", "r1")); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MarkNeedsReconnect(ctx, userID, "strava", "x"); err != nil {
+		t.Fatal(err)
+	}
+
+	tokens, err := store.LockTokens(ctx, userID, "strava", keep)
+	if err != nil || tokens.AccessToken != "a1" || tokens.RefreshToken != "r1" {
+		t.Errorf("LockTokens keeping: access ok=%v err=%v", tokens.AccessToken == "a1", err)
+	}
+
+	// New tokens without a refresh token keep the stored one.
+	tokens, err = store.LockTokens(ctx, userID, "strava", func(db.IntegrationTokens) (*db.IntegrationTokens, error) {
+		return &db.IntegrationTokens{AccessToken: "a2"}, nil
+	})
+	if err != nil || tokens.AccessToken != "a2" || tokens.RefreshToken != "r1" {
+		t.Errorf("LockTokens replacing: access ok=%v refresh kept=%v err=%v", tokens.AccessToken == "a2", tokens.RefreshToken == "r1", err)
+	}
+	stored, _ := store.Tokens(ctx, userID, "strava")
+	list, _ := store.List(ctx, userID)
+	if stored.AccessToken != "a2" || stored.RefreshToken != "r1" || list[0].Status != "connected" {
+		t.Errorf("after LockTokens replacing: status %s", list[0].Status)
+	}
+
+	failed := errors.New("provider down")
+	if _, err := store.LockTokens(ctx, userID, "strava", func(db.IntegrationTokens) (*db.IntegrationTokens, error) {
+		return nil, failed
+	}); !errors.Is(err, failed) {
+		t.Errorf("LockTokens failing: got %v, want fn's error", err)
+	}
+
+	// A second caller waits for the first to finish and reads what it stored.
+	started := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan db.IntegrationTokens)
+	go func() {
+		store.LockTokens(ctx, userID, "strava", func(db.IntegrationTokens) (*db.IntegrationTokens, error) {
+			close(started)
+			<-release
+			return &db.IntegrationTokens{AccessToken: "a3", RefreshToken: "r3"}, nil
+		})
+	}()
+	<-started
+	go func() {
+		seen, _ := store.LockTokens(ctx, userID, "strava", keep)
+		done <- seen
+	}()
+	select {
+	case <-done:
+		t.Fatal("second LockTokens did not wait for the first")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(release)
+	if seen := <-done; seen.AccessToken != "a3" {
+		t.Errorf("second LockTokens read the tokens from before the first stored its own")
+	}
+
+	if _, err := db.NewIntegrationConnectionStore(pool, nil).LockTokens(ctx, userID, "strava", keep); !errors.Is(err, db.ErrIntegrationsOff) {
+		t.Errorf("LockTokens without a key: got %v, want ErrIntegrationsOff", err)
+	}
+}

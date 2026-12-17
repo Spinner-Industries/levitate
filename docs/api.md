@@ -190,6 +190,22 @@ the provider when it offers a way to. No response carries a token: they are
 kept encrypted on the server. Deleting an account disconnects every
 connection.
 
+`GET /integrations/strava/connect` redirects a signed-in user to Strava's
+authorization page asking for `read` and `activity:read`
+(`activity:read_all`, private activities included, with
+`include_private=true`), with a signed `state` bound to the user, single-use
+and good for ten minutes. Strava sends the browser back to the public
+`GET /integrations/strava/callback` through the web site's `/api` proxy; the
+callback checks the state, exchanges the code, stores the tokens with the
+athlete's id and name, and redirects to the web Integrations page (or
+`levitate://integrations` when the connect request carried `client=app`)
+with `provider=strava&result=…`: `connected`, `denied`, `missing_scope`,
+`invalid_state`, `expired`, `unavailable` or `failed`. Only `connected`
+stores anything. An access token is refreshed when it expires within five
+minutes, one refresh at a time per connection; a refresh Strava rejects
+marks the connection `needs_reconnect`. Disconnecting deauthorizes with
+Strava; imported activities stay.
+
 ## Staging-only routes
 
 Operations marked `x-staging-only: true` exist only on a server started with
