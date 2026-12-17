@@ -564,3 +564,111 @@ func TestIsBodyArea(t *testing.T) {
 		}
 	}
 }
+
+func TestSportArea(t *testing.T) {
+	for sport, want := range map[string]string{
+		"cycling": "cardio", "running": "cardio", "swimming": "cardio", "rowing": "cardio", "triathlon": "cardio",
+		"climbing": "pull", "yoga": "stretching", "pilates": "stretching",
+		"golf": "other", "surfing": "other", "": "other",
+	} {
+		if got := SportArea(sport); got != want {
+			t.Errorf("SportArea(%q) = %q, want %q", sport, got, want)
+		}
+	}
+}
+
+func activity(id, sport, date string, durationSec *int, distance *float64) db.WeekPlanActivity {
+	return db.WeekPlanActivity{ID: id, Sport: sport, Name: sport + " " + date, LocalDate: date, DurationSeconds: durationSec, DistanceMeters: distance, Source: "manual"}
+}
+
+func fp(v float64) *float64 { return &v }
+
+func TestDoneOutside(t *testing.T) {
+	week := backgroundWeek()
+	planned, _ := Compute(week)
+	week.Activities = []db.WeekPlanActivity{
+		activity("ride1", "cycling", "2026-12-14", ip(3600), fp(30000)),
+		activity("ride2", "cycling", "2026-12-16", ip(1800), nil),
+		activity("crag", "climbing", "2026-12-19", nil, nil),
+		activity("yoga", "yoga", "2026-12-20", ip(1200), nil),
+		activity("golf", "golf", "2026-12-20", ip(600), nil),
+	}
+	totals, _ := Compute(week)
+	d := totals.DoneOutside
+
+	// An activity with no duration is a session that adds no time.
+	if d.Sessions != 5 || d.DurationSec != 7200 {
+		t.Errorf("done_outside = %d sessions, %d s; want 5, 7200", d.Sessions, d.DurationSec)
+	}
+	if got := []string{d.BySport[0].Sport, d.BySport[1].Sport, d.BySport[2].Sport, d.BySport[3].Sport}; len(d.BySport) != 4 ||
+		!slices.Equal(got, []string{"climbing", "cycling", "golf", "yoga"}) {
+		t.Errorf("by_sport = %+v, want climbing, cycling, golf, yoga", d.BySport)
+	}
+	cycling := findRow(t, d.BySport, func(r SportRow) bool { return r.Sport == "cycling" })
+	if cycling.Sessions != 2 || cycling.DurationSec != 5400 || cycling.DistanceMeters != 30000 {
+		t.Errorf("cycling = %+v, want 2 sessions, 5400 s, 30000 m", cycling)
+	}
+	climbing := findRow(t, d.BySport, func(r SportRow) bool { return r.Sport == "climbing" })
+	if climbing.Sessions != 1 || climbing.DurationSec != 0 || climbing.DistanceMeters != 0 {
+		t.Errorf("climbing = %+v, want 1 session and nothing else", climbing)
+	}
+
+	var areas []string
+	for _, r := range d.ByBodyArea {
+		areas = append(areas, r.Area)
+	}
+	if !slices.Equal(areas, []string{"pull", "cardio", "stretching", "other"}) {
+		t.Errorf("by_body_area areas = %v, want pull, cardio, stretching, other", areas)
+	}
+	if r := findRow(t, d.ByBodyArea, func(r OutsideAreaRow) bool { return r.Area == "cardio" }); r.Sessions != 2 || r.DurationSec != 5400 {
+		t.Errorf("cardio = %+v, want 2 sessions, 5400 s", r)
+	}
+	if r := findRow(t, d.ByBodyArea, func(r OutsideAreaRow) bool { return r.Area == "pull" }); r.Sessions != 1 || r.DurationSec != 0 {
+		t.Errorf("pull = %+v, want 1 session, 0 s", r)
+	}
+
+	// The planned counts do not change.
+	if !slices.EqualFunc(totals.ByBodyArea, planned.ByBodyArea, func(a, b BodyAreaRow) bool {
+		return a.Area == b.Area && a.Sessions == b.Sessions && a.Sets == b.Sets
+	}) {
+		t.Errorf("by_body_area changed with activities: %+v, want %+v", totals.ByBodyArea, planned.ByBodyArea)
+	}
+}
+
+func TestDoneOutside_NoActivities(t *testing.T) {
+	totals, _ := Compute(backgroundWeek())
+	d := totals.DoneOutside
+	if d.Sessions != 0 || d.DurationSec != 0 || d.BySport == nil || len(d.BySport) != 0 || d.ByBodyArea == nil || len(d.ByBodyArea) != 0 {
+		t.Errorf("done_outside = %+v, want zeros and empty lists, not null", d)
+	}
+}
+
+func TestEvaluateTargets_BodyAreaDoneOutside(t *testing.T) {
+	week := backgroundWeek()
+	before := EvaluateTargets(week, []db.WeeklyTrainingTarget{target("body_area", "cardio", "sessions", ip(3), nil)})
+	week.Activities = []db.WeekPlanActivity{
+		activity("ride1", "cycling", "2026-12-14", ip(3600), nil),
+		activity("run", "running", "2026-12-15", nil, nil),
+		activity("crag", "climbing", "2026-12-19", ip(7200), nil),
+	}
+	results := EvaluateTargets(week, []db.WeeklyTrainingTarget{
+		target("body_area", "cardio", "sessions", ip(3), nil),
+		target("body_area", "legs", "sessions", ip(3), nil),
+		target("movement", "squat", "sets", ip(8), ip(8)),
+	})
+
+	cardio := result(t, results, "body_area:cardio:sessions")
+	if cardio.DoneOutside == nil || *cardio.DoneOutside != 2 {
+		t.Errorf("cardio done_outside = %v, want 2", cardio.DoneOutside)
+	}
+	// The planned number and its status are unchanged.
+	if cardio.Actual != before[0].Actual || cardio.Status != before[0].Status {
+		t.Errorf("cardio = %+v, want actual %d and status %s as without activities", cardio, before[0].Actual, before[0].Status)
+	}
+	if legs := result(t, results, "body_area:legs:sessions"); legs.DoneOutside == nil || *legs.DoneOutside != 0 {
+		t.Errorf("legs done_outside = %v, want 0", legs.DoneOutside)
+	}
+	if squat := result(t, results, "movement:squat:sets"); squat.DoneOutside != nil {
+		t.Errorf("movement target done_outside = %v, want null", *squat.DoneOutside)
+	}
+}

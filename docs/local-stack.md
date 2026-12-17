@@ -74,6 +74,22 @@ cd levitate/web && cp .env.local.example .env.local && npm install && npm run de
 `.env.local.example` already points at `http://localhost:8080` with the stub
 on. See `levitate/web/docs/local-apple-auth.md` for how the stub works.
 
+## Integrations are off
+
+Connecting another service (Strava, Google Calendar) needs configuration the
+stack does not have, so `GET /integrations` lists every provider as
+unavailable and none can be connected. To turn one on, give the API:
+
+| Variable | What it is |
+| --- | --- |
+| `INTEGRATION_TOKEN_KEY` | A base64-encoded 32-byte key that encrypts connected accounts' tokens at rest (`openssl rand -base64 32`). Without it no integration is available. |
+| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Your Strava API application's OAuth client. |
+| `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | Your Google Cloud OAuth client. |
+
+A provider is available only when the key and both of its own values are
+set, and never on a copy running with outward sends off. Changing the key
+makes every stored token unreadable, so users would have to connect again.
+
 ## The legal pages are not yours
 
 The privacy policy (`/legal/privacy`), terms (`/legal/terms`) and support page

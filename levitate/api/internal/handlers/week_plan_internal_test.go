@@ -53,3 +53,13 @@ func TestEstimateWeekPlan_EmptyWeek(t *testing.T) {
 		t.Errorf("empty week totals %+v warnings %v, want empty lists, not null", got.Totals, got.Warnings)
 	}
 }
+
+func TestEstimateWeekPlan_EmptyWeekHasNoActivities(t *testing.T) {
+	got := estimateWeekPlan(db.WeekPlan{WeekStart: "2026-12-14", Entries: []db.WeekPlanEntry{}, Orphans: []db.WeekPlanOrphan{}})
+	if got.Activities == nil || len(got.Activities) != 0 {
+		t.Errorf("activities = %v, want an empty list, not null", got.Activities)
+	}
+	if d := got.Totals.DoneOutside; d.Sessions != 0 || d.BySport == nil || d.ByBodyArea == nil {
+		t.Errorf("done_outside = %+v, want zero sessions and empty lists", d)
+	}
+}

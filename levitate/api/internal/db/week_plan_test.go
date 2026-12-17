@@ -351,3 +351,50 @@ func TestWeekPlan_DayCarriesItsNotes(t *testing.T) {
 		t.Errorf("days = %+v, want the day with its notes", plan.Entries)
 	}
 }
+
+// The week holds an activity by its local_date, not by started_at's UTC date.
+func TestWeekPlan_ActivitiesByLocalDate(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := weekPlanUser(t, pool)
+	otherID := weekPlanUser(t, pool)
+	insert := func(owner, name, startedAt, localDate string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `INSERT INTO activities (user_id, sport, name, started_at, local_date, duration_seconds, distance_meters, source, external_id)
+			VALUES ($1, 'cycling', $2, $3::timestamptz, $4::date, 3600, 20000, CASE WHEN $2 = 'Imported' THEN 'strava' ELSE 'manual' END,
+			        CASE WHEN $2 = 'Imported' THEN 'ext-1' END)`,
+			owner, name, startedAt, localDate); err != nil {
+			t.Fatalf("insert activity: %v", err)
+		}
+	}
+	// Sunday evening in Honolulu is Monday in UTC: still last week.
+	insert(userID, "Last Sunday", "2026-12-14T05:00:00Z", "2026-12-13")
+	// Sunday evening in Los Angeles is next Monday in UTC: this week.
+	insert(userID, "This Sunday", "2026-12-21T03:00:00Z", "2026-12-20")
+	insert(userID, "Imported", "2026-12-15T09:00:00Z", "2026-12-15")
+	// Monday morning in Auckland is Sunday in UTC: this week.
+	insert(userID, "This Monday", "2026-12-13T19:00:00Z", "2026-12-14")
+	insert(otherID, "Not mine", "2026-12-16T09:00:00Z", "2026-12-16")
+
+	plan, err := db.NewWeekPlanStore(pool).Get(ctx, userID, weekPlanMonday)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	var names []string
+	for _, a := range plan.Activities {
+		names = append(names, a.Name)
+	}
+	if fmt.Sprint(names) != "[This Monday Imported This Sunday]" {
+		t.Fatalf("activities = %v, want This Monday, Imported, This Sunday (oldest first)", names)
+	}
+	a := plan.Activities[1]
+	if a.ID == "" || a.Sport != "cycling" || a.LocalDate != "2026-12-15" || a.Source != "strava" ||
+		a.DurationSeconds == nil || *a.DurationSeconds != 3600 || a.DistanceMeters == nil || *a.DistanceMeters != 20000 || a.ElevationGainMeters != nil {
+		t.Errorf("activity = %+v", a)
+	}
+
+	empty, err := db.NewWeekPlanStore(pool).Get(ctx, userID, weekPlanMonday.AddDate(0, 0, 14))
+	if err != nil || empty.Activities == nil || len(empty.Activities) != 0 {
+		t.Errorf("week without activities = %v (err %v), want an empty list", empty.Activities, err)
+	}
+}

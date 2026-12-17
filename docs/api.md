@@ -127,7 +127,7 @@ every authenticated route except `GET /user-profile`,
 Lists that page say so in their parameters, in one of three styles:
 
 - `limit` and `offset` (most admin lists, followers and following, coach
-  messages);
+  messages, activities);
 - `limit` and `cursor`, where the response's `next_cursor` is passed back as
   `cursor` for the next page and is null on the last (the feed,
   a user's posts, studies);
@@ -135,6 +135,60 @@ Lists that page say so in their parameters, in one of three styles:
 
 Each parameter's default and maximum are in the spec. A list without paging
 parameters returns every matching item.
+
+## Activities
+
+`/activities` holds what the caller did outside a workout (a ride, a day of
+climbing); see `docs/data-model.md`. Every route reads and writes only the
+caller's own rows, and another user's activity is a `404`.
+
+- `GET /activities` lists them newest first, filtered by `from` and `to`
+  (inclusive `local_date`s, `YYYY-MM-DD`) and `sport`, paged by `limit` and
+  `offset`.
+- `GET /activities/{id}` returns one.
+- `POST /activities` records a manual entry: `sport` (an active `sports`
+  name), `name` and `started_at` are required; `local_date` defaults to
+  `started_at`'s date in the offset it was sent with. The new row's `source`
+  is always `manual`; a `source` or external id in the body is ignored. An
+  optional `client_id` (a UUID the client chose) makes it idempotent: a
+  retry with the same one answers the activity already made, so an offline
+  queue that never saw the reply does not record it twice.
+- `PATCH /activities/{id}` changes `name`, `notes`, `duration_seconds` and
+  `sport`; an omitted (or null) field keeps its value, so notes are cleared
+  with an empty string, and an imported row keeps its source and external
+  fields.
+- `DELETE /activities/{id}` removes one. Deleting an imported activity
+  records a tombstone so the next import does not bring it back.
+
+`GET /week-plan` shows the week's activities, those whose `local_date` falls
+in it, oldest first, under `activities` (id, sport, name, local date,
+duration, distance, elevation and source). They are training but not a plan,
+so the totals count them apart from the planned rows, in
+`totals.done_outside`:
+
+- `sessions` and `duration_sec` for the week. Each activity is one session;
+  one with no duration adds no time.
+- `by_sport`: per sport, its sessions, duration and distance.
+- `by_body_area`: per area, its sessions and duration. A sport maps to one
+  area (`weekstats.SportArea`): cycling, running, swimming, rowing and
+  triathlon are `cardio`; climbing is `pull`; yoga and pilates are
+  `stretching`; any other sport is `other`.
+
+A body-area target in `targets` also carries `done_outside`, the week's
+activities in its area, so a client can show "2 planned + 1 ride". It does
+not add to `actual` or decide `status`; other targets have it null.
+
+## Integrations
+
+`GET /integrations` lists every provider the API knows (`strava`,
+`google_calendar`) with `available` (whether this deployment can connect it;
+see `docs/local-stack.md`), `connected`, the connection's `status`
+(`connected`, or `needs_reconnect` after a token stopped working, with
+`last_error` saying why), the account's display name and `last_sync_at`.
+`DELETE /integrations/{provider}` disconnects, revoking the connection with
+the provider when it offers a way to. No response carries a token: they are
+kept encrypted on the server. Deleting an account disconnects every
+connection.
 
 ## Staging-only routes
 

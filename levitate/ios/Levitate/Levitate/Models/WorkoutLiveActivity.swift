@@ -23,17 +23,19 @@ extension WorkoutActivityAttributes.ContentState {
 final class WorkoutLiveActivity {
     static let shared = WorkoutLiveActivity()
 
-    private var activity: Activity<WorkoutActivityAttributes>?
+    // Qualified: the app's own `Activity` (a ride, a day of climbing) shadows
+    // ActivityKit's in this module.
+    private var activity: ActivityKit.Activity<WorkoutActivityAttributes>?
 
     func start(workoutName: String, state: WorkoutActivityAttributes.ContentState) {
         end()
         // One left by a session the app never finished (it was killed mid-workout).
-        let leftovers = Activity<WorkoutActivityAttributes>.activities
+        let leftovers = ActivityKit.Activity<WorkoutActivityAttributes>.activities
         Task {
             for leftover in leftovers { await leftover.end(nil, dismissalPolicy: .immediate) }
         }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        activity = try? Activity.request(
+        activity = try? ActivityKit.Activity.request(
             attributes: WorkoutActivityAttributes(workoutName: workoutName),
             content: ActivityContent(state: state, staleDate: nil)
         )

@@ -20,7 +20,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { api, GoSuperset, GoWorkoutExercise, WeekPlan, WeekPlanEntry, WeekWarning } from "@/lib/api";
+import { api, GoSport, GoSuperset, GoWorkoutExercise, WeekActivity, WeekPlan, WeekPlanEntry, WeekWarning } from "@/lib/api";
 import {
   applyMove,
   canDrop,
@@ -37,6 +37,8 @@ import { duplicateExerciseIds, rowForExercise, rowId, tabRows, warningTargets } 
 import TotalsPanel, { TargetStatus, type TotalsTab } from "./totals-panel";
 import { targetSummary } from "@/lib/week-plan-targets.mjs";
 import { AddWorkoutPanel, ArchivedDrawer } from "./week-plan-library";
+import { ActivityPanel, DayActivities } from "./week-plan-activities";
+import { activitiesOn } from "@/lib/activities.mjs";
 import {
   addDayRequest,
   archiveOutcome,
@@ -673,7 +675,10 @@ export default function WeekPlanView({ week }: { week: string }) {
   const [overHint, setOverHint] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; undo?: Undo } | null>(null);
   const [archiveBlocked, setArchiveBlocked] = useState<{ entry: WeekPlanEntry; message: string; blockers: { kind: string; id: string; date?: string; week_start?: string }[] } | null>(null);
-  const [panel, setPanel] = useState<"add" | "archived" | null>(null);
+  const [panel, setPanel] = useState<"add" | "archived" | "activity" | null>(null);
+  // The activity the activity panel edits; null adds one.
+  const [editingActivity, setEditingActivity] = useState<WeekActivity | null>(null);
+  const [sports, setSports] = useState<GoSport[]>([]);
   const latest = useRef({ plan, copy: false, overHint });
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -705,9 +710,23 @@ export default function WeekPlanView({ week }: { week: string }) {
     return () => { cancelled = true; };
   }, [week, version, router]);
 
+  // The sports an activity can be, for its form and labels; without them the
+  // form says so and the labels fall back to the sport's name.
+  useEffect(() => {
+    let cancelled = false;
+    api.listSports().then((loaded) => { if (!cancelled) setSports(loaded); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  const openActivity = (activity: WeekActivity | null) => {
+    setEditingActivity(activity);
+    setPanel("activity");
+  };
+
   const thisWeek = mondayOf(new Date());
   const strip = plan ? dayStrip(week, plan.entries) : [];
-  const empty = plan && plan.entries.length === 0 && plan.orphans.length === 0;
+  const activities = plan?.activities ?? [];
+  const empty = plan && plan.entries.length === 0 && plan.orphans.length === 0 && activities.length === 0;
   const rows: { exercise_ids: string[] }[] = plan ? tabRows(tab, plan.totals) : [];
   const selectedRowId: string | null = selectedExercise ? rowForExercise(rows, selectedExercise) : null;
   const selectedIds = rows.find((r) => rowId(r) === selectedRowId)?.exercise_ids;
@@ -934,6 +953,14 @@ export default function WeekPlanView({ week }: { week: string }) {
           </button>
           <button
             type="button"
+            aria-expanded={panel === "activity" && !editingActivity}
+            onClick={() => (panel === "activity" && !editingActivity ? setPanel(null) : openActivity(null))}
+            className="rounded-md border border-gray-300 px-3 py-1.5 hover:bg-gray-50"
+          >
+            Add activity
+          </button>
+          <button
+            type="button"
             aria-expanded={panel === "archived"}
             onClick={() => setPanel(panel === "archived" ? null : "archived")}
             className="rounded-md border border-gray-300 px-3 py-1.5 hover:bg-gray-50"
@@ -945,6 +972,16 @@ export default function WeekPlanView({ week }: { week: string }) {
 
       {panel === "add" && <AddWorkoutPanel week={week} edit={edit} onClose={() => setPanel(null)} />}
       {panel === "archived" && <ArchivedDrawer edit={edit} onClose={() => setPanel(null)} />}
+      {panel === "activity" && (
+        <ActivityPanel
+          key={editingActivity?.id ?? "new"}
+          week={week}
+          sports={sports}
+          activity={editingActivity}
+          edit={edit}
+          onClose={() => { setPanel(null); setEditingActivity(null); }}
+        />
+      )}
 
       {error && <p role="alert" className="text-red-600">{error}</p>}
       {!plan && !error && <div className="h-40 animate-pulse rounded-lg bg-gray-100" aria-label="Loading your week" />}
@@ -1011,7 +1048,7 @@ export default function WeekPlanView({ week }: { week: string }) {
                   {day.label} {Number(day.date.slice(8))}
                 </p>
                 {day.workouts.length === 0 ? (
-                  <p className="text-xs text-gray-400">Rest</p>
+                  activitiesOn(activities, day.date).length === 0 && <p className="text-xs text-gray-400">Rest</p>
                 ) : (
                   <>
                     <ul className="text-xs text-gray-900">
@@ -1022,6 +1059,7 @@ export default function WeekPlanView({ week }: { week: string }) {
                     <p className="text-xs text-gray-500">{formatDuration(includeOptional ? day.withOptionalSec : day.requiredSec)}</p>
                   </>
                 )}
+                <DayActivities activities={activitiesOn(activities, day.date)} sports={sports} onEdit={openActivity} />
               </DayCell>
             ))}
           </ol>
@@ -1043,7 +1081,7 @@ export default function WeekPlanView({ week }: { week: string }) {
             <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center">
               <p className="font-medium text-gray-900">Nothing planned for this week.</p>
               <p className="mt-1 text-sm text-gray-600">
-                Use Add workout to put one of your workouts on a day, or schedule from the Levitate app.
+                Use Add workout to put one of your workouts on a day, or schedule from the Levitate app. Add activity records a ride or a day of climbing.
               </p>
             </div>
           ) : (
@@ -1073,6 +1111,7 @@ export default function WeekPlanView({ week }: { week: string }) {
                   onHover={setHovered}
                   targets={plan.targets ?? []}
                   edit={edit}
+                  sports={sports}
                 />
               </aside>
             </div>

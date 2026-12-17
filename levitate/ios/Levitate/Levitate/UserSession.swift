@@ -92,6 +92,7 @@ class UserSession: ObservableObject {
         profile = fetched
         BugReportQueue.shared.claim(by: fetched.id)
         CrashReportQueue.shared.claim(by: fetched.id)
+        ActivityQueue.shared.claim(by: fetched.id)
         WorkoutDraftStore.shared.release(to: fetched.id)
         persist()
         await saveAppleProvidedNameIfNeeded()
@@ -265,17 +266,24 @@ class UserSession: ObservableObject {
         draftOwner: UUID? = nil,
         bugReports: BugReportQueue = .shared,
         crashReports: CrashReportQueue = .shared,
-        draftStore: WorkoutDraftStore = .shared
+        draftStore: WorkoutDraftStore = .shared,
+        activities: ActivityQueue = .shared,
+        activityCache: ActivityCache = .shared
     ) {
         // A queued bug or crash report belongs to this account; never send it
         // as the next one.
         if let owner {
             bugReports.hold(for: owner)
             crashReports.hold(for: owner)
+            activities.hold(for: owner)
         } else {
             bugReports.removeAll()
             crashReports.removeAll()
+            activities.removeAll()
         }
+        // The cached activities are one account's history; never show them to
+        // the next.
+        activityCache.removeAll()
         // Nor is an unfinished workout ever offered to the next account to
         // resume; a `draftOwner` gets it back on signing in again.
         draftStore.holdForSignedOutUser(draftOwner)

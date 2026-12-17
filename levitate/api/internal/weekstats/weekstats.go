@@ -32,6 +32,11 @@
 // a movement whose category, or a section whose name, says stretch,
 // mobility, flexibility or cool-down; otherwise the area most of the primary
 // muscles' body regions fall in (see regionArea); other when none does.
+//
+// Done outside. Activities (a ride, a day of climbing) are not planned, so
+// they are counted apart, in done_outside: each is one session, adding its
+// duration when it has one, under its sport and under the area SportArea
+// gives it.
 package weekstats
 
 import (
@@ -118,6 +123,90 @@ type Totals struct {
 	ByMovement    []MovementRow    `json:"by_movement"`
 	ByMuscleGroup []MuscleGroupRow `json:"by_muscle_group"`
 	ByBodyArea    []BodyAreaRow    `json:"by_body_area"`
+	// DoneOutside counts the week's activities, kept apart so the rows above
+	// stay what is planned.
+	DoneOutside DoneOutside `json:"done_outside"`
+}
+
+// DoneOutside is the week's activities: sessions and time, by sport and by
+// body area.
+type DoneOutside struct {
+	Sessions    int              `json:"sessions"`
+	DurationSec int              `json:"duration_sec"`
+	BySport     []SportRow       `json:"by_sport"`
+	ByBodyArea  []OutsideAreaRow `json:"by_body_area"`
+}
+
+type SportRow struct {
+	Sport          string  `json:"sport"`
+	Sessions       int     `json:"sessions"`
+	DurationSec    int     `json:"duration_sec"`
+	DistanceMeters float64 `json:"distance_meters"`
+}
+
+type OutsideAreaRow struct {
+	Area        string `json:"area"`
+	Sessions    int    `json:"sessions"`
+	DurationSec int    `json:"duration_sec"`
+}
+
+// sportArea is the body area a sport's activities count under.
+var sportArea = map[string]string{
+	"cycling": "cardio", "running": "cardio", "swimming": "cardio", "rowing": "cardio", "triathlon": "cardio",
+	"climbing": "pull",
+	"yoga":     "stretching", "pilates": "stretching",
+}
+
+// SportArea is the body area an activity of sport counts under; other for a
+// sport the map does not name.
+func SportArea(sport string) string {
+	if a, ok := sportArea[sport]; ok {
+		return a
+	}
+	return "other"
+}
+
+// doneOutside counts activities by sport (by name) and by area (in
+// by_body_area's order).
+func doneOutside(activities []db.WeekPlanActivity) DoneOutside {
+	d := DoneOutside{BySport: []SportRow{}, ByBodyArea: []OutsideAreaRow{}}
+	sports, areas := map[string]*SportRow{}, map[string]*OutsideAreaRow{}
+	for _, a := range activities {
+		sec := 0
+		if a.DurationSeconds != nil {
+			sec = *a.DurationSeconds
+		}
+		d.Sessions++
+		d.DurationSec += sec
+		sr := sports[a.Sport]
+		if sr == nil {
+			sr = &SportRow{Sport: a.Sport}
+			sports[a.Sport] = sr
+		}
+		sr.Sessions++
+		sr.DurationSec += sec
+		if a.DistanceMeters != nil {
+			sr.DistanceMeters += *a.DistanceMeters
+		}
+		area := SportArea(a.Sport)
+		ar := areas[area]
+		if ar == nil {
+			ar = &OutsideAreaRow{Area: area}
+			areas[area] = ar
+		}
+		ar.Sessions++
+		ar.DurationSec += sec
+	}
+	for _, r := range sports {
+		d.BySport = append(d.BySport, *r)
+	}
+	slices.SortFunc(d.BySport, func(a, b SportRow) int { return strings.Compare(a.Sport, b.Sport) })
+	for _, area := range areaOrder {
+		if r := areas[area]; r != nil {
+			d.ByBodyArea = append(d.ByBodyArea, *r)
+		}
+	}
+	return d
 }
 
 type Warning struct {
@@ -205,7 +294,9 @@ func (c *counts) count() Count {
 // Compute counts plan and lists its warnings.
 func Compute(plan db.WeekPlan) (Totals, []Warning) {
 	occs := occurrences(plan)
-	return totals(occs), warnings(plan, occs)
+	t := totals(occs)
+	t.DoneOutside = doneOutside(plan.Activities)
+	return t, warnings(plan, occs)
 }
 
 func occurrences(plan db.WeekPlan) []occurrence {
@@ -644,12 +735,15 @@ func warnings(plan db.WeekPlan, occs []occurrence) []Warning {
 
 // TargetResult is a weekly training target with the week's value: Actual
 // from required work, which alone decides Status (under, met or over), and
-// ActualWithOptional counting optional work too.
+// ActualWithOptional counting optional work too. A body-area target also
+// reports DoneOutside, the week's activities in its area, which neither
+// changes Actual nor decides Status; it is null for other targets.
 type TargetResult struct {
 	db.WeeklyTrainingTarget
 	Actual             int    `json:"actual"`
 	ActualWithOptional int    `json:"actual_with_optional"`
 	Status             string `json:"status"`
+	DoneOutside        *int   `json:"done_outside"`
 }
 
 // EvaluateTargets measures each target against plan, counted as the totals
@@ -673,6 +767,15 @@ func EvaluateTargets(plan db.WeekPlan, targets []db.WeeklyTrainingTarget) []Targ
 			r.Actual, r.ActualWithOptional = count.Sets, count.SetsWithOptional
 		}
 		r.Status = targetStatus(r.Actual, t.MinPerWeek, t.MaxPerWeek)
+		if t.Kind == "body_area" && t.BodyArea != nil {
+			n := 0
+			for _, a := range plan.Activities {
+				if SportArea(a.Sport) == *t.BodyArea {
+					n++
+				}
+			}
+			r.DoneOutside = &n
+		}
 		out = append(out, r)
 	}
 	return out

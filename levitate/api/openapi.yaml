@@ -44,6 +44,7 @@ security:
 - bearer: []
 tags:
 - name: Account
+- name: Activities
 - name: Activity
 - name: Adaptive
 - name: Admin
@@ -82,6 +83,7 @@ tags:
 - name: Health
 - name: Home
 - name: Injuries
+- name: Integrations
 - name: Invites
 - name: Machine types
 - name: Movement relations
@@ -127,6 +129,209 @@ paths:
                   status:
                     type: string
                     const: ok
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/activities:
+    get:
+      operationId: listActivities
+      tags:
+      - Activities
+      summary: Lists the caller's activities, newest first.
+      description: Activities are private; only their owner's routes return them.
+      security:
+      - bearer: []
+      parameters:
+      - name: from
+        in: query
+        required: false
+        description: First `local_date` to include (YYYY-MM-DD). A value that is not a date answers 400.
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        description: Last `local_date` to include (YYYY-MM-DD). Before `from` answers 400.
+        schema:
+          type: string
+          format: date
+      - name: sport
+        in: query
+        required: false
+        description: Only this sport (a `sports` name, e.g. `cycling`).
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+        description: Page size; outside 1 to 100 answers 400.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Activities to skip; a negative or non-integer value answers 400.
+      responses:
+        '200':
+          description: One page of the caller's activities.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Activity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createActivity
+      tags:
+      - Activities
+      summary: Records a manual activity.
+      description: 'The new activity''s `source` is always `manual`; a `source`, `external_id`
+        or `external_url` in the body is ignored. With a `client_id` the create is idempotent:
+        a retry answers the activity the first request made. An omitted `local_date` is `started_at`''s
+        date in the offset it was sent with.'
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityCreateRequest'
+      responses:
+        '201':
+          description: The activity created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/activities/{id}:
+    get:
+      operationId: getActivity
+      tags:
+      - Activities
+      summary: Returns one of the caller's activities.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The activity's id. Another user's activity, or a value that is not a UUID, is `404`.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The activity.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      operationId: updateActivity
+      tags:
+      - Activities
+      summary: Edits one of the caller's activities.
+      description: Only `name`, `notes`, `duration_seconds` and `sport` change; an omitted or
+        null field keeps its value. An imported activity keeps its `source` and external fields.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The activity's id. Another user's activity, or a value that is not a UUID, is `404`.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityPatchRequest'
+      responses:
+        '200':
+          description: The updated activity.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteActivity
+      tags:
+      - Activities
+      summary: Deletes one of the caller's activities.
+      description: Deleting an imported activity records a tombstone (its source and external
+        id) so the next import does not bring it back.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The activity's id. Another user's activity, or a value that is not a UUID, is `404`.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/admin/band-types:
@@ -9052,6 +9257,64 @@ paths:
             text/plain:
               schema:
                 type: string
+  /levitate/v1/integrations:
+    get:
+      operationId: listIntegrations
+      tags:
+      - Integrations
+      summary: Lists every known provider with the caller's connection to it.
+      description: A provider is `available` when the deployment has its client id and secret and
+        `INTEGRATION_TOKEN_KEY`; otherwise it is listed but cannot be connected. No response ever
+        carries a token.
+      security:
+      - bearer: []
+      responses:
+        '200':
+          description: Every known provider, in a fixed order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Integration'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/integrations/{provider}:
+    delete:
+      operationId: disconnectIntegration
+      tags:
+      - Integrations
+      summary: Disconnects the caller from a provider.
+      description: Revokes the connection with the provider when it offers a way to (best effort),
+        then removes it and its tokens.
+      security:
+      - bearer: []
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        description: A provider's key. An unknown provider, or one the caller is not connected to,
+          is `404`.
+        schema:
+          type: string
+          enum:
+          - strava
+          - google_calendar
+      responses:
+        '204':
+          description: Disconnected.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/invites:
     get:
       operationId: listInvites
@@ -16997,7 +17260,8 @@ paths:
       description: Scheduled workouts dated in the week and This Week entries for it, one entry per
         workout lineage resolved to the caller's latest version, each with the workout in the
         `GET /my-workouts/{id}` shape. Rows whose workout was deleted or can no longer be read are
-        returned as orphans.
+        returned as orphans. The caller's activities whose `local_date` is in the week are listed
+        under `activities` and counted in `totals.done_outside`, apart from what is planned.
       security:
       - bearer: []
       parameters:
@@ -17863,6 +18127,171 @@ components:
           schema:
             type: string
   schemas:
+    Activity:
+      type: object
+      description: Something done outside a workout, such as a ride or a day of climbing. Private to its owner.
+      required:
+      - id
+      - user_id
+      - sport
+      - name
+      - started_at
+      - local_date
+      - duration_seconds
+      - moving_seconds
+      - distance_meters
+      - elevation_gain_meters
+      - notes
+      - source
+      - external_id
+      - external_url
+      - client_id
+      - created_at
+      - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        client_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The id the creating client sent with POST, if any.
+        user_id:
+          type: string
+          format: uuid
+        sport:
+          type: string
+          description: A `sports` name, e.g. `cycling` or `climbing`.
+        name:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        local_date:
+          type: string
+          format: date
+          description: The day in the user's time zone; the week counts the activity in it.
+        duration_seconds:
+          type:
+          - integer
+          - 'null'
+        moving_seconds:
+          type:
+          - integer
+          - 'null'
+        distance_meters:
+          type:
+          - number
+          - 'null'
+        elevation_gain_meters:
+          type:
+          - number
+          - 'null'
+        notes:
+          type:
+          - string
+          - 'null'
+        source:
+          type: string
+          enum:
+          - manual
+          - strava
+          - mountain_project
+        external_id:
+          type:
+          - string
+          - 'null'
+          description: The activity's id at its source; null for a manual entry.
+        external_url:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ActivityCreateRequest:
+      type: object
+      required:
+      - sport
+      - name
+      - started_at
+      properties:
+        client_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: A UUID the client chose for this activity. A second POST with the same
+            `client_id` (a retry after a lost reply) creates nothing and answers the first's row.
+            A value that is not a UUID answers 400.
+        sport:
+          type: string
+          description: An active `sports` name; any other value, or a sport the admin has
+            deactivated, answers 400.
+        name:
+          type: string
+          minLength: 1
+        started_at:
+          type: string
+          format: date-time
+        local_date:
+          type:
+          - string
+          - 'null'
+          format: date
+        duration_seconds:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        moving_seconds:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        distance_meters:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+        elevation_gain_meters:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+        notes:
+          type:
+          - string
+          - 'null'
+    ActivityPatchRequest:
+      type: object
+      properties:
+        name:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+        notes:
+          type:
+          - string
+          - 'null'
+          description: Omitted or null keeps the stored notes, so notes cannot be set back to
+            null; send an empty string to clear them.
+        duration_seconds:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        sport:
+          type:
+          - string
+          - 'null'
+          description: A `sports` name; any other value answers 400.
     ActivityPost:
       type: object
       required:
@@ -21728,6 +22157,56 @@ components:
       - fracture
       - contusion
       - other
+    Integration:
+      type: object
+      description: One provider and the caller's connection to it. Never a token.
+      required:
+      - provider
+      - name
+      - available
+      - connected
+      - status
+      - account_name
+      - last_sync_at
+      - last_error
+      properties:
+        provider:
+          type: string
+          enum:
+          - strava
+          - google_calendar
+        name:
+          type: string
+          description: The provider's display name.
+        available:
+          type: boolean
+          description: Whether this deployment can connect it.
+        connected:
+          type: boolean
+        status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - connected
+          - needs_reconnect
+          - null
+          description: Null when not connected. needs_reconnect when a token stopped working
+            (a refresh failed); `last_error` says why.
+        account_name:
+          type:
+          - string
+          - 'null'
+          description: The connected account's display name at the provider.
+        last_sync_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        last_error:
+          type:
+          - string
+          - 'null'
     Invite:
       type: object
       required:
@@ -26010,11 +26489,18 @@ components:
       - totals
       - warnings
       - targets
+      - activities
       properties:
         week_start:
           type: string
           format: date
           description: The Monday the week starts on.
+        activities:
+          type: array
+          description: The caller's activities whose `local_date` falls in the week, oldest first.
+            Totals count them under `done_outside`, not in the planned rows.
+          items:
+            $ref: '#/components/schemas/WeekPlanActivity'
         totals:
           $ref: '#/components/schemas/WeekPlanTotals'
         warnings:
@@ -26035,6 +26521,97 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WeekPlanOrphan'
+    WeekPlanActivity:
+      type: object
+      required:
+      - id
+      - sport
+      - name
+      - local_date
+      - duration_seconds
+      - distance_meters
+      - elevation_gain_meters
+      - source
+      properties:
+        id:
+          type: string
+          format: uuid
+        sport:
+          type: string
+        name:
+          type: string
+        local_date:
+          type: string
+          format: date
+        duration_seconds:
+          type:
+          - integer
+          - 'null'
+        distance_meters:
+          type:
+          - number
+          - 'null'
+        elevation_gain_meters:
+          type:
+          - number
+          - 'null'
+        source:
+          type: string
+          enum:
+          - manual
+          - strava
+          - mountain_project
+    WeekPlanDoneOutside:
+      type: object
+      description: The week's activities, kept apart from the planned counts. Each activity is one
+        session; one with no duration adds no time.
+      required:
+      - sessions
+      - duration_sec
+      - by_sport
+      - by_body_area
+      properties:
+        sessions:
+          type: integer
+        duration_sec:
+          type: integer
+        by_sport:
+          type: array
+          description: One row per sport, by sport name.
+          items:
+            type: object
+            required:
+            - sport
+            - sessions
+            - duration_sec
+            - distance_meters
+            properties:
+              sport:
+                type: string
+              sessions:
+                type: integer
+              duration_sec:
+                type: integer
+              distance_meters:
+                type: number
+        by_body_area:
+          type: array
+          description: 'One row per area, in by_body_area''s order. cycling, running, swimming, rowing
+            and triathlon count as cardio; climbing as pull; yoga and pilates as stretching; any other
+            sport as other.'
+          items:
+            type: object
+            required:
+            - area
+            - sessions
+            - duration_sec
+            properties:
+              area:
+                $ref: '#/components/schemas/WeekPlanArea'
+              sessions:
+                type: integer
+              duration_sec:
+                type: integer
     WeekPlanArea:
       type: string
       enum:
@@ -26292,6 +26869,13 @@ components:
             - met
             - over
             description: under below min_per_week, over above max_per_week, met otherwise.
+          done_outside:
+            type:
+            - integer
+            - 'null'
+            description: For a body_area target, the week's activities in that area (see
+              `WeekPlanDoneOutside`); it neither adds to `actual` nor decides `status`. Null for other
+              targets.
     WeekPlanTotals:
       type: object
       description: The week's estimated seconds, counting a workout once per day it is scheduled
@@ -26303,6 +26887,7 @@ components:
       - by_movement
       - by_muscle_group
       - by_body_area
+      - done_outside
       properties:
         required_sec:
           type: integer
@@ -26324,6 +26909,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WeekPlanBodyAreaRow'
+        done_outside:
+          $ref: '#/components/schemas/WeekPlanDoneOutside'
     WeekPlanWarning:
       type: object
       required:

@@ -274,3 +274,87 @@ func TestWeekPlan_TotalsAndWarnings(t *testing.T) {
 		t.Errorf("warnings = %+v, want back-to-back Legs and the orphaned Thursday", body.Warnings)
 	}
 }
+
+func TestWeekPlan_ActivitiesAndDoneOutside(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "activities", "weekly_training_targets", "scheduled_workouts", "queued_workouts", "users")
+	userID := testutil.User(t, pool)
+	token := testutil.SignedToken(t, userID, testSecret)
+	otherToken := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+
+	createActivity(t, srv.URL, token, `{"sport":"cycling","name":"Ride","started_at":"2026-12-15T07:00:00Z","duration_seconds":3600,"distance_meters":25000}`)
+	createActivity(t, srv.URL, token, `{"sport":"climbing","name":"Crag","started_at":"2026-12-19T10:00:00Z"}`)
+	createActivity(t, srv.URL, token, `{"sport":"cycling","name":"Next week","started_at":"2026-12-22T07:00:00Z","duration_seconds":600}`)
+	createActivity(t, srv.URL, otherToken, `{"sport":"cycling","name":"Not mine","started_at":"2026-12-16T07:00:00Z","duration_seconds":600}`)
+	if _, err := pool.Exec(context.Background(), `INSERT INTO weekly_training_targets (user_id, kind, body_area, unit, min_per_week)
+		VALUES ($1, 'body_area', 'cardio', 'sessions', 2)`, userID); err != nil {
+		t.Fatal(err)
+	}
+
+	resp := doRequest(t, "GET", srv.URL+"/levitate/v1/week-plan?week_start=2026-12-14", token, "")
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /week-plan: got %d, want 200", resp.StatusCode)
+	}
+	type outsideRow struct {
+		Sport          string  `json:"sport"`
+		Area           string  `json:"area"`
+		Sessions       int     `json:"sessions"`
+		DurationSec    int     `json:"duration_sec"`
+		DistanceMeters float64 `json:"distance_meters"`
+	}
+	var body struct {
+		Activities []struct {
+			ID              string `json:"id"`
+			Sport           string `json:"sport"`
+			Name            string `json:"name"`
+			LocalDate       string `json:"local_date"`
+			DurationSeconds *int   `json:"duration_seconds"`
+			Source          string `json:"source"`
+		} `json:"activities"`
+		Totals struct {
+			ByBodyArea  []map[string]any `json:"by_body_area"`
+			DoneOutside struct {
+				Sessions    int          `json:"sessions"`
+				DurationSec int          `json:"duration_sec"`
+				BySport     []outsideRow `json:"by_sport"`
+				ByBodyArea  []outsideRow `json:"by_body_area"`
+			} `json:"done_outside"`
+		} `json:"totals"`
+		Targets []struct {
+			Actual      int    `json:"actual"`
+			Status      string `json:"status"`
+			DoneOutside *int   `json:"done_outside"`
+		} `json:"targets"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+
+	if len(body.Activities) != 2 || body.Activities[0].Name != "Ride" || body.Activities[1].Name != "Crag" {
+		t.Fatalf("activities = %+v, want Ride then Crag", body.Activities)
+	}
+	if a := body.Activities[0]; a.ID == "" || a.Sport != "cycling" || a.LocalDate != "2026-12-15" || a.Source != "manual" ||
+		a.DurationSeconds == nil || *a.DurationSeconds != 3600 {
+		t.Errorf("ride = %+v", a)
+	}
+	d := body.Totals.DoneOutside
+	if d.Sessions != 2 || d.DurationSec != 3600 {
+		t.Errorf("done_outside = %+v, want 2 sessions and 3600 s", d)
+	}
+	if len(d.BySport) != 2 || d.BySport[1] != (outsideRow{Sport: "cycling", Sessions: 1, DurationSec: 3600, DistanceMeters: 25000}) {
+		t.Errorf("by_sport = %+v, want climbing then cycling (1, 3600 s, 25000 m)", d.BySport)
+	}
+	if len(d.ByBodyArea) != 2 || d.ByBodyArea[0] != (outsideRow{Area: "pull", Sessions: 1}) ||
+		d.ByBodyArea[1] != (outsideRow{Area: "cardio", Sessions: 1, DurationSec: 3600}) {
+		t.Errorf("done_outside.by_body_area = %+v, want pull 1 and cardio 1 (3600 s)", d.ByBodyArea)
+	}
+	if len(body.Totals.ByBodyArea) != 0 {
+		t.Errorf("planned by_body_area = %v, want empty: activities are not planned", body.Totals.ByBodyArea)
+	}
+	if len(body.Targets) != 1 || body.Targets[0].Actual != 0 || body.Targets[0].Status != "under" ||
+		body.Targets[0].DoneOutside == nil || *body.Targets[0].DoneOutside != 1 {
+		t.Errorf("cardio target = %+v, want 0 planned, under, 1 done outside", body.Targets)
+	}
+}

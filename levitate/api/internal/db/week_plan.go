@@ -21,6 +21,21 @@ type WeekPlan struct {
 	// Targets are the user's weekly training targets, measured against the
 	// week by the handler; not part of the response as they are.
 	Targets []WeeklyTrainingTarget `json:"-"`
+	// Activities are the user's activities whose local_date is in the week,
+	// oldest first.
+	Activities []WeekPlanActivity `json:"activities"`
+}
+
+// WeekPlanActivity is an activity as the week shows it.
+type WeekPlanActivity struct {
+	ID                  string   `json:"id"`
+	Sport               string   `json:"sport"`
+	Name                string   `json:"name"`
+	LocalDate           string   `json:"local_date"`
+	DurationSeconds     *int     `json:"duration_seconds"`
+	DistanceMeters      *float64 `json:"distance_meters"`
+	ElevationGainMeters *float64 `json:"elevation_gain_meters"`
+	Source              string   `json:"source"`
 }
 
 // WeekPlanEntry is one workout lineage in the week, resolved to the version
@@ -231,8 +246,36 @@ func (s *WeekPlanStore) Get(ctx context.Context, userID string, weekStart time.T
 	if plan.Catalog, err = s.loadCatalog(ctx, plan.Entries); err != nil {
 		return plan, err
 	}
-	plan.Targets, err = listWeeklyTrainingTargets(ctx, s.pool, userID)
+	if plan.Targets, err = listWeeklyTrainingTargets(ctx, s.pool, userID); err != nil {
+		return plan, err
+	}
+	plan.Activities, err = s.weekActivities(ctx, userID, weekStart)
 	return plan, err
+}
+
+// weekActivities are userID's activities whose local_date falls in the week
+// starting weekStart: the day the user did them, not started_at's UTC date.
+func (s *WeekPlanStore) weekActivities(ctx context.Context, userID string, weekStart time.Time) ([]WeekPlanActivity, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, sport, name, local_date::text, duration_seconds, distance_meters, elevation_gain_meters, source
+		FROM activities
+		WHERE user_id = $1 AND local_date >= $2::date AND local_date < $2::date + 7
+		ORDER BY local_date, started_at, id`,
+		userID, weekStart,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	activities := []WeekPlanActivity{}
+	for rows.Next() {
+		var a WeekPlanActivity
+		if err := rows.Scan(&a.ID, &a.Sport, &a.Name, &a.LocalDate, &a.DurationSeconds, &a.DistanceMeters, &a.ElevationGainMeters, &a.Source); err != nil {
+			return nil, err
+		}
+		activities = append(activities, a)
+	}
+	return activities, rows.Err()
 }
 
 // attachLogged sets each entry's Logged from userID's newest logs of its

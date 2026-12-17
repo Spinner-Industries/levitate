@@ -138,12 +138,14 @@ struct RootView: View {
         postLinks.capture(url)
     }
 
-    /// Sends any bug or crash report that couldn't be sent when it was made.
-    /// Crash reports from before sign-in wait here until someone signs in.
+    /// Sends any bug or crash report, or activity made offline, that couldn't
+    /// be sent when it was made. Crash reports from before sign-in wait here
+    /// until someone signs in.
     private func retryQueuedReports() async {
         guard authManager.isSignedIn else { return }
         await BugReportQueue.shared.retryPending()
         await CrashReportQueue.shared.retryPending()
+        await ActivityQueue.shared.retryPending()
     }
 
     private var appContent: some View {
@@ -886,7 +888,8 @@ private struct LoadFailureUITestHost: View {
         switch screen {
         case .history:
             NavigationStack {
-                WorkoutHistoryView(fetch: { try await LoadFailureUITestStub.failOnce(then: WorkoutLogSummary.uiTestFixtures) })
+                WorkoutHistoryView(fetch: { try await LoadFailureUITestStub.failOnce(then: WorkoutLogSummary.uiTestFixtures) },
+                                   fetchActivities: { [] })
                     .navigationTitle("History")
                     .bugReportToolbarItem()
             }
