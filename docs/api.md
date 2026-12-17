@@ -183,7 +183,8 @@ caller's own rows, and another user's activity is a `404`.
 
 `GET /week-plan` shows the week's activities, those whose `local_date` falls
 in it, oldest first, under `activities` (id, sport, name, local date,
-duration, distance, elevation and source). They are training but not a plan,
+duration, distance, elevation, source and `climbs`, a day of climbing's
+routes, so the planner can show them without another request). They are training but not a plan,
 so the totals count them apart from the planned rows, in
 `totals.done_outside`:
 

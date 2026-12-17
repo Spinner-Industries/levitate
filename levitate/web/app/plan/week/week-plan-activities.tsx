@@ -10,6 +10,7 @@ import {
   deleteActivityRequest,
   doneOutsideLines,
 } from "@/lib/activities.mjs";
+import { climbLine, climbsSummary, durationRequest, routeLink } from "@/lib/climbs.mjs";
 import { mondayOf } from "@/lib/week-plan.mjs";
 
 type Edit = (req: { method: string; path: string; body?: unknown }, done: string, what: string) => Promise<boolean>;
@@ -20,24 +21,120 @@ function localToday() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-/** A day's activities on the day strip; each opens its editor. */
-export function DayActivities({ activities, sports, onEdit }: { activities: WeekActivity[]; sports: GoSport[]; onEdit: (a: WeekActivity) => void }) {
+/** A day's activities on the day strip; each opens its editor, and a day of climbing first expands to its climbs. */
+export function DayActivities({
+  activities,
+  sports,
+  onEdit,
+  edit,
+}: {
+  activities: WeekActivity[];
+  sports: GoSport[];
+  onEdit: (a: WeekActivity) => void;
+  edit: Edit;
+}) {
   if (activities.length === 0) return null;
   return (
     <ul className="mt-1 space-y-0.5 text-xs" aria-label="Done outside workouts">
       {activities.map((a) => (
         <li key={a.id} data-activity-id={a.id}>
-          <button
-            type="button"
-            onClick={() => onEdit(a)}
-            className="w-full rounded border border-green-300 bg-green-50 px-1 py-0.5 text-left text-green-900 hover:bg-green-100"
-            aria-label={`Edit ${activityLine(a, sports)}`}
-          >
-            {activityLine(a, sports)}
-          </button>
+          {(a.climbs ?? []).length > 0 ? (
+            <ClimbingDay activity={a} sports={sports} onEdit={onEdit} edit={edit} />
+          ) : (
+            <button
+              type="button"
+              onClick={() => onEdit(a)}
+              className="w-full rounded border border-green-300 bg-green-50 px-1 py-0.5 text-left text-green-900 hover:bg-green-100"
+              aria-label={`Edit ${activityLine(a, sports)}`}
+            >
+              {activityLine(a, sports)}
+            </button>
+          )}
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * A day of climbing: collapsed, its line and the hardest grade sent; expanded,
+ * each climb (route, linked to its page, grade, style, pitches), the day's
+ * duration to set (an import has none), and its editor.
+ */
+function ClimbingDay({ activity, sports, onEdit, edit }: { activity: WeekActivity; sports: GoSport[]; onEdit: (a: WeekActivity) => void; edit: Edit }) {
+  const [open, setOpen] = useState(false);
+  const [minutes, setMinutes] = useState(activity.duration_seconds == null ? "" : String(Math.round(activity.duration_seconds / 60)));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const line = activityLine(activity, sports);
+  const summary = climbsSummary(activity.climbs);
+  const listId = `climbs-${activity.id}`;
+
+  async function saveDuration(event: React.FormEvent) {
+    event.preventDefault();
+    const result = durationRequest(activity, minutes);
+    if (!result.ok || !result.req) {
+      setError(result.error ?? "Check the minutes.");
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    await edit(result.req, `Saved the duration of ${activity.name}.`, `save the duration of ${activity.name}`);
+    setBusy(false);
+  }
+
+  return (
+    <div className="rounded border border-green-300 bg-green-50 text-green-900">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={listId}
+        className="w-full px-1 py-0.5 text-left hover:bg-green-100"
+      >
+        <span className="block">{line}</span>
+        <span className="block text-green-800" data-climbs-summary>{summary}</span>
+      </button>
+      {open && (
+        <div id={listId} className="space-y-1.5 border-t border-green-200 p-1">
+          <ol className="space-y-1" aria-label={`Climbs on ${activity.name}`}>
+            {activity.climbs.map((c) => {
+              const href = routeLink(c);
+              return (
+                <li key={c.id}>
+                  {href ? (
+                    <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium underline hover:text-green-700">
+                      {c.route_name}
+                    </a>
+                  ) : (
+                    <span className="font-medium">{c.route_name}</span>
+                  )}
+                  <span className="block text-green-800">{climbLine(c)}</span>
+                </li>
+              );
+            })}
+          </ol>
+          <form onSubmit={saveDuration} className="flex flex-wrap items-end gap-1">
+            <label className="min-w-0 flex-1">
+              <span className="block font-medium">Duration (minutes)</span>
+              <input
+                inputMode="numeric"
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value)}
+                className="w-full rounded border border-gray-300 bg-white px-1 py-0.5 text-gray-900"
+              />
+            </label>
+            <button type="submit" disabled={busy} className="rounded bg-gray-900 px-2 py-0.5 font-medium text-white hover:bg-gray-700">
+              Save
+            </button>
+          </form>
+          {error && <p role="alert" className="text-red-700">{error}</p>}
+          <button type="button" onClick={() => onEdit(activity)} className="underline hover:text-green-700" aria-label={`Edit ${line}`}>
+            Edit…
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

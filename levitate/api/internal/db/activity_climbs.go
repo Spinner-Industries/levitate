@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // ActivityClimb is one route climbed on a day of climbing, in the order the
@@ -104,31 +105,44 @@ const climbCols = `id, activity_id, position, route_name, grade, route_type, sty
 // withClimbs fills each activity's Climbs, in position order.
 func (s *ActivityStore) withClimbs(ctx context.Context, activities []Activity) error {
 	ids := make([]string, len(activities))
-	byID := make(map[string]*Activity, len(activities))
-	for i := range activities {
-		activities[i].Climbs = []ActivityClimb{}
-		ids[i] = activities[i].ID
-		byID[activities[i].ID] = &activities[i]
+	for i, a := range activities {
+		ids[i] = a.ID
 	}
-	if len(ids) == 0 {
-		return nil
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT `+climbCols+` FROM activity_climbs WHERE activity_id = ANY($1::uuid[]) ORDER BY activity_id, position, id`, ids)
+	climbs, err := climbsOf(ctx, s.pool, ids)
 	if err != nil {
 		return err
+	}
+	for i := range activities {
+		activities[i].Climbs = climbs[activities[i].ID]
+	}
+	return nil
+}
+
+// climbsOf is each of the activities' climbs, in position order; an empty
+// list for one without any.
+func climbsOf(ctx context.Context, pool *pgxpool.Pool, activityIDs []string) (map[string][]ActivityClimb, error) {
+	climbs := make(map[string][]ActivityClimb, len(activityIDs))
+	for _, id := range activityIDs {
+		climbs[id] = []ActivityClimb{}
+	}
+	if len(activityIDs) == 0 {
+		return climbs, nil
+	}
+	rows, err := pool.Query(ctx,
+		`SELECT `+climbCols+` FROM activity_climbs WHERE activity_id = ANY($1::uuid[]) ORDER BY activity_id, position, id`, activityIDs)
+	if err != nil {
+		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var c ActivityClimb
 		if err := rows.Scan(&c.ID, &c.ActivityID, &c.Position, &c.RouteName, &c.Grade, &c.RouteType, &c.Style, &c.LeadStyle,
 			&c.Pitches, &c.LengthMeters, &c.Location, &c.Notes, &c.Stars, &c.ExternalURL); err != nil {
-			return err
+			return nil, err
 		}
-		a := byID[c.ActivityID]
-		a.Climbs = append(a.Climbs, c)
+		climbs[c.ActivityID] = append(climbs[c.ActivityID], c)
 	}
-	return rows.Err()
+	return climbs, rows.Err()
 }
 
 // Import records imported activities from source, one per ActivityImport,

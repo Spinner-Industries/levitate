@@ -26867,6 +26867,7 @@ components:
       - distance_meters
       - elevation_gain_meters
       - source
+      - climbs
       properties:
         id:
           type: string
@@ -26896,6 +26897,11 @@ components:
           - manual
           - strava
           - mountain_project
+        climbs:
+          type: array
+          description: A day of climbing's routes, in the order climbed; empty for other activities.
+          items:
+            $ref: '#/components/schemas/ActivityClimb'
     WeekPlanDoneOutside:
       type: object
       description: The week's activities, kept apart from the planned counts. Each activity is one

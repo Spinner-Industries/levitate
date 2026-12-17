@@ -387,8 +387,9 @@ func TestImportMountainProject_CountsInTheWeekPlan(t *testing.T) {
 	defer resp.Body.Close()
 	var body struct {
 		Activities []struct {
-			Sport  string `json:"sport"`
-			Source string `json:"source"`
+			Sport  string        `json:"sport"`
+			Source string        `json:"source"`
+			Climbs []importClimb `json:"climbs"`
 		} `json:"activities"`
 		Totals struct {
 			DoneOutside struct {
@@ -408,6 +409,10 @@ func TestImportMountainProject_CountsInTheWeekPlan(t *testing.T) {
 	}
 	if len(body.Activities) != 2 || body.Activities[0].Sport != "climbing" || body.Activities[0].Source != "mountain_project" {
 		t.Errorf("week activities = %+v, want Oct 10 and 11", body.Activities)
+	}
+	if len(body.Activities) == 2 && (climbRoutes(body.Activities[0].Climbs) != "Potato Chip,Potato Chip,Sunny and Steep,Yaak Crack" ||
+		len(body.Activities[1].Climbs) != 1) {
+		t.Errorf("week activities' climbs = %+v", body.Activities)
 	}
 	d := body.Totals.DoneOutside
 	if d.Sessions != 2 || len(d.BySport) != 1 || d.BySport[0].Sport != "climbing" || d.BySport[0].Sessions != 2 {
