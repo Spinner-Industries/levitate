@@ -1,0 +1,39 @@
+{
+  "devices": [{"deviceName": "CI-iPhone17", "platform": "iOS Simulator"}],
+  "testNodes": [{
+    "name": "Levitate (Staging)", "nodeType": "Test Plan", "result": "Failed",
+    "children": [{
+      "name": "LevitateUITests", "nodeType": "UI test bundle", "result": "Failed",
+      "children": [
+        {"name": "TogetherUITests", "nodeType": "Test Suite", "result": "Passed", "children": [
+          {"name": "testHostLobbyShowsTheCodeAndAJoinedPartner()", "nodeType": "Test Case",
+           "nodeIdentifier": "TogetherUITests/testHostLobbyShowsTheCodeAndAJoinedPartner()", "result": "Passed",
+           "children": [
+             {"name": "Repetition 1", "nodeType": "Repetition", "result": "Failed", "children": [
+               {"name": "Failed to tap \"togetherSendInvites\" Button", "nodeType": "Failure Message", "result": "Failed"}
+             ]},
+             {"name": "Repetition 2", "nodeType": "Repetition", "result": "Passed"}
+           ]},
+          {"name": "testTappingAPartnersSetFistBumpsIt()", "nodeType": "Test Case",
+           "nodeIdentifier": "TogetherUITests/testTappingAPartnersSetFistBumpsIt()", "result": "Passed"}
+        ]},
+        {"name": "WorkoutModeUITests", "nodeType": "Test Suite", "result": "Failed", "children": [
+          {"name": "testSessionNoteOpensFromTheEllipsisMenu()", "nodeType": "Test Case",
+           "nodeIdentifier": "WorkoutModeUITests/testSessionNoteOpensFromTheEllipsisMenu()", "result": "Failed",
+           "children": [
+             {"name": "Repetition 1", "nodeType": "Repetition", "result": "Failed"},
+             {"name": "Repetition 2", "nodeType": "Repetition", "result": "Failed"}
+           ]},
+          {"name": "testLogSet()", "nodeType": "Test Case",
+           "nodeIdentifier": "WorkoutModeUITests/testLogSet()", "result": "Passed",
+           "children": [
+             {"name": "CI-iPhone17", "nodeType": "Device", "result": "Passed", "children": [
+               {"name": "Repetition 1", "nodeType": "Repetition", "result": "Failed"},
+               {"name": "Repetition 2", "nodeType": "Repetition", "result": "Passed"}
+             ]}
+           ]}
+        ]}
+      ]
+    }]
+  }]
+}
