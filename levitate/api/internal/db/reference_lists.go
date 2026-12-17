@@ -50,7 +50,8 @@ var ReferenceLists = map[string]ReferenceListConfig{
 	},
 	"sports": {
 		Key: "sports", Table: "sports", HasLabel: true, HasSortOrder: true, HasActive: true,
-		UsageSQL: `SELECT count(*) FROM workouts w WHERE w.sport_id = t.id`,
+		// Activities store the name; a rename cascades to them.
+		UsageSQL: `SELECT (SELECT count(*) FROM workouts w WHERE w.sport_id = t.id) + (SELECT count(*) FROM activities a WHERE a.sport = t.name)`,
 	},
 	"resistance-types": {
 		Key: "resistance-types", Table: "resistance_types", HasLabel: true, HasSortOrder: true, HasActive: true,

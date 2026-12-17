@@ -127,7 +127,7 @@ every authenticated route except `GET /user-profile`,
 Lists that page say so in their parameters, in one of three styles:
 
 - `limit` and `offset` (most admin lists, followers and following, coach
-  messages);
+  messages, activities);
 - `limit` and `cursor`, where the response's `next_cursor` is passed back as
   `cursor` for the next page and is null on the last (the feed,
   a user's posts, studies);
@@ -135,6 +135,26 @@ Lists that page say so in their parameters, in one of three styles:
 
 Each parameter's default and maximum are in the spec. A list without paging
 parameters returns every matching item.
+
+## Activities
+
+`/activities` holds what the caller did outside a workout (a ride, a day of
+climbing); see `docs/data-model.md`. Every route reads and writes only the
+caller's own rows, and another user's activity is a `404`.
+
+- `GET /activities` lists them newest first, filtered by `from` and `to`
+  (inclusive `local_date`s, `YYYY-MM-DD`) and `sport`, paged by `limit` and
+  `offset`.
+- `GET /activities/{id}` returns one.
+- `POST /activities` records a manual entry: `sport` (a `sports` name),
+  `name` and `started_at` are required; `local_date` defaults to
+  `started_at`'s date in the offset it was sent with. The new row's `source`
+  is always `manual`; a `source` or external id in the body is ignored.
+- `PATCH /activities/{id}` changes `name`, `notes`, `duration_seconds` and
+  `sport`; an omitted field keeps its value, and an imported row keeps its
+  source and external fields.
+- `DELETE /activities/{id}` removes one. Deleting an imported activity
+  records a tombstone so the next import does not bring it back.
 
 ## Staging-only routes
 

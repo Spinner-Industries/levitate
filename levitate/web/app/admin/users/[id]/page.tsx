@@ -16,6 +16,7 @@ const PREVIEW_LABELS: Record<string, string> = {
   machine_types: "Custom machines",
   bug_reports: "Bug reports",
   crash_reports: "Crash reports",
+  activities: "Activities",
 };
 
 const APPLE_REVOCATION: Record<AdminUserDeletePreview["apple_revocation"], string> = {

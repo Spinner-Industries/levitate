@@ -216,6 +216,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	userDocumentHandler := handlers.NewUserDocumentHandler(userDocumentStore)
 	injuryHandler := handlers.NewInjuryHandler(db.NewInjuryStore(pool), os.Getenv("CLAUDE_BIN"))
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
+	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -521,6 +522,13 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 				r.Post("/bodyweight", bodyweightHandler.Create)
 				r.Put("/bodyweight/{id}", bodyweightHandler.Update)
 				r.Delete("/bodyweight/{id}", bodyweightHandler.Delete)
+
+				// Activities: private to their owner, never in a feed or share
+				r.Get("/activities", activityHandler.List)
+				r.Post("/activities", activityHandler.Create)
+				r.Get("/activities/{id}", activityHandler.Get)
+				r.Patch("/activities/{id}", activityHandler.Update)
+				r.Delete("/activities/{id}", activityHandler.Delete)
 				r.Get("/badges", badgeHandler.List)
 
 				// Coach notes

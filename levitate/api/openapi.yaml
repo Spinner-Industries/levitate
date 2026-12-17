@@ -44,6 +44,7 @@ security:
 - bearer: []
 tags:
 - name: Account
+- name: Activities
 - name: Activity
 - name: Adaptive
 - name: Admin
@@ -127,6 +128,208 @@ paths:
                   status:
                     type: string
                     const: ok
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/activities:
+    get:
+      operationId: listActivities
+      tags:
+      - Activities
+      summary: Lists the caller's activities, newest first.
+      description: Activities are private; only their owner's routes return them.
+      security:
+      - bearer: []
+      parameters:
+      - name: from
+        in: query
+        required: false
+        description: First `local_date` to include (YYYY-MM-DD). A value that is not a date answers 400.
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        description: Last `local_date` to include (YYYY-MM-DD). Before `from` answers 400.
+        schema:
+          type: string
+          format: date
+      - name: sport
+        in: query
+        required: false
+        description: Only this sport (a `sports` name, e.g. `cycling`).
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+        description: Page size; outside 1 to 100 answers 400.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Activities to skip; a negative or non-integer value answers 400.
+      responses:
+        '200':
+          description: One page of the caller's activities.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Activity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createActivity
+      tags:
+      - Activities
+      summary: Records a manual activity.
+      description: 'The new activity''s `source` is always `manual`; a `source`, `external_id`
+        or `external_url` in the body is ignored. An omitted `local_date` is `started_at`''s
+        date in the offset it was sent with.'
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityCreateRequest'
+      responses:
+        '201':
+          description: The activity created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/activities/{id}:
+    get:
+      operationId: getActivity
+      tags:
+      - Activities
+      summary: Returns one of the caller's activities.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The activity's id. Another user's activity, or a value that is not a UUID, is `404`.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The activity.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      operationId: updateActivity
+      tags:
+      - Activities
+      summary: Edits one of the caller's activities.
+      description: Only `name`, `notes`, `duration_seconds` and `sport` change; an omitted or
+        null field keeps its value. An imported activity keeps its `source` and external fields.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The activity's id. Another user's activity, or a value that is not a UUID, is `404`.
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityPatchRequest'
+      responses:
+        '200':
+          description: The updated activity.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Activity'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteActivity
+      tags:
+      - Activities
+      summary: Deletes one of the caller's activities.
+      description: Deleting an imported activity records a tombstone (its source and external
+        id) so the next import does not bring it back.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The activity's id. Another user's activity, or a value that is not a UUID, is `404`.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/admin/band-types:
@@ -17863,6 +18066,153 @@ components:
           schema:
             type: string
   schemas:
+    Activity:
+      type: object
+      description: Something done outside a workout, such as a ride or a day of climbing. Private to its owner.
+      required:
+      - id
+      - user_id
+      - sport
+      - name
+      - started_at
+      - local_date
+      - duration_seconds
+      - moving_seconds
+      - distance_meters
+      - elevation_gain_meters
+      - notes
+      - source
+      - external_id
+      - external_url
+      - created_at
+      - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        sport:
+          type: string
+          description: A `sports` name, e.g. `cycling` or `climbing`.
+        name:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        local_date:
+          type: string
+          format: date
+          description: The day in the user's time zone; the week counts the activity in it.
+        duration_seconds:
+          type:
+          - integer
+          - 'null'
+        moving_seconds:
+          type:
+          - integer
+          - 'null'
+        distance_meters:
+          type:
+          - number
+          - 'null'
+        elevation_gain_meters:
+          type:
+          - number
+          - 'null'
+        notes:
+          type:
+          - string
+          - 'null'
+        source:
+          type: string
+          enum:
+          - manual
+          - strava
+          - mountain_project
+        external_id:
+          type:
+          - string
+          - 'null'
+          description: The activity's id at its source; null for a manual entry.
+        external_url:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ActivityCreateRequest:
+      type: object
+      required:
+      - sport
+      - name
+      - started_at
+      properties:
+        sport:
+          type: string
+          description: A `sports` name; any other value answers 400.
+        name:
+          type: string
+          minLength: 1
+        started_at:
+          type: string
+          format: date-time
+        local_date:
+          type:
+          - string
+          - 'null'
+          format: date
+        duration_seconds:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        moving_seconds:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        distance_meters:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+        elevation_gain_meters:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+        notes:
+          type:
+          - string
+          - 'null'
+    ActivityPatchRequest:
+      type: object
+      properties:
+        name:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+        notes:
+          type:
+          - string
+          - 'null'
+        duration_seconds:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        sport:
+          type:
+          - string
+          - 'null'
+          description: A `sports` name; any other value answers 400.
     ActivityPost:
       type: object
       required:

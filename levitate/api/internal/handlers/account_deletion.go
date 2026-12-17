@@ -74,6 +74,8 @@ var privateTrainingDataDeletes = []struct {
 	{"bug_reports", `DELETE FROM bug_reports WHERE user_id = $1`},
 	// iOS crash reports, likewise.
 	{"crash_reports", `DELETE FROM crash_reports WHERE user_id = $1`},
+	// Activities, likewise; their tombstones go with the users cascade.
+	{"activities", `DELETE FROM activities WHERE user_id = $1`},
 }
 
 // accountDeletionError carries the HTTP response for a deletion that stopped

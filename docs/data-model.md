@@ -102,6 +102,20 @@ Derived from logs: `user_badges` (badges earned), and the adaptive engine's
 `exercise_pain_logs`, `pain_substitution_suggestions`, `bodyweight_entries`,
 `amrap_checkpoints` and `fitness_goals`.
 
+An **activity** (`activities`) is something done outside a workout: a ride, a
+day of climbing. A workout log needs a workout; an activity has a `sport` (a
+`sports.name`, which a rename cascades to), a name, `started_at`, and
+`local_date`, the day in the user's time zone that the week counts it in.
+Duration, moving time, distance and elevation gain are each optional, since
+some sources have none. `source` is `manual` for an entry made in the app, or
+the service it was imported from (`strava`, `mountain_project`), with
+`external_id` and `external_url` naming it there; (`user_id`, `source`,
+`external_id`) is unique, so an import can run twice. Deleting an imported
+activity records its source and external id in `activity_tombstones`, so the
+next import skips it. Activities are private: no feed, share or other user's
+route reads them. Account deletion removes both tables, and the admin delete
+preview counts activities.
+
 ## Planning
 
 | Table | Holds |

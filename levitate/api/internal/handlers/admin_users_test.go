@@ -294,6 +294,7 @@ func seedPrivateTrainingData(t *testing.T, userID, otherUserID string) (gone, ke
 		"machine_types": insertID(`INSERT INTO machine_types (name, is_custom, catalog_status, created_by) VALUES ('My machine', true, 'private', $1)`, userID),
 		"bug_reports":   insertID(`INSERT INTO bug_reports (id, user_id, description) VALUES (gen_random_uuid(), $1, 'The timer froze')`, userID),
 		"crash_reports": insertID(`INSERT INTO crash_reports (id, user_id, kind, payload) VALUES (gen_random_uuid(), $1, 'crash', '{}')`, userID),
+		"activities":    insertID(`INSERT INTO activities (user_id, sport, name, started_at, local_date) VALUES ($1, 'climbing', 'Crag day', now(), CURRENT_DATE)`, userID),
 	}
 	insertID(`INSERT INTO workout_logs (workout_id, created_by) VALUES ($1, $2)`, shared, otherUserID)
 	kept = map[string]string{
