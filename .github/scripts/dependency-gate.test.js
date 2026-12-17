@@ -127,3 +127,23 @@ test('promote-dependents path: an outsider epic is not readied', async () => {
   const opts = { parse: parseDependsOn, isClosed: closedSet(238) };
   assert.equal((await evaluate(issue('Depends on #238', ['epic'], 'NONE'), opts)).action, 'skip');
 });
+
+// A maintainer whose organization membership is private is shown as
+// CONTRIBUTOR, so their epics were skipped as an outsider's until trust.js
+// read TRUSTED_LOGINS (the 1.5 integration epics, 2026-12-17).
+test('promote-dependents path: a TRUSTED_LOGINS maintainer epic is readied', async (t) => {
+  const saved = process.env.TRUSTED_LOGINS;
+  t.after(() => {
+    if (saved === undefined) delete process.env.TRUSTED_LOGINS;
+    else process.env.TRUSTED_LOGINS = saved;
+  });
+  process.env.TRUSTED_LOGINS = 'someone';
+  const opts = { parse: parseDependsOn, isClosed: closedSet(70) };
+  assert.equal((await evaluate(issue('Depends on #70', ['epic'], 'CONTRIBUTOR'), opts)).action, 'promote');
+
+  process.env.TRUSTED_LOGINS = 'someone-else';
+  assert.deepEqual(await evaluate(issue('Depends on #70', ['epic'], 'CONTRIBUTOR'), opts), {
+    action: 'skip',
+    reason: 'author someone is not a collaborator',
+  });
+});
