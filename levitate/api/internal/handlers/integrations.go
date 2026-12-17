@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	authmiddleware "github.com/Spinner-Industries/levitate/auth-kit/middleware"
@@ -46,31 +47,55 @@ func (h *IntegrationHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []integrationStatus{}
 	for _, p := range h.registry.Providers() {
-		s := integrationStatus{Provider: p.Name, Name: p.Label, Available: p.Available}
-		for _, c := range connections {
-			if c.Provider == p.Name {
-				status := c.Status
-				s.Connected, s.Status, s.AccountName, s.LastSyncAt, s.LastError = true, &status, c.ExternalAccountName, c.LastSyncAt, c.LastError
+		var connection *db.IntegrationConnection
+		for i := range connections {
+			if connections[i].Provider == p.Name {
+				connection = &connections[i]
 			}
 		}
-		out = append(out, s)
+		out = append(out, statusOf(p, connection))
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(out)
 }
 
+// statusOf is provider p with the caller's connection to it, nil when there
+// is none.
+func statusOf(p integrations.Provider, c *db.IntegrationConnection) integrationStatus {
+	s := integrationStatus{Provider: p.Name, Name: p.Label, Available: p.Available}
+	if c != nil {
+		status := c.Status
+		s.Connected, s.Status, s.AccountName, s.LastSyncAt, s.LastError = true, &status, c.ExternalAccountName, c.LastSyncAt, c.LastError
+	}
+	return s
+}
+
 // Disconnect removes the caller's connection to the provider, revoking it
-// with the provider when it can.
+// with the provider when it can. With ?delete_calendar=true it first deletes
+// the calendar the integration made (Google Calendar's Levitate calendar).
 func (h *IntegrationHandler) Disconnect(w http.ResponseWriter, r *http.Request) {
 	provider := chi.URLParam(r, "provider")
 	if _, ok := h.registry.Get(provider); !ok {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	err := h.registry.Disconnect(r.Context(), h.store, authmiddleware.GetUserID(r), provider)
+	deleteCalendar := false
+	if raw := r.URL.Query().Get("delete_calendar"); raw != "" {
+		var err error
+		if deleteCalendar, err = strconv.ParseBool(raw); err != nil {
+			http.Error(w, "delete_calendar must be true or false", http.StatusBadRequest)
+			return
+		}
+	}
+	err := h.registry.Disconnect(r.Context(), h.store, authmiddleware.GetUserID(r), provider, deleteCalendar)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		http.Error(w, "not connected", http.StatusNotFound)
+	case errors.Is(err, integrations.ErrNoDataToRemove):
+		http.Error(w, "this provider has no calendar to delete", http.StatusBadRequest)
+	case errors.Is(err, integrations.ErrRemoveData):
+		telemetry.Logf(r.Context(), "IntegrationHandler.Disconnect: provider=%s %v", provider, err)
+		http.Error(w, "could not delete the calendar; still connected", http.StatusBadGateway)
 	case err != nil:
 		telemetry.Logf(r.Context(), "IntegrationHandler.Disconnect: %v", err)
 		http.Error(w, "database error", http.StatusInternalServerError)

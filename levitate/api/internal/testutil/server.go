@@ -24,6 +24,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/handlers"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/googlecalendar"
 	appmiddleware "github.com/Spinner-Industries/levitate/levitate/api/internal/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/progress"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/science"
@@ -68,6 +69,9 @@ type ServerOptions struct {
 	// tokens (INTEGRATION_TOKEN_KEY); nil is none.
 	Integrations      *integrations.Registry
 	IntegrationCipher *apple.TokenCipher
+	// GoogleAPIBaseURL points the Google Calendar client at a stub
+	// (googlecalendartest); empty is Google itself.
+	GoogleAPIBaseURL string
 	// Badges stands in for the badge evaluator run after each workout log is
 	// saved. Nil means the real db.BadgeStore.
 	Badges handlers.BadgeEvaluator
@@ -119,6 +123,9 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 		opts.Integrations = integrations.FromEnv(func(string) string { return "" }, opts.IntegrationCipher != nil, opts.SendsOff)
 	}
 	integrationStore := db.NewIntegrationConnectionStore(pool, opts.IntegrationCipher)
+	googleCalendar := googlecalendar.Register(opts.Integrations, integrationStore, googlecalendar.Config{
+		RedirectURI: "http://localhost:3000/settings/integrations/google-calendar/callback", BaseURL: opts.GoogleAPIBaseURL,
+	})
 	accountDeletionHandler := handlers.NewAccountDeletionHandler(pool, opts.AppleClient, opts.AppleTokenCipher).WithSendsOff(opts.SendsOff).
 		WithIntegrations(opts.Integrations, integrationStore)
 	adminUserHandler := handlers.NewAdminUserHandler(db.NewAdminUserStore(pool), accountDeletionHandler)
@@ -229,6 +236,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
 	integrationHandler := handlers.NewIntegrationHandler(integrationStore, opts.Integrations)
+	googleCalendarHandler := handlers.NewGoogleCalendarHandler(opts.Integrations, integrations.NewStates(pool, jwtSecret), googleCalendar)
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -545,6 +553,8 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 				// Connected accounts: never a token in a response
 				r.Get("/integrations", integrationHandler.List)
 				r.Delete("/integrations/{provider}", integrationHandler.Disconnect)
+				r.Get("/integrations/google-calendar/connect", googleCalendarHandler.Connect)
+				r.Get("/integrations/google-calendar/callback", googleCalendarHandler.Callback)
 				r.Get("/badges", badgeHandler.List)
 
 				// Coach notes

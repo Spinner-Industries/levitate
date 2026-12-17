@@ -121,7 +121,8 @@ another service, one per user and provider: the external account's id and
 name, the granted scopes, the access and refresh tokens AES-GCM encrypted with
 `INTEGRATION_TOKEN_KEY`, when the access token expires, a `status`
 (`connected` or `needs_reconnect`), the last sync and error, and per-provider
-`settings`. `integration_oauth_states` records the OAuth states a connect flow
+`settings` (Google Calendar's holds `calendar_id`, the Levitate calendar it
+made in the user's account). `integration_oauth_states` records the OAuth states a connect flow
 has used, so each is accepted once. Account deletion removes both.
 
 ## Planning

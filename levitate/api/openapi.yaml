@@ -9290,7 +9290,9 @@ paths:
       - Integrations
       summary: Disconnects the caller from a provider.
       description: Revokes the connection with the provider when it offers a way to (best effort),
-        then removes it and its tokens.
+        then removes it and its tokens. With `delete_calendar=true` it first deletes the
+        calendar the integration made (Google Calendar's Levitate calendar, with its events);
+        if that fails the connection is kept.
       security:
       - bearer: []
       parameters:
@@ -9304,9 +9306,19 @@ paths:
           enum:
           - strava
           - google_calendar
+      - name: delete_calendar
+        in: query
+        required: false
+        description: Also delete the Levitate calendar. Only `google_calendar` has one; for any
+          other provider `true` is `400`.
+        schema:
+          type: boolean
+          default: false
       responses:
         '204':
           description: Disconnected.
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -9315,6 +9327,114 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+        '502':
+          description: Google failed to delete the calendar; the connection is kept.
+          content:
+            text/plain:
+              schema:
+                type: string
+  /levitate/v1/integrations/google-calendar/connect:
+    get:
+      operationId: connectGoogleCalendar
+      tags:
+      - Integrations
+      summary: Starts connecting Google Calendar.
+      description: Returns the URL of Google's consent page, which the client opens. It asks
+        for offline access with a forced consent (so Google returns a refresh token) and only
+        the `calendar.app.created` scope, and carries a signed `state` bound to the caller,
+        accepted once within 10 minutes. Google sends the browser back to
+        `GOOGLE_CALENDAR_REDIRECT_URI` with `code` and `state` (or `error`), which the client
+        passes to the callback. Separate from signing in with Google.
+      security:
+      - bearer: []
+      responses:
+        '200':
+          description: Google's consent page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - url
+                properties:
+                  url:
+                    type: string
+                    format: uri
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Google Calendar is not available on this deployment.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/integrations/google-calendar/callback:
+    get:
+      operationId: googleCalendarCallback
+      tags:
+      - Integrations
+      summary: Finishes connecting Google Calendar with Google's answer.
+      description: Checks `state`, trades `code` for tokens and makes a secondary calendar named
+        Levitate in the user's account, whose id the connection keeps in its settings. A
+        reconnect keeps the calendar an earlier connection made while it still exists, and
+        makes a new one if the user deleted it.
+      security:
+      - bearer: []
+      parameters:
+      - name: state
+        in: query
+        required: true
+        description: The `state` from the consent URL, as Google returned it.
+        schema:
+          type: string
+      - name: code
+        in: query
+        required: false
+        description: Google's authorization code; absent when the user declined.
+        schema:
+          type: string
+      - name: error
+        in: query
+        required: false
+        description: Google's error, `access_denied` when the user declined.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Connected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Integration'
+        '400':
+          description: The state is invalid, expired or used; the user declined or did not grant
+            calendar access; or Google refused the code. Nothing is saved.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Google Calendar is not available on this deployment.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          description: Google failed.
+          content:
+            text/plain:
+              schema:
+                type: string
   /levitate/v1/invites:
     get:
       operationId: listInvites

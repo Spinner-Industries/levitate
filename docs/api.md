@@ -190,6 +190,16 @@ the provider when it offers a way to. No response carries a token: they are
 kept encrypted on the server. Deleting an account disconnects every
 connection.
 
+Google Calendar connects with `GET /integrations/google-calendar/connect`,
+which returns `{"url": …}`, Google's consent page with a signed `state`. Google
+sends the browser to `GOOGLE_CALENDAR_REDIRECT_URI` with `code` and `state`
+(or `error=access_denied`), and the client passes those query parameters to
+`GET /integrations/google-calendar/callback`, which makes a calendar named
+Levitate in the user's account (or keeps the one an earlier connection made)
+and returns the connection. Everything the integration writes goes on that
+calendar. `DELETE /integrations/google_calendar?delete_calendar=true` also
+deletes it; without the parameter it is left in the user's account.
+
 ## Staging-only routes
 
 Operations marked `x-staging-only: true` exist only on a server started with

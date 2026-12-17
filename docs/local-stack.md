@@ -84,11 +84,43 @@ unavailable and none can be connected. To turn one on, give the API:
 | --- | --- |
 | `INTEGRATION_TOKEN_KEY` | A base64-encoded 32-byte key that encrypts connected accounts' tokens at rest (`openssl rand -base64 32`). Without it no integration is available. |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Your Strava API application's OAuth client. |
-| `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | Your Google Cloud OAuth client. |
+| `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | Your Google Cloud OAuth client (below). |
+| `GOOGLE_CALENDAR_REDIRECT_URI` | Where Google sends the browser back after consent; must be listed on the OAuth client. |
+| `GOOGLE_API_BASE_URL` | Optional. Replaces every Google host (consent page, token, revoke, Calendar API) — for a stub; unset is Google. |
 
 A provider is available only when the key and both of its own values are
 set, and never on a copy running with outward sends off. Changing the key
 makes every stored token unreadable, so users would have to connect again.
+
+### Google Calendar
+
+Connecting Google Calendar is separate from signing in with Google: it uses
+its own OAuth client, and a user who signs in with Apple can connect one. It
+asks only for `https://www.googleapis.com/auth/calendar.app.created`, which
+lets Levitate make its own calendar (named **Levitate**) and manage events on
+it, and nothing else in the account. To set it up for local use:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create
+   (or pick) a project.
+2. **APIs & Services → Library**: enable the **Google Calendar API**.
+3. **APIs & Services → OAuth consent screen**: choose **External**, fill in
+   the app name and support address, add the scope
+   `.../auth/calendar.app.created`, and while the app is in *Testing* add your
+   Google account under **Test users** (only test users can consent).
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   type **Web application**, and under **Authorized redirect URIs** add
+   `http://localhost:3000/settings/integrations/google-calendar/callback` (the
+   web app's page, which hands Google's `code` and `state` to
+   `GET /integrations/google-calendar/callback`). Set the same URL as
+   `GOOGLE_CALENDAR_REDIRECT_URI`.
+5. Give the API the client's id and secret as `GOOGLE_CALENDAR_CLIENT_ID` and
+   `GOOGLE_CALENDAR_CLIENT_SECRET`, with `INTEGRATION_TOKEN_KEY`.
+
+`GET /integrations/google-calendar/connect` then returns Google's consent URL.
+Disconnecting (`DELETE /integrations/google_calendar`) revokes the grant and
+keeps the Levitate calendar unless `?delete_calendar=true`. If you delete the
+calendar in Google Calendar yourself, the next sync marks the connection
+`needs_reconnect`, and connecting again makes a new one.
 
 ## The legal pages are not yours
 

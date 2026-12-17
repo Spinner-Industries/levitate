@@ -28,6 +28,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/handlers"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/googlecalendar"
 	appmiddleware "github.com/Spinner-Industries/levitate/levitate/api/internal/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/progress"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/push"
@@ -113,6 +114,9 @@ func main() {
 		if cipherErr != nil {
 			log.Fatal("invalid INTEGRATION_TOKEN_KEY")
 		}
+	}
+	if os.Getenv("GOOGLE_CALENDAR_CLIENT_ID") != "" && os.Getenv("GOOGLE_CALENDAR_REDIRECT_URI") == "" {
+		log.Print("google calendar: WARNING GOOGLE_CALENDAR_REDIRECT_URI is not set — Google will refuse every connect")
 	}
 	appleAllowedAudiences := commaSeparatedEnv("APPLE_ALLOWED_AUDIENCES")
 	// With no allowed audiences every Apple identity token is refused, so a
@@ -305,6 +309,9 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	ugcContentValidator := db.NewUGCContentValidator(pool, ugcFilter)
 	integrationRegistry := integrations.FromEnv(os.Getenv, cfg.integrationCipher != nil, sendsOff)
 	integrationStore := db.NewIntegrationConnectionStore(pool, cfg.integrationCipher)
+	googleCalendar := googlecalendar.Register(integrationRegistry, integrationStore, googlecalendar.Config{
+		RedirectURI: os.Getenv("GOOGLE_CALENDAR_REDIRECT_URI"), BaseURL: os.Getenv("GOOGLE_API_BASE_URL"),
+	})
 	accountDeletionHandler := handlers.NewAccountDeletionHandler(pool, appleRevoker, tokenCipher).WithSendsOff(sendsOff).
 		WithIntegrations(integrationRegistry, integrationStore)
 	adminUserHandler := handlers.NewAdminUserHandler(db.NewAdminUserStore(pool), accountDeletionHandler)
@@ -418,6 +425,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
 	integrationHandler := handlers.NewIntegrationHandler(integrationStore, integrationRegistry)
+	googleCalendarHandler := handlers.NewGoogleCalendarHandler(integrationRegistry, integrations.NewStates(pool, jwtSecret), googleCalendar)
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -843,6 +851,8 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				// Connected accounts: never a token in a response
 				r.Get("/integrations", integrationHandler.List)
 				r.Delete("/integrations/{provider}", integrationHandler.Disconnect)
+				r.Get("/integrations/google-calendar/connect", googleCalendarHandler.Connect)
+				r.Get("/integrations/google-calendar/callback", googleCalendarHandler.Callback)
 				r.Get("/badges", badgeHandler.List)
 
 				// Coach notes
