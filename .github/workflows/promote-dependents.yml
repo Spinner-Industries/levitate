@@ -56,6 +56,11 @@ concurrency:
   group: promote-dependents
   cancel-in-progress: false
 
+# The maintainers .github/scripts/trust.js trusts by login, for those whose
+# organization membership is private (author_association hides it).
+env:
+  TRUSTED_LOGINS: ${{ vars.TRUSTED_LOGINS }}
+
 jobs:
   promote:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}

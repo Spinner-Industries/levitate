@@ -9,8 +9,9 @@
 //   .github/workflows/epic-label.yml          (`epic` for "Epic: …")
 //   .github/workflows/bug-ready.yml           (`ready` for `bug`)
 //
-// Trusted: a maintainer, or a GitHub App — only an App installed on this
-// repository can write an issue here as a Bot. Tested in trust.test.js.
+// Trusted: a maintainer, a GitHub App — only an App installed on this
+// repository can write an issue here as a Bot — or a person whose login is in
+// the TRUSTED_LOGINS repository variable. Tested in trust.test.js.
 
 // GitHub's author_association values for people with write access or more.
 const TRUSTED_ASSOCIATIONS = ['OWNER', 'MEMBER', 'COLLABORATOR'];
@@ -18,9 +19,30 @@ const TRUSTED_ASSOCIATIONS = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 // Repository permission levels that can push (getCollaboratorPermissionLevel).
 const WRITE_PERMISSIONS = ['admin', 'maintain', 'write'];
 
-function trustedAuthor(issue) {
+// Maintainers trusted by login, from the TRUSTED_LOGINS repository variable
+// (comma- or space-separated), which the workflows pass in as an environment
+// variable. author_association does not show a private organization
+// membership to the workflow token, so a maintainer who keeps theirs hidden
+// is reported as CONTRIBUTOR or NONE and their own epics would never be
+// promoted. A login belongs to one account; only a person's account (type
+// `User`) matches, so an App cannot pass under the same name. Unset, nobody
+// is trusted this way.
+function trustedLogins(env = process.env) {
+  return (env.TRUSTED_LOGINS || '')
+    .split(/[\s,]+/)
+    .map((l) => l.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function trustedAuthor(issue, env = process.env) {
   const association = (issue?.author_association || '').toUpperCase();
-  return TRUSTED_ASSOCIATIONS.includes(association) || issue?.user?.type === 'Bot';
+  if (TRUSTED_ASSOCIATIONS.includes(association)) return true;
+  const user = issue?.user;
+  if (user?.type === 'Bot') return true;
+  if (user?.type === 'User' && user.login) {
+    return trustedLogins(env).includes(user.login.toLowerCase());
+  }
+  return false;
 }
 
 // Whether the event's sender can write to the repository. `permissionOf(login)`
@@ -35,4 +57,4 @@ async function senderCanWrite(sender, permissionOf) {
   }
 }
 
-module.exports = { TRUSTED_ASSOCIATIONS, WRITE_PERMISSIONS, trustedAuthor, senderCanWrite };
+module.exports = { TRUSTED_ASSOCIATIONS, WRITE_PERMISSIONS, trustedLogins, trustedAuthor, senderCanWrite };
