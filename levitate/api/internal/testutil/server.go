@@ -73,6 +73,11 @@ type ServerOptions struct {
 	// Strava itself with nothing configured. SiteURL is PUBLIC_SITE_URL.
 	Strava  *strava.Client
 	SiteURL string
+	// StravaImporter imports what Strava's webhook and a new connection
+	// bring; nil is one on Strava. StravaWebhookVerifyToken is
+	// STRAVA_WEBHOOK_VERIFY_TOKEN.
+	StravaImporter           *strava.Importer
+	StravaWebhookVerifyToken string
 	// Badges stands in for the badge evaluator run after each workout log is
 	// saved. Nil means the real db.BadgeStore.
 	Badges handlers.BadgeEvaluator
@@ -237,7 +242,11 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	if opts.Strava == nil {
 		opts.Strava = strava.FromEnv(func(string) string { return "" })
 	}
-	stravaHandler := handlers.NewStravaHandler(integrationStore, opts.Integrations, integrations.NewStates(pool, jwtSecret), opts.Strava, opts.SiteURL)
+	if opts.StravaImporter == nil {
+		opts.StravaImporter = strava.NewImporter(opts.Strava, integrationStore, db.NewActivityStore(pool))
+	}
+	stravaHandler := handlers.NewStravaHandler(integrationStore, opts.Integrations, integrations.NewStates(pool, jwtSecret),
+		opts.Strava, opts.StravaImporter, opts.SiteURL, opts.StravaWebhookVerifyToken)
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -290,6 +299,11 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 			// Strava sends the browser back here without a session; the
 			// signed state says whose connection it is.
 			r.Get("/integrations/strava/callback", stravaHandler.Callback)
+			// Strava's webhook: its subscription check and its events.
+			// An event is trusted only for the athlete and activity it
+			// names; each fetch uses that athlete's stored token.
+			r.Get("/integrations/strava/webhook", stravaHandler.ValidateWebhook)
+			r.Post("/integrations/strava/webhook", stravaHandler.Webhook)
 
 			r.Group(func(r chi.Router) {
 				r.Use(authmiddleware.JWTAuthWithConfig(jwtSecret, appmiddleware.Tokens(pool)))

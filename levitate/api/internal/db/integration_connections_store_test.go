@@ -265,3 +265,40 @@ func TestIntegrationConnectionStore_LockTokens(t *testing.T) {
 		t.Errorf("LockTokens without a key: got %v, want ErrIntegrationsOff", err)
 	}
 }
+
+func TestIntegrationConnectionStore_ByExternalAccount(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := testutil.User(t, pool)
+	otherID := testutil.User(t, pool)
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM users WHERE id = ANY($1)`, []string{userID, otherID}) })
+
+	store := db.NewIntegrationConnectionStore(pool, integrationCipher(t))
+	if users, err := store.UsersByExternalAccount(ctx, "strava", "777"); err != nil || len(users) != 0 {
+		t.Errorf("UsersByExternalAccount with none: %v err=%v", users, err)
+	}
+	if _, err := store.Save(ctx, userID, stravaInput("777", "a1", "r1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Save(ctx, otherID, stravaInput("778", "a2", "r2")); err != nil {
+		t.Fatal(err)
+	}
+	users, err := store.UsersByExternalAccount(ctx, "strava", "777")
+	if err != nil || len(users) != 1 || users[0] != userID {
+		t.Errorf("UsersByExternalAccount: %v err=%v, want only the user connected as 777", users, err)
+	}
+	if users, _ := store.UsersByExternalAccount(ctx, "google_calendar", "777"); len(users) != 0 {
+		t.Errorf("UsersByExternalAccount matched another provider: %v", users)
+	}
+
+	n, err := store.DeleteByExternalAccount(ctx, "strava", "777")
+	if err != nil || n != 1 {
+		t.Fatalf("DeleteByExternalAccount: %d err=%v, want 1", n, err)
+	}
+	if _, err := store.Tokens(ctx, userID, "strava"); !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("tokens left after DeleteByExternalAccount: %v", err)
+	}
+	if _, err := store.Tokens(ctx, otherID, "strava"); err != nil {
+		t.Errorf("another account's connection was removed: %v", err)
+	}
+}

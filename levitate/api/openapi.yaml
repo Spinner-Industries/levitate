@@ -9385,6 +9385,111 @@ paths:
             Location:
               schema:
                 type: string
+  /levitate/v1/integrations/strava/webhook:
+    get:
+      operationId: validateStravaWebhook
+      tags:
+      - Integrations
+      summary: Answers Strava's validation of a new webhook subscription.
+      description: Echoes `hub.challenge` when `hub.verify_token` equals
+        `STRAVA_WEBHOOK_VERIFY_TOKEN`. With no token configured every validation is refused.
+      security: []
+      parameters:
+      - name: hub.mode
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: hub.challenge
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: hub.verify_token
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The challenge, echoed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - hub.challenge
+                properties:
+                  hub.challenge:
+                    type: string
+        '403':
+          description: The verify token is wrong, or none is configured.
+          content:
+            text/plain:
+              schema:
+                type: string
+    post:
+      operationId: stravaWebhookEvent
+      tags:
+      - Integrations
+      summary: Accepts a Strava webhook event.
+      description: |
+        Public: Strava sends it unauthenticated, so nothing in the event is
+        trusted beyond the athlete (`owner_id`) and object it names. Answers
+        at once (Strava allows two seconds) and works afterwards: an activity
+        `create` or `update` is read from Strava with the stored token of the
+        connection with that athlete id and upserted on (`strava`,
+        `object_id`); a `delete` removes the imported activity; an athlete
+        `update` with `updates.authorized` `false` removes the connection and
+        its tokens. An athlete no one is connected as is ignored, as is every
+        event while Strava is unavailable on the server.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                object_type:
+                  type: string
+                  enum:
+                  - activity
+                  - athlete
+                object_id:
+                  type: integer
+                  format: int64
+                aspect_type:
+                  type: string
+                  enum:
+                  - create
+                  - update
+                  - delete
+                owner_id:
+                  type: integer
+                  format: int64
+                subscription_id:
+                  type: integer
+                event_time:
+                  type: integer
+                updates:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: Accepted; the work happens afterwards.
+        '400':
+          description: The body is not an event.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '503':
+          description: Too many events are being worked on; Strava sends this one again.
+          content:
+            text/plain:
+              schema:
+                type: string
   /levitate/v1/integrations/{provider}:
     delete:
       operationId: disconnectIntegration

@@ -273,3 +273,24 @@ func (s *IntegrationConnectionStore) RecordSync(ctx context.Context, userID, pro
 func (s *IntegrationConnectionStore) Delete(ctx context.Context, userID, provider string) error {
 	return execOne(ctx, s.pool, `DELETE FROM integration_connections WHERE user_id=$1 AND provider=$2`, userID, provider)
 }
+
+// UsersByExternalAccount returns the users connected to provider as the
+// account externalID, which is how a provider's webhook names them.
+func (s *IntegrationConnectionStore) UsersByExternalAccount(ctx context.Context, provider, externalID string) ([]string, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT user_id::text FROM integration_connections WHERE provider=$1 AND external_account_id=$2 ORDER BY user_id`,
+		provider, externalID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// DeleteByExternalAccount removes every connection to provider as the
+// account externalID, with its tokens, as when the provider reports the
+// account revoked access. It returns how many it removed.
+func (s *IntegrationConnectionStore) DeleteByExternalAccount(ctx context.Context, provider, externalID string) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM integration_connections WHERE provider=$1 AND external_account_id=$2`,
+		provider, externalID)
+	return tag.RowsAffected(), err
+}

@@ -21,7 +21,10 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-const stravaSite = "https://levitate.test"
+const (
+	stravaSite        = "https://levitate.test"
+	stravaVerifyToken = "verify-me"
+)
 
 // stravaStub stands in for Strava: it grants "strava-access" and
 // "strava-refresh" for any code, unless exchangeStatus says otherwise, and
@@ -31,6 +34,13 @@ type stravaStub struct {
 	exchangeStatus int
 	exchanges      []url.Values
 	deauthorized   []string
+	// activities are the athlete's, by id, as GET /activities/{id} and the
+	// backfill's list answer them.
+	activities map[string]map[string]any
+	// hold, when set, keeps GET /activities/{id} waiting until it is closed.
+	hold chan struct{}
+	// fetchTokens are the Authorization headers activity fetches carried.
+	fetchTokens []string
 }
 
 // calls is what the stub has been sent so far.
@@ -64,8 +74,32 @@ func (s *stravaStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/oauth/deauthorize":
 		s.deauthorized = append(s.deauthorized, r.PostForm.Get("access_token"))
 		w.Write([]byte(`{}`))
+	case "/api/v3/athlete/activities":
+		out := []map[string]any{}
+		if r.Form.Get("page") == "1" {
+			for _, a := range s.activities {
+				out = append(out, a)
+			}
+		}
+		json.NewEncoder(w).Encode(out)
 	default:
-		http.NotFound(w, r)
+		id, ok := strings.CutPrefix(r.URL.Path, "/api/v3/activities/")
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		s.fetchTokens = append(s.fetchTokens, r.Header.Get("Authorization"))
+		if hold := s.hold; hold != nil {
+			s.mu.Unlock()
+			<-hold
+			s.mu.Lock()
+		}
+		a, found := s.activities[id]
+		if !found {
+			http.NotFound(w, r)
+			return
+		}
+		json.NewEncoder(w).Encode(a)
 	}
 }
 
@@ -88,10 +122,11 @@ func (b *lockedBuffer) String() string {
 }
 
 type stravaEnv struct {
-	url   string
-	stub  *stravaStub
-	store *db.IntegrationConnectionStore
-	logs  *lockedBuffer
+	url      string
+	stub     *stravaStub
+	store    *db.IntegrationConnectionStore
+	importer *strava.Importer
+	logs     *lockedBuffer
 }
 
 // stravaServer is a server with Strava available and pointed at a stub, and
@@ -104,7 +139,7 @@ func stravaServer(t *testing.T, available bool) stravaEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stub := &stravaStub{}
+	stub := &stravaStub{activities: map[string]map[string]any{}}
 	stubServer := httptest.NewServer(stub)
 	t.Cleanup(stubServer.Close)
 	client := strava.NewClient(stubServer.URL, "client-1", "client-secret-1")
@@ -112,13 +147,19 @@ func stravaServer(t *testing.T, available bool) stravaEnv {
 		integrations.Provider{Name: "strava", Label: "Strava", Available: available, ClientID: "client-1", Revoke: client.Revoke},
 		integrations.Provider{Name: "google_calendar", Label: "Google Calendar"},
 	)
+	store := db.NewIntegrationConnectionStore(pool, cipher)
+	importer := strava.NewImporter(client, store, db.NewActivityStore(pool))
 	server := testutil.NewServerWithOptions(t, pool, testSecret, testutil.ServerOptions{
 		Integrations: registry, IntegrationCipher: cipher, Strava: client, SiteURL: stravaSite,
+		StravaImporter: importer, StravaWebhookVerifyToken: stravaVerifyToken,
 	})
 	logs := &lockedBuffer{}
 	log.SetOutput(logs)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
-	return stravaEnv{url: server.URL, stub: stub, store: db.NewIntegrationConnectionStore(pool, cipher), logs: logs}
+	// Registered after the server, so it runs first: the background work
+	// ends before the server and the stub close.
+	t.Cleanup(importer.Wait)
+	return stravaEnv{url: server.URL, stub: stub, store: store, importer: importer, logs: logs}
 }
 
 // noRedirect is a client that hands back each redirect instead of following

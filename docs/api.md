@@ -206,6 +206,28 @@ minutes, one refresh at a time per connection; a refresh Strava rejects
 marks the connection `needs_reconnect`. Disconnecting deauthorizes with
 Strava; imported activities stay.
 
+Connecting imports the last 90 days of activities in the background, newest
+first. After that Strava's webhook brings each one as it is uploaded:
+`GET /integrations/strava/webhook` answers Strava's subscription check
+(echoing `hub.challenge` when `hub.verify_token` is
+`STRAVA_WEBHOOK_VERIFY_TOKEN`, `403` otherwise), and
+`POST /integrations/strava/webhook` takes an event, answers at once and works
+afterwards. Both are public: an event is trusted only for the athlete and
+activity it names, and the activity is read from Strava with the stored token
+of the connection with that athlete id (an athlete no one connected is
+ignored). An activity `create` or `update` upserts the import on
+(`strava`, `external_id`), a `delete` removes it, and an athlete who revokes
+access in Strava loses the connection and its tokens; their imported
+activities stay. Strava owns an import's sport, name, times, distance and
+elevation gain; the user's `notes` survive an update, and an import the user
+deleted stays deleted. Strava's `sport_type` maps to the nearest sport (the
+ride types to `cycling`, the run types to `running`, `Swim` to `swimming`,
+`Rowing` to `rowing`, `RockClimbing` to `climbing`, `Yoga` and `Pilates` to
+theirs, …) and anything else to `other`; nothing is dropped. No stream, map,
+heart rate or photo is stored. Requests to Strava pause, rather than fail,
+near its rate limits. `go run ./cmd/strava-webhook show|create|delete` (from
+`levitate/api`) manages the application's one webhook subscription.
+
 ## Staging-only routes
 
 Operations marked `x-staging-only: true` exist only on a server started with

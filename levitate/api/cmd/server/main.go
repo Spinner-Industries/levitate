@@ -419,8 +419,10 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
 	integrationHandler := handlers.NewIntegrationHandler(integrationStore, integrationRegistry)
+	stravaClient := strava.FromEnv(os.Getenv)
 	stravaHandler := handlers.NewStravaHandler(integrationStore, integrationRegistry, integrations.NewStates(pool, jwtSecret),
-		strava.FromEnv(os.Getenv), os.Getenv("PUBLIC_SITE_URL"))
+		stravaClient, strava.NewImporter(stravaClient, integrationStore, db.NewActivityStore(pool)),
+		os.Getenv("PUBLIC_SITE_URL"), os.Getenv("STRAVA_WEBHOOK_VERIFY_TOKEN"))
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -518,6 +520,11 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 			// Strava sends the browser back here without a session; the
 			// signed state says whose connection it is.
 			r.Get("/integrations/strava/callback", stravaHandler.Callback)
+			// Strava's webhook: its subscription check and its events.
+			// An event is trusted only for the athlete and activity it
+			// names; each fetch uses that athlete's stored token.
+			r.Get("/integrations/strava/webhook", stravaHandler.ValidateWebhook)
+			r.Post("/integrations/strava/webhook", stravaHandler.Webhook)
 
 			// Bug and crash reports are private, so they skip the UGC filter,
 			// which would also read the body before the handler's size cap

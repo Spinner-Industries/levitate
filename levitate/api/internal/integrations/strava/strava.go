@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
@@ -35,6 +36,9 @@ var (
 	// ErrRejected is Strava refusing a token request: a code or refresh
 	// token it does not accept.
 	ErrRejected = errors.New("strava rejected the request")
+	// ErrNotFound is an activity Strava does not show this connection:
+	// deleted, or private beyond the scope it was granted.
+	ErrNotFound = errors.New("strava activity not found")
 	// ErrNeedsReconnect is returned when Strava refused the connection's
 	// refresh token; the connection is marked needs_reconnect.
 	ErrNeedsReconnect = errors.New("strava connection needs reconnecting")
@@ -47,6 +51,14 @@ type Client struct {
 	HTTP         *http.Client
 	// Now is the clock; tests move it.
 	Now func() time.Time
+	// Sleep waits out a rate-limit pause; tests record it instead.
+	Sleep func(ctx context.Context, d time.Duration) error
+
+	// pauseUntil is when the API may be called again, after a response
+	// said the application is near or over a rate limit. The limits are
+	// per application, so every user's requests share it.
+	mu         sync.Mutex
+	pauseUntil time.Time
 }
 
 // NewClient is a client for the Strava at baseURL (DefaultBaseURL when
@@ -57,7 +69,18 @@ func NewClient(baseURL, clientID, clientSecret string) *Client {
 	}
 	return &Client{
 		BaseURL: strings.TrimRight(baseURL, "/"), ClientID: clientID, clientSecret: clientSecret,
-		HTTP: &http.Client{Timeout: 15 * time.Second}, Now: time.Now,
+		HTTP: &http.Client{Timeout: 15 * time.Second}, Now: time.Now, Sleep: sleep,
+	}
+}
+
+func sleep(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
 	}
 }
 

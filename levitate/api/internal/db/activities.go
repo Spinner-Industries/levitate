@@ -239,3 +239,57 @@ func (s *ActivityStore) Delete(ctx context.Context, id, userID string) error {
 	}
 	return nil
 }
+
+// ImportedActivityInput is an activity as another service has it, imported
+// under (Source, ExternalID).
+type ImportedActivityInput struct {
+	Source              string
+	ExternalID          string
+	ExternalURL         *string
+	Sport               string
+	Name                string
+	StartedAt           time.Time
+	LocalDate           string
+	DurationSeconds     *int
+	MovingSeconds       *int
+	DistanceMeters      *float64
+	ElevationGainMeters *float64
+}
+
+// UpsertImported creates or updates userID's import of in. The fields the
+// source owns follow it; the user's notes are kept. pgx.ErrNoRows when the
+// user deleted the activity here: it stays deleted.
+func (s *ActivityStore) UpsertImported(ctx context.Context, userID string, in ImportedActivityInput) (Activity, error) {
+	var a Activity
+	err := scanActivity(s.pool.QueryRow(ctx,
+		`INSERT INTO activities (user_id, sport, name, started_at, local_date, duration_seconds, moving_seconds,
+		                         distance_meters, elevation_gain_meters, source, external_id, external_url)
+		 SELECT $1::uuid, $2::text, $3::text, $4::timestamptz, $5::date, $6::int, $7::int, $8::float8, $9::float8,
+		        $10::text, $11::text, $12::text
+		 WHERE NOT EXISTS (SELECT 1 FROM activity_tombstones WHERE user_id=$1::uuid AND source=$10::text AND external_id=$11::text)
+		 ON CONFLICT (user_id, source, external_id) WHERE external_id IS NOT NULL DO UPDATE SET
+		     sport=EXCLUDED.sport, name=EXCLUDED.name, started_at=EXCLUDED.started_at, local_date=EXCLUDED.local_date,
+		     duration_seconds=EXCLUDED.duration_seconds, moving_seconds=EXCLUDED.moving_seconds,
+		     distance_meters=EXCLUDED.distance_meters, elevation_gain_meters=EXCLUDED.elevation_gain_meters,
+		     external_url=EXCLUDED.external_url, updated_at=now()
+		 RETURNING `+activityCols,
+		userID, in.Sport, in.Name, in.StartedAt, in.LocalDate, in.DurationSeconds, in.MovingSeconds,
+		in.DistanceMeters, in.ElevationGainMeters, in.Source, in.ExternalID, in.ExternalURL,
+	), &a)
+	return a, translateActivityErr(err)
+}
+
+// DeleteImported removes userID's import of (source, externalID), as when it
+// is deleted at its source. It records no tombstone. pgx.ErrNoRows when there
+// is none.
+func (s *ActivityStore) DeleteImported(ctx context.Context, userID, source, externalID string) error {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM activities WHERE user_id=$1 AND source=$2 AND external_id=$3`,
+		userID, source, externalID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return nil
+}

@@ -112,10 +112,24 @@ Put them in `levitate/api/.env`; `docker-compose.yml` passes them to the API.
 can be connected by its own athlete only until Strava raises its athlete
 limit, which is enough to try it.
 
+Strava sends new activities to a webhook, which it can only reach on a
+public address, so locally only the 90-day import on connect runs. A
+deployment sets `STRAVA_WEBHOOK_VERIFY_TOKEN` to a random string and, once
+the API answers on `PUBLIC_SITE_URL`, subscribes with the same environment
+(from `levitate/api`):
+
+```sh
+go run ./cmd/strava-webhook create   # also: show, delete
+```
+
+Strava allows one subscription per application; `create` refuses while one
+exists.
+
 `STRAVA_BASE_URL` (default `https://www.strava.com`) is where the API reaches
-Strava. Point it at a stub that answers `/oauth/authorize`, `/oauth/token`
-and `/oauth/deauthorize` to work without a Strava account, as the API's tests
-do.
+Strava. Point it at a stub that answers `/oauth/authorize`, `/oauth/token`,
+`/oauth/deauthorize`, `/api/v3/athlete/activities` and
+`/api/v3/activities/{id}` to work without a Strava account, as the API's
+tests do.
 
 ## The legal pages are not yours
 
