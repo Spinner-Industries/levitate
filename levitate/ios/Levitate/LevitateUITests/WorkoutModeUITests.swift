@@ -116,7 +116,7 @@ final class WorkoutModeUITests: XCTestCase {
         // animating open only dismisses it, so reopen the menu and pick again
         // until the sheet shows.
         for _ in 0..<3 {
-            actions.tap()
+            actions.tapWhenHittable()
             let addNote = app.buttons["Add Note"]
             XCTAssertTrue(addNote.waitForExistence(timeout: 3))
             // As with Form broke down, asking isHittable before the menu lays the
