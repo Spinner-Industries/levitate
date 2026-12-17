@@ -64,6 +64,13 @@ struct TodayWorkoutRow: View {
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("scheduledDayLabel")
                     }
+                    if let time = scheduledWorkout.startTimeText {
+                        Label(time, systemImage: "clock")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel("Starts at \(time)")
+                            .accessibilityIdentifier("scheduledStartTime")
+                    }
                     if let week = scheduledWorkout.weekNumber, let day = scheduledWorkout.dayInWeek {
                         Text("Week \(week), Day \(day)")
                             .font(.caption)

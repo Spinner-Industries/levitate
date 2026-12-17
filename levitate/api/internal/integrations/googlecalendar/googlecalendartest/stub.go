@@ -3,6 +3,7 @@
 package googlecalendartest
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -23,6 +24,8 @@ const (
 	GoodCode = "good-code"
 	// NarrowCode is a consent where the user unticked the calendar.
 	NarrowCode = "narrow-code"
+	// Email is the account a GoodCode consent signs in as.
+	Email = "athlete@example.com"
 )
 
 // Stub is a fake Google: OAuth token and revoke endpoints and the calendars
@@ -348,7 +351,9 @@ func (s *Stub) token(w http.ResponseWriter, r *http.Request) {
 	case "authorization_code":
 		switch form["code"] {
 		case GoodCode:
-			out["scope"] = googlecalendar.Scope
+			out["scope"] = "openid https://www.googleapis.com/auth/userinfo.email " + googlecalendar.Scope
+			claims, _ := json.Marshal(map[string]string{"sub": "1", "email": Email})
+			out["id_token"] = "eyJhbGciOiJub25lIn0." + base64.RawURLEncoding.EncodeToString(claims) + ".sig"
 		case NarrowCode:
 			out["scope"] = "openid"
 		default:

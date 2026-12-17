@@ -541,3 +541,43 @@ test("adds, edits and deletes an activity", async ({ page }) => {
   expect(requests[2]).toEqual({ method: "DELETE", path: "/session-api/activities/act1", body: null });
   await expect(page.getByRole("status")).toContainText("Deleted Morning ride.");
 });
+
+test("a scheduled day's start time is shown, set and cleared", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const { a, b } = dragWeek();
+  const timed = { ...a, days: a.days.map((d) => ({ ...d, start_time: "07:30" as string | null })) };
+  const calls: { method: string; path: string; body: unknown }[] = [];
+  await open(page, plan([timed, b]));
+  await page.route("**/session-api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/week-plan")) return route.fallback();
+    calls.push({ method: request.method(), path: url.pathname, body: request.postData() ? request.postDataJSON() : null });
+    return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+  });
+
+  const colA = page.getByRole("region", { name: "Workout with a fairly long name number 1" });
+  await expect(colA.getByRole("button", { name: "Mon 07:30: drag to another day" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Days" }).getByText("07:30")).toBeVisible();
+  await expect(colA.getByLabel("Start time on Mon 14")).toHaveValue("07:30");
+
+  const colB = page.getByRole("region", { name: "Workout with a fairly long name number 2" });
+  await colB.getByLabel("Start time on Tue 15").fill("18:15");
+  await colB.getByRole("form", { name: /on Tue 15$/ }).getByRole("button", { name: "Set", exact: true }).click();
+  await expect.poll(() => calls.length).toBe(1);
+  expect(calls[0]).toEqual({
+    method: "PUT",
+    path: `/session-api/scheduled-workouts/${b.workout_id}-2026-12-15`,
+    body: { date: "2026-12-15", start_time: "18:15", notes: null },
+  });
+  await expect(page.getByRole("status").filter({ hasText: "starts at 18:15." })).toBeVisible();
+
+  await colA.getByRole("button", { name: "Clear the start time on Mon 14" }).click();
+  await expect.poll(() => calls.length).toBe(2);
+  expect(calls[1]).toEqual({
+    method: "PUT",
+    path: `/session-api/scheduled-workouts/${a.workout_id}-2026-12-14`,
+    body: { date: "2026-12-14", start_time: null, notes: null },
+  });
+});

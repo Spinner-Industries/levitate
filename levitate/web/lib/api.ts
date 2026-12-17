@@ -878,7 +878,8 @@ export type WeekPlanEntry = {
   editable: boolean;
   archived: boolean;
   /** notes: the scheduled row's notes, sent back when the day moves (PUT replaces them). */
-  days: { date: string; scheduled_workout_id: string; notes?: string | null }[];
+  /** start_time is "HH:MM" in the user's time zone; null for the day as a whole. */
+  days: { date: string; scheduled_workout_id: string; start_time?: string | null; notes?: string | null }[];
   unscheduled_count: number;
   queued_workout_ids: string[];
   workout: GoWorkoutDetail;

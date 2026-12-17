@@ -10,6 +10,9 @@ struct ScheduleWorkoutSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var selectedDate: Date
+    /// Off schedules it for the day as a whole.
+    @State private var hasStartTime = false
+    @State private var startTime = ScheduledTime.suggested()
     @State private var selectedWorkout: Workout?
     @State private var allWorkouts = LoadState<[Workout]>()
     @State private var isSaving = false
@@ -74,6 +77,17 @@ struct ScheduleWorkoutSheet: View {
                     .datePickerStyle(.graphical)
                 }
 
+                Section {
+                    Toggle("Start Time", isOn: $hasStartTime.animation())
+                        .accessibilityIdentifier("scheduleStartTimeToggle")
+                    if hasStartTime {
+                        DatePicker("Starts At", selection: $startTime, displayedComponents: .hourAndMinute)
+                            .accessibilityIdentifier("scheduleStartTimePicker")
+                    }
+                } footer: {
+                    Text(hasStartTime ? "On your calendar it lasts as long as the workout's estimate." : "Without a time it is for the day as a whole.")
+                }
+
                 if let msg = errorMessage {
                     Section {
                         Text(msg)
@@ -129,6 +143,7 @@ struct ScheduleWorkoutSheet: View {
             let scheduled = try await APIClient.shared.createScheduledWorkout(
                 workoutId: wid,
                 date: dateString,
+                startTime: hasStartTime ? ScheduledTime.string(from: startTime) : nil,
                 notes: nil
             )
             await MainActor.run {

@@ -9340,8 +9340,9 @@ paths:
       - Integrations
       summary: Starts connecting Google Calendar.
       description: Returns the URL of Google's consent page, which the client opens. It asks
-        for offline access with a forced consent (so Google returns a refresh token) and only
-        the `calendar.app.created` scope, and carries a signed `state` bound to the caller,
+        for offline access with a forced consent (so Google returns a refresh token) and
+        the `calendar.app.created` scope (with `openid email`, to name the account as the
+        connection's `account_name`), and carries a signed `state` bound to the caller,
         accepted once within 10 minutes. Google sends the browser back to
         `GOOGLE_CALENDAR_REDIRECT_URI` with `code` and `state` (or `error`), which the client
         passes to the callback. Separate from signing in with Google.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -34,7 +35,7 @@ func TestClient_AuthURL(t *testing.T) {
 		q := u.Query()
 		for key, want := range map[string]string{
 			"client_id": "client-id", "redirect_uri": "https://example.test/callback", "response_type": "code",
-			"scope": googlecalendar.Scope, "access_type": "offline", "prompt": "consent", "state": "the-state",
+			"scope": "openid email " + googlecalendar.Scope, "access_type": "offline", "prompt": "consent", "state": "the-state",
 		} {
 			if q.Get(key) != want {
 				t.Errorf("%s = %q, want %q", key, q.Get(key), want)
@@ -51,18 +52,21 @@ func TestClient_AgainstStub(t *testing.T) {
 	stub := googlecalendartest.New(t)
 	client := stubClient(stub)
 
-	tokens, scopes, err := client.Exchange(ctx, googlecalendartest.GoodCode)
+	tokens, scopes, email, err := client.Exchange(ctx, googlecalendartest.GoodCode)
 	if err != nil {
 		t.Fatalf("Exchange: %v", err)
 	}
-	if tokens.AccessToken == "" || tokens.RefreshToken == "" || tokens.ExpiresAt == nil || len(scopes) != 1 || scopes[0] != googlecalendar.Scope {
+	if tokens.AccessToken == "" || tokens.RefreshToken == "" || tokens.ExpiresAt == nil || !slices.Contains(scopes, googlecalendar.Scope) {
 		t.Errorf("Exchange: tokens set %v/%v/%v, scopes %v", tokens.AccessToken != "", tokens.RefreshToken != "", tokens.ExpiresAt != nil, scopes)
+	}
+	if email != googlecalendartest.Email {
+		t.Errorf("Exchange: email %q, want the ID token's %q", email, googlecalendartest.Email)
 	}
 	form := stub.Forms()[0]
 	if form["client_id"] != "client-id" || form["client_secret"] != "client-secret" || form["redirect_uri"] != "https://example.test/callback" {
 		t.Errorf("token request = %v", form)
 	}
-	if _, _, err := client.Exchange(ctx, "stale-code"); !errors.Is(err, googlecalendar.ErrInvalidGrant) {
+	if _, _, _, err := client.Exchange(ctx, "stale-code"); !errors.Is(err, googlecalendar.ErrInvalidGrant) {
 		t.Errorf("Exchange of a bad code: got %v, want ErrInvalidGrant", err)
 	}
 
@@ -104,7 +108,7 @@ func TestClient_ListAndWatch(t *testing.T) {
 	ctx := context.Background()
 	stub := googlecalendartest.New(t)
 	client := stubClient(stub)
-	tokens, _, err := client.Exchange(ctx, googlecalendartest.GoodCode)
+	tokens, _, _, err := client.Exchange(ctx, googlecalendartest.GoodCode)
 	if err != nil {
 		t.Fatal(err)
 	}

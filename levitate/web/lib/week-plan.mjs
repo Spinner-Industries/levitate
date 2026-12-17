@@ -187,11 +187,13 @@ export function dayStrip(monday, entries) {
     for (const entry of entries) {
       for (const day of entry.days) {
         if (day.date !== date) continue;
-        workouts.push({ workoutId: entry.workout_id, name: entry.workout.name, scheduledWorkoutId: day.scheduled_workout_id });
+        workouts.push({ workoutId: entry.workout_id, name: entry.workout.name, scheduledWorkoutId: day.scheduled_workout_id, startTime: day.start_time ?? null });
         requiredSec += entry.estimate?.required_sec ?? 0;
         withOptionalSec += entry.estimate?.with_optional_sec ?? 0;
       }
     }
+    // Workouts for the day as a whole first, then by start time.
+    workouts.sort((a, b) => (a.startTime ?? "").localeCompare(b.startTime ?? ""));
     return { date, label: dayLabel(date), workouts, requiredSec, withOptionalSec };
   });
 }

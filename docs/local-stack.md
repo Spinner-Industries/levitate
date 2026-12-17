@@ -100,20 +100,23 @@ Connecting Google Calendar is separate from signing in with Google: it uses
 its own OAuth client, and a user who signs in with Apple can connect one. It
 asks only for `https://www.googleapis.com/auth/calendar.app.created`, which
 lets Levitate make its own calendar (named **Levitate**) and manage events on
-it, and nothing else in the account. To set it up for local use:
+it, and nothing else in the account, plus `openid email`, so the Integrations
+card can name the connected account. To set it up for local use:
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create
    (or pick) a project.
 2. **APIs & Services → Library**: enable the **Google Calendar API**.
 3. **APIs & Services → OAuth consent screen**: choose **External**, fill in
-   the app name and support address, add the scope
-   `.../auth/calendar.app.created`, and while the app is in *Testing* add your
+   the app name and support address, add the scopes
+   `.../auth/calendar.app.created`, `openid` and `.../auth/userinfo.email`, and while the app is in *Testing* add your
    Google account under **Test users** (only test users can consent).
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
    type **Web application**, and under **Authorized redirect URIs** add
    `http://localhost:3000/settings/integrations/google-calendar/callback` (the
    web app's page, which hands Google's `code` and `state` to
-   `GET /integrations/google-calendar/callback`). Set the same URL as
+   `GET /integrations/google-calendar/callback`; with no web session, as in
+   the iOS app's sign-in sheet, it hands them to the app on
+   `levitate://integrations/google-calendar/callback` instead). Set the same URL as
    `GOOGLE_CALENDAR_REDIRECT_URI`.
 5. Give the API the client's id and secret as `GOOGLE_CALENDAR_CLIENT_ID` and
    `GOOGLE_CALENDAR_CLIENT_SECRET`, with `INTEGRATION_TOKEN_KEY`.

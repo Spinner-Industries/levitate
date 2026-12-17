@@ -58,7 +58,7 @@ func TestClient_Events(t *testing.T) {
 	ctx := context.Background()
 	stub := googlecalendartest.New(t)
 	client := stubClient(stub)
-	tokens, _, err := client.Exchange(ctx, googlecalendartest.GoodCode)
+	tokens, _, _, err := client.Exchange(ctx, googlecalendartest.GoodCode)
 	if err != nil {
 		t.Fatal(err)
 	}

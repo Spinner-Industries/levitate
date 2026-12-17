@@ -140,3 +140,21 @@ test("dayStrip lists each day's workouts and estimated time", () => {
   assert.equal(strip[1].workouts.length, 0);
   assert.equal(strip[6].date, "2026-12-20");
 });
+
+test("dayStrip carries each workout's start time, timed ones after the day's untimed, earliest first", () => {
+  const entry = (id, name, days) => ({
+    workout_id: id,
+    workout: { name },
+    days,
+    estimate: { required_sec: 600, with_optional_sec: 600, unestimated: [] },
+  });
+  const strip = dayStrip("2026-12-14", [
+    entry("a", "Evening run", [{ date: "2026-12-14", scheduled_workout_id: "a1", start_time: "18:00" }]),
+    entry("b", "Morning lift", [{ date: "2026-12-14", scheduled_workout_id: "b1", start_time: "07:30" }]),
+    entry("c", "Stretch", [{ date: "2026-12-14", scheduled_workout_id: "c1" }]),
+  ]);
+  assert.deepEqual(
+    strip[0].workouts.map((w) => [w.name, w.startTime]),
+    [["Stretch", null], ["Morning lift", "07:30"], ["Evening run", "18:00"]],
+  );
+});

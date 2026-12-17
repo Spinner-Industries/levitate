@@ -6,6 +6,7 @@ package googlecalendar
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,6 +26,10 @@ const Provider = "google_calendar"
 // Scope lets the app make its own calendars and manage events on them, and
 // nothing else in the user's account.
 const Scope = "https://www.googleapis.com/auth/calendar.app.created"
+
+// IdentityScopes are asked for alongside Scope only to name the connected
+// account on the Integrations card: its email address, nothing else.
+const IdentityScopes = "openid email"
 
 // CalendarName is the summary of the calendar made in the user's account.
 const CalendarName = "Levitate"
@@ -87,7 +92,7 @@ func (c *Client) AuthURL(state string) string {
 		"client_id":     {c.clientID},
 		"redirect_uri":  {c.redirectURI},
 		"response_type": {"code"},
-		"scope":         {Scope},
+		"scope":         {IdentityScopes + " " + Scope},
 		"access_type":   {"offline"},
 		"prompt":        {"consent"},
 		"state":         {state},
@@ -100,15 +105,38 @@ type tokenResponse struct {
 	RefreshToken string `json:"refresh_token"`
 	ExpiresIn    int64  `json:"expires_in"`
 	Scope        string `json:"scope"`
+	IDToken      string `json:"id_token"`
 }
 
-// Exchange trades an authorization code for tokens and the scopes granted.
-func (c *Client) Exchange(ctx context.Context, code string) (db.IntegrationTokens, []string, error) {
+// Exchange trades an authorization code for tokens, the scopes granted and
+// the account's email address ("" when the ID token carries none).
+func (c *Client) Exchange(ctx context.Context, code string) (db.IntegrationTokens, []string, string, error) {
 	t, err := c.token(ctx, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {c.redirectURI}})
 	if err != nil {
-		return db.IntegrationTokens{}, nil, err
+		return db.IntegrationTokens{}, nil, "", err
 	}
-	return c.tokens(t), strings.Fields(t.Scope), nil
+	return c.tokens(t), strings.Fields(t.Scope), idTokenEmail(t.IDToken), nil
+}
+
+// idTokenEmail is the email claim of an ID token. The token came straight
+// from Google's token endpoint over TLS, so, as OpenID Connect allows, its
+// signature is not checked; it names the account and authorizes nothing.
+func idTokenEmail(idToken string) string {
+	parts := strings.Split(idToken, ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return ""
+	}
+	var claims struct {
+		Email string `json:"email"`
+	}
+	if json.Unmarshal(payload, &claims) != nil {
+		return ""
+	}
+	return claims.Email
 }
 
 // Refresh trades a refresh token for a new access token. Google keeps the

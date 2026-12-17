@@ -112,13 +112,14 @@ func TestGoogleCalendar_ConnectMakesTheCalendarOnce(t *testing.T) {
 
 	consent := consentURL(t, srv, token)
 	q := consent.Query()
-	if consent.Path != "/o/oauth2/v2/auth" || q.Get("scope") != googlecalendar.Scope || q.Get("access_type") != "offline" ||
+	if consent.Path != "/o/oauth2/v2/auth" || q.Get("scope") != "openid email "+googlecalendar.Scope || q.Get("access_type") != "offline" ||
 		q.Get("prompt") != "consent" || q.Get("client_id") != "client-id" || q.Get("state") == "" {
 		t.Errorf("consent page = %s", consent)
 	}
 
 	row := connectGoogleCalendar(t, srv, token)
-	if row.Provider != "google_calendar" || !row.Available || !row.Connected || row.Status == nil || *row.Status != "connected" {
+	if row.Provider != "google_calendar" || !row.Available || !row.Connected || row.Status == nil || *row.Status != "connected" ||
+		row.AccountName == nil || *row.AccountName != googlecalendartest.Email {
 		t.Errorf("callback = %+v, want google_calendar connected", row)
 	}
 	created := stub.Created()

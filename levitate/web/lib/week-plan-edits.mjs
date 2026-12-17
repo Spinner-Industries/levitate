@@ -35,6 +35,11 @@ export function moveDayRequest(day, date) {
   return { method: "PUT", path: `/scheduled-workouts/${day.scheduled_workout_id}`, body: { date, notes: day.notes ?? null } };
 }
 
+/** Set a scheduled day's start time ("HH:MM"), or clear it with "" or null, keeping its day and notes. */
+export function startTimeRequest(day, time) {
+  return { method: "PUT", path: `/scheduled-workouts/${day.scheduled_workout_id}`, body: { date: day.date, start_time: time || null, notes: day.notes ?? null } };
+}
+
 /** Give one session of a This Week entry a day. */
 export function assignQueueRequest(queuedWorkoutId, date) {
   return { method: "POST", path: `/queued-workouts/${queuedWorkoutId}/assign`, body: { date } };

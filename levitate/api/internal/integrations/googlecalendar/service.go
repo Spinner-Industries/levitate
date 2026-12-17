@@ -66,7 +66,7 @@ func (s *Service) AuthURL(state string) string { return s.client.AuthURL(state) 
 // still there), saves the connection with the calendar's id and queues the
 // scheduled workouts to be written to it.
 func (s *Service) Connect(ctx context.Context, userID, code string) (db.IntegrationConnection, error) {
-	tokens, scopes, err := s.client.Exchange(ctx, code)
+	tokens, scopes, email, err := s.client.Exchange(ctx, code)
 	if err != nil {
 		return db.IntegrationConnection{}, err
 	}
@@ -100,8 +100,13 @@ func (s *Service) Connect(ctx context.Context, userID, code string) (db.Integrat
 	if err != nil {
 		return db.IntegrationConnection{}, err
 	}
+	var accountName *string
+	if email != "" {
+		accountName = &email
+	}
 	conn, err := s.store.Save(ctx, userID, db.IntegrationConnectionInput{
-		Provider: Provider, ExternalAccountID: calendarID, Scopes: scopes, Tokens: tokens, Settings: settings,
+		Provider: Provider, ExternalAccountID: calendarID, ExternalAccountName: accountName,
+		Scopes: scopes, Tokens: tokens, Settings: settings,
 	})
 	if err != nil {
 		return conn, err

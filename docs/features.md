@@ -45,7 +45,18 @@ grouped by the same areas as its tags.
 - **This Week:** a list of workouts to do this week, each with a target count
   and optional weekdays, repeating weekly if wanted. An entry can be put on a
   calendar day or skipped for a day.
-- **Calendar:** workouts scheduled on dates, and the history of past sessions.
+- **Calendar:** workouts scheduled on dates, each with an optional start time
+  (set when scheduling, changed or cleared with Change Day or Time; on the
+  web, on each day of `/plan/week`), and the history of past sessions.
+- **Google Calendar:** connected from Integrations, every scheduled workout
+  from a week ago to 60 days ahead appears on a calendar named **Levitate** in
+  the user's Google account: a timed event lasting the workout's estimate when
+  it has a start time, an all-day event otherwise, with the workout's sections
+  and exercises and a link back, and a ✓ once it is logged. It works both
+  ways: moving the event to another day or time moves the workout, deleting it
+  unschedules the workout, and other edits (title, description, length) are
+  put back. Levitate writes only to that calendar and reads nothing else.
+  Disconnecting asks whether to delete the calendar too.
 - **Progressions:** multi-week programs of workouts. Make your own or start
   one from the library; starting one puts its weeks on the calendar a week
   at a time.
@@ -72,7 +83,10 @@ grouped by the same areas as its tags.
   added offline waits on the device and is sent once, and history keeps the
   last list for offline use.
 - **Integrations** (Profile → Integrations; web `/settings/integrations`): the
-  services an account can connect, each with its state, and Disconnect.
+  services an account can connect, each with its state, Connect (Google
+  Calendar, with Google's "Continue with Google" button) and Disconnect. A
+  connected Google Calendar names the Google account, says workouts go on the
+  Levitate calendar, and when it last synced.
 
 ## Library (iOS: Library; web)
 

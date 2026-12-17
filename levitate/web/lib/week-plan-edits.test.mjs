@@ -13,6 +13,7 @@ import {
   removeDayRequest,
   removeExerciseRequest,
   searchWorkouts,
+  startTimeRequest,
   unarchiveRequest,
 } from "./week-plan-edits.mjs";
 
@@ -35,6 +36,18 @@ test("day requests add, remove and move a scheduled day, keeping its notes", () 
   assert.deepEqual(moveDayRequest(day, "2026-12-17"), { method: "PUT", path: "/scheduled-workouts/s1", body: { date: "2026-12-17", notes: "Gym opens late" } });
   assert.equal(moveDayRequest({ ...day, notes: undefined }, "2026-12-17").body.notes, null);
   assert.deepEqual(assignQueueRequest("q1", "2026-12-18"), { method: "POST", path: "/queued-workouts/q1/assign", body: { date: "2026-12-18" } });
+});
+
+test("startTimeRequest sets or clears a day's time, keeping its day and notes", () => {
+  const day = { date: "2026-12-14", scheduled_workout_id: "s1", notes: "Gym opens late", start_time: null };
+  assert.deepEqual(startTimeRequest(day, "07:30"), {
+    method: "PUT",
+    path: "/scheduled-workouts/s1",
+    body: { date: "2026-12-14", start_time: "07:30", notes: "Gym opens late" },
+  });
+  assert.equal(startTimeRequest({ ...day, start_time: "07:30" }, "").body.start_time, null);
+  assert.equal(startTimeRequest(day, null).body.start_time, null);
+  assert.ok("start_time" in startTimeRequest(day, "").body, "clearing sends null, not nothing");
 });
 
 test("archive requests", () => {
