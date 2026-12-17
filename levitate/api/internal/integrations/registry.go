@@ -1,0 +1,115 @@
+// Package integrations is what every link to another service shares: the
+// providers this API knows and whether each is configured, the OAuth state
+// their connect flows sign, and disconnecting. A connection's row and tokens
+// live in db.IntegrationConnectionStore.
+package integrations
+
+import (
+	"context"
+	"errors"
+
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/telemetry"
+	"github.com/jackc/pgx/v5"
+)
+
+// Provider is one service a user can connect.
+type Provider struct {
+	// Name is the provider's key: integration_connections.provider and the
+	// URL segment.
+	Name  string
+	Label string
+	// Available is true when the deployment can connect it: its client id
+	// and secret and INTEGRATION_TOKEN_KEY are configured, and outward sends
+	// are on. An unavailable provider is listed, not connectable.
+	Available    bool
+	ClientID     string
+	clientSecret string
+	// Revoke, when set, tells the provider a disconnected user's tokens are
+	// no longer wanted.
+	Revoke func(ctx context.Context, tokens db.IntegrationTokens) error
+}
+
+// ClientSecret is the provider's OAuth client secret. It is not a field so
+// that printing a Provider cannot show it.
+func (p Provider) ClientSecret() string { return p.clientSecret }
+
+// Registry is the providers this API knows, in the order they are listed.
+type Registry struct {
+	providers []Provider
+}
+
+func NewRegistry(providers ...Provider) *Registry {
+	return &Registry{providers: providers}
+}
+
+// known are the providers and the environment variables holding their OAuth
+// client id and secret.
+var known = []struct{ name, label, idEnv, secretEnv string }{
+	{"strava", "Strava", "STRAVA_CLIENT_ID", "STRAVA_CLIENT_SECRET"},
+	{"google_calendar", "Google Calendar", "GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET"},
+}
+
+// FromEnv is every known provider, configured from getenv. tokenKey says
+// whether INTEGRATION_TOKEN_KEY is set: without it no token can be stored,
+// so no provider is available. Nor is any when outward sends are off.
+func FromEnv(getenv func(string) string, tokenKey, sendsOff bool) *Registry {
+	r := &Registry{}
+	for _, k := range known {
+		p := Provider{Name: k.name, Label: k.label, ClientID: getenv(k.idEnv), clientSecret: getenv(k.secretEnv)}
+		p.Available = tokenKey && !sendsOff && p.ClientID != "" && p.clientSecret != ""
+		r.providers = append(r.providers, p)
+	}
+	return r
+}
+
+func (r *Registry) Providers() []Provider { return r.providers }
+
+func (r *Registry) Get(name string) (Provider, bool) {
+	for _, p := range r.providers {
+		if p.Name == name {
+			return p, true
+		}
+	}
+	return Provider{}, false
+}
+
+// Disconnect removes userID's connection to provider, first calling the
+// provider's revoke hook when it has one and is available. Revoking is best
+// effort: a failure is logged (without the token) and the row is removed
+// anyway. pgx.ErrNoRows when there is no connection.
+func (r *Registry) Disconnect(ctx context.Context, store *db.IntegrationConnectionStore, userID, provider string) error {
+	r.revoke(ctx, store, userID, provider)
+	return store.Delete(ctx, userID, provider)
+}
+
+// RevokeAll calls the revoke hook of each of userID's connections, as
+// Disconnect does; account deletion then removes the rows.
+func (r *Registry) RevokeAll(ctx context.Context, store *db.IntegrationConnectionStore, userID string) error {
+	connections, err := store.List(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for _, c := range connections {
+		r.revoke(ctx, store, userID, c.Provider)
+	}
+	return nil
+}
+
+func (r *Registry) revoke(ctx context.Context, store *db.IntegrationConnectionStore, userID, provider string) {
+	p, ok := r.Get(provider)
+	if !ok || !p.Available || p.Revoke == nil {
+		return
+	}
+	tokens, err := store.Tokens(ctx, userID, provider)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return
+	}
+	if err != nil {
+		telemetry.Logf(ctx, "integrations: read tokens to revoke failed provider=%s userID=%s", provider, userID)
+		return
+	}
+	if err := p.Revoke(ctx, tokens); err != nil {
+		telemetry.Logf(ctx, "integrations: revoke failed provider=%s userID=%s", provider, userID)
+	}
+}

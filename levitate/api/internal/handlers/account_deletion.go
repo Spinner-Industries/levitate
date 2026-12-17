@@ -8,6 +8,8 @@ import (
 	"github.com/Spinner-Industries/levitate/auth-kit/apple"
 	authkitdb "github.com/Spinner-Industries/levitate/auth-kit/db"
 	authmiddleware "github.com/Spinner-Industries/levitate/auth-kit/middleware"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/telemetry"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -25,6 +27,10 @@ type AccountDeletionHandler struct {
 	revoker  appleRevoker
 	cipher   *apple.TokenCipher
 	sendsOff bool
+	// integrations revokes the user's connected accounts with their
+	// providers; nil skips revoking, and the rows are deleted either way.
+	integrations     *integrations.Registry
+	integrationStore *db.IntegrationConnectionStore
 }
 
 func NewAccountDeletionHandler(pool *pgxpool.Pool, revoker appleRevoker, cipher *apple.TokenCipher) *AccountDeletionHandler {
@@ -36,6 +42,13 @@ func NewAccountDeletionHandler(pool *pgxpool.Pool, revoker appleRevoker, cipher 
 // copy revoking one would sign that person out of production.
 func (h *AccountDeletionHandler) WithSendsOff(off bool) *AccountDeletionHandler {
 	h.sendsOff = off
+	return h
+}
+
+// WithIntegrations makes deletion revoke the user's connected accounts with
+// their providers first, as disconnecting does.
+func (h *AccountDeletionHandler) WithIntegrations(registry *integrations.Registry, store *db.IntegrationConnectionStore) *AccountDeletionHandler {
+	h.integrations, h.integrationStore = registry, store
 	return h
 }
 
@@ -76,6 +89,8 @@ var privateTrainingDataDeletes = []struct {
 	{"crash_reports", `DELETE FROM crash_reports WHERE user_id = $1`},
 	// Activities, likewise; their tombstones go with the users cascade.
 	{"activities", `DELETE FROM activities WHERE user_id = $1`},
+	// Connected accounts, already revoked with their providers.
+	{"integration_connections", `DELETE FROM integration_connections WHERE user_id = $1`},
 }
 
 // accountDeletionError carries the HTTP response for a deletion that stopped
@@ -160,6 +175,12 @@ func (h *AccountDeletionHandler) deleteAccount(ctx context.Context, userID strin
 					userID, credential.ClientID, apple.ErrorCategory(err))
 				return &accountDeletionError{http.StatusServiceUnavailable, "account deletion temporarily unavailable; retry later"}
 			}
+		}
+	}
+
+	if h.integrations != nil {
+		if err := h.integrations.RevokeAll(ctx, h.integrationStore, userID); err != nil {
+			return err
 		}
 	}
 

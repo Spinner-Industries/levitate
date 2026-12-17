@@ -83,6 +83,7 @@ tags:
 - name: Health
 - name: Home
 - name: Injuries
+- name: Integrations
 - name: Invites
 - name: Machine types
 - name: Movement relations
@@ -9255,6 +9256,64 @@ paths:
             text/plain:
               schema:
                 type: string
+  /levitate/v1/integrations:
+    get:
+      operationId: listIntegrations
+      tags:
+      - Integrations
+      summary: Lists every known provider with the caller's connection to it.
+      description: A provider is `available` when the deployment has its client id and secret and
+        `INTEGRATION_TOKEN_KEY`; otherwise it is listed but cannot be connected. No response ever
+        carries a token.
+      security:
+      - bearer: []
+      responses:
+        '200':
+          description: Every known provider, in a fixed order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Integration'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/integrations/{provider}:
+    delete:
+      operationId: disconnectIntegration
+      tags:
+      - Integrations
+      summary: Disconnects the caller from a provider.
+      description: Revokes the connection with the provider when it offers a way to (best effort),
+        then removes it and its tokens.
+      security:
+      - bearer: []
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        description: A provider's key. An unknown provider, or one the caller is not connected to,
+          is `404`.
+        schema:
+          type: string
+          enum:
+          - strava
+          - google_calendar
+      responses:
+        '204':
+          description: Disconnected.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/invites:
     get:
       operationId: listInvites
@@ -22079,6 +22138,56 @@ components:
       - fracture
       - contusion
       - other
+    Integration:
+      type: object
+      description: One provider and the caller's connection to it. Never a token.
+      required:
+      - provider
+      - name
+      - available
+      - connected
+      - status
+      - account_name
+      - last_sync_at
+      - last_error
+      properties:
+        provider:
+          type: string
+          enum:
+          - strava
+          - google_calendar
+        name:
+          type: string
+          description: The provider's display name.
+        available:
+          type: boolean
+          description: Whether this deployment can connect it.
+        connected:
+          type: boolean
+        status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - connected
+          - needs_reconnect
+          - null
+          description: Null when not connected. needs_reconnect when a token stopped working
+            (a refresh failed); `last_error` says why.
+        account_name:
+          type:
+          - string
+          - 'null'
+          description: The connected account's display name at the provider.
+        last_sync_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        last_error:
+          type:
+          - string
+          - 'null'
     Invite:
       type: object
       required:

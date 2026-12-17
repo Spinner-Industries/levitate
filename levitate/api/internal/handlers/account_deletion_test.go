@@ -112,6 +112,7 @@ func TestDeleteAccountExhaustiveForeignKeyActions(t *testing.T) {
 		"personal_access_tokens.user_id",
 		"coach_notes.user_id",
 		"activities.user_id", "activity_tombstones.user_id",
+		"integration_connections.user_id", "integration_oauth_states.user_id",
 	}
 	expectedActions := make(map[string]string, len(cascade)+len(preserved))
 	for _, relation := range cascade {
@@ -211,6 +212,8 @@ func TestDeleteAccountExhaustiveForeignKeyActions(t *testing.T) {
 		{`INSERT INTO coach_notes (user_id, kind, body) VALUES ($1, 'memory', 'Trains at home')`, []any{userID}},
 		{`INSERT INTO activities (user_id, sport, name, started_at, local_date) VALUES ($1, 'cycling', 'Ride', now(), CURRENT_DATE)`, []any{userID}},
 		{`INSERT INTO activity_tombstones (user_id, source, external_id) VALUES ($1, 'strava', '1')`, []any{userID}},
+		{`INSERT INTO integration_connections (user_id, provider, external_account_id, access_token_encrypted) VALUES ($1, 'strava', '1', '\x01')`, []any{userID}},
+		{`INSERT INTO integration_oauth_states (nonce, user_id, expires_at) VALUES ('account-deletion', $1, now() + interval '10 minutes')`, []any{userID}},
 		{`INSERT INTO user_badges (user_id, badge_key, tier, earned_at) VALUES ($1, 'workouts', 10, now())`, []any{userID}},
 		{`INSERT INTO amrap_checkpoints (user_id, slot, movement_name, load, load_unit, scheduled_for) VALUES ($1, 'lower', 'Squat', 100, 'kg', now())`, []any{userID}},
 	}

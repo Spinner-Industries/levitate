@@ -23,6 +23,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/config"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/handlers"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations"
 	appmiddleware "github.com/Spinner-Industries/levitate/levitate/api/internal/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/progress"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/science"
@@ -62,6 +63,11 @@ type ServerOptions struct {
 	// SendsOff runs the server as a copy that sends nothing outward
 	// (OUTWARD_SENDS_OFF), as cmd/server/main.go does.
 	SendsOff bool
+	// Integrations replaces the provider registry; nil is every provider with
+	// nothing configured. IntegrationCipher encrypts connected accounts'
+	// tokens (INTEGRATION_TOKEN_KEY); nil is none.
+	Integrations      *integrations.Registry
+	IntegrationCipher *apple.TokenCipher
 	// Badges stands in for the badge evaluator run after each workout log is
 	// saved. Nil means the real db.BadgeStore.
 	Badges handlers.BadgeEvaluator
@@ -109,7 +115,12 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	})
 	profileHandler := handlers.NewUserProfileHandler(db.NewUserProfileStore(pool), pool)
 	ugcContentValidator := db.NewUGCContentValidator(pool, ugcFilter)
-	accountDeletionHandler := handlers.NewAccountDeletionHandler(pool, opts.AppleClient, opts.AppleTokenCipher).WithSendsOff(opts.SendsOff)
+	if opts.Integrations == nil {
+		opts.Integrations = integrations.FromEnv(func(string) string { return "" }, opts.IntegrationCipher != nil, opts.SendsOff)
+	}
+	integrationStore := db.NewIntegrationConnectionStore(pool, opts.IntegrationCipher)
+	accountDeletionHandler := handlers.NewAccountDeletionHandler(pool, opts.AppleClient, opts.AppleTokenCipher).WithSendsOff(opts.SendsOff).
+		WithIntegrations(opts.Integrations, integrationStore)
 	adminUserHandler := handlers.NewAdminUserHandler(db.NewAdminUserStore(pool), accountDeletionHandler)
 	bugReportHandler := handlers.NewBugReportHandler(db.NewBugReportStore(pool))
 	crashReportHandler := handlers.NewCrashReportHandler(db.NewCrashReportStore(pool))
@@ -217,6 +228,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	injuryHandler := handlers.NewInjuryHandler(db.NewInjuryStore(pool), os.Getenv("CLAUDE_BIN"))
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
+	integrationHandler := handlers.NewIntegrationHandler(integrationStore, opts.Integrations)
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -529,6 +541,10 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 				r.Get("/activities/{id}", activityHandler.Get)
 				r.Patch("/activities/{id}", activityHandler.Update)
 				r.Delete("/activities/{id}", activityHandler.Delete)
+
+				// Connected accounts: never a token in a response
+				r.Get("/integrations", integrationHandler.List)
+				r.Delete("/integrations/{provider}", integrationHandler.Disconnect)
 				r.Get("/badges", badgeHandler.List)
 
 				// Coach notes

@@ -286,15 +286,16 @@ func seedPrivateTrainingData(t *testing.T, userID, otherUserID string) (gone, ke
 	personal := insertID(`INSERT INTO workouts (name, created_by) VALUES ('My workout', $1)`, userID)
 	shared := insertID(`INSERT INTO workouts (name, created_by) VALUES ('Shared workout', $1)`, userID)
 	gone = map[string]string{
-		"workouts":      personal,
-		"workout_logs":  insertID(`INSERT INTO workout_logs (workout_id, created_by) VALUES ($1, $2)`, personal, userID),
-		"progressions":  insertID(`INSERT INTO progressions (name, created_by) VALUES ('My plan', $1)`, userID),
-		"gyms":          insertID(`INSERT INTO gyms (name, created_by, catalog_status) VALUES ('Garage', $1, 'private')`, userID),
-		"band_types":    insertID(`INSERT INTO band_types (company, color, resistance_level, is_custom, catalog_status, created_by) VALUES ('Mine', 'Red', 'medium', true, 'private', $1)`, userID),
-		"machine_types": insertID(`INSERT INTO machine_types (name, is_custom, catalog_status, created_by) VALUES ('My machine', true, 'private', $1)`, userID),
-		"bug_reports":   insertID(`INSERT INTO bug_reports (id, user_id, description) VALUES (gen_random_uuid(), $1, 'The timer froze')`, userID),
-		"crash_reports": insertID(`INSERT INTO crash_reports (id, user_id, kind, payload) VALUES (gen_random_uuid(), $1, 'crash', '{}')`, userID),
-		"activities":    insertID(`INSERT INTO activities (user_id, sport, name, started_at, local_date) VALUES ($1, 'climbing', 'Crag day', now(), CURRENT_DATE)`, userID),
+		"workouts":                personal,
+		"workout_logs":            insertID(`INSERT INTO workout_logs (workout_id, created_by) VALUES ($1, $2)`, personal, userID),
+		"progressions":            insertID(`INSERT INTO progressions (name, created_by) VALUES ('My plan', $1)`, userID),
+		"gyms":                    insertID(`INSERT INTO gyms (name, created_by, catalog_status) VALUES ('Garage', $1, 'private')`, userID),
+		"band_types":              insertID(`INSERT INTO band_types (company, color, resistance_level, is_custom, catalog_status, created_by) VALUES ('Mine', 'Red', 'medium', true, 'private', $1)`, userID),
+		"machine_types":           insertID(`INSERT INTO machine_types (name, is_custom, catalog_status, created_by) VALUES ('My machine', true, 'private', $1)`, userID),
+		"bug_reports":             insertID(`INSERT INTO bug_reports (id, user_id, description) VALUES (gen_random_uuid(), $1, 'The timer froze')`, userID),
+		"crash_reports":           insertID(`INSERT INTO crash_reports (id, user_id, kind, payload) VALUES (gen_random_uuid(), $1, 'crash', '{}')`, userID),
+		"activities":              insertID(`INSERT INTO activities (user_id, sport, name, started_at, local_date) VALUES ($1, 'climbing', 'Crag day', now(), CURRENT_DATE)`, userID),
+		"integration_connections": insertID(`INSERT INTO integration_connections (user_id, provider, external_account_id, access_token_encrypted) VALUES ($1, 'strava', '1', '\x01')`, userID),
 	}
 	insertID(`INSERT INTO workout_logs (workout_id, created_by) VALUES ($1, $2)`, shared, otherUserID)
 	kept = map[string]string{

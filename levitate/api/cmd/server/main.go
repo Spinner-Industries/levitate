@@ -27,6 +27,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/config"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/handlers"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations"
 	appmiddleware "github.com/Spinner-Industries/levitate/levitate/api/internal/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/progress"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/push"
@@ -97,6 +98,21 @@ func main() {
 	if appleSDKStub && tokenCipher == nil {
 		developmentKey := sha256.Sum256(jwtSecret)
 		tokenCipher, _ = apple.NewTokenCipher(developmentKey[:])
+	}
+	// Connected accounts' tokens are encrypted with INTEGRATION_TOKEN_KEY, as
+	// Apple refresh tokens are with theirs. Without it every integration is
+	// unavailable.
+	var integrationCipher *apple.TokenCipher
+	if integrationKey := os.Getenv("INTEGRATION_TOKEN_KEY"); integrationKey != "" {
+		key, decodeErr := base64.StdEncoding.DecodeString(integrationKey)
+		if decodeErr != nil {
+			log.Fatal("INTEGRATION_TOKEN_KEY must be base64-encoded")
+		}
+		var cipherErr error
+		integrationCipher, cipherErr = apple.NewTokenCipher(key)
+		if cipherErr != nil {
+			log.Fatal("invalid INTEGRATION_TOKEN_KEY")
+		}
 	}
 	appleAllowedAudiences := commaSeparatedEnv("APPLE_ALLOWED_AUDIENCES")
 	// With no allowed audiences every Apple identity token is refused, so a
@@ -191,6 +207,7 @@ func main() {
 		appleClients:          authAppleClients,
 		appleRevoker:          appleRevoker,
 		tokenCipher:           tokenCipher,
+		integrationCipher:     integrationCipher,
 	})
 
 	// Weekly recurrence job: at the start of each new Sunday-anchored week,
@@ -252,6 +269,9 @@ type serverConfig struct {
 		Revoke(ctx context.Context, clientID, refreshToken string) error
 	}
 	tokenCipher *apple.TokenCipher
+	// integrationCipher encrypts connected accounts' tokens; nil leaves every
+	// integration unavailable.
+	integrationCipher *apple.TokenCipher
 }
 
 // server is the API's router and the stores main's background jobs use.
@@ -283,7 +303,10 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	})
 	profileHandler := handlers.NewUserProfileHandler(db.NewUserProfileStore(pool), pool)
 	ugcContentValidator := db.NewUGCContentValidator(pool, ugcFilter)
-	accountDeletionHandler := handlers.NewAccountDeletionHandler(pool, appleRevoker, tokenCipher).WithSendsOff(sendsOff)
+	integrationRegistry := integrations.FromEnv(os.Getenv, cfg.integrationCipher != nil, sendsOff)
+	integrationStore := db.NewIntegrationConnectionStore(pool, cfg.integrationCipher)
+	accountDeletionHandler := handlers.NewAccountDeletionHandler(pool, appleRevoker, tokenCipher).WithSendsOff(sendsOff).
+		WithIntegrations(integrationRegistry, integrationStore)
 	adminUserHandler := handlers.NewAdminUserHandler(db.NewAdminUserStore(pool), accountDeletionHandler)
 	movementSourceStore := db.NewMovementSourceStore(pool)
 	movementRelationStore := db.NewMovementRelationStore(pool)
@@ -394,6 +417,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	injuryHandler := handlers.NewInjuryHandler(db.NewInjuryStore(pool), modelBinary(sendsOff))
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
+	integrationHandler := handlers.NewIntegrationHandler(integrationStore, integrationRegistry)
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -815,6 +839,10 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Get("/activities/{id}", activityHandler.Get)
 				r.Patch("/activities/{id}", activityHandler.Update)
 				r.Delete("/activities/{id}", activityHandler.Delete)
+
+				// Connected accounts: never a token in a response
+				r.Get("/integrations", integrationHandler.List)
+				r.Delete("/integrations/{provider}", integrationHandler.Disconnect)
 				r.Get("/badges", badgeHandler.List)
 
 				// Coach notes

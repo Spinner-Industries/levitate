@@ -1075,6 +1075,8 @@ func TestUserForeignKeyDeleteActions(t *testing.T) {
 		"invite_redemptions.redeemer_id":              cascade,
 		"invites.inviter_id":                          cascade,
 		"injuries.user_id":                            cascade,
+		"integration_connections.user_id":             cascade,
+		"integration_oauth_states.user_id":            cascade,
 		"machine_types.created_by":                    setNull,
 		"media_reviews.reviewed_by":                   setNull,
 		"movement_relations.created_by":               cascade,

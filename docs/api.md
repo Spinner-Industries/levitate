@@ -174,6 +174,18 @@ A body-area target in `targets` also carries `done_outside`, the week's
 activities in its area, so a client can show "2 planned + 1 ride". It does
 not add to `actual` or decide `status`; other targets have it null.
 
+## Integrations
+
+`GET /integrations` lists every provider the API knows (`strava`,
+`google_calendar`) with `available` (whether this deployment can connect it;
+see `docs/local-stack.md`), `connected`, the connection's `status`
+(`connected`, or `needs_reconnect` after a token stopped working, with
+`last_error` saying why), the account's display name and `last_sync_at`.
+`DELETE /integrations/{provider}` disconnects, revoking the connection with
+the provider when it offers a way to. No response carries a token: they are
+kept encrypted on the server. Deleting an account disconnects every
+connection.
+
 ## Staging-only routes
 
 Operations marked `x-staging-only: true` exist only on a server started with

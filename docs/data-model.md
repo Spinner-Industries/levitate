@@ -116,6 +116,14 @@ next import skips it. Activities are private: no feed, share or other user's
 route reads them. Account deletion removes both tables, and the admin delete
 preview counts activities.
 
+A **connected account** (`integration_connections`) is a user's link to
+another service, one per user and provider: the external account's id and
+name, the granted scopes, the access and refresh tokens AES-GCM encrypted with
+`INTEGRATION_TOKEN_KEY`, when the access token expires, a `status`
+(`connected` or `needs_reconnect`), the last sync and error, and per-provider
+`settings`. `integration_oauth_states` records the OAuth states a connect flow
+has used, so each is accepted once. Account deletion removes both.
+
 ## Planning
 
 | Table | Holds |
