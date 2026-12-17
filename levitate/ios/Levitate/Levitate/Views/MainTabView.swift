@@ -319,6 +319,12 @@ private struct ProfileView: View {
                         } label: {
                             Label("Injuries", systemImage: AppIcon.injuries.systemImage)
                         }
+                        NavigationLink {
+                            IntegrationsView()
+                        } label: {
+                            Label("Integrations", systemImage: AppIcon.integrations.systemImage)
+                        }
+                        .accessibilityIdentifier("integrationsLink")
                     }
 
                     Section("Health Documents") {

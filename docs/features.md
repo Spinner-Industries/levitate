@@ -66,6 +66,13 @@ grouped by the same areas as its tags.
   progress.
 - **Bodyweight** entries, and **injuries** with their pain history. Injury
   suggestions appear when the server is configured with a model command.
+- **Activities:** things done outside a workout (a ride, a day of climbing),
+  in Train → History beside logged sessions and marked apart from them, and on
+  the web week planner. A manual one can be added, edited and deleted; one
+  added offline waits on the device and is sent once, and history keeps the
+  last list for offline use.
+- **Integrations** (Profile → Integrations; web `/settings/integrations`): the
+  services an account can connect, each with its state, and Disconnect.
 
 ## Library (iOS: Library; web)
 

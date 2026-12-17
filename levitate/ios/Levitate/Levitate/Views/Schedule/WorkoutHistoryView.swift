@@ -1,19 +1,31 @@
 import SwiftUI
 import AuthKit
 
+/// Logged workouts and, beside them, activities done outside a workout (a
+/// ride, a day of climbing), newest first. Activities are cached for offline
+/// use, and one added offline waits in `ActivityQueue` until it is sent.
 struct WorkoutHistoryView: View {
-    @State private var state: LoadState<[WorkoutLogSummary]>
+    @State private var state: LoadState<[HistoryItem]>
     @State private var selectedLog: WorkoutLogSummary?
+    @State private var selectedActivity: Activity?
+    @State private var showAddActivity = false
+    @State private var sports: [Sport] = []
+    @State private var notice: String?
+    /// Why the workouts are missing when only activities could be shown.
+    @State private var loadNotice: String?
     private let preloaded: Bool
     private let fetch: () async throws -> [WorkoutLogSummary]
+    private let fetchActivities: () async throws -> [Activity]
 
     init(
         logs: [WorkoutLogSummary] = [],
-        fetch: @escaping () async throws -> [WorkoutLogSummary] = { try await APIClient.shared.fetchWorkoutLogs() }
+        fetch: @escaping () async throws -> [WorkoutLogSummary] = { try await APIClient.shared.fetchWorkoutLogs() },
+        fetchActivities: @escaping () async throws -> [Activity] = { try await APIClient.shared.fetchActivities() }
     ) {
-        self._state = State(initialValue: logs.isEmpty ? .loading : .loaded(logs))
+        self._state = State(initialValue: logs.isEmpty ? .loading : .loaded(logs.map(HistoryItem.log)))
         self.preloaded = !logs.isEmpty
         self.fetch = fetch
+        self.fetchActivities = fetchActivities
     }
 
     private static let dateFormatter: DateFormatter = {
@@ -24,7 +36,7 @@ struct WorkoutHistoryView: View {
     }()
 
     var body: some View {
-        LoadStateView(state, failedTitle: "Couldn't Load History", retry: load) { logs in
+        LoadStateView(state, failedTitle: "Couldn't Load History", retry: load) { items in
             List {
                 // Reports live with the history they summarise.
                 Section {
@@ -34,28 +46,81 @@ struct WorkoutHistoryView: View {
                         Label("Reports", systemImage: AppIcon.reports.systemImage)
                     }
                     .accessibilityIdentifier("historyReportsRow")
+                    addActivityButton
+                }
+                if let note = loadNotice ?? notice {
+                    Section { Text(note).font(.footnote).foregroundStyle(.secondary) }
                 }
                 Section {
-                    ForEach(logs) { log in
-                        Button { selectedLog = log } label: {
-                            logRow(log)
-                        }
-                        .buttonStyle(.plain)
+                    ForEach(items) { item in
+                        row(item)
                     }
                 }
             }
             .listStyle(.insetGrouped)
         } empty: {
-            ContentUnavailableView(
-                "No Workouts Yet",
-                systemImage: "clock.arrow.circlepath",
-                description: Text("Completed workouts will appear here.")
-            )
+            ContentUnavailableView {
+                Label("No Workouts Yet", systemImage: "clock.arrow.circlepath")
+            } description: {
+                Text("Completed workouts and activities will appear here.")
+            } actions: {
+                addActivityButton
+            }
         }
         .task { await load() }
+        // The sports list only labels rows, so it never holds up the history.
+        .task {
+            if let loaded = try? await APIClient.shared.fetchSports() { sports = loaded }
+        }
         .refreshable { await load() }
         .sheet(item: $selectedLog) { log in
             WorkoutLogDetailView(logID: log.id, title: log.workoutName)
+        }
+        .sheet(item: $selectedActivity) { activity in
+            ActivityDetailView(activity: activity, sports: sports) {
+                Task { await load() }
+            }
+        }
+        .sheet(isPresented: $showAddActivity) {
+            ActivityEditorSheet(activity: nil, sports: sports) { outcome in
+                if case .queued = outcome {
+                    notice = "You're offline, so the activity will be sent when you're back online."
+                } else {
+                    notice = nil
+                }
+                Task { await load() }
+            }
+        }
+    }
+
+    private var addActivityButton: some View {
+        Button { showAddActivity = true } label: {
+            Label("Add Activity", systemImage: "figure.outdoor.cycle")
+        }
+        .accessibilityIdentifier("historyAddActivityRow")
+    }
+
+    @ViewBuilder
+    private func row(_ item: HistoryItem) -> some View {
+        switch item {
+        case .log(let log):
+            Button { selectedLog = log } label: {
+                logRow(log)
+            }
+            .buttonStyle(.plain)
+        case .activity(let activity):
+            Button { selectedActivity = activity } label: {
+                ActivityHistoryRow(sport: activity.sport, name: activity.name, date: ActivityFormat.day(activity.localDate),
+                                   durationSeconds: activity.durationSeconds, distanceMeters: activity.distanceMeters,
+                                   sports: sports)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("historyActivityRow")
+        case .queued(let draft):
+            ActivityHistoryRow(sport: draft.sport, name: draft.name, date: ActivityFormat.day(draft.localDate),
+                               durationSeconds: draft.durationSeconds, distanceMeters: draft.distanceMeters,
+                               sports: sports, waiting: true)
+                .accessibilityIdentifier("historyQueuedActivityRow")
         }
     }
 
@@ -96,11 +161,29 @@ struct WorkoutHistoryView: View {
         return "\(s)s"
     }
 
+    /// Workouts must load; activities fall back to the cached list, so going
+    /// offline never hides them, and queued ones are sent first when they can be.
     private func load() async {
         guard !preloaded else { return }
         state.begin()
+        await ActivityQueue.shared.retryPending()
+        let activities: [Activity]
         do {
-            state.finish(.success(try await fetch()))
+            activities = try await fetchActivities()
+            ActivityCache.shared.save(activities)
+        } catch {
+            activities = ActivityCache.shared.load() ?? []
+        }
+        let queued = ActivityQueue.shared.pending
+        do {
+            let logs = try await fetch()
+            loadNotice = nil
+            state.finish(.success(HistoryItem.merge(logs: logs, activities: activities, queued: queued)))
+        } catch where !LoadFailure.isCancellation(error) && !(activities.isEmpty && queued.isEmpty) {
+            // Offline, the activities on hand still show, with why the
+            // workouts don't.
+            loadNotice = "Your workouts couldn't be loaded. \(LoadFailure.message(for: error))"
+            state.finish(.success(HistoryItem.merge(logs: [], activities: activities, queued: queued)))
         } catch {
             state.finish(.failure(error))
         }
