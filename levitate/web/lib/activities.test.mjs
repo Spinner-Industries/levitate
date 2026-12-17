@@ -79,6 +79,15 @@ test("an edit PATCHes only what PATCH takes", () => {
   assert.equal("duration_seconds" in noDuration.req.body, false);
 });
 
+test("an edit leaves out notes that never loaded, so the saved ones are kept", () => {
+  const form = { sport: "cycling", name: "Ride", date: "2026-12-17", minutes: "60", km: "", notes: "" };
+  const result = activityRequest(form, { id: "a1" }, { notesKnown: false });
+  assert.deepEqual(result.req.body, { sport: "cycling", name: "Ride", duration_seconds: 3600 });
+  assert.equal("notes" in result.req.body, false);
+  const typed = activityRequest({ ...form, notes: "" }, { id: "a1" }, { notesKnown: true });
+  assert.equal(typed.req.body.notes, "", "notes the user cleared on purpose are sent");
+});
+
 test("activityRequest refuses what the API would", () => {
   const base = { sport: "cycling", name: "Ride", date: "2026-12-17", minutes: "60", km: "", notes: "" };
   for (const [change, error] of [

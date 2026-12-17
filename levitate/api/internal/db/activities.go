@@ -39,8 +39,11 @@ type Activity struct {
 	Source              string    `json:"source"`
 	ExternalID          *string   `json:"external_id"`
 	ExternalURL         *string   `json:"external_url"`
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	// ClientID is the creating client's own id for a manual activity, if it
+	// sent one; a second create with it returns this row.
+	ClientID  *string   `json:"client_id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // ActivityInput is a manual entry. An empty LocalDate is StartedAt's date in
@@ -55,6 +58,9 @@ type ActivityInput struct {
 	DistanceMeters      *float64
 	ElevationGainMeters *float64
 	Notes               *string
+	// ClientID, when set, makes the create idempotent: a second create with
+	// the same id returns the first's row unchanged.
+	ClientID *string
 }
 
 // ActivityPatch is the fields an edit may change; nil keeps the stored value.
@@ -82,11 +88,12 @@ func NewActivityStore(pool *pgxpool.Pool) *ActivityStore {
 }
 
 const activityCols = `id, user_id, sport, name, started_at, local_date::text, duration_seconds, moving_seconds,
-	distance_meters, elevation_gain_meters, notes, source, external_id, external_url, created_at, updated_at`
+	distance_meters, elevation_gain_meters, notes, source, external_id, external_url, client_id::text, created_at, updated_at`
 
 func scanActivity(row interface{ Scan(...any) error }, a *Activity) error {
 	return row.Scan(&a.ID, &a.UserID, &a.Sport, &a.Name, &a.StartedAt, &a.LocalDate, &a.DurationSeconds, &a.MovingSeconds,
-		&a.DistanceMeters, &a.ElevationGainMeters, &a.Notes, &a.Source, &a.ExternalID, &a.ExternalURL, &a.CreatedAt, &a.UpdatedAt)
+		&a.DistanceMeters, &a.ElevationGainMeters, &a.Notes, &a.Source, &a.ExternalID, &a.ExternalURL, &a.ClientID,
+		&a.CreatedAt, &a.UpdatedAt)
 }
 
 // translateActivityErr maps the sports foreign key to a client error.
@@ -137,7 +144,9 @@ func (s *ActivityStore) Get(ctx context.Context, id, userID string) (Activity, e
 	return a, err
 }
 
-// Create records a manual entry; its source is always manual.
+// Create records a manual entry; its source is always manual, and its sport
+// one the sports list still offers. With a ClientID it is idempotent: a
+// retry that finds its row already made returns that row.
 func (s *ActivityStore) Create(ctx context.Context, userID string, in ActivityInput) (Activity, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	if in.Name == "" {
@@ -155,15 +164,30 @@ func (s *ActivityStore) Create(ctx context.Context, userID string, in ActivityIn
 		negativeFloat(in.DistanceMeters) || negativeFloat(in.ElevationGainMeters) {
 		return Activity{}, ErrInvalidActivityMetric
 	}
+	var active bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sports WHERE name=$1 AND is_active)`, in.Sport).Scan(&active)
+	if err != nil {
+		return Activity{}, err
+	}
+	if !active {
+		return Activity{}, ErrInvalidActivitySport
+	}
 	var a Activity
-	err := scanActivity(s.pool.QueryRow(ctx,
+	err = scanActivity(s.pool.QueryRow(ctx,
 		`INSERT INTO activities (user_id, sport, name, started_at, local_date, duration_seconds, moving_seconds,
-		                         distance_meters, elevation_gain_meters, notes, source)
-		 VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, 'manual')
+		                         distance_meters, elevation_gain_meters, notes, source, client_id)
+		 VALUES ($1, $2, $3, $4, $5::date, $6, $7, $8, $9, $10, 'manual', $11::uuid)
+		 ON CONFLICT (user_id, client_id) WHERE client_id IS NOT NULL DO NOTHING
 		 RETURNING `+activityCols,
 		userID, in.Sport, in.Name, in.StartedAt, in.LocalDate, in.DurationSeconds, in.MovingSeconds,
-		in.DistanceMeters, in.ElevationGainMeters, in.Notes,
+		in.DistanceMeters, in.ElevationGainMeters, in.Notes, in.ClientID,
 	), &a)
+	if errors.Is(err, pgx.ErrNoRows) && in.ClientID != nil {
+		// Made by an earlier try whose reply was lost.
+		err = scanActivity(s.pool.QueryRow(ctx,
+			`SELECT `+activityCols+` FROM activities WHERE user_id=$1 AND client_id=$2::uuid`, userID, *in.ClientID,
+		), &a)
+	}
 	return a, translateActivityErr(err)
 }
 

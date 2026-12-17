@@ -358,3 +358,27 @@ func TestActivities_Delete_ImportedRecordsTombstone(t *testing.T) {
 		t.Errorf("tombstone: got %s %s/%s", owner, source, externalID)
 	}
 }
+
+func TestActivities_Create_RetryWithClientIDIsOneActivity(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "activities", "users")
+	token := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+
+	body := `{"client_id":"0b6f2d9e-8c1a-4e3b-9d7f-2a4c6e8b0d1f","sport":"cycling","name":"Offline ride","started_at":"2026-12-17T12:00:00Z"}`
+	first := createActivity(t, srv.URL, token, body)
+	second := createActivity(t, srv.URL, token, body)
+	if first["id"] != second["id"] || first["client_id"] != "0b6f2d9e-8c1a-4e3b-9d7f-2a4c6e8b0d1f" {
+		t.Errorf("retry made %v then %v, want one activity", first["id"], second["id"])
+	}
+	if got := listActivities(t, srv.URL, token, ""); len(got) != 1 {
+		t.Errorf("GET /activities: %d activities, want 1", len(got))
+	}
+
+	resp := doRequest(t, "POST", srv.URL+"/levitate/v1/activities", token,
+		`{"client_id":"not-a-uuid","sport":"cycling","name":"Ride","started_at":"2026-12-17T12:00:00Z"}`)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("POST /activities with a malformed client_id: got %d, want 400", resp.StatusCode)
+	}
+}

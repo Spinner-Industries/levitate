@@ -201,7 +201,8 @@ paths:
       - Activities
       summary: Records a manual activity.
       description: 'The new activity''s `source` is always `manual`; a `source`, `external_id`
-        or `external_url` in the body is ignored. An omitted `local_date` is `started_at`''s
+        or `external_url` in the body is ignored. With a `client_id` the create is idempotent:
+        a retry answers the activity the first request made. An omitted `local_date` is `started_at`''s
         date in the offset it was sent with.'
       security:
       - bearer: []
@@ -18144,12 +18145,19 @@ components:
       - source
       - external_id
       - external_url
+      - client_id
       - created_at
       - updated_at
       properties:
         id:
           type: string
           format: uuid
+        client_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The id the creating client sent with POST, if any.
         user_id:
           type: string
           format: uuid
@@ -18213,9 +18221,18 @@ components:
       - name
       - started_at
       properties:
+        client_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: A UUID the client chose for this activity. A second POST with the same
+            `client_id` (a retry after a lost reply) creates nothing and answers the first's row.
+            A value that is not a UUID answers 400.
         sport:
           type: string
-          description: A `sports` name; any other value answers 400.
+          description: An active `sports` name; any other value, or a sport the admin has
+            deactivated, answers 400.
         name:
           type: string
           minLength: 1
@@ -18263,6 +18280,8 @@ components:
           type:
           - string
           - 'null'
+          description: Omitted or null keeps the stored notes, so notes cannot be set back to
+            null; send an empty string to clear them.
         duration_seconds:
           type:
           - integer

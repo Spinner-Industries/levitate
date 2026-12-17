@@ -146,13 +146,17 @@ caller's own rows, and another user's activity is a `404`.
   (inclusive `local_date`s, `YYYY-MM-DD`) and `sport`, paged by `limit` and
   `offset`.
 - `GET /activities/{id}` returns one.
-- `POST /activities` records a manual entry: `sport` (a `sports` name),
-  `name` and `started_at` are required; `local_date` defaults to
+- `POST /activities` records a manual entry: `sport` (an active `sports`
+  name), `name` and `started_at` are required; `local_date` defaults to
   `started_at`'s date in the offset it was sent with. The new row's `source`
-  is always `manual`; a `source` or external id in the body is ignored.
+  is always `manual`; a `source` or external id in the body is ignored. An
+  optional `client_id` (a UUID the client chose) makes it idempotent: a
+  retry with the same one answers the activity already made, so an offline
+  queue that never saw the reply does not record it twice.
 - `PATCH /activities/{id}` changes `name`, `notes`, `duration_seconds` and
-  `sport`; an omitted field keeps its value, and an imported row keeps its
-  source and external fields.
+  `sport`; an omitted (or null) field keeps its value, so notes are cleared
+  with an empty string, and an imported row keeps its source and external
+  fields.
 - `DELETE /activities/{id}` removes one. Deleting an imported activity
   records a tombstone so the next import does not bring it back.
 

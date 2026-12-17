@@ -112,7 +112,8 @@ final class ActivityTests: XCTestCase {
         XCTAssertEqual(body?["duration_seconds"] as? Int, 2700)
         XCTAssertNotNil(body?["started_at"] as? String)
         XCTAssertNil(body?["source"], "a client never sets the source")
-        XCTAssertNil(body?["client_id"], "the queue's own id stays on the device")
+        XCTAssertEqual(body?["client_id"] as? String, draft.id.uuidString.lowercased(),
+                       "the queue's id goes with it, so a retry after a lost reply is not a second activity")
     }
 
     func testFormRefusesWhatTheAPIWould() {
@@ -207,6 +208,20 @@ final class ActivityStorageTests: XCTestCase {
         XCTAssertEqual(sent, [made.id])
         XCTAssertTrue(queue.pending.isEmpty)
         XCTAssertTrue(makeQueue().pending.isEmpty, "nothing left on disk")
+    }
+
+    /// The reply to a create that reached the API can be lost; the retry
+    /// carries the same id, which the API answers with the activity it made.
+    func testARetryAfterALostReplySendsTheSameClientID() async throws {
+        responses = [URLError(.timedOut), nil]
+        let queue = makeQueue()
+        let made = draft()
+        _ = await queue.submit(made)
+        await queue.retryPending()
+        XCTAssertEqual(sent, [made.id, made.id])
+        let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(made)) as? [String: Any]
+        XCTAssertEqual(body?["client_id"] as? String, made.id.uuidString.lowercased())
+        XCTAssertTrue(queue.pending.isEmpty)
     }
 
     func testAnOfflineActivityIsKeptAndSentOnceWhenRetried() async {

@@ -53,9 +53,11 @@ struct Activity: Identifiable, Codable, Equatable {
     }
 }
 
-/// A manual activity to create: the body of `POST /activities`. `id` is the
-/// offline queue's own, kept on the device so a queued activity is sent once;
-/// the API never sees it, nor a source (it is always manual).
+/// A manual activity to create: the body of `POST /activities`. `id` is sent
+/// as `client_id`, which makes the create idempotent: when the offline queue
+/// retries one whose reply was lost, the API answers the activity it already
+/// made instead of making a second. A client never sends a source (it is
+/// always manual).
 struct ActivityDraft: Identifiable, Equatable, Encodable {
     let id: UUID
     let sport: String
@@ -80,6 +82,7 @@ struct ActivityDraft: Identifiable, Equatable, Encodable {
 
     private enum CodingKeys: String, CodingKey {
         case sport, name, notes
+        case clientID = "client_id"
         case localDate = "local_date"
         case startedAt = "started_at"
         case durationSeconds = "duration_seconds"
@@ -94,6 +97,7 @@ struct ActivityDraft: Identifiable, Equatable, Encodable {
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id.uuidString.lowercased(), forKey: .clientID)
         try c.encode(sport, forKey: .sport)
         try c.encode(name, forKey: .name)
         try c.encode(localDate, forKey: .localDate)

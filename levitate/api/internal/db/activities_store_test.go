@@ -318,3 +318,67 @@ func TestActivityStore_Delete(t *testing.T) {
 		t.Errorf("tombstones after second delete: %d, want 1", n)
 	}
 }
+
+func TestActivityStore_Create_SameClientIDIsOneRow(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := testutil.User(t, pool)
+	otherID := testutil.User(t, pool)
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM users WHERE id = ANY($1)`, []string{userID, otherID}) })
+
+	store := db.NewActivityStore(pool)
+	clientID := "6f1c1a52-3d0e-4c4b-9a52-6b0c1d2e3f40"
+	in := activityInput("cycling", "Offline ride", time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
+	in.ClientID = &clientID
+	first, err := store.Create(ctx, userID, in)
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	if first.ClientID == nil || *first.ClientID != clientID {
+		t.Errorf("Create: client_id = %v, want %s", first.ClientID, clientID)
+	}
+
+	// A retry after a lost reply, even with a changed body, returns the first row.
+	in.Name = "Offline ride (retry)"
+	again, err := store.Create(ctx, userID, in)
+	if err != nil {
+		t.Fatalf("Create retry: %v", err)
+	}
+	if again.ID != first.ID || again.Name != "Offline ride" {
+		t.Errorf("Create retry: got %s %q, want the first row %s", again.ID, again.Name, first.ID)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM activities WHERE user_id=$1`, userID).Scan(&n); err != nil || n != 1 {
+		t.Errorf("rows = %d (err %v), want 1", n, err)
+	}
+
+	// The key is the user's own: another user may use the same one.
+	if other, err := store.Create(ctx, otherID, in); err != nil || other.ID == first.ID {
+		t.Errorf("another user's Create with the same client_id: got %s err=%v, want a row of their own", other.ID, err)
+	}
+	// Without a client_id, two creates are two activities.
+	in.ClientID = nil
+	a, _ := store.Create(ctx, userID, in)
+	b, _ := store.Create(ctx, userID, in)
+	if a.ID == "" || a.ID == b.ID || a.ClientID != nil {
+		t.Errorf("creates without client_id: %s and %s, want two rows", a.ID, b.ID)
+	}
+}
+
+func TestActivityStore_Create_RefusesADeactivatedSport(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := testutil.User(t, pool)
+	if _, err := pool.Exec(ctx, `INSERT INTO sports (name, label, is_active) VALUES ('retired_sport', 'Retired sport', false)`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		pool.Exec(ctx, `DELETE FROM users WHERE id=$1`, userID)
+		pool.Exec(ctx, `DELETE FROM sports WHERE name='retired_sport'`)
+	})
+
+	_, err := db.NewActivityStore(pool).Create(ctx, userID, activityInput("retired_sport", "Ride", time.Now()))
+	if !errors.Is(err, db.ErrInvalidActivitySport) {
+		t.Errorf("Create with a deactivated sport: got %v, want ErrInvalidActivitySport", err)
+	}
+}

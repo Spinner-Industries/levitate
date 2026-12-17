@@ -56,12 +56,15 @@ export function activityForm(activity, date = "") {
  * PATCH of what an edit may change (sport, name, duration, notes; an empty
  * duration keeps the stored one). { ok: false, error } when a field is wrong.
  * The API keeps the date as local_date; started_at, which it also needs, is
- * that day's noon in UTC.
+ * that day's noon in UTC. An edit sends notes only when notesKnown: the week
+ * carries no notes, so until the activity's own have loaded (or the user has
+ * typed some) the form's empty notes would overwrite the saved ones.
  *
  * @param {{ sport: string, name: string, date: string, minutes: string, km: string, notes: string }} form
  * @param {{ id: string } | null} [existing]
+ * @param {{ notesKnown?: boolean }} [options]
  */
-export function activityRequest(form, existing = null) {
+export function activityRequest(form, existing = null, { notesKnown = true } = {}) {
   const name = form.name.trim();
   if (!form.sport) return { ok: false, error: "Choose a sport." };
   if (!name) return { ok: false, error: "Give it a name." };
@@ -72,7 +75,9 @@ export function activityRequest(form, existing = null) {
   if (km && !(/^\d+(\.\d+)?$/.test(km))) return { ok: false, error: "Distance must be a number of kilometres, 0 or more." };
   const duration = minutes ? Number(minutes) * 60 : null;
   if (existing) {
-    const body = { sport: form.sport, name, notes: form.notes };
+    /** @type {{ sport: string, name: string, notes?: string, duration_seconds?: number }} */
+    const body = { sport: form.sport, name };
+    if (notesKnown) body.notes = form.notes;
     if (duration != null) body.duration_seconds = duration;
     return { ok: true, req: { method: "PATCH", path: `/activities/${existing.id}`, body } };
   }

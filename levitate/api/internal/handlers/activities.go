@@ -23,8 +23,10 @@ func NewActivityHandler(store *db.ActivityStore) *ActivityHandler {
 }
 
 // activityCreateRequest has no source or external fields: a client only
-// makes manual entries, and anything else it sends is ignored.
+// makes manual entries, and anything else it sends is ignored. ClientID, a
+// UUID the client chose, makes a retried create return the row it made.
 type activityCreateRequest struct {
+	ClientID            *string   `json:"client_id"`
 	Sport               string    `json:"sport"`
 	Name                string    `json:"name"`
 	StartedAt           time.Time `json:"started_at"`
@@ -128,10 +130,17 @@ func (h *ActivityHandler) Create(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
+	if req.ClientID != nil {
+		if _, err := uuid.Parse(*req.ClientID); err != nil {
+			http.Error(w, "client_id must be a UUID", http.StatusBadRequest)
+			return
+		}
+	}
 	a, err := h.store.Create(r.Context(), authmiddleware.GetUserID(r), db.ActivityInput{
 		Sport: req.Sport, Name: req.Name, StartedAt: req.StartedAt, LocalDate: req.LocalDate,
 		DurationSeconds: req.DurationSeconds, MovingSeconds: req.MovingSeconds,
 		DistanceMeters: req.DistanceMeters, ElevationGainMeters: req.ElevationGainMeters, Notes: req.Notes,
+		ClientID: req.ClientID,
 	})
 	if err != nil {
 		writeActivityError(w, r, err)

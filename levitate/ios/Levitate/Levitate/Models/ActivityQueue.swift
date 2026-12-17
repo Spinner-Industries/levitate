@@ -37,8 +37,10 @@ final class ActivityCache {
 /// Manual activities made offline, waiting to reach the API. An activity is
 /// saved here before it is sent, so going offline or quitting the app never
 /// loses it; it leaves the queue once the API has it, and `inFlight` keeps a
-/// send that is suspended in `await` from being started twice. As with
-/// `BugReportQueue`, an expired session holds the queue for its account.
+/// send that is suspended in `await` from being started twice. Each send
+/// carries the draft's id as `client_id`, so a retry after a reply was lost
+/// gets back the activity the API already made rather than a second one. As
+/// with `BugReportQueue`, an expired session holds the queue for its account.
 @MainActor
 final class ActivityQueue {
     enum Outcome: Equatable {

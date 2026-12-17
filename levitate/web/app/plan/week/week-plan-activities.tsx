@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, GoSport, WeekActivity, WeekDoneOutside } from "@/lib/api";
 import {
   activityForm,
@@ -63,24 +63,35 @@ export function ActivityPanel({
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The week's activities carry no notes, so an edit reads them from the
+  // activity. Until they have loaded, or the user has typed notes of their
+  // own, Save leaves notes out rather than overwrite the saved ones.
+  const [notesLoad, setNotesLoad] = useState<"loading" | "loaded" | "failed">(activity ? "loading" : "loaded");
+  const notesEdited = useRef(false);
 
-  // The week's activities carry no notes; an edit reads them from the activity.
   useEffect(() => {
     if (!activity) return;
     let cancelled = false;
     api
       .activity(activity.id)
-      .then((full) => { if (!cancelled) setForm((f) => ({ ...f, notes: full.notes ?? "" })); })
-      .catch(() => {});
+      .then((full) => {
+        if (cancelled) return;
+        // Notes the user started typing meanwhile are theirs; keep them.
+        if (!notesEdited.current) setForm((f) => ({ ...f, notes: full.notes ?? "" }));
+        setNotesLoad("loaded");
+      })
+      .catch(() => { if (!cancelled) setNotesLoad("failed"); });
     return () => { cancelled = true; };
   }, [activity]);
 
-  const set = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+  const set = (field: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    if (field === "notes") notesEdited.current = true;
     setForm((f) => ({ ...f, [field]: e.target.value }));
+  };
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    const result = activityRequest(form, activity);
+    const result = activityRequest(form, activity, { notesKnown: notesLoad === "loaded" || notesEdited.current });
     if (!result.ok || !result.req) {
       setError(result.error ?? "Check the form.");
       return;
@@ -142,6 +153,9 @@ export function ActivityPanel({
         <label className="space-y-1 sm:col-span-2">
           <span className="block text-xs font-medium text-gray-700">Notes (optional)</span>
           <textarea value={form.notes} onChange={set("notes")} rows={2} className={input} />
+          {notesLoad === "failed" && (
+            <span className="block text-xs text-amber-900">Its notes could not be loaded. Saving keeps them as they are unless you type new ones.</span>
+          )}
         </label>
         {activity && <p className="text-xs text-gray-500 sm:col-span-2">The date and distance cannot be changed; delete the activity and add it again instead.</p>}
         {sports.length === 0 && <p className="text-xs text-amber-900 sm:col-span-2">The list of sports could not be loaded. Try again in a moment.</p>}
