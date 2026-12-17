@@ -974,6 +974,30 @@ export type WeekTarget = {
   actual: number;
   actual_with_optional: number;
   status: "under" | "met" | "over";
+  /** For a body_area target, the week's activities in its area; null for others. It never decides status. */
+  done_outside: number | null;
+};
+
+/** Mirrors db.WeekPlanActivity: something done outside a workout, on its local date. */
+export type WeekActivity = {
+  id: string;
+  sport: string;
+  name: string;
+  local_date: string;
+  duration_seconds: number | null;
+  distance_meters: number | null;
+  elevation_gain_meters: number | null;
+  source: "manual" | "strava" | "mountain_project";
+  /** Not in GET /week-plan; GET /activities/{id} carries it. */
+  notes?: string | null;
+};
+
+/** Mirrors weekstats.DoneOutside: the week's activities, apart from the planned counts. */
+export type WeekDoneOutside = {
+  sessions: number;
+  duration_sec: number;
+  by_sport: { sport: string; sessions: number; duration_sec: number; distance_meters: number }[];
+  by_body_area: { area: WeekArea; sessions: number; duration_sec: number }[];
 };
 
 /** Mirrors handlers.weekPlanResponse. */
@@ -988,10 +1012,29 @@ export type WeekPlan = {
     by_movement: WeekMovementRow[];
     by_muscle_group: WeekMuscleGroupRow[];
     by_body_area: WeekBodyAreaRow[];
+    done_outside: WeekDoneOutside;
   };
   warnings: WeekWarning[];
   /** The user's weekly training targets against this week. */
   targets: WeekTarget[];
+  /** The week's activities, oldest first. */
+  activities: WeekActivity[];
+};
+
+// ---------------------------------------------------------------------------
+// Integrations: GET /integrations (the caller's connected accounts)
+// ---------------------------------------------------------------------------
+
+/** Mirrors handlers.integrationStatus. Never a token. */
+export type Integration = {
+  provider: string;
+  name: string;
+  available: boolean;
+  connected: boolean;
+  status: "connected" | "needs_reconnect" | null;
+  account_name: string | null;
+  last_sync_at: string | null;
+  last_error: string | null;
 };
 
 // ---------------------------------------------------------------------------
@@ -1133,6 +1176,16 @@ export const api = {
   /** The caller's week from week (a Monday, "YYYY-MM-DD"). A 401 means signed out. */
   weekPlan(week: string): Promise<WeekPlan> {
     return getJSON(`/session-api/week-plan?week_start=${encodeURIComponent(week)}`);
+  },
+
+  /** One of the caller's activities, with its notes. */
+  activity(id: string): Promise<WeekActivity> {
+    return getJSON(`/session-api/activities/${encodeURIComponent(id)}`);
+  },
+
+  /** Every provider with the caller's connection to it. A 401 means signed out. */
+  integrations(): Promise<Integration[]> {
+    return getJSON("/session-api/integrations");
   },
 
   scienceFeed(query: string, cursor?: string | null): Promise<ScienceFeedPage> {

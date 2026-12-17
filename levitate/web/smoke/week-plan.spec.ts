@@ -430,3 +430,114 @@ test("targets show their range and status, sum up above the columns, and set inl
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]).toEqual({ kind: "muscle_group", muscle_group: "Thighs", unit: "sessions", min_per_week: 2, max_per_week: 3 });
 });
+
+const SPORTS = [
+  { id: "s1", name: "cycling", label: "Cycling", sort_order: 1, is_active: true },
+  { id: "s2", name: "climbing", label: "Climbing", sort_order: 4, is_active: true },
+];
+
+/** A week with one workout and a ride on Tuesday, counted under done_outside. */
+function activityWeek() {
+  const body = plan([entry(0, ["2026-12-14", "2026-12-17"])]);
+  return {
+    ...body,
+    activities: [
+      { id: "act1", sport: "cycling", name: "Morning ride", local_date: "2026-12-15", duration_seconds: 3600, distance_meters: 25000, elevation_gain_meters: null, source: "manual" },
+    ],
+    totals: {
+      ...body.totals,
+      by_body_area: [
+        ...body.totals.by_body_area,
+        { area: "cardio", movements: [], sessions: 1, days: ["2026-12-14"], sets: 1, sessions_with_optional: 1, sets_with_optional: 1, exercise_ids: [] },
+      ],
+      done_outside: {
+        sessions: 1,
+        duration_sec: 3600,
+        by_sport: [{ sport: "cycling", sessions: 1, duration_sec: 3600, distance_meters: 25000 }],
+        by_body_area: [{ area: "cardio", sessions: 1, duration_sec: 3600 }],
+      },
+    },
+  };
+}
+
+async function openWithActivities(page: Page, requests: { method: string; path: string; body: unknown }[]) {
+  await page.route("**/session-api/sports", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(SPORTS) }));
+  await page.route("**/session-api/activities**", async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...activityWeek().activities[0], notes: "Windy" }) });
+      return;
+    }
+    requests.push({ method: req.method(), path, body: req.postData() ? req.postDataJSON() : null });
+    await route.fulfill({ status: req.method() === "POST" ? 201 : req.method() === "DELETE" ? 204 : 200, contentType: "application/json", body: req.method() === "DELETE" ? "" : "{}" });
+  });
+  await open(page, activityWeek());
+}
+
+test("the week shows its activities on their day and in the totals", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWithActivities(page, []);
+
+  const tuesday = page.locator('[data-day="2026-12-15"]');
+  await expect(tuesday.getByRole("button", { name: "Edit Cycling · Morning ride · 1 h · 25 km" })).toBeVisible();
+  await expect(tuesday.getByText("Rest")).toHaveCount(0);
+
+  const panel = page.getByRole("region", { name: "Weekly totals" });
+  const outside = panel.locator("[data-done-outside]");
+  await expect(outside.getByRole("heading", { name: "Done outside workouts" })).toBeVisible();
+  await expect(outside.getByText("1 session · 1 h", { exact: true })).toBeVisible();
+  await expect(outside.getByRole("listitem").filter({ hasText: "Cycling" })).toContainText("1 session · 1 h · 25 km");
+
+  await panel.getByRole("tab", { name: "Body areas" }).click();
+  await expect(panel.getByRole("row", { name: /Cardio/ }).locator("[data-outside-sessions]")).toHaveText("+1 done outside a workout");
+  await expect(panel.getByRole("row", { name: /Ankle/ }).locator("[data-outside-sessions]")).toHaveCount(0);
+});
+
+test("adds, edits and deletes an activity", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const requests: { method: string; path: string; body: unknown }[] = [];
+  await openWithActivities(page, requests);
+
+  await page.getByRole("button", { name: "Add activity" }).click();
+  const add = page.getByRole("region", { name: "Add activity" });
+  await add.getByRole("button", { name: "Add activity" }).click();
+  await expect(add.getByRole("alert")).toHaveText("Choose a sport.");
+  await add.getByLabel("Sport").selectOption("cycling");
+  await add.getByLabel("Name").fill("Evening ride");
+  await add.getByLabel("Date").fill("2026-12-16");
+  await add.getByLabel("Duration (minutes)").fill("60");
+  await add.getByLabel("Distance (km, optional)").fill("20");
+  await add.getByRole("button", { name: "Add activity" }).click();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests[0]).toEqual({
+    method: "POST",
+    path: "/session-api/activities",
+    body: { sport: "cycling", name: "Evening ride", started_at: "2026-12-16T12:00:00Z", local_date: "2026-12-16", duration_seconds: 3600, distance_meters: 20000, notes: null },
+  });
+  await expect(page.getByRole("status")).toContainText("Added Evening ride.");
+  await expect(add).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Edit Cycling · Morning ride · 1 h · 25 km" }).click();
+  const editor = page.getByRole("region", { name: "Edit Morning ride" });
+  await expect(editor.getByLabel("Notes (optional)")).toHaveValue("Windy");
+  await expect(editor.getByLabel("Date")).toBeDisabled();
+  await editor.getByLabel("Duration (minutes)").fill("90");
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests[1]).toEqual({
+    method: "PATCH",
+    path: "/session-api/activities/act1",
+    body: { sport: "cycling", name: "Morning ride", notes: "Windy", duration_seconds: 5400 },
+  });
+
+  await page.getByRole("button", { name: "Edit Cycling · Morning ride · 1 h · 25 km" }).click();
+  await page.getByRole("region", { name: "Edit Morning ride" }).getByRole("button", { name: "Delete…" }).click();
+  await page.getByRole("group", { name: "Delete Morning ride?" }).getByRole("button", { name: "Delete" }).click();
+  await expect.poll(() => requests.length).toBe(3);
+  expect(requests[2]).toEqual({ method: "DELETE", path: "/session-api/activities/act1", body: null });
+  await expect(page.getByRole("status")).toContainText("Deleted Morning ride.");
+});

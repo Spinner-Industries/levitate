@@ -53,6 +53,12 @@ export default async function RootLayout({
                   Week
                 </Link>
                 <Link
+                  href="/settings/integrations"
+                  className="text-sm text-gray-500 hover:text-gray-900"
+                >
+                  Integrations
+                </Link>
+                <Link
                   href="/admin/exercises"
                   className="text-sm text-gray-500 hover:text-gray-900"
                 >

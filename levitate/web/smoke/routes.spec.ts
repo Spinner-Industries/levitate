@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const external = Boolean(process.env.PLAYWRIGHT_BASE_URL);
 
-const routes = ["/", "/exercises", "/science", "/admin/exercises", "/admin/users", "/admin/bug-reports"];
+const routes = ["/", "/exercises", "/science", "/admin/exercises", "/admin/users", "/admin/bug-reports", "/settings/integrations"];
 
 // Against a live base URL the run is signed out, so these routes' session-api
 // calls 401 by design; each must render its sign-in state rather than an error.

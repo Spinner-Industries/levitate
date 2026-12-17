@@ -1,7 +1,9 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
-import type { WeekCount, WeekPlan, WeekTarget } from "@/lib/api";
+import type { GoSport, WeekCount, WeekPlan, WeekTarget } from "@/lib/api";
+import { outsideSessions } from "@/lib/activities.mjs";
+import { DoneOutside } from "./week-plan-activities";
 import { AREA_LABELS, areaGroups, areaMovements, countText, daysText, rowId, totalsText } from "@/lib/week-plan-totals.mjs";
 import {
   absentTargets,
@@ -218,6 +220,7 @@ export default function TotalsPanel({
   onHover,
   targets = [],
   edit,
+  sports = [],
 }: {
   totals: WeekPlan["totals"];
   tab: TotalsTab;
@@ -228,6 +231,8 @@ export default function TotalsPanel({
   /** The week's targets, with their status; editable when edit is given. */
   targets?: WeekTarget[];
   edit?: Edit;
+  /** The sports list, for the activities' labels. */
+  sports?: GoSport[];
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [copied, setCopied] = useState<string | null>(null);
@@ -330,9 +335,20 @@ export default function TotalsPanel({
                 {shown("body_areas", totals.by_body_area).map((area) => {
                   const open = expanded.has(area.area);
                   const label = AREA_LABELS[area.area as keyof typeof AREA_LABELS] ?? area.area;
+                  const outside = outsideSessions(totals.done_outside, area.area);
+                  const labelWithOutside = (
+                    <>
+                      {label}
+                      {outside > 0 && (
+                        <span className="block text-xs text-green-800" data-outside-sessions>
+                          +{outside} done outside a workout
+                        </span>
+                      )}
+                    </>
+                  );
                   return (
                     <Fragment key={area.area}>
-                      <Row {...rowProps(area)} label={label} target={targetFor("body_areas", area, label)}>
+                      <Row {...rowProps(area)} label={labelWithOutside} target={targetFor("body_areas", area, label)}>
                         <button
                           type="button"
                           aria-expanded={open}
@@ -385,6 +401,7 @@ export default function TotalsPanel({
         </table>
         {totals.by_exercise.length === 0 && absent.length === 0 && <p className="px-2 py-3 text-sm text-gray-500">Nothing to count this week.</p>}
       </div>
+      <DoneOutside done={totals.done_outside} sports={sports} />
     </section>
   );
 }
