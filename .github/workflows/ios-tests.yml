@@ -195,12 +195,15 @@ jobs:
       # when several were opened at once.
       #
       # So pull requests run the unit tests here (seconds) and the UI smoke pass
-      # once, under the Staging scheme below. Pushes to main and the release
-      # branch, the nightly schedule and manual dispatches still run the full
-      # `Levitate` test action, so a Release-only UI regression is caught on
-      # merge.
+      # once, under the Staging scheme below. Pushes to the release branch, the
+      # nightly schedule and manual dispatches also run the UI tests under the
+      # `Levitate` scheme ("Run tests"), so a Release-only UI regression is
+      # caught on merge.
+      #
+      # Every event runs the unit tests in this step of their own, so that the
+      # UI test steps can retry a failed test (see "Run tests (Staging
+      # scheme)") without ever retrying a unit test.
       - name: Run unit tests
-        if: github.event_name == 'pull_request'
         # Slowest hosted run: 5m47s.
         timeout-minutes: 12
         run: |
@@ -213,15 +216,18 @@ jobs:
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
 
+      # The UI tests under the `Levitate` scheme; the unit tests ran in "Run
+      # unit tests" above. A failed UI test is retried once, as in the Staging
+      # step below, which says why.
       - name: Run tests
         if: github.event_name != 'pull_request'
         # Not yet seen on the hosted runner (pull requests skip it). On release
-        # branch pushes it runs the unit tests and the same UI smoke pass as the
-        # Staging step below, so it takes that step's cap. On the nightly
-        # schedule and full_suite=true it runs the full suite, which has no
-        # hosted timing yet and may not fit in 120 minutes: resize it from the
-        # first nightly run.
-        timeout-minutes: 120
+        # branch pushes it runs the same UI smoke pass as the Staging step
+        # below, so it takes that step's cap, retry room included. On the
+        # nightly schedule and full_suite=true it runs the full suite, which has
+        # no hosted timing yet and may not fit: resize it from the first
+        # nightly run.
+        timeout-minutes: 150
         env:
           # Full suite on the nightly schedule and when manually requested with
           # full_suite=true; smoke-only on pushes to keep them under an hour.
@@ -232,7 +238,9 @@ jobs:
             -scheme Levitate \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -resultBundlePath TestResults.xcresult \
+            -only-testing "LevitateUITests" \
             -skip-testing "LevitateUITests/LevitatePerformanceTests" \
+            -retry-tests-on-failure -test-iterations 2 \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
 
@@ -302,7 +310,9 @@ jobs:
       # change, a different test each time (#60). A test that fails twice
       # still fails the run, and every test that passed only on its retry is
       # listed in the job summary by "Summarize failed and retried tests".
-      # Unit tests are never retried: they run in their own step without it.
+      # "Run tests" retries the same way on pushes and the nightly run. Unit
+      # tests are never retried: on every event they run in "Run unit tests",
+      # which passes neither flag.
       - name: Run tests (Staging scheme)
         # ~180 smoke tests at 10-20 s each, one app launch apiece; a full run
         # takes about 70 minutes of test time. On the hosted runner run

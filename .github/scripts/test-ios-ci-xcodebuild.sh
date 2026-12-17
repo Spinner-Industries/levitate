@@ -2,8 +2,9 @@
 # Tests levitate/ios/scripts/ci-xcodebuild.sh against a stub xcodebuild that
 # records its arguments: the retry arguments the UI test step passes reach
 # xcodebuild as given, beside the defaults the wrapper adds; and in
-# ios-tests.yml the UI test step retries a failed test once while the unit
-# test step does not.
+# ios-tests.yml both UI test steps (Staging on every event, Levitate on
+# pushes and the nightly run) retry a failed test once, run no unit tests,
+# and the unit test step, which runs on every event, does not retry.
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -44,18 +45,27 @@ got=$(wrapper test -scheme "Levitate (Staging)" -destination "platform=iOS Simul
 got=$(wrapper test -scheme Levitate -destination "platform=iOS Simulator,id=X" -only-testing LevitateTests)
 [[ "$got" != *retry* && "$got" != *-test-iterations* ]] || fail "added retry arguments nobody passed: $got"
 
-# The workflow: the Staging UI step retries once, the unit test step does not.
+# The workflow: each UI step retries once and runs only UI tests; the unit
+# test step runs on every event and does not retry.
 step() {
   awk -v name="$1" '
     /^      - name: / { inside = ($0 == "      - name: " name) }
     inside' "$repo/.github/workflows/ios-tests.yml"
 }
-ui=$(step "Run tests (Staging scheme)")
-[[ -n "$ui" ]] || fail "ios-tests.yml has no 'Run tests (Staging scheme)' step"
-grep -q -- '-retry-tests-on-failure' <<<"$ui" || fail "the Staging UI test step does not pass -retry-tests-on-failure"
-grep -q -- '-test-iterations 2' <<<"$ui" || fail "the Staging UI test step does not pass -test-iterations 2"
+for name in "Run tests (Staging scheme)" "Run tests"; do
+  ui=$(step "$name")
+  [[ -n "$ui" ]] || fail "ios-tests.yml has no '$name' step"
+  grep -q -- '-retry-tests-on-failure' <<<"$ui" || fail "'$name' does not pass -retry-tests-on-failure"
+  grep -q -- '-test-iterations 2' <<<"$ui" || fail "'$name' does not pass -test-iterations 2"
+done
+# The Levitate scheme runs the unit tests too, so its UI step must narrow to them.
+grep -q -- '-only-testing "LevitateUITests"' <<<"$(step "Run tests")" \
+  || fail "'Run tests' does not pass -only-testing LevitateUITests, so it retries unit tests"
 unit=$(step "Run unit tests")
 [[ -n "$unit" ]] || fail "ios-tests.yml has no 'Run unit tests' step"
+if grep -q '^        if:' <<<"$unit"; then
+  fail "the unit test step does not run on every event"
+fi
 if grep -q -- '-retry-tests-on-failure\|-test-iterations' <<<"$unit"; then
   fail "the unit test step retries failed tests"
 fi
