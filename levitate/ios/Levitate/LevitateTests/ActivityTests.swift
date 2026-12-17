@@ -38,6 +38,13 @@ final class ActivityTests: XCTestCase {
         XCTAssertNil(activity(url: "not a url").sourceURL, "only a web link opens")
     }
 
+    func testAnImportedActivityLinksBackAsStravaAsks() {
+        let imported = activity(source: "strava", url: "https://www.strava.com/activities/9")
+        XCTAssertEqual(imported.sourceLinkTitle, "View on Strava")
+        XCTAssertNil(activity().sourceLinkTitle, "a manual activity has nothing to link to")
+        XCTAssertNil(activity(source: "strava", url: "not a url").sourceLinkTitle)
+    }
+
     func testSportIconsAndLabels() {
         XCTAssertEqual(SportIcon.systemImage(for: "cycling"), "figure.outdoor.cycle")
         XCTAssertEqual(SportIcon.systemImage(for: "climbing"), "figure.climbing")

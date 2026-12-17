@@ -9,6 +9,7 @@ import {
   defaultActivityDate,
   deleteActivityRequest,
   doneOutsideLines,
+  sourceLink,
 } from "@/lib/activities.mjs";
 import { mondayOf } from "@/lib/week-plan.mjs";
 
@@ -25,18 +26,32 @@ export function DayActivities({ activities, sports, onEdit }: { activities: Week
   if (activities.length === 0) return null;
   return (
     <ul className="mt-1 space-y-0.5 text-xs" aria-label="Done outside workouts">
-      {activities.map((a) => (
-        <li key={a.id} data-activity-id={a.id}>
-          <button
-            type="button"
-            onClick={() => onEdit(a)}
-            className="w-full rounded border border-green-300 bg-green-50 px-1 py-0.5 text-left text-green-900 hover:bg-green-100"
-            aria-label={`Edit ${activityLine(a, sports)}`}
-          >
-            {activityLine(a, sports)}
-          </button>
-        </li>
-      ))}
+      {activities.map((a) => {
+        const link = sourceLink(a);
+        return (
+          <li key={a.id} data-activity-id={a.id}>
+            <button
+              type="button"
+              onClick={() => onEdit(a)}
+              className="w-full rounded border border-green-300 bg-green-50 px-1 py-0.5 text-left text-green-900 hover:bg-green-100"
+              aria-label={`Edit ${activityLine(a, sports)}`}
+            >
+              {activityLine(a, sports)}
+            </button>
+            {link && (
+              <a
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block px-1 font-bold text-gray-900 underline"
+                aria-label={`${link.text}: ${a.name}`}
+              >
+                {link.text}
+              </a>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

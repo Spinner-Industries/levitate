@@ -36,6 +36,8 @@ type WeekPlanActivity struct {
 	DistanceMeters      *float64 `json:"distance_meters"`
 	ElevationGainMeters *float64 `json:"elevation_gain_meters"`
 	Source              string   `json:"source"`
+	// ExternalURL is an imported activity's page at its source.
+	ExternalURL *string `json:"external_url"`
 }
 
 // WeekPlanEntry is one workout lineage in the week, resolved to the version
@@ -257,7 +259,7 @@ func (s *WeekPlanStore) Get(ctx context.Context, userID string, weekStart time.T
 // starting weekStart: the day the user did them, not started_at's UTC date.
 func (s *WeekPlanStore) weekActivities(ctx context.Context, userID string, weekStart time.Time) ([]WeekPlanActivity, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT id, sport, name, local_date::text, duration_seconds, distance_meters, elevation_gain_meters, source
+		SELECT id, sport, name, local_date::text, duration_seconds, distance_meters, elevation_gain_meters, source, external_url
 		FROM activities
 		WHERE user_id = $1 AND local_date >= $2::date AND local_date < $2::date + 7
 		ORDER BY local_date, started_at, id`,
@@ -270,7 +272,7 @@ func (s *WeekPlanStore) weekActivities(ctx context.Context, userID string, weekS
 	activities := []WeekPlanActivity{}
 	for rows.Next() {
 		var a WeekPlanActivity
-		if err := rows.Scan(&a.ID, &a.Sport, &a.Name, &a.LocalDate, &a.DurationSeconds, &a.DistanceMeters, &a.ElevationGainMeters, &a.Source); err != nil {
+		if err := rows.Scan(&a.ID, &a.Sport, &a.Name, &a.LocalDate, &a.DurationSeconds, &a.DistanceMeters, &a.ElevationGainMeters, &a.Source, &a.ExternalURL); err != nil {
 			return nil, err
 		}
 		activities = append(activities, a)

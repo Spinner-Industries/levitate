@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Spinner-Industries/levitate/auth-kit/apple"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
@@ -24,6 +25,10 @@ type integrationRow struct {
 	AccountName *string `json:"account_name"`
 	LastSyncAt  *string `json:"last_sync_at"`
 	LastError   *string `json:"last_error"`
+	// Importing is a new connection's first import still running;
+	// ImportedCount is how many activities came from the provider.
+	Importing     bool `json:"importing"`
+	ImportedCount int  `json:"imported_count"`
 }
 
 // integrationServer is a server with Strava configured and a revoke hook that
@@ -192,5 +197,32 @@ func TestIntegrations_AccountDeletionDisconnects(t *testing.T) {
 	var n int
 	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM integration_connections WHERE user_id=$1`, userID).Scan(&n); err != nil || n != 0 {
 		t.Errorf("connections left = %d (err %v), want 0", n, err)
+	}
+}
+
+func TestIntegrations_List_ImportProgress(t *testing.T) {
+	url, store, _ := integrationServer(t)
+	pool := testutil.Connect(t)
+	userID := testutil.User(t, pool)
+	token := testutil.SignedToken(t, userID, testSecret)
+	connectStrava(t, store, userID)
+	if _, err := db.NewActivityStore(pool).UpsertImported(context.Background(), userID, db.ImportedActivityInput{
+		Source: "strava", ExternalID: "1", Sport: "cycling", Name: "Ride", StartedAt: time.Now(), LocalDate: "2026-12-01",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rows, _ := getIntegrations(t, url, token)
+	if !rows[0].Importing || rows[0].ImportedCount != 1 {
+		t.Errorf("before the first sync: importing=%v count=%d, want importing with 1 so far", rows[0].Importing, rows[0].ImportedCount)
+	}
+	if rows[1].Importing || rows[1].ImportedCount != 0 {
+		t.Errorf("an unconnected provider: %+v", rows[1])
+	}
+	if err := store.RecordSync(context.Background(), userID, "strava", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ := getIntegrations(t, url, token); rows[0].Importing || rows[0].ImportedCount != 1 {
+		t.Errorf("after the first sync: importing=%v count=%d, want done with 1", rows[0].Importing, rows[0].ImportedCount)
 	}
 }

@@ -33,8 +33,10 @@ test("a cross-origin POST to /api/auth/apple fails the origin check", () => {
   assert.equal(isSameOrigin(post("https://staging.levitate.example")), true);
 });
 
-test("the session proxy passes the API's Content-Disposition through", () => {
+test("the session proxy answers with proxyResponseHeaders and passes redirects on", () => {
+  // What those headers are (disposition, nosniff, a redirect's Location) is
+  // session-proxy.test.mjs.
   const proxy = read("../app/session-api/[...path]/route.ts");
-  assert.match(proxy, /upstream\.headers\.get\("content-disposition"\)/);
-  assert.match(proxy, /responseHeaders\.set\("X-Content-Type-Options", "nosniff"\)/);
+  assert.match(proxy, /proxyResponseHeaders\(upstream\.status, upstream\.headers\)/);
+  assert.match(proxy, /redirect: "manual"/);
 });

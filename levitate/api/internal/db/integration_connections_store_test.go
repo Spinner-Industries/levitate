@@ -302,3 +302,41 @@ func TestIntegrationConnectionStore_ByExternalAccount(t *testing.T) {
 		t.Errorf("another account's connection was removed: %v", err)
 	}
 }
+
+func TestIntegrationConnectionStore_ImportedCountAndSyncError(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := testutil.User(t, pool)
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM users WHERE id=$1`, userID) })
+
+	store := db.NewIntegrationConnectionStore(pool, integrationCipher(t))
+	if _, err := store.Save(ctx, userID, stravaInput("42", "a1", "r1")); err != nil {
+		t.Fatal(err)
+	}
+	activities := db.NewActivityStore(pool)
+	for _, id := range []string{"1", "2"} {
+		if _, err := activities.UpsertImported(ctx, userID, db.ImportedActivityInput{
+			Source: "strava", ExternalID: id, Sport: "cycling", Name: "Ride", StartedAt: time.Now(), LocalDate: "2026-12-01",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := activities.Create(ctx, userID, db.ActivityInput{Sport: "cycling", Name: "By hand", StartedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := store.List(ctx, userID)
+	if err != nil || len(list) != 1 || list[0].ImportedCount != 2 {
+		t.Fatalf("List: %+v err=%v, want imported_count 2 (manual activities are not imports)", list, err)
+	}
+
+	if err := store.RecordSyncError(ctx, userID, "strava", "The import stopped."); err != nil {
+		t.Fatalf("RecordSyncError: %v", err)
+	}
+	list, _ = store.List(ctx, userID)
+	if list[0].Status != "connected" || list[0].LastError == nil || *list[0].LastError != "The import stopped." {
+		t.Errorf("after RecordSyncError: status %s, error %v", list[0].Status, list[0].LastError)
+	}
+	if err := store.RecordSyncError(ctx, userID, "google_calendar", "x"); !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("RecordSyncError with no connection: got %v, want ErrNoRows", err)
+	}
+}

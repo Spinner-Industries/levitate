@@ -41,6 +41,8 @@ type stravaStub struct {
 	hold chan struct{}
 	// fetchTokens are the Authorization headers activity fetches carried.
 	fetchTokens []string
+	// listStatus, when set, is what the backfill's list answers.
+	listStatus int
 }
 
 // calls is what the stub has been sent so far.
@@ -75,6 +77,10 @@ func (s *stravaStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.deauthorized = append(s.deauthorized, r.PostForm.Get("access_token"))
 		w.Write([]byte(`{}`))
 	case "/api/v3/athlete/activities":
+		if s.listStatus != 0 {
+			w.WriteHeader(s.listStatus)
+			return
+		}
 		out := []map[string]any{}
 		if r.Form.Get("page") == "1" {
 			for _, a := range s.activities {
@@ -298,7 +304,21 @@ func TestStrava_ConnectFromAppWithPrivateActivities(t *testing.T) {
 	userID := testutil.User(t, pool)
 	token := testutil.SignedToken(t, userID, testSecret)
 
-	authorize := startConnect(t, env, token, "?client=app&include_private=true")
+	// The app cannot follow a redirect into its web authentication session,
+	// so it is answered the authorization page's URL instead.
+	resp := doRequest(t, http.MethodGet, env.url+"/levitate/v1/integrations/strava/connect?client=app&include_private=true", token, "")
+	var body struct {
+		URL string `json:"url"`
+	}
+	json.NewDecoder(resp.Body).Decode(&body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || body.URL == "" {
+		t.Fatalf("connect from the app: got %d %+v, want 200 with the authorization URL", resp.StatusCode, body)
+	}
+	authorize, err := url.Parse(body.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if scope := authorize.Query().Get("scope"); scope != "read,activity:read_all" {
 		t.Errorf("scope = %q, want read,activity:read_all", scope)
 	}

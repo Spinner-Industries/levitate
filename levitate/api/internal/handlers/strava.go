@@ -75,7 +75,7 @@ func (h *StravaHandler) available() bool {
 
 // Connect redirects the caller to Strava's authorization page with a state
 // bound to them. ?include_private=true also asks for private activities;
-// ?client=app ends the flow in the app.
+// ?client=app answers the page's URL as JSON and ends the flow in the app.
 func (h *StravaHandler) Connect(w http.ResponseWriter, r *http.Request) {
 	if !h.available() {
 		http.Error(w, "Strava is not available on this server", http.StatusServiceUnavailable)
@@ -88,8 +88,17 @@ func (h *StravaHandler) Connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	http.Redirect(w, r, h.client.AuthorizeURL(h.callbackURL(q.Get("client") == "app"), state, q.Get("include_private") == "true"),
-		http.StatusFound)
+	fromApp := q.Get("client") == "app"
+	authorize := h.client.AuthorizeURL(h.callbackURL(fromApp), state, q.Get("include_private") == "true")
+	if fromApp {
+		// The app opens the page in its web authentication session, which
+		// cannot carry the caller's token through a redirect: it is told the
+		// URL instead.
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"url": authorize})
+		return
+	}
+	http.Redirect(w, r, authorize, http.StatusFound)
 }
 
 // Callback is where Strava sends the browser back. It checks the state,

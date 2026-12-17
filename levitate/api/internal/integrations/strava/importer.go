@@ -15,6 +15,10 @@ import (
 // BackfillDays is how far back connecting imports.
 const BackfillDays = 90
 
+// BackfillFailedMessage is the connection's last_error when the import on
+// connect stopped before it finished.
+const BackfillFailedMessage = "The import of your last 90 days from Strava stopped before it finished. Disconnect and connect again to try again."
+
 // maxEvents is how many webhook events are worked on at once. Past it the
 // webhook refuses the event and Strava sends it again.
 const maxEvents = 16
@@ -85,8 +89,14 @@ func (im *Importer) StartBackfill(userID string) {
 	go func() {
 		defer im.wg.Done()
 		ctx := context.Background()
-		if err := im.Backfill(ctx, userID); err != nil {
-			telemetry.Logf(ctx, "strava: backfill userID=%s: %v", userID, err)
+		err := im.Backfill(ctx, userID)
+		if err == nil || errors.Is(err, ErrNeedsReconnect) || errors.Is(err, pgx.ErrNoRows) {
+			// Done; or the connection already says why, or is gone.
+			return
+		}
+		telemetry.Logf(ctx, "strava: backfill userID=%s: %v", userID, err)
+		if err := im.connections.RecordSyncError(ctx, userID, Provider, BackfillFailedMessage); err != nil {
+			telemetry.Logf(ctx, "strava: record backfill failure userID=%s: %v", userID, err)
 		}
 	}()
 }

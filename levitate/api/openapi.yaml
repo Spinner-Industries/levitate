@@ -9305,13 +9305,27 @@ paths:
       - name: client
         in: query
         required: false
-        description: '`app` ends the flow at the iOS app''s `levitate://integrations` callback
-          instead of the web Integrations page.'
+        description: '`app` answers the authorization page''s URL as JSON (the app opens it in
+          its web authentication session, which cannot follow a redirect with the caller''s token)
+          and ends the flow at the app''s `levitate://integrations` callback instead of the web
+          Integrations page.'
         schema:
           type: string
           enum:
           - app
       responses:
+        '200':
+          description: With `client=app`, the authorization page's URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - url
+                properties:
+                  url:
+                    type: string
+                    format: uri
         '302':
           description: To Strava's authorization page.
           headers:
@@ -22376,6 +22390,8 @@ components:
       - account_name
       - last_sync_at
       - last_error
+      - importing
+      - imported_count
       properties:
         provider:
           type: string
@@ -22414,6 +22430,15 @@ components:
           type:
           - string
           - 'null'
+          description: Why the connection needs reconnecting, or why its last sync (the first
+            import, say) stopped.
+        importing:
+          type: boolean
+          description: A new connection's first import is still running (connected, never synced,
+            no error).
+        imported_count:
+          type: integer
+          description: How many of the caller's activities came from the provider.
     Invite:
       type: object
       required:
@@ -26739,6 +26764,7 @@ components:
       - distance_meters
       - elevation_gain_meters
       - source
+      - external_url
       properties:
         id:
           type: string
@@ -26768,6 +26794,12 @@ components:
           - manual
           - strava
           - mountain_project
+        external_url:
+          type:
+          - string
+          - 'null'
+          description: An imported activity's page at its source ("View on Strava"); null for a
+            manual one.
     WeekPlanDoneOutside:
       type: object
       description: The week's activities, kept apart from the planned counts. Each activity is one

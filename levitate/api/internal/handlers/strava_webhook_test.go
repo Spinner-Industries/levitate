@@ -300,4 +300,21 @@ func TestStrava_ConnectBackfills(t *testing.T) {
 	if rows, _ := listStravaActivities(t, env, token); len(rows) != 1 || rows[0].Name != "Yesterday" {
 		t.Errorf("after connect: %+v, want the recent ride backfilled", rows)
 	}
+	rows, _ := getIntegrations(t, env.url, token)
+	if rows[0].Importing || rows[0].ImportedCount != 1 || rows[0].LastSyncAt == nil {
+		t.Errorf("after the backfill: %+v, want done, with 1 imported and a sync recorded", rows[0])
+	}
+}
+
+func TestStrava_FailedBackfillSaysSo(t *testing.T) {
+	env := stravaServer(t, true)
+	env.stub.mu.Lock()
+	env.stub.listStatus = http.StatusInternalServerError
+	env.stub.mu.Unlock()
+
+	_, token := connectedRider(t, env)
+	rows, _ := getIntegrations(t, env.url, token)
+	if !rows[0].Connected || rows[0].Importing || rows[0].LastError == nil {
+		t.Errorf("after a failed backfill: %+v, want connected, no longer importing, with the reason", rows[0])
+	}
 }

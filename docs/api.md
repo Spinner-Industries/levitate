@@ -162,8 +162,9 @@ caller's own rows, and another user's activity is a `404`.
 
 `GET /week-plan` shows the week's activities, those whose `local_date` falls
 in it, oldest first, under `activities` (id, sport, name, local date,
-duration, distance, elevation and source). They are training but not a plan,
-so the totals count them apart from the planned rows, in
+duration, distance, elevation, source and an imported one's
+`external_url`). They are training but not a plan, so the totals count them
+apart from the planned rows, in
 `totals.done_outside`:
 
 - `sessions` and `duration_sec` for the week. Each activity is one session;
@@ -184,7 +185,10 @@ not add to `actual` or decide `status`; other targets have it null.
 `google_calendar`) with `available` (whether this deployment can connect it;
 see `docs/local-stack.md`), `connected`, the connection's `status`
 (`connected`, or `needs_reconnect` after a token stopped working, with
-`last_error` saying why), the account's display name and `last_sync_at`.
+`last_error` saying why), the account's display name and `last_sync_at`,
+`importing` while a new connection's first import runs (connected, never
+synced, no error; a first import that stops says why in `last_error`), and
+`imported_count`, the activities that came from it.
 `DELETE /integrations/{provider}` disconnects, revoking the connection with
 the provider when it offers a way to. No response carries a token: they are
 kept encrypted on the server. Deleting an account disconnects every
@@ -198,7 +202,10 @@ and good for ten minutes. Strava sends the browser back to the public
 `GET /integrations/strava/callback` through the web site's `/api` proxy; the
 callback checks the state, exchanges the code, stores the tokens with the
 athlete's id and name, and redirects to the web Integrations page (or
-`levitate://integrations` when the connect request carried `client=app`)
+`levitate://integrations` when the connect request carried `client=app`,
+which also answers the authorization page's URL as JSON, `{"url": …}`, instead
+of redirecting: the app's web authentication session cannot follow a redirect
+that needs the user's token)
 with `provider=strava&result=…`: `connected`, `denied`, `missing_scope`,
 `invalid_state`, `expired`, `unavailable` or `failed`. Only `connected`
 stores anything. An access token is refreshed when it expires within five

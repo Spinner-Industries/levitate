@@ -30,6 +30,9 @@ type IntegrationConnection struct {
 	Settings            json.RawMessage `json:"settings"`
 	CreatedAt           time.Time       `json:"created_at"`
 	UpdatedAt           time.Time       `json:"updated_at"`
+	// ImportedCount is how many of the user's activities came from the
+	// provider; List fills it.
+	ImportedCount int `json:"imported_count"`
 }
 
 // IntegrationTokens are a connection's decrypted tokens. They format as
@@ -124,10 +127,13 @@ func (s *IntegrationConnectionStore) Save(ctx context.Context, userID string, in
 	return c, err
 }
 
-// List returns userID's connections, without tokens.
+// List returns userID's connections, without tokens, each with how many
+// activities it imported.
 func (s *IntegrationConnectionStore) List(ctx context.Context, userID string) ([]IntegrationConnection, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT `+integrationConnectionCols+` FROM integration_connections WHERE user_id=$1 ORDER BY provider`, userID)
+		`SELECT `+integrationConnectionCols+`,
+		        (SELECT count(*)::int FROM activities a WHERE a.user_id = c.user_id AND a.source = c.provider)
+		 FROM integration_connections c WHERE c.user_id=$1 ORDER BY c.provider`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +141,8 @@ func (s *IntegrationConnectionStore) List(ctx context.Context, userID string) ([
 	connections := []IntegrationConnection{}
 	for rows.Next() {
 		var c IntegrationConnection
-		if err := scanIntegrationConnection(rows, &c); err != nil {
+		if err := rows.Scan(&c.ID, &c.Provider, &c.ExternalAccountID, &c.ExternalAccountName, &c.Scopes, &c.ExpiresAt,
+			&c.Status, &c.LastSyncAt, &c.LastError, &c.Settings, &c.CreatedAt, &c.UpdatedAt, &c.ImportedCount); err != nil {
 			return nil, err
 		}
 		connections = append(connections, c)
@@ -266,6 +273,14 @@ func (s *IntegrationConnectionStore) RecordSync(ctx context.Context, userID, pro
 		`UPDATE integration_connections SET last_sync_at=$3, last_error=NULL, updated_at=now()
 		 WHERE user_id=$1 AND provider=$2`,
 		userID, provider, at)
+}
+
+// RecordSyncError records message, which the user reads, as last_error,
+// leaving the connection connected: a sync failed, not its token.
+func (s *IntegrationConnectionStore) RecordSyncError(ctx context.Context, userID, provider, message string) error {
+	return execOne(ctx, s.pool,
+		`UPDATE integration_connections SET last_error=$3, updated_at=now() WHERE user_id=$1 AND provider=$2`,
+		userID, provider, message)
 }
 
 // Delete removes userID's connection to provider; pgx.ErrNoRows when there is

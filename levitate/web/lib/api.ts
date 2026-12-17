@@ -988,6 +988,8 @@ export type WeekActivity = {
   distance_meters: number | null;
   elevation_gain_meters: number | null;
   source: "manual" | "strava" | "mountain_project";
+  /** An imported activity's page at its source; null for a manual one. */
+  external_url: string | null;
   /** Not in GET /week-plan; GET /activities/{id} carries it. */
   notes?: string | null;
 };
@@ -1035,6 +1037,10 @@ export type Integration = {
   account_name: string | null;
   last_sync_at: string | null;
   last_error: string | null;
+  /** A new connection's first import is still running. */
+  importing: boolean;
+  /** How many activities came from the provider. */
+  imported_count: number;
 };
 
 // ---------------------------------------------------------------------------
