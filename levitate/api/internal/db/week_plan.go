@@ -85,6 +85,8 @@ func SummarizeLogged(durations []int) *LoggedDurations {
 type WeekPlanDay struct {
 	Date               string `json:"date"` // "YYYY-MM-DD"
 	ScheduledWorkoutID string `json:"scheduled_workout_id"`
+	// StartTime is the row's start time, "HH:MM"; nil for the day as a whole.
+	StartTime *string `json:"start_time"`
 	// Notes are the scheduled row's notes, so a client moving the day can
 	// send them back with PUT /scheduled-workouts/{id}, which replaces them.
 	Notes *string `json:"notes"`
@@ -113,6 +115,7 @@ func NewWeekPlanStore(pool *pgxpool.Pool) *WeekPlanStore {
 type weekPlanRow struct {
 	scheduledID string
 	notes       *string
+	startTime   *string
 	queuedID    string
 	date        *time.Time
 	workoutID   *string
@@ -131,12 +134,13 @@ func (s *WeekPlanStore) Get(ctx context.Context, userID string, weekStart time.T
 
 	var planRows []weekPlanRow
 	rows, err := s.pool.Query(ctx, `
-		SELECT sw.id, sw.date, COALESCE(lw.id, sw.workout_id), COALESCE(lw.name, w.name, ''), sw.notes
+		SELECT sw.id, sw.date, COALESCE(lw.id, sw.workout_id), COALESCE(lw.name, w.name, ''), sw.notes,
+		       to_char(sw.start_time, 'HH24:MI')
 		FROM scheduled_workouts sw
 		LEFT JOIN workouts w ON w.id = sw.workout_id`+latestOwnVersionJoin("sw.user_id")+`
 		WHERE sw.user_id = $1 AND sw.date >= $2::date AND sw.date < $2::date + 7
 		  AND (w.id IS NULL OR NOT EXISTS (SELECT 1 FROM content_access_restrictions car WHERE car.content_type='workout' AND car.root_id=w.root_id AND car.owner_user_id <> $1::uuid))
-		ORDER BY sw.date, sw.created_at`,
+		ORDER BY sw.date, sw.start_time NULLS FIRST, sw.created_at`,
 		userID, weekStart,
 	)
 	if err != nil {
@@ -145,7 +149,7 @@ func (s *WeekPlanStore) Get(ctx context.Context, userID string, weekStart time.T
 	for rows.Next() {
 		var r weekPlanRow
 		var date time.Time
-		if err := rows.Scan(&r.scheduledID, &date, &r.workoutID, &r.name, &r.notes); err != nil {
+		if err := rows.Scan(&r.scheduledID, &date, &r.workoutID, &r.name, &r.notes, &r.startTime); err != nil {
 			rows.Close()
 			return plan, err
 		}
@@ -218,7 +222,7 @@ func (s *WeekPlanStore) Get(ctx context.Context, userID string, weekStart time.T
 		}
 		e := &plan.Entries[i]
 		if r.date != nil {
-			e.Days = append(e.Days, WeekPlanDay{Date: r.date.Format("2006-01-02"), ScheduledWorkoutID: r.scheduledID, Notes: r.notes})
+			e.Days = append(e.Days, WeekPlanDay{Date: r.date.Format("2006-01-02"), ScheduledWorkoutID: r.scheduledID, StartTime: r.startTime, Notes: r.notes})
 		} else {
 			e.UnscheduledCount += r.unscheduled
 			e.QueuedWorkoutIDs = append(e.QueuedWorkoutIDs, r.queuedID)

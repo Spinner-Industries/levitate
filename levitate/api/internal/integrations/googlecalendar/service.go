@@ -35,20 +35,21 @@ type Settings struct {
 type Service struct {
 	client *Client
 	store  *db.IntegrationConnectionStore
+	queue  *db.GoogleCalendarSyncStore
 	// Now is the clock; tests move it.
 	Now func() time.Time
 }
 
-func NewService(client *Client, store *db.IntegrationConnectionStore) *Service {
-	return &Service{client: client, store: store, Now: time.Now}
+func NewService(client *Client, store *db.IntegrationConnectionStore, queue *db.GoogleCalendarSyncStore) *Service {
+	return &Service{client: client, store: store, queue: queue, Now: time.Now}
 }
 
 // Register builds the Service from the registry's google_calendar client and
 // cfg, and gives the provider its revoke and calendar-deleting hooks.
-func Register(registry *integrations.Registry, store *db.IntegrationConnectionStore, cfg Config) *Service {
+func Register(registry *integrations.Registry, store *db.IntegrationConnectionStore, queue *db.GoogleCalendarSyncStore, cfg Config) *Service {
 	p, _ := registry.Get(Provider)
 	cfg.ClientID, cfg.ClientSecret = p.ClientID, p.ClientSecret()
-	s := NewService(NewClient(cfg), store)
+	s := NewService(NewClient(cfg), store, queue)
 	registry.Configure(Provider, func(p *integrations.Provider) {
 		p.Revoke = s.client.Revoke
 		p.RemoveData = s.DeleteCalendar
@@ -61,7 +62,8 @@ func (s *Service) AuthURL(state string) string { return s.client.AuthURL(state) 
 
 // Connect finishes the consent: it trades code for tokens, makes the
 // Levitate calendar (or keeps the one an earlier connection made, if it is
-// still there) and saves the connection with the calendar's id.
+// still there), saves the connection with the calendar's id and queues the
+// scheduled workouts to be written to it.
 func (s *Service) Connect(ctx context.Context, userID, code string) (db.IntegrationConnection, error) {
 	tokens, scopes, err := s.client.Exchange(ctx, code)
 	if err != nil {
@@ -77,7 +79,7 @@ func (s *Service) Connect(ctx context.Context, userID, code string) (db.Integrat
 	case err == nil:
 		var prior Settings
 		if json.Unmarshal(existing.Settings, &prior) == nil && prior.CalendarID != "" {
-			err := s.client.GetCalendar(ctx, tokens.AccessToken, prior.CalendarID)
+			_, err := s.client.GetCalendar(ctx, tokens.AccessToken, prior.CalendarID)
 			if err == nil {
 				calendarID = prior.CalendarID
 			} else if !errors.Is(err, ErrNotFound) {
@@ -97,39 +99,53 @@ func (s *Service) Connect(ctx context.Context, userID, code string) (db.Integrat
 	if err != nil {
 		return db.IntegrationConnection{}, err
 	}
-	return s.store.Save(ctx, userID, db.IntegrationConnectionInput{
+	conn, err := s.store.Save(ctx, userID, db.IntegrationConnectionInput{
 		Provider: Provider, ExternalAccountID: calendarID, Scopes: scopes, Tokens: tokens, Settings: settings,
 	})
+	if err != nil {
+		return conn, err
+	}
+	return conn, s.queue.Enqueue(ctx, userID)
 }
 
-// Calendar returns a working access token and the Levitate calendar's id for
-// userID, refreshing the token when it has expired. Every sync starts here.
-// When the token is refused or the calendar was deleted it marks the
-// connection needs_reconnect, saying which, and returns ErrNeedsReconnect.
-func (s *Service) Calendar(ctx context.Context, userID string) (accessToken, calendarID string, err error) {
+// Target is where a sync writes: the connection, a working access token,
+// and the Levitate calendar with its time zone.
+type Target struct {
+	Connection  db.IntegrationConnection
+	AccessToken string
+	CalendarID  string
+	TimeZone    string
+}
+
+// Calendar returns the Target for userID, refreshing the token when it has
+// expired. Every sync starts here. When the token is refused or the calendar
+// was deleted it marks the connection needs_reconnect, saying which, and
+// returns ErrNeedsReconnect.
+func (s *Service) Calendar(ctx context.Context, userID string) (Target, error) {
 	conn, err := s.store.Get(ctx, userID, Provider)
 	if err != nil {
-		return "", "", err
+		return Target{}, err
 	}
 	if conn.Status == "needs_reconnect" {
-		return "", "", ErrNeedsReconnect
+		return Target{}, ErrNeedsReconnect
 	}
-	if accessToken, err = s.accessToken(ctx, userID); err != nil {
-		return "", "", err
+	accessToken, err := s.accessToken(ctx, userID)
+	if err != nil {
+		return Target{}, err
 	}
 	var settings Settings
 	_ = json.Unmarshal(conn.Settings, &settings)
 	if settings.CalendarID == "" {
-		return "", "", s.needsReconnect(ctx, userID, CalendarDeletedMessage)
+		return Target{}, s.needsReconnect(ctx, userID, CalendarDeletedMessage)
 	}
-	err = s.client.GetCalendar(ctx, accessToken, settings.CalendarID)
+	calendar, err := s.client.GetCalendar(ctx, accessToken, settings.CalendarID)
 	if errors.Is(err, ErrNotFound) {
-		return "", "", s.needsReconnect(ctx, userID, CalendarDeletedMessage)
+		return Target{}, s.needsReconnect(ctx, userID, CalendarDeletedMessage)
 	}
 	if err != nil {
-		return "", "", err
+		return Target{}, err
 	}
-	return accessToken, settings.CalendarID, nil
+	return Target{Connection: conn, AccessToken: accessToken, CalendarID: settings.CalendarID, TimeZone: calendar.TimeZone}, nil
 }
 
 // DeleteCalendar deletes userID's Levitate calendar and its events, as a

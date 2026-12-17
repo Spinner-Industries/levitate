@@ -205,7 +205,7 @@ func (h *QueuedWorkoutHandler) Assign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sw, err := h.swStore.Create(r.Context(), userID, workoutID, req.Date, nil)
+	sw, err := h.swStore.Create(r.Context(), userID, workoutID, req.Date, nil, nil)
 	if err != nil {
 		if writeWorkoutArchived(w, err) {
 			return

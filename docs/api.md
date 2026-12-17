@@ -200,6 +200,22 @@ and returns the connection. Everything the integration writes goes on that
 calendar. `DELETE /integrations/google_calendar?delete_calendar=true` also
 deletes it; without the parameter it is left in the user's account.
 
+Once connected, every scheduled workout dated from 7 days ago to 60 days ahead
+(in the calendar's time zone) has one event there: a timed event lasting the
+workout's estimated time (rounded up to 5 minutes, at least 15) when it has a
+`start_time`, an all-day event otherwise, titled with the workout's name (with
+a ✓ once a session is logged against it). Scheduling, moving, renaming or
+unscheduling only queues the change; a background worker writes it and
+retries with backoff, so no request waits on or fails because of Google. While
+writes fail, the connection's `last_error` says so.
+
+## Scheduled workouts
+
+`POST` and `PUT /scheduled-workouts[/{id}]` take an optional `start_time`,
+`"HH:MM"` in the user's time zone, returned on every scheduled workout and on
+the week plan's days. `null` is the day as a whole. A `PUT` without the field
+keeps the start time, so clients that do not know it change nothing.
+
 ## Staging-only routes
 
 Operations marked `x-staging-only: true` exist only on a server started with

@@ -546,7 +546,7 @@ func TestQueuedAndScheduledWorkoutsFollowTheLatestVersion(t *testing.T) {
 	if _, err := recurring.Create(ctx, userID, &d.ID, 1, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := scheduled.Create(ctx, userID, &d.ID, time.Now().Format("2006-01-02"), nil); err != nil {
+	if _, err := scheduled.Create(ctx, userID, &d.ID, time.Now().Format("2006-01-02"), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	weekStart := time.Now().UTC().Truncate(24 * time.Hour)

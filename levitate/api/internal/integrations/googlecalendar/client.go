@@ -31,8 +31,10 @@ const CalendarName = "Levitate"
 var (
 	// ErrInvalidGrant is Google refusing a code or refresh token.
 	ErrInvalidGrant = errors.New("google refused the grant")
-	// ErrNotFound is a calendar that no longer exists.
+	// ErrNotFound is a calendar or event that no longer exists.
 	ErrNotFound = errors.New("google calendar not found")
+	// ErrConflict is an event id already taken.
+	ErrConflict = errors.New("google calendar event already exists")
 )
 
 // Client is the few Google endpoints this integration calls. With BaseURL
@@ -191,15 +193,75 @@ func (c *Client) CreateCalendar(ctx context.Context, accessToken string) (string
 	return out.ID, nil
 }
 
-// GetCalendar checks the calendar exists; ErrNotFound when it was deleted.
-func (c *Client) GetCalendar(ctx context.Context, accessToken, calendarID string) error {
-	return c.call(ctx, accessToken, http.MethodGet, "/calendars/"+url.PathEscape(calendarID), nil, nil)
+// Calendar is a calendar as Google describes it.
+type Calendar struct {
+	ID string `json:"id"`
+	// TimeZone is the calendar's IANA time zone, which Google sets from the
+	// account's when it makes the calendar.
+	TimeZone string `json:"timeZone"`
+}
+
+// GetCalendar reads the calendar; ErrNotFound when it was deleted.
+func (c *Client) GetCalendar(ctx context.Context, accessToken, calendarID string) (Calendar, error) {
+	var out Calendar
+	err := c.call(ctx, accessToken, http.MethodGet, "/calendars/"+url.PathEscape(calendarID), nil, &out)
+	return out, err
 }
 
 // DeleteCalendar deletes the calendar and its events; ErrNotFound when it is
 // already gone.
 func (c *Client) DeleteCalendar(ctx context.Context, accessToken, calendarID string) error {
 	return c.call(ctx, accessToken, http.MethodDelete, "/calendars/"+url.PathEscape(calendarID), nil, nil)
+}
+
+// EventTime is an event's start or end: Date for an all-day event, or
+// DateTime (local, without an offset) in TimeZone.
+type EventTime struct {
+	Date     string `json:"date,omitempty"`
+	DateTime string `json:"dateTime,omitempty"`
+	TimeZone string `json:"timeZone,omitempty"`
+}
+
+// ExtendedProperties are an event's properties only this app sees.
+type ExtendedProperties struct {
+	Private map[string]string `json:"private"`
+}
+
+// Event is an event as this integration writes it.
+type Event struct {
+	ID                 string             `json:"id,omitempty"`
+	Status             string             `json:"status,omitempty"`
+	Summary            string             `json:"summary"`
+	Description        string             `json:"description"`
+	Start              EventTime          `json:"start"`
+	End                EventTime          `json:"end"`
+	ExtendedProperties ExtendedProperties `json:"extendedProperties"`
+	ETag               string             `json:"etag,omitempty"`
+}
+
+func eventsPath(calendarID string) string {
+	return "/calendars/" + url.PathEscape(calendarID) + "/events"
+}
+
+// InsertEvent creates event, with the id it carries; ErrConflict when an
+// event with that id already exists (or did, and was deleted).
+func (c *Client) InsertEvent(ctx context.Context, accessToken, calendarID string, event Event) (Event, error) {
+	var out Event
+	err := c.call(ctx, accessToken, http.MethodPost, eventsPath(calendarID), event, &out)
+	return out, err
+}
+
+// UpdateEvent replaces the event eventID with event, restoring it if it was
+// deleted; ErrNotFound when there is no such event.
+func (c *Client) UpdateEvent(ctx context.Context, accessToken, calendarID, eventID string, event Event) (Event, error) {
+	var out Event
+	err := c.call(ctx, accessToken, http.MethodPut, eventsPath(calendarID)+"/"+url.PathEscape(eventID), event, &out)
+	return out, err
+}
+
+// DeleteEvent deletes the event; ErrNotFound when it is already gone.
+func (c *Client) DeleteEvent(ctx context.Context, accessToken, calendarID, eventID string) error {
+	return c.call(ctx, accessToken, http.MethodDelete, eventsPath(calendarID)+"/"+url.PathEscape(eventID), nil, nil)
 }
 
 func (c *Client) call(ctx context.Context, accessToken, method, path string, in, out any) error {
@@ -227,6 +289,8 @@ func (c *Client) call(ctx context.Context, accessToken, method, path string, in,
 	switch {
 	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone:
 		return ErrNotFound
+	case resp.StatusCode == http.StatusConflict:
+		return ErrConflict
 	case resp.StatusCode < 200 || resp.StatusCode > 299:
 		return fmt.Errorf("google calendar %s %s: status %d", method, strings.SplitN(path, "/", 3)[1], resp.StatusCode)
 	case out != nil:

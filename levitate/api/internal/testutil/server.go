@@ -123,7 +123,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 		opts.Integrations = integrations.FromEnv(func(string) string { return "" }, opts.IntegrationCipher != nil, opts.SendsOff)
 	}
 	integrationStore := db.NewIntegrationConnectionStore(pool, opts.IntegrationCipher)
-	googleCalendar := googlecalendar.Register(opts.Integrations, integrationStore, googlecalendar.Config{
+	googleCalendar := googlecalendar.Register(opts.Integrations, integrationStore, db.NewGoogleCalendarSyncStore(pool), googlecalendar.Config{
 		RedirectURI: "http://localhost:3000/settings/integrations/google-calendar/callback", BaseURL: opts.GoogleAPIBaseURL,
 	})
 	accountDeletionHandler := handlers.NewAccountDeletionHandler(pool, opts.AppleClient, opts.AppleTokenCipher).WithSendsOff(opts.SendsOff).

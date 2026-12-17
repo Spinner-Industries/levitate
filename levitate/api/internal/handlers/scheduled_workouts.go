@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	authmiddleware "github.com/Spinner-Industries/levitate/auth-kit/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
@@ -47,11 +48,28 @@ func (h *ScheduledWorkoutHandler) List(w http.ResponseWriter, r *http.Request) {
 }
 
 type scheduledWorkoutRequest struct {
-	WorkoutID  string  `json:"workout_id"`
-	Date       string  `json:"date"` // "YYYY-MM-DD"
-	Notes      *string `json:"notes"`
-	FlagReason *string `json:"flag_reason"`
-	FlagNote   *string `json:"flag_note"`
+	WorkoutID string `json:"workout_id"`
+	Date      string `json:"date"` // "YYYY-MM-DD"
+	// StartTime is "HH:MM", or null for the day as a whole. Left out of an
+	// update it is unchanged.
+	StartTime  optionalString `json:"start_time"`
+	Notes      *string        `json:"notes"`
+	FlagReason *string        `json:"flag_reason"`
+	FlagNote   *string        `json:"flag_note"`
+}
+
+// startTime returns the request's start time as "HH:MM", false when it is
+// not a time of day.
+func (req scheduledWorkoutRequest) startTime() (*string, bool) {
+	if req.StartTime.value == nil {
+		return nil, true
+	}
+	t, err := time.Parse("15:04", *req.StartTime.value)
+	if err != nil {
+		return nil, false
+	}
+	formatted := t.Format("15:04")
+	return &formatted, true
 }
 
 // Create schedules a workout for the authenticated user on the given date.
@@ -65,6 +83,11 @@ func (h *ScheduledWorkoutHandler) Create(w http.ResponseWriter, r *http.Request)
 	}
 	if req.Date == "" {
 		http.Error(w, "date is required", http.StatusBadRequest)
+		return
+	}
+	startTime, ok := req.startTime()
+	if !ok {
+		http.Error(w, "start_time must be HH:MM", http.StatusBadRequest)
 		return
 	}
 
@@ -83,7 +106,7 @@ func (h *ScheduledWorkoutHandler) Create(w http.ResponseWriter, r *http.Request)
 			}
 		}
 	}
-	item, err := h.store.Create(r.Context(), userID, workoutID, req.Date, req.Notes)
+	item, err := h.store.Create(r.Context(), userID, workoutID, req.Date, startTime, req.Notes)
 	if err != nil {
 		if writeWorkoutArchived(w, err) {
 			return
@@ -101,7 +124,7 @@ func (h *ScheduledWorkoutHandler) Create(w http.ResponseWriter, r *http.Request)
 	json.NewEncoder(w).Encode(item)
 }
 
-// Update changes the date and/or notes of an existing scheduled workout.
+// Update changes the date, start time and/or notes of an existing scheduled workout.
 func (h *ScheduledWorkoutHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	userID := authmiddleware.GetUserID(r)
@@ -115,6 +138,11 @@ func (h *ScheduledWorkoutHandler) Update(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "date is required", http.StatusBadRequest)
 		return
 	}
+	startTime, ok := req.startTime()
+	if !ok {
+		http.Error(w, "start_time must be HH:MM", http.StatusBadRequest)
+		return
+	}
 
 	if req.FlagReason != nil {
 		switch *req.FlagReason {
@@ -125,7 +153,7 @@ func (h *ScheduledWorkoutHandler) Update(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	item, err := h.store.Update(r.Context(), id, userID, req.Date, req.Notes, req.FlagReason, req.FlagNote)
+	item, err := h.store.Update(r.Context(), id, userID, req.Date, db.StartTimeChange{Set: req.StartTime.set, Value: startTime}, req.Notes, req.FlagReason, req.FlagNote)
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return

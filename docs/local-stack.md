@@ -87,6 +87,7 @@ unavailable and none can be connected. To turn one on, give the API:
 | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | Your Google Cloud OAuth client (below). |
 | `GOOGLE_CALENDAR_REDIRECT_URI` | Where Google sends the browser back after consent; must be listed on the OAuth client. |
 | `GOOGLE_API_BASE_URL` | Optional. Replaces every Google host (consent page, token, revoke, Calendar API) — for a stub; unset is Google. |
+| `PUBLIC_SITE_URL` | Optional. The web app's address; calendar events link to the week planner there. Unset leaves the link out. |
 
 A provider is available only when the key and both of its own values are
 set, and never on a copy running with outward sends off. Changing the key

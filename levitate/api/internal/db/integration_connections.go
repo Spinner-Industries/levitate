@@ -220,6 +220,14 @@ func (s *IntegrationConnectionStore) RecordSync(ctx context.Context, userID, pro
 		userID, provider, at)
 }
 
+// RecordSyncError records a failed sync, with message, which the user reads,
+// as last_error; the connection stays connected.
+func (s *IntegrationConnectionStore) RecordSyncError(ctx context.Context, userID, provider, message string) error {
+	return execOne(ctx, s.pool,
+		`UPDATE integration_connections SET last_error=$3, updated_at=now() WHERE user_id=$1 AND provider=$2`,
+		userID, provider, message)
+}
+
 // Delete removes userID's connection to provider; pgx.ErrNoRows when there is
 // none.
 func (s *IntegrationConnectionStore) Delete(ctx context.Context, userID, provider string) error {

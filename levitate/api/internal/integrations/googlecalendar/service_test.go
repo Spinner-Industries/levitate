@@ -29,7 +29,7 @@ func service(t *testing.T) (*googlecalendar.Service, *googlecalendartest.Stub, *
 	}
 	store := db.NewIntegrationConnectionStore(pool, cipher)
 	stub := googlecalendartest.New(t)
-	return googlecalendar.NewService(stubClient(stub), store), stub, store, userID
+	return googlecalendar.NewService(stubClient(stub), store, db.NewGoogleCalendarSyncStore(pool)), stub, store, userID
 }
 
 func settingsOf(t *testing.T, conn db.IntegrationConnection) (s googlecalendar.Settings) {
@@ -109,13 +109,14 @@ func TestService_CalendarRefreshesAnExpiredToken(t *testing.T) {
 	}
 	before, _ := store.Tokens(ctx, userID, googlecalendar.Provider)
 
-	access, calendarID, err := svc.Calendar(ctx, userID)
-	if err != nil || access != before.AccessToken || calendarID != stub.Created()[0] || stub.Refreshes() != 0 {
+	target, err := svc.Calendar(ctx, userID)
+	if err != nil || target.AccessToken != before.AccessToken || target.CalendarID != stub.Created()[0] || target.TimeZone != "UTC" || stub.Refreshes() != 0 {
 		t.Fatalf("Calendar with a fresh token: err %v, refreshes %d", err, stub.Refreshes())
 	}
 
 	svc.Now = func() time.Time { return time.Now().Add(2 * time.Hour) }
-	access, _, err = svc.Calendar(ctx, userID)
+	target, err = svc.Calendar(ctx, userID)
+	access := target.AccessToken
 	if err != nil {
 		t.Fatalf("Calendar with an expired token: %v", err)
 	}
@@ -137,7 +138,7 @@ func TestService_CalendarRefusedRefreshNeedsReconnect(t *testing.T) {
 	}
 	stub.RefuseRefresh(true)
 	svc.Now = func() time.Time { return time.Now().Add(2 * time.Hour) }
-	if _, _, err := svc.Calendar(ctx, userID); !errors.Is(err, googlecalendar.ErrNeedsReconnect) {
+	if _, err := svc.Calendar(ctx, userID); !errors.Is(err, googlecalendar.ErrNeedsReconnect) {
 		t.Fatalf("refused refresh: got %v, want ErrNeedsReconnect", err)
 	}
 	conn, _ := store.Get(ctx, userID, googlecalendar.Provider)
@@ -145,7 +146,7 @@ func TestService_CalendarRefusedRefreshNeedsReconnect(t *testing.T) {
 		t.Errorf("connection = %+v", conn)
 	}
 	stub.RefuseRefresh(false)
-	if _, _, err := svc.Calendar(ctx, userID); !errors.Is(err, googlecalendar.ErrNeedsReconnect) || stub.Refreshes() != 1 {
+	if _, err := svc.Calendar(ctx, userID); !errors.Is(err, googlecalendar.ErrNeedsReconnect) || stub.Refreshes() != 1 {
 		t.Errorf("Calendar of a connection needing reconnect: got %v after %d refreshes, want ErrNeedsReconnect without trying", err, stub.Refreshes())
 	}
 }
@@ -158,7 +159,7 @@ func TestService_CalendarDeletedNeedsReconnect(t *testing.T) {
 	}
 	stub.UserDeletes(stub.Created()[0])
 
-	if _, _, err := svc.Calendar(ctx, userID); !errors.Is(err, googlecalendar.ErrNeedsReconnect) {
+	if _, err := svc.Calendar(ctx, userID); !errors.Is(err, googlecalendar.ErrNeedsReconnect) {
 		t.Fatalf("deleted calendar: got %v, want ErrNeedsReconnect", err)
 	}
 	conn, _ := store.Get(ctx, userID, googlecalendar.Provider)

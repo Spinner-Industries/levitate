@@ -72,16 +72,16 @@ func TestClient_AgainstStub(t *testing.T) {
 	if summary, _ := stub.Calendar(id); summary != googlecalendar.CalendarName {
 		t.Errorf("calendar summary = %q, want %q", summary, googlecalendar.CalendarName)
 	}
-	if err := client.GetCalendar(ctx, tokens.AccessToken, id); err != nil {
-		t.Errorf("GetCalendar: %v", err)
+	if calendar, err := client.GetCalendar(ctx, tokens.AccessToken, id); err != nil || calendar.ID != id || calendar.TimeZone != "UTC" {
+		t.Errorf("GetCalendar: %+v, %v", calendar, err)
 	}
-	if err := client.GetCalendar(ctx, "not-a-token", id); err == nil || errors.Is(err, googlecalendar.ErrNotFound) {
+	if _, err := client.GetCalendar(ctx, "not-a-token", id); err == nil || errors.Is(err, googlecalendar.ErrNotFound) {
 		t.Errorf("GetCalendar with a bad token: got %v, want an error other than ErrNotFound", err)
 	}
 	if err := client.DeleteCalendar(ctx, tokens.AccessToken, id); err != nil {
 		t.Errorf("DeleteCalendar: %v", err)
 	}
-	if err := client.GetCalendar(ctx, tokens.AccessToken, id); !errors.Is(err, googlecalendar.ErrNotFound) {
+	if _, err := client.GetCalendar(ctx, tokens.AccessToken, id); !errors.Is(err, googlecalendar.ErrNotFound) {
 		t.Errorf("GetCalendar after delete: got %v, want ErrNotFound", err)
 	}
 

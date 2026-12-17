@@ -227,6 +227,12 @@ func main() {
 	// Retention job: delete crash reports older than 30 days.
 	go crashReportPruneJob(context.Background(), srv.crashReports)
 
+	// Google Calendar: write queued users' scheduled workouts to their
+	// Levitate calendars.
+	if srv.calendarSync != nil {
+		go srv.calendarSync.Run(context.Background(), 10*time.Second)
+	}
+
 	// Push: drain the notification outbox to APNs when a key is
 	// configured and sends are on. Otherwise the API runs with push disabled,
 	// and only pruning keeps the outbox from growing.
@@ -287,6 +293,9 @@ type server struct {
 	crashReports   *db.CrashReportStore
 	notifications  *db.NotificationStore
 	userReports    *db.UserReportStore
+	// calendarSync writes scheduled workouts to Google Calendar; nil when
+	// Google Calendar is not available.
+	calendarSync *googlecalendar.Syncer
 }
 
 // newServer builds every handler and registers every route. It starts no
@@ -309,7 +318,8 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	ugcContentValidator := db.NewUGCContentValidator(pool, ugcFilter)
 	integrationRegistry := integrations.FromEnv(os.Getenv, cfg.integrationCipher != nil, sendsOff)
 	integrationStore := db.NewIntegrationConnectionStore(pool, cfg.integrationCipher)
-	googleCalendar := googlecalendar.Register(integrationRegistry, integrationStore, googlecalendar.Config{
+	googleCalendarQueue := db.NewGoogleCalendarSyncStore(pool)
+	googleCalendar := googlecalendar.Register(integrationRegistry, integrationStore, googleCalendarQueue, googlecalendar.Config{
 		RedirectURI: os.Getenv("GOOGLE_CALENDAR_REDIRECT_URI"), BaseURL: os.Getenv("GOOGLE_API_BASE_URL"),
 	})
 	accountDeletionHandler := handlers.NewAccountDeletionHandler(pool, appleRevoker, tokenCipher).WithSendsOff(sendsOff).
@@ -426,6 +436,10 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
 	integrationHandler := handlers.NewIntegrationHandler(integrationStore, integrationRegistry)
 	googleCalendarHandler := handlers.NewGoogleCalendarHandler(integrationRegistry, integrations.NewStates(pool, jwtSecret), googleCalendar)
+	var calendarSync *googlecalendar.Syncer
+	if p, _ := integrationRegistry.Get(googlecalendar.Provider); p.Available {
+		calendarSync = googlecalendar.NewSyncer(googleCalendar, googleCalendarQueue, db.NewWorkoutStore(pool), os.Getenv("PUBLIC_SITE_URL"))
+	}
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -1071,6 +1085,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 		crashReports:   crashReportStore,
 		notifications:  notificationStore,
 		userReports:    userReportStore,
+		calendarSync:   calendarSync,
 	}
 }
 

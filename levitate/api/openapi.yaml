@@ -24830,6 +24830,13 @@ components:
           type: string
           format: date-time
           description: The scheduled day, at midnight UTC.
+        start_time:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-2][0-9]:[0-5][0-9]$
+          description: The time of day it starts, HH:MM in the user's time zone; null for the day
+            as a whole.
         notes:
           type:
           - string
@@ -24910,6 +24917,14 @@ components:
           type: string
           format: date
           description: Required, YYYY-MM-DD.
+        start_time:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-2]?[0-9]:[0-5][0-9]$
+          description: The time of day it starts, HH:MM (24-hour) in the user's time zone; null for
+            the day as a whole. Left out of an update, the start time is unchanged; anything that
+            is not a time of day is 400.
         notes:
           type:
           - string
@@ -26809,6 +26824,11 @@ components:
         scheduled_workout_id:
           type: string
           format: uuid
+        start_time:
+          type:
+          - string
+          - 'null'
+          description: The scheduled row's start time, HH:MM; null for the day as a whole.
         notes:
           type:
           - string
