@@ -9435,6 +9435,47 @@ paths:
             text/plain:
               schema:
                 type: string
+  /levitate/v1/integrations/google-calendar/notifications:
+    post:
+      operationId: googleCalendarNotification
+      tags:
+      - Integrations
+      summary: Receives Google's notification that a watched Levitate calendar changed.
+      description: Public; Google calls it. It trusts nothing in the request but the
+        `X-Goog-Channel-ID` and `X-Goog-Channel-Token` headers, which must match a push
+        channel this API opened on a connection's calendar (its token is stored hashed).
+        It queues that connection's sync, which reads the changes back, and answers at
+        once. Channels are renewed a day before they expire; a replaced channel is 404.
+      security: []
+      parameters:
+      - name: X-Goog-Channel-ID
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: X-Goog-Channel-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The connection's sync is queued.
+        '403':
+          description: The token is not the channel's.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: No channel has this id, or Google Calendar is not available on this
+            deployment.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/invites:
     get:
       operationId: listInvites

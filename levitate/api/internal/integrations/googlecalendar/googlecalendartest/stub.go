@@ -8,9 +8,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/googlecalendar"
 )
@@ -48,16 +50,36 @@ type Stub struct {
 	events     map[string]map[string]*stubEvent
 	etags      int
 	eventCalls int
+	// seq numbers every change to an event; a sync token is the seq read up
+	// to.
+	seq           int
+	tokensExpired bool
+	channels      map[string]*stubChannel
 }
 
 type stubEvent struct {
 	event     googlecalendar.Event
 	cancelled bool
+	seq       int
+}
+
+type stubChannel struct {
+	calendarID, address, token, resourceID string
+	stopped                                bool
+}
+
+// changed stamps e as changed at: a new etag, seq and updated time.
+func (s *Stub) changed(e *stubEvent, at time.Time) {
+	s.etags++
+	s.seq++
+	e.event.ETag = fmt.Sprintf(`"%d"`, s.etags)
+	e.seq = s.seq
+	e.event.Updated = at.UTC().Format(time.RFC3339Nano)
 }
 
 // New starts a Stub, closed when t ends.
 func New(t *testing.T) *Stub {
-	s := &Stub{calendars: map[string]string{}, valid: map[string]bool{}, timeZone: "UTC", events: map[string]map[string]*stubEvent{}}
+	s := &Stub{calendars: map[string]string{}, valid: map[string]bool{}, timeZone: "UTC", events: map[string]map[string]*stubEvent{}, channels: map[string]*stubChannel{}}
 	server := httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(server.Close)
 	s.URL = server.URL
@@ -163,13 +185,107 @@ func (s *Stub) Events(calendarID string) []googlecalendar.Event {
 // EventCalls counts the event writes and deletes Google answered.
 func (s *Stub) EventCalls() int { return locked(s, func() int { return s.eventCalls }) }
 
-// UserDeletesEvent deletes an event, as the user would in Google Calendar.
-func (s *Stub) UserDeletesEvent(calendarID, eventID string) {
+// UserDeletesEvent deletes an event, as the user would in Google Calendar,
+// at at.
+func (s *Stub) UserDeletesEvent(calendarID, eventID string, at time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if e, ok := s.events[calendarID][eventID]; ok {
 		e.cancelled = true
+		s.changed(e, at)
 	}
+}
+
+// UserEdits changes an event, as the user would in Google Calendar, at at.
+func (s *Stub) UserEdits(calendarID, eventID string, at time.Time, edit func(*googlecalendar.Event)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if e, ok := s.events[calendarID][eventID]; ok {
+		edit(&e.event)
+		s.changed(e, at)
+	}
+}
+
+// UserCreates adds an event of the user's own to the calendar.
+func (s *Stub) UserCreates(calendarID string, event googlecalendar.Event) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.events[calendarID] == nil {
+		s.events[calendarID] = map[string]*stubEvent{}
+	}
+	e := &stubEvent{event: event}
+	s.events[calendarID][event.ID] = e
+	s.changed(e, time.Now())
+}
+
+// Event is calendarID's event id, deleted or not.
+func (s *Stub) Event(calendarID, eventID string) (googlecalendar.Event, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, ok := s.events[calendarID][eventID]
+	if !ok || e.cancelled {
+		return googlecalendar.Event{}, false
+	}
+	return e.event, true
+}
+
+// ExpireSyncTokens makes Google refuse every sync token (410) until the next
+// full read.
+func (s *Stub) ExpireSyncTokens() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tokensExpired = true
+}
+
+// Channels are the ids of the push channels open on calendarID.
+func (s *Stub) Channels(calendarID string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var ids []string
+	for id, c := range s.channels {
+		if c.calendarID == calendarID && !c.stopped {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// ChannelToken is the token channelID was opened with, which Google echoes
+// on every notification.
+func (s *Stub) ChannelToken(channelID string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c, ok := s.channels[channelID]; ok {
+		return c.token
+	}
+	return ""
+}
+
+// Notify sends channelID's notification of a change, as Google would, and
+// returns the status it was answered with.
+func (s *Stub) Notify(t *testing.T, channelID string) int {
+	t.Helper()
+	s.mu.Lock()
+	c, ok := s.channels[channelID]
+	s.mu.Unlock()
+	if !ok {
+		t.Fatalf("no channel %s", channelID)
+	}
+	req, err := http.NewRequest(http.MethodPost, c.address, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Goog-Channel-ID", channelID)
+	req.Header.Set("X-Goog-Channel-Token", c.token)
+	req.Header.Set("X-Goog-Resource-ID", c.resourceID)
+	req.Header.Set("X-Goog-Resource-State", "exists")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp.StatusCode
 }
 
 func (s *Stub) serve(w http.ResponseWriter, r *http.Request) {
@@ -181,6 +297,19 @@ func (s *Stub) serve(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && r.URL.Path == "/revoke":
 		r.ParseForm()
 		s.revoked = append(s.revoked, r.PostForm.Get("token"))
+	case r.Method == http.MethodPost && r.URL.Path == "/calendar/v3/channels/stop":
+		var in struct {
+			ID         string `json:"id"`
+			ResourceID string `json:"resourceId"`
+		}
+		json.NewDecoder(r.Body).Decode(&in)
+		c, ok := s.channels[in.ID]
+		if !ok || c.stopped || c.resourceID != in.ResourceID {
+			http.Error(w, `{"error":{"code":404}}`, http.StatusNotFound)
+			return
+		}
+		c.stopped = true
+		w.WriteHeader(http.StatusNoContent)
 	case strings.HasPrefix(r.URL.Path, "/calendar/v3/calendars"):
 		if !s.valid[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")] {
 			http.Error(w, `{"error":{"code":401}}`, http.StatusUnauthorized)
@@ -276,12 +405,28 @@ func (s *Stub) serveEvents(w http.ResponseWriter, r *http.Request, calendarID, e
 	}
 	events := s.events[calendarID]
 	answer := func(e *stubEvent) {
-		s.etags++
-		e.event.ETag = fmt.Sprintf(`"%d"`, s.etags)
+		s.changed(e, time.Now())
 		s.eventCalls++
 		json.NewEncoder(w).Encode(e.event)
 	}
 	switch {
+	case r.Method == http.MethodGet && eventID == "":
+		s.list(w, r, events)
+	case r.Method == http.MethodPost && eventID == "watch":
+		var in struct {
+			ID      string            `json:"id"`
+			Address string            `json:"address"`
+			Token   string            `json:"token"`
+			Params  map[string]string `json:"params"`
+		}
+		json.NewDecoder(r.Body).Decode(&in)
+		ttl, _ := strconv.Atoi(in.Params["ttl"])
+		c := &stubChannel{calendarID: calendarID, address: in.Address, token: in.Token, resourceID: "resource-" + in.ID}
+		s.channels[in.ID] = c
+		json.NewEncoder(w).Encode(map[string]string{
+			"id": in.ID, "resourceId": c.resourceID,
+			"expiration": strconv.FormatInt(time.Now().Add(time.Duration(ttl)*time.Second).UnixMilli(), 10),
+		})
 	case r.Method == http.MethodPost && eventID == "":
 		var e googlecalendar.Event
 		json.NewDecoder(r.Body).Decode(&e)
@@ -306,9 +451,38 @@ func (s *Stub) serveEvents(w http.ResponseWriter, r *http.Request, calendarID, e
 		http.Error(w, `{"error":{"code":410}}`, http.StatusGone)
 	case r.Method == http.MethodDelete && events[eventID] != nil:
 		events[eventID].cancelled = true
+		s.changed(events[eventID], time.Now())
 		s.eventCalls++
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		http.Error(w, `{"error":{"code":404}}`, http.StatusNotFound)
 	}
+}
+
+// list answers an events.list: everything changed after the sync token's
+// seq, or everything with none, deleted events included.
+func (s *Stub) list(w http.ResponseWriter, r *http.Request, events map[string]*stubEvent) {
+	after := 0
+	if token := r.URL.Query().Get("syncToken"); token != "" {
+		if s.tokensExpired {
+			http.Error(w, `{"error":{"code":410}}`, http.StatusGone)
+			return
+		}
+		after, _ = strconv.Atoi(strings.TrimPrefix(token, "seq-"))
+	} else {
+		s.tokensExpired = false
+	}
+	page := googlecalendar.EventPage{Items: []googlecalendar.Event{}, NextSyncToken: fmt.Sprintf("seq-%d", s.seq)}
+	for _, e := range events {
+		if e.seq <= after {
+			continue
+		}
+		event := e.event
+		if e.cancelled {
+			event.Status = "cancelled"
+		}
+		page.Items = append(page.Items, event)
+	}
+	slices.SortFunc(page.Items, func(a, b googlecalendar.Event) int { return strings.Compare(a.ID, b.ID) })
+	json.NewEncoder(w).Encode(page)
 }

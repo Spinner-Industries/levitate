@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/googlecalendar"
@@ -96,5 +97,54 @@ func TestClient_AgainstStub(t *testing.T) {
 
 	if err := client.Revoke(ctx, db.IntegrationTokens{AccessToken: "a", RefreshToken: "r"}); err != nil || len(stub.Revoked()) != 1 || stub.Revoked()[0] != "r" {
 		t.Errorf("Revoke: err %v, revoked %v; want the refresh token revoked", err, stub.Revoked())
+	}
+}
+
+func TestClient_ListAndWatch(t *testing.T) {
+	ctx := context.Background()
+	stub := googlecalendartest.New(t)
+	client := stubClient(stub)
+	tokens, _, err := client.Exchange(ctx, googlecalendartest.GoodCode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calendarID, err := client.CreateCalendar(ctx, tokens.AccessToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := googlecalendar.EventTime{Date: "2026-12-18"}
+	for _, id := range []string{"leva", "levb"} {
+		if _, err := client.InsertEvent(ctx, tokens.AccessToken, calendarID, googlecalendar.Event{ID: id, Start: day, End: day}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, token, err := client.ListEvents(ctx, tokens.AccessToken, calendarID, "")
+	if err != nil || len(all) != 2 || token == "" {
+		t.Fatalf("full list: %d events, token %q, err %v", len(all), token, err)
+	}
+	if err := client.DeleteEvent(ctx, tokens.AccessToken, calendarID, "levb"); err != nil {
+		t.Fatal(err)
+	}
+	changed, next, err := client.ListEvents(ctx, tokens.AccessToken, calendarID, token)
+	if err != nil || len(changed) != 1 || changed[0].ID != "levb" || changed[0].Status != "cancelled" || next == token {
+		t.Errorf("incremental list: %+v, token %q, err %v; want levb cancelled", changed, next, err)
+	}
+	stub.ExpireSyncTokens()
+	if _, _, err := client.ListEvents(ctx, tokens.AccessToken, calendarID, next); !errors.Is(err, googlecalendar.ErrGone) || !errors.Is(err, googlecalendar.ErrNotFound) {
+		t.Errorf("list with an expired token: got %v, want ErrGone", err)
+	}
+
+	channel, err := client.Watch(ctx, tokens.AccessToken, calendarID, "lev-1", "https://levitate.test/hook", "secret", time.Hour)
+	if err != nil || channel.ID != "lev-1" || channel.ResourceID == "" || time.Until(channel.Expires) < 50*time.Minute {
+		t.Fatalf("Watch: %+v, %v", channel, err)
+	}
+	if got := stub.Channels(calendarID); len(got) != 1 || stub.ChannelToken("lev-1") != "secret" {
+		t.Errorf("channels = %v", got)
+	}
+	if err := client.StopChannel(ctx, tokens.AccessToken, "lev-1", channel.ResourceID); err != nil || len(stub.Channels(calendarID)) != 0 {
+		t.Errorf("StopChannel: %v, left %v", err, stub.Channels(calendarID))
+	}
+	if err := client.StopChannel(ctx, tokens.AccessToken, "lev-1", channel.ResourceID); !errors.Is(err, googlecalendar.ErrNotFound) {
+		t.Errorf("StopChannel twice: got %v, want ErrNotFound", err)
 	}
 }

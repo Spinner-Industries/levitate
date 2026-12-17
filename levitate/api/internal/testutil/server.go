@@ -270,6 +270,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 			}
 
 			r.Get("/app-config", appConfigHandler.Get)
+			r.Post("/integrations/google-calendar/notifications", googleCalendarHandler.Notify)
 			r.Post("/auth/apple", authHandler.SignInWithApple)
 			r.Get("/movements/catalog", movementHandler.ListPublicCatalog)
 			r.Get("/movements/{id}/photo", movementHandler.GetPhoto)

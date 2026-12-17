@@ -124,7 +124,7 @@ func newSyncFixture(t *testing.T, timeZone string) *syncFixture {
 	}
 	f.stub.SetTimeZone(timeZone)
 	f.svc = googlecalendar.NewService(stubClient(f.stub), f.store, f.queue)
-	f.syncer = googlecalendar.NewSyncer(f.svc, f.queue, db.NewWorkoutStore(pool), "https://levitate.test/")
+	f.syncer = googlecalendar.NewSyncer(f.svc, f.queue, db.NewWorkoutStore(pool), f.scheduled, "https://levitate.test/")
 	f.syncer.Now = func() time.Time { return today }
 	if _, err := f.svc.Connect(ctx, userID, googlecalendartest.GoodCode); err != nil {
 		t.Fatal(err)
@@ -428,7 +428,7 @@ func TestSync_ReconnectWritesToTheNewCalendar(t *testing.T) {
 	}
 }
 
-func TestSyncQueue_ChangeDuringASyncAndStaleConnections(t *testing.T) {
+func TestSyncQueue_ChangeDuringASyncAndPeriodicSyncs(t *testing.T) {
 	f := newSyncFixture(t, "UTC")
 	ctx := context.Background()
 	f.run(t)
@@ -473,17 +473,37 @@ func TestSyncQueue_ChangeDuringASyncAndStaleConnections(t *testing.T) {
 		t.Errorf("still queued after syncing the change")
 	}
 
-	// Connections not synced for a while are queued, so the window moves.
-	if _, err := f.pool.Exec(ctx, `UPDATE integration_connections SET last_sync_at = now() WHERE user_id=$1`, f.userID); err != nil {
-		t.Fatal(err)
+	// Connections are synced without a notification every 15 minutes after
+	// a change in the last day, and hourly otherwise.
+	periodic := func(lastSync, lastChange string) bool {
+		t.Helper()
+		if _, err := f.pool.Exec(ctx, `DELETE FROM google_calendar_sync_queue WHERE user_id=$1`, f.userID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.pool.Exec(ctx, `UPDATE integration_connections SET last_sync_at = now() - $2::interval WHERE user_id=$1`, f.userID, lastSync); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.pool.Exec(ctx,
+			`UPDATE google_calendar_watches SET last_change_at = now() - $2::interval
+			 WHERE connection_id = (SELECT id FROM integration_connections WHERE user_id=$1)`, f.userID, lastChange); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.queue.EnqueuePeriodic(ctx, googlecalendar.BusyEvery, googlecalendar.IdleEvery); err != nil {
+			t.Fatal(err)
+		}
+		return f.queued(t)
 	}
-	if err := f.queue.EnqueueStale(ctx, 6*time.Hour); err != nil || f.queued(t) {
-		t.Errorf("a connection synced just now was queued (err %v)", err)
-	}
-	if _, err := f.pool.Exec(ctx, `UPDATE integration_connections SET last_sync_at = now() - interval '7 hours' WHERE user_id=$1`, f.userID); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.queue.EnqueueStale(ctx, 6*time.Hour); err != nil || !f.queued(t) {
-		t.Errorf("a connection last synced 7 hours ago was not queued (err %v)", err)
+	for _, tc := range []struct {
+		lastSync, lastChange string
+		want                 bool
+	}{
+		{"1 minute", "1 hour", false},
+		{"20 minutes", "1 hour", true},
+		{"20 minutes", "2 days", false},
+		{"2 hours", "2 days", true},
+	} {
+		if got := periodic(tc.lastSync, tc.lastChange); got != tc.want {
+			t.Errorf("synced %s ago, changed %s ago: queued %v, want %v", tc.lastSync, tc.lastChange, got, tc.want)
+		}
 	}
 }

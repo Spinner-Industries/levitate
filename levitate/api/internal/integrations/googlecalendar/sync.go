@@ -2,6 +2,7 @@ package googlecalendar
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -33,36 +34,61 @@ const SyncErrorMessage = "Levitate could not update your Google Calendar. It wil
 // DoneMark starts the title of a scheduled workout that was logged.
 const DoneMark = "✓ "
 
-// Syncer writes each queued user's scheduled workouts to their Levitate
-// calendar: one event per scheduled workout in the window, created, updated
-// or deleted to match. A user's own requests only queue them (triggers do),
-// so a failure here never fails one.
+// Syncer keeps each queued user's Levitate calendar and scheduled workouts
+// in step. It first reads back what changed on the calendar (a moved,
+// retimed or deleted event moves, retimes or unschedules its workout), then
+// writes the workouts: one event per scheduled workout in the window,
+// created, updated or deleted to match. A user's own requests only queue
+// them (triggers do), so a failure here never fails one.
 type Syncer struct {
-	service  *Service
-	queue    *db.GoogleCalendarSyncStore
-	workouts *db.WorkoutStore
+	service   *Service
+	queue     *db.GoogleCalendarSyncStore
+	workouts  *db.WorkoutStore
+	scheduled *db.ScheduledWorkoutStore
 	// siteURL is the web app (PUBLIC_SITE_URL) an event links to; empty
 	// leaves the link out.
 	siteURL string
+	// NotificationURL is where Google sends a calendar's change
+	// notifications (GOOGLE_CALENDAR_NOTIFICATION_URL, the public
+	// /integrations/google-calendar/notifications); empty opens no channel,
+	// and the periodic sync alone reads changes back.
+	NotificationURL string
+	// ChannelTTL is how long a channel is asked to live; one within a day
+	// of expiring is replaced.
+	ChannelTTL time.Duration
 	// Now is the clock; tests move it.
 	Now func() time.Time
 }
 
-func NewSyncer(service *Service, queue *db.GoogleCalendarSyncStore, workouts *db.WorkoutStore, siteURL string) *Syncer {
-	return &Syncer{service: service, queue: queue, workouts: workouts, siteURL: strings.TrimRight(siteURL, "/"), Now: time.Now}
+func NewSyncer(service *Service, queue *db.GoogleCalendarSyncStore, workouts *db.WorkoutStore, scheduled *db.ScheduledWorkoutStore, siteURL string) *Syncer {
+	return &Syncer{
+		service: service, queue: queue, workouts: workouts, scheduled: scheduled,
+		siteURL: strings.TrimRight(siteURL, "/"), ChannelTTL: 7 * 24 * time.Hour, Now: time.Now,
+	}
 }
 
-// Run syncs queued users every interval until ctx ends, and every hour queues
-// the connections not synced for six hours, so the window moves with the
-// days.
+// The periodic sync, which covers a missed notification and moves the
+// window with the days: a connection with a change in the last day every
+// BusyEvery, any other every IdleEvery.
+const (
+	BusyEvery = 15 * time.Minute
+	IdleEvery = time.Hour
+)
+
+// channelRenewal is how long before it expires a channel is replaced.
+const channelRenewal = 24 * time.Hour
+
+// Run syncs queued users every interval until ctx ends, and every minute
+// queues the connections due a periodic sync. A channel close to expiring
+// is replaced by the sync that finds it so.
 func (s *Syncer) Run(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	var swept time.Time
 	for {
-		if time.Since(swept) >= time.Hour {
-			if err := s.queue.EnqueueStale(ctx, 6*time.Hour); err != nil {
-				telemetry.Logf(ctx, "google calendar sync: queue stale connections: %v", err)
+		if time.Since(swept) >= time.Minute {
+			if err := s.queue.EnqueuePeriodic(ctx, BusyEvery, IdleEvery); err != nil {
+				telemetry.Logf(ctx, "google calendar sync: queue periodic syncs: %v", err)
 			}
 			swept = time.Now()
 		}
@@ -113,11 +139,12 @@ func Backoff(attempts int) time.Duration {
 	return min(wait, 6*time.Hour)
 }
 
-// Sync makes userID's Levitate calendar match their scheduled workouts in
-// the window. Each event written is recorded as it is, so a sync that fails
-// part way resumes where it stopped, and an event whose content has not
-// changed is not written again. ErrNeedsReconnect when the connection cannot
-// be used; pgx.ErrNoRows when there is none.
+// Sync reads back the changes made on userID's Levitate calendar, then makes
+// it match their scheduled workouts in the window. Each event written is
+// recorded as it is, so a sync that fails part way resumes where it
+// stopped, and an event whose content has not changed is not written again.
+// ErrNeedsReconnect when the connection cannot be used; pgx.ErrNoRows when
+// there is none.
 func (s *Syncer) Sync(ctx context.Context, userID string) error {
 	target, err := s.service.Calendar(ctx, userID)
 	if err != nil {
@@ -131,6 +158,16 @@ func (s *Syncer) Sync(ctx context.Context, userID string) error {
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	from := today.AddDate(0, 0, -WindowPast).Format(time.DateOnly)
 	to := today.AddDate(0, 0, WindowFuture).Format(time.DateOnly)
+
+	watch, err := s.queue.Watch(ctx, target.Connection.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	s.renewChannel(ctx, target, watch)
+	changed, err := s.readBack(ctx, userID, target, loc, watch)
+	if err != nil {
+		return err
+	}
 
 	scheduled, err := s.queue.CalendarWorkouts(ctx, userID, from, to)
 	if err != nil {
@@ -182,10 +219,26 @@ func (s *Syncer) Sync(ctx context.Context, userID string) error {
 		}); err != nil {
 			return err
 		}
+		changed = true
 	}
 
+	var ahead []string
+	for _, e := range written {
+		if !wanted[e.ScheduledWorkoutID] && e.EventDate > to {
+			ahead = append(ahead, e.ScheduledWorkoutID)
+		}
+	}
+	stillScheduled, err := s.queue.ScheduledStates(ctx, userID, ahead)
+	if err != nil {
+		return err
+	}
 	for _, e := range written {
 		if wanted[e.ScheduledWorkoutID] {
+			continue
+		}
+		// An event moved past the window on the calendar stays while its
+		// workout is scheduled there.
+		if _, ok := stillScheduled[e.ScheduledWorkoutID]; ok && e.CalendarID == target.CalendarID {
 			continue
 		}
 		// An event on a calendar since replaced went with it; one whose date
@@ -195,12 +248,216 @@ func (s *Syncer) Sync(ctx context.Context, userID string) error {
 			if err != nil && !errors.Is(err, ErrNotFound) {
 				return err
 			}
+			changed = true
 		}
 		if err := s.queue.ForgetEvent(ctx, target.Connection.ID, e.ScheduledWorkoutID); err != nil {
 			return err
 		}
 	}
+	if changed {
+		if err := s.queue.MarkChanged(ctx, target.Connection.ID, target.CalendarID, time.Now()); err != nil {
+			return err
+		}
+	}
 	return s.service.store.RecordSync(ctx, userID, Provider, s.Now())
+}
+
+// readBack applies the changes made on the calendar since the last read
+// (all of it after a 410), and reports whether it changed anything:
+//
+//   - only events this API wrote, still recorded, are read; one the user
+//     made, or with no Levitate id, is left alone;
+//   - an event whose etag is the one recorded is this API's own write, or
+//     unchanged, and is skipped, so a write never comes back as a change;
+//   - a moved or retimed event moves or retimes its workout, through the
+//     same store the app's own moves go through; deleted, it unschedules it;
+//   - when the workout also changed since the event was last written, the
+//     newer change wins: an older calendar change is overwritten on the
+//     next write.
+//
+// Each change read is recorded with the event's etag and a hash of what it
+// now shows, so the write that follows rewrites only what Levitate owns and
+// the calendar no longer matches (a title, description or length).
+func (s *Syncer) readBack(ctx context.Context, userID string, target Target, loc *time.Location, watch db.CalendarWatch) (bool, error) {
+	client := s.service.client
+	token := ""
+	if watch.CalendarID == target.CalendarID && watch.SyncToken != nil {
+		token = *watch.SyncToken
+	}
+	events, next, err := client.ListEvents(ctx, target.AccessToken, target.CalendarID, token)
+	if errors.Is(err, ErrGone) && token != "" {
+		events, next, err = client.ListEvents(ctx, target.AccessToken, target.CalendarID, "")
+	}
+	if err != nil {
+		return false, err
+	}
+
+	records, err := s.queue.Events(ctx, target.Connection.ID)
+	if err != nil {
+		return false, err
+	}
+	byEvent := map[string]db.CalendarEvent{}
+	var ids []string
+	for _, r := range records {
+		if r.CalendarID == target.CalendarID {
+			byEvent[r.EventID] = r
+			ids = append(ids, r.ScheduledWorkoutID)
+		}
+	}
+	states, err := s.queue.ScheduledStates(ctx, userID, ids)
+	if err != nil {
+		return false, err
+	}
+
+	changed := false
+	for _, e := range events {
+		record, ok := byEvent[e.ID]
+		if !ok || e.ExtendedProperties.Private["levitate_scheduled_workout_id"] != record.ScheduledWorkoutID {
+			continue
+		}
+		if record.ETag != nil && *record.ETag == e.ETag {
+			continue
+		}
+		state, scheduled := states[record.ScheduledWorkoutID]
+		if !scheduled {
+			// Unscheduled in the app since; the write deletes the event.
+			continue
+		}
+		etag := e.ETag
+		record.ETag = &etag
+		changedAt, _ := time.Parse(time.RFC3339Nano, e.Updated)
+		if state.UpdatedAt.After(record.WrittenAt) && !changedAt.After(state.UpdatedAt) {
+			// Both changed, and the app last: write it back over the event.
+			record.ContentHash = ""
+			if err := s.queue.SaveEvent(ctx, target.Connection.ID, record); err != nil {
+				return false, err
+			}
+			continue
+		}
+		if e.Status == "cancelled" {
+			if err := s.scheduled.Delete(ctx, record.ScheduledWorkoutID, userID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return false, err
+			}
+			if err := s.queue.ForgetEvent(ctx, target.Connection.ID, record.ScheduledWorkoutID); err != nil {
+				return false, err
+			}
+			changed = true
+			continue
+		}
+		date, startTime, ok := eventSchedule(e, loc)
+		if !ok {
+			continue
+		}
+		if date != state.Date || derefString(startTime) != derefString(state.StartTime) {
+			_, err := s.scheduled.Update(ctx, record.ScheduledWorkoutID, userID, date,
+				db.StartTimeChange{Set: true, Value: startTime}, state.Notes, nil, nil)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return false, err
+			}
+			changed = true
+		}
+		record.ContentHash = contentHash(normalize(e, target.TimeZone, loc))
+		record.EventDate = date
+		if err := s.queue.SaveEvent(ctx, target.Connection.ID, record); err != nil {
+			return false, err
+		}
+	}
+	if next != "" {
+		if err := s.queue.SaveSyncToken(ctx, target.Connection.ID, target.CalendarID, &next); err != nil {
+			return false, err
+		}
+	}
+	return changed, nil
+}
+
+const localDateTime = "2006-01-02T15:04:05"
+
+// eventTime reads an event's start or end in loc: a date-time with an
+// offset, or a local one in its own time zone (loc's when it has none).
+func eventTime(t EventTime, loc *time.Location) (time.Time, bool) {
+	if at, err := time.Parse(time.RFC3339, t.DateTime); err == nil {
+		return at.In(loc), true
+	}
+	zone := loc
+	if t.TimeZone != "" {
+		if z, err := time.LoadLocation(t.TimeZone); err == nil {
+			zone = z
+		}
+	}
+	at, err := time.ParseInLocation(localDateTime, t.DateTime, zone)
+	return at.In(loc), err == nil
+}
+
+// eventSchedule is the date and start time ("HH:MM") an event says, in loc;
+// an all-day event has no start time.
+func eventSchedule(e Event, loc *time.Location) (string, *string, bool) {
+	if e.Start.Date != "" {
+		_, err := time.Parse(time.DateOnly, e.Start.Date)
+		return e.Start.Date, nil, err == nil
+	}
+	start, ok := eventTime(e.Start, loc)
+	if !ok {
+		return "", nil, false
+	}
+	clock := start.Format("15:04")
+	return start.Format(time.DateOnly), &clock, true
+}
+
+// normalize is e as this API would have written it, so its hash matches the
+// hash of a write that would change nothing.
+func normalize(e Event, timeZone string, loc *time.Location) Event {
+	out := Event{
+		ID: e.ID, Status: e.Status, Summary: e.Summary, Description: e.Description,
+		ExtendedProperties: ExtendedProperties{Private: e.ExtendedProperties.Private},
+	}
+	for _, pair := range []struct{ in, out *EventTime }{{&e.Start, &out.Start}, {&e.End, &out.End}} {
+		if pair.in.Date != "" {
+			*pair.out = EventTime{Date: pair.in.Date}
+		} else if at, ok := eventTime(*pair.in, loc); ok {
+			*pair.out = EventTime{DateTime: at.Format(localDateTime), TimeZone: timeZone}
+		}
+	}
+	return out
+}
+
+// renewChannel opens a push channel on the calendar when there is none, or
+// the one open expires within channelRenewal, and stops the one it
+// replaces. A failure is logged: the periodic sync still reads changes.
+func (s *Syncer) renewChannel(ctx context.Context, target Target, watch db.CalendarWatch) {
+	if s.NotificationURL == "" {
+		return
+	}
+	current := watch.CalendarID == target.CalendarID && watch.ChannelID != nil && watch.ChannelExpiresAt != nil
+	if current && time.Until(*watch.ChannelExpiresAt) > channelRenewal {
+		return
+	}
+	client := s.service.client
+	id, token := randomToken(16), randomToken(32)
+	channel, err := client.Watch(ctx, target.AccessToken, target.CalendarID, "lev-"+id, s.NotificationURL, token, s.ChannelTTL)
+	if err != nil {
+		telemetry.Logf(ctx, "google calendar: open channel failed connection=%s: %v", target.Connection.ID, err)
+		return
+	}
+	if err := s.queue.SaveChannel(ctx, target.Connection.ID, target.CalendarID, channel.ID, tokenHash(token), channel.ResourceID, channel.Expires); err != nil {
+		telemetry.Logf(ctx, "google calendar: save channel failed connection=%s: %v", target.Connection.ID, err)
+		return
+	}
+	if watch.ChannelID != nil && watch.ChannelResourceID != nil {
+		if err := client.StopChannel(ctx, target.AccessToken, *watch.ChannelID, *watch.ChannelResourceID); err != nil && !errors.Is(err, ErrNotFound) {
+			telemetry.Logf(ctx, "google calendar: stop channel failed connection=%s: %v", target.Connection.ID, err)
+		}
+	}
+}
+
+func randomToken(n int) string {
+	b := make([]byte, n)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func tokenHash(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
 }
 
 // write puts event on the calendar: an update of the event already written,
@@ -258,9 +515,8 @@ func (s *Syncer) event(sw db.CalendarWorkout, d db.WorkoutDetail, timeZone strin
 	}
 	start := time.Date(day.Year(), day.Month(), day.Day(), clock.Hour(), clock.Minute(), 0, 0, loc)
 	end := start.Add(Duration(estimate.Workout(d).RequiredSec))
-	const local = "2006-01-02T15:04:05"
-	event.Start = EventTime{DateTime: start.Format(local), TimeZone: timeZone}
-	event.End = EventTime{DateTime: end.Format(local), TimeZone: timeZone}
+	event.Start = EventTime{DateTime: start.Format(localDateTime), TimeZone: timeZone}
+	event.End = EventTime{DateTime: end.Format(localDateTime), TimeZone: timeZone}
 	return event
 }
 

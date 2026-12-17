@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,6 +36,9 @@ var (
 	ErrNotFound = errors.New("google calendar not found")
 	// ErrConflict is an event id already taken.
 	ErrConflict = errors.New("google calendar event already exists")
+	// ErrGone is 410: an event already deleted, or a sync token Google no
+	// longer accepts. It is also ErrNotFound.
+	ErrGone = fmt.Errorf("%w: gone", ErrNotFound)
 )
 
 // Client is the few Google endpoints this integration calls. With BaseURL
@@ -237,6 +241,8 @@ type Event struct {
 	End                EventTime          `json:"end"`
 	ExtendedProperties ExtendedProperties `json:"extendedProperties"`
 	ETag               string             `json:"etag,omitempty"`
+	// Updated is when the event last changed (RFC 3339), as Google reads it.
+	Updated string `json:"updated,omitempty"`
 }
 
 func eventsPath(calendarID string) string {
@@ -264,6 +270,76 @@ func (c *Client) DeleteEvent(ctx context.Context, accessToken, calendarID, event
 	return c.call(ctx, accessToken, http.MethodDelete, eventsPath(calendarID)+"/"+url.PathEscape(eventID), nil, nil)
 }
 
+// EventPage is one page of a calendar's events.
+type EventPage struct {
+	Items         []Event `json:"items"`
+	NextPageToken string  `json:"nextPageToken"`
+	NextSyncToken string  `json:"nextSyncToken"`
+}
+
+// ListEvents reads every event on the calendar changed since syncToken,
+// deleted ones included (status "cancelled"), following the pages; with no
+// syncToken it reads them all. It returns the token for the next read.
+// ErrGone when Google no longer accepts syncToken: read them all again.
+func (c *Client) ListEvents(ctx context.Context, accessToken, calendarID, syncToken string) ([]Event, string, error) {
+	var events []Event
+	pageToken := ""
+	for {
+		q := url.Values{"showDeleted": {"true"}, "maxResults": {"250"}}
+		if syncToken != "" {
+			q.Set("syncToken", syncToken)
+		}
+		if pageToken != "" {
+			q.Set("pageToken", pageToken)
+		}
+		var page EventPage
+		if err := c.call(ctx, accessToken, http.MethodGet, eventsPath(calendarID)+"?"+q.Encode(), nil, &page); err != nil {
+			return nil, "", err
+		}
+		events = append(events, page.Items...)
+		if page.NextPageToken == "" {
+			return events, page.NextSyncToken, nil
+		}
+		pageToken = page.NextPageToken
+	}
+}
+
+// Channel is a push channel Google notifies of changes to a calendar's
+// events.
+type Channel struct {
+	ID         string
+	ResourceID string
+	Expires    time.Time
+}
+
+// Watch opens channel id on the calendar's events: Google POSTs to address
+// with the channel's id and token on every change, until it expires.
+func (c *Client) Watch(ctx context.Context, accessToken, calendarID, id, address, token string, ttl time.Duration) (Channel, error) {
+	in := map[string]any{
+		"id": id, "type": "web_hook", "address": address, "token": token,
+		"params": map[string]string{"ttl": fmt.Sprint(int(ttl.Seconds()))},
+	}
+	var out struct {
+		ID         string `json:"id"`
+		ResourceID string `json:"resourceId"`
+		Expiration string `json:"expiration"`
+	}
+	if err := c.call(ctx, accessToken, http.MethodPost, eventsPath(calendarID)+"/watch", in, &out); err != nil {
+		return Channel{}, err
+	}
+	ms, err := strconv.ParseInt(out.Expiration, 10, 64)
+	if err != nil {
+		return Channel{}, errors.New("google watch: malformed expiration")
+	}
+	return Channel{ID: out.ID, ResourceID: out.ResourceID, Expires: time.UnixMilli(ms)}, nil
+}
+
+// StopChannel stops a channel's notifications; ErrNotFound when it already
+// expired.
+func (c *Client) StopChannel(ctx context.Context, accessToken, id, resourceID string) error {
+	return c.call(ctx, accessToken, http.MethodPost, "/channels/stop", map[string]string{"id": id, "resourceId": resourceID}, nil)
+}
+
 func (c *Client) call(ctx context.Context, accessToken, method, path string, in, out any) error {
 	var body io.Reader
 	if in != nil {
@@ -287,12 +363,14 @@ func (c *Client) call(ctx context.Context, accessToken, method, path string, in,
 	}
 	defer resp.Body.Close()
 	switch {
-	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone:
+	case resp.StatusCode == http.StatusGone:
+		return ErrGone
+	case resp.StatusCode == http.StatusNotFound:
 		return ErrNotFound
 	case resp.StatusCode == http.StatusConflict:
 		return ErrConflict
 	case resp.StatusCode < 200 || resp.StatusCode > 299:
-		return fmt.Errorf("google calendar %s %s: status %d", method, strings.SplitN(path, "/", 3)[1], resp.StatusCode)
+		return fmt.Errorf("google calendar %s %s: status %d", method, strings.SplitN(strings.SplitN(path, "?", 2)[0], "/", 3)[1], resp.StatusCode)
 	case out != nil:
 		return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out)
 	}

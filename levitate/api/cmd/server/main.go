@@ -438,7 +438,8 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	googleCalendarHandler := handlers.NewGoogleCalendarHandler(integrationRegistry, integrations.NewStates(pool, jwtSecret), googleCalendar)
 	var calendarSync *googlecalendar.Syncer
 	if p, _ := integrationRegistry.Get(googlecalendar.Provider); p.Available {
-		calendarSync = googlecalendar.NewSyncer(googleCalendar, googleCalendarQueue, db.NewWorkoutStore(pool), os.Getenv("PUBLIC_SITE_URL"))
+		calendarSync = googlecalendar.NewSyncer(googleCalendar, googleCalendarQueue, db.NewWorkoutStore(pool), db.NewScheduledWorkoutStore(pool), os.Getenv("PUBLIC_SITE_URL"))
+		calendarSync.NotificationURL = os.Getenv("GOOGLE_CALENDAR_NOTIFICATION_URL")
 	}
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
@@ -518,6 +519,9 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 
 			// Public
 			r.Get("/app-config", appConfigHandler.Get)
+			// Google's change notifications: trusted only by the channel id
+			// and token, which must match a channel this API opened.
+			r.Post("/integrations/google-calendar/notifications", googleCalendarHandler.Notify)
 			r.Post("/auth/apple", authHandler.SignInWithApple)
 			r.Get("/movements/catalog", movementHandler.ListPublicCatalog)
 			r.Get("/movements/{id}/photo", movementHandler.GetPhoto)

@@ -209,6 +209,21 @@ unscheduling only queues the change; a background worker writes it and
 retries with backoff, so no request waits on or fails because of Google. While
 writes fail, the connection's `last_error` says so.
 
+Changes made on the Levitate calendar come back. Moving an event to another
+day moves its workout; giving it a time, changing the time or making it
+all-day sets or clears `start_time`; deleting it unschedules the workout (never
+deleting the workout). A changed title, description or length is put back:
+Levitate owns those. Events the user made on that calendar themselves, or with
+no Levitate id, are left alone. A change is read back only when the event's
+`etag` differs from the one Levitate last wrote, and applying it writes nothing
+back unless Levitate's own fields differ, so edits do not bounce. When both
+sides changed since the last sync, the newer change wins and is written to the
+other side. Google tells the API of changes at the public
+`POST /integrations/google-calendar/notifications`, which trusts only a channel
+id and token it issued; channels are renewed a day before they expire, and a
+sync every 15 minutes (for a connection with a change in the last day; hourly
+otherwise) covers a missed notification.
+
 ## Scheduled workouts
 
 `POST` and `PUT /scheduled-workouts[/{id}]` take an optional `start_time`,

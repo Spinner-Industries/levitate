@@ -132,7 +132,10 @@ a hash of what was written and the date it was written for) and
 version, the next attempt and a worker's lease). Triggers on
 `scheduled_workouts`, `workouts`, `workout_exercises`, `workout_sections` and
 `workout_logs` queue a connected user when something their events show
-changes.
+changes. `google_calendar_watches` (one per connection) holds what reading
+changes back needs: the calendar's sync token, the push channel Google
+notifies (its id, a hash of its token, Google's resource id and expiry) and
+when either side last changed.
 
 ## Planning
 

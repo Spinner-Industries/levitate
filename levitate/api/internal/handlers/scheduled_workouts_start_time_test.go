@@ -155,7 +155,7 @@ func TestScheduledWorkouts_SucceedWhileGoogleCalendarIsDown(t *testing.T) {
 	svc := googlecalendar.NewService(googlecalendar.NewClient(googlecalendar.Config{
 		ClientID: "client-id", ClientSecret: "client-secret", BaseURL: stub.URL,
 	}), store, queue)
-	syncer := googlecalendar.NewSyncer(svc, queue, db.NewWorkoutStore(pool), "")
+	syncer := googlecalendar.NewSyncer(svc, queue, db.NewWorkoutStore(pool), db.NewScheduledWorkoutStore(pool), "")
 	if err := syncer.RunOnce(ctx); err != nil {
 		t.Fatal(err)
 	}

@@ -2,6 +2,7 @@ package googlecalendar
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -200,4 +201,29 @@ func (s *Service) needsReconnect(ctx context.Context, userID, message string) er
 		return err
 	}
 	return ErrNeedsReconnect
+}
+
+var (
+	// ErrUnknownChannel is a notification for a channel this API did not
+	// open, or has since replaced.
+	ErrUnknownChannel = errors.New("unknown google calendar channel")
+	// ErrForgedChannel is a notification whose token is not its channel's.
+	ErrForgedChannel = errors.New("google calendar channel token does not match")
+)
+
+// Notified handles Google's notification that the calendar watched by
+// channelID changed: it trusts nothing but the channel id and token, which
+// must match a channel this API opened, and queues that connection's sync.
+func (s *Service) Notified(ctx context.Context, channelID, token string) error {
+	watch, err := s.queue.WatchByChannel(ctx, channelID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrUnknownChannel
+	}
+	if err != nil {
+		return err
+	}
+	if watch.ChannelTokenHash == nil || subtle.ConstantTimeCompare([]byte(tokenHash(token)), []byte(*watch.ChannelTokenHash)) != 1 {
+		return ErrForgedChannel
+	}
+	return s.queue.Enqueue(ctx, watch.UserID)
 }

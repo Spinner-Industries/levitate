@@ -93,3 +93,26 @@ func (h *GoogleCalendarHandler) Callback(w http.ResponseWriter, r *http.Request)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(statusOf(p, &connection))
 }
+
+// Notify is Google's notification that a watched calendar changed. It is
+// public: it trusts nothing in the request but the channel id and token,
+// which must match a channel this API opened (404 when no channel has the
+// id, 403 when the token is wrong). It queues the connection's sync and
+// answers at once.
+func (h *GoogleCalendarHandler) Notify(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.provider(w); !ok {
+		return
+	}
+	err := h.calendar.Notified(r.Context(), r.Header.Get("X-Goog-Channel-ID"), r.Header.Get("X-Goog-Channel-Token"))
+	switch {
+	case errors.Is(err, googlecalendar.ErrUnknownChannel):
+		http.Error(w, "unknown channel", http.StatusNotFound)
+	case errors.Is(err, googlecalendar.ErrForgedChannel):
+		http.Error(w, "forbidden", http.StatusForbidden)
+	case err != nil:
+		telemetry.Logf(r.Context(), "GoogleCalendarHandler.Notify: %v", err)
+		http.Error(w, "database error", http.StatusInternalServerError)
+	default:
+		w.WriteHeader(http.StatusOK)
+	}
+}

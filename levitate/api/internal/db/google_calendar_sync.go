@@ -27,16 +27,21 @@ func (s *GoogleCalendarSyncStore) Enqueue(ctx context.Context, userID string) er
 	return err
 }
 
-// EnqueueStale queues every working connection not synced within olderThan,
-// so the window moves with the days even when nothing changes.
-func (s *GoogleCalendarSyncStore) EnqueueStale(ctx context.Context, olderThan time.Duration) error {
+// EnqueuePeriodic queues every working connection due a sync without a
+// notification: after busy, when either side changed within the last day,
+// and after idle otherwise. It covers a missed notification, and moves the
+// window with the days.
+func (s *GoogleCalendarSyncStore) EnqueuePeriodic(ctx context.Context, busy, idle time.Duration) error {
 	_, err := s.pool.Exec(ctx,
 		`INSERT INTO google_calendar_sync_queue (user_id)
-		 SELECT user_id FROM integration_connections
-		 WHERE provider = 'google_calendar' AND status = 'connected'
-		   AND (last_sync_at IS NULL OR last_sync_at < now() - $1::interval)
+		 SELECT ic.user_id FROM integration_connections ic
+		 LEFT JOIN google_calendar_watches gw ON gw.connection_id = ic.id
+		 WHERE ic.provider = 'google_calendar' AND ic.status = 'connected'
+		   AND (ic.last_sync_at IS NULL
+		        OR ic.last_sync_at < now() - CASE WHEN gw.last_change_at > now() - interval '1 day'
+		                                          THEN $1::interval ELSE $2::interval END)
 		 ON CONFLICT (user_id) DO NOTHING`,
-		olderThan)
+		busy, idle)
 	return err
 }
 
@@ -102,12 +107,15 @@ type CalendarEvent struct {
 	ETag               *string
 	ContentHash        string
 	EventDate          string // "YYYY-MM-DD"
+	// WrittenAt is when the record last changed: the last write to the
+	// event, or the last change read back from it.
+	WrittenAt time.Time
 }
 
 // Events are the events written on connectionID's calendars.
 func (s *GoogleCalendarSyncStore) Events(ctx context.Context, connectionID string) ([]CalendarEvent, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT scheduled_workout_id, calendar_id, event_id, etag, content_hash, event_date::text
+		`SELECT scheduled_workout_id, calendar_id, event_id, etag, content_hash, event_date::text, updated_at
 		 FROM google_calendar_events WHERE connection_id = $1 ORDER BY event_date, scheduled_workout_id`,
 		connectionID)
 	if err != nil {
@@ -117,7 +125,7 @@ func (s *GoogleCalendarSyncStore) Events(ctx context.Context, connectionID strin
 	events := []CalendarEvent{}
 	for rows.Next() {
 		var e CalendarEvent
-		if err := rows.Scan(&e.ScheduledWorkoutID, &e.CalendarID, &e.EventID, &e.ETag, &e.ContentHash, &e.EventDate); err != nil {
+		if err := rows.Scan(&e.ScheduledWorkoutID, &e.CalendarID, &e.EventID, &e.ETag, &e.ContentHash, &e.EventDate, &e.WrittenAt); err != nil {
 			return nil, err
 		}
 		events = append(events, e)
@@ -174,6 +182,117 @@ func (s *GoogleCalendarSyncStore) CalendarWorkouts(ctx context.Context, userID, 
 		err := row.Scan(&c.ScheduledWorkoutID, &c.Date, &c.StartTime, &c.WorkoutID, &c.Completed)
 		return c, err
 	})
+}
+
+// ScheduledState is a scheduled workout as a change read back from the
+// calendar needs it.
+type ScheduledState struct {
+	Date      string  // "YYYY-MM-DD"
+	StartTime *string // "HH:MM"
+	Notes     *string
+	UpdatedAt time.Time
+}
+
+// ScheduledStates are userID's scheduled workouts among ids, by id; one
+// unscheduled since is missing.
+func (s *GoogleCalendarSyncStore) ScheduledStates(ctx context.Context, userID string, ids []string) (map[string]ScheduledState, error) {
+	out := map[string]ScheduledState{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx,
+		`SELECT id, date::text, to_char(start_time, 'HH24:MI'), notes, updated_at
+		 FROM scheduled_workouts WHERE user_id = $1 AND id = ANY($2::uuid[])`,
+		userID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var st ScheduledState
+		if err := rows.Scan(&id, &st.Date, &st.StartTime, &st.Notes, &st.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out[id] = st
+	}
+	return out, rows.Err()
+}
+
+// CalendarWatch is how a connection reads changes back from its calendar.
+type CalendarWatch struct {
+	ConnectionID      string
+	UserID            string
+	CalendarID        string
+	SyncToken         *string
+	ChannelID         *string
+	ChannelTokenHash  *string
+	ChannelResourceID *string
+	ChannelExpiresAt  *time.Time
+	LastChangeAt      *time.Time
+}
+
+const calendarWatchSelect = `
+	SELECT gw.connection_id, ic.user_id, gw.calendar_id, gw.sync_token, gw.channel_id, gw.channel_token_hash,
+	       gw.channel_resource_id, gw.channel_expires_at, gw.last_change_at
+	FROM google_calendar_watches gw JOIN integration_connections ic ON ic.id = gw.connection_id`
+
+func scanCalendarWatch(row pgx.Row) (CalendarWatch, error) {
+	var w CalendarWatch
+	err := row.Scan(&w.ConnectionID, &w.UserID, &w.CalendarID, &w.SyncToken, &w.ChannelID, &w.ChannelTokenHash,
+		&w.ChannelResourceID, &w.ChannelExpiresAt, &w.LastChangeAt)
+	return w, err
+}
+
+// Watch is connectionID's watch; pgx.ErrNoRows before its first sync.
+func (s *GoogleCalendarSyncStore) Watch(ctx context.Context, connectionID string) (CalendarWatch, error) {
+	return scanCalendarWatch(s.pool.QueryRow(ctx, calendarWatchSelect+` WHERE gw.connection_id = $1`, connectionID))
+}
+
+// WatchByChannel is the watch whose push channel is channelID; pgx.ErrNoRows
+// for a channel this API did not open, or has since replaced.
+func (s *GoogleCalendarSyncStore) WatchByChannel(ctx context.Context, channelID string) (CalendarWatch, error) {
+	return scanCalendarWatch(s.pool.QueryRow(ctx, calendarWatchSelect+` WHERE gw.channel_id = $1`, channelID))
+}
+
+// SaveSyncToken records the sync token for connectionID's calendar; nil
+// starts the next read from the beginning. A watch of another calendar is
+// replaced, channel and all.
+func (s *GoogleCalendarSyncStore) SaveSyncToken(ctx context.Context, connectionID, calendarID string, token *string) error {
+	_, err := s.pool.Exec(ctx,
+		`INSERT INTO google_calendar_watches (connection_id, calendar_id, sync_token) VALUES ($1, $2, $3)
+		 ON CONFLICT (connection_id) DO UPDATE SET
+		     sync_token = EXCLUDED.sync_token, updated_at = now(),
+		     channel_id = CASE WHEN google_calendar_watches.calendar_id = EXCLUDED.calendar_id THEN google_calendar_watches.channel_id END,
+		     channel_token_hash = CASE WHEN google_calendar_watches.calendar_id = EXCLUDED.calendar_id THEN google_calendar_watches.channel_token_hash END,
+		     channel_resource_id = CASE WHEN google_calendar_watches.calendar_id = EXCLUDED.calendar_id THEN google_calendar_watches.channel_resource_id END,
+		     channel_expires_at = CASE WHEN google_calendar_watches.calendar_id = EXCLUDED.calendar_id THEN google_calendar_watches.channel_expires_at END,
+		     calendar_id = EXCLUDED.calendar_id`,
+		connectionID, calendarID, token)
+	return err
+}
+
+// SaveChannel records the push channel open on connectionID's calendar.
+func (s *GoogleCalendarSyncStore) SaveChannel(ctx context.Context, connectionID, calendarID, channelID, tokenHash, resourceID string, expiresAt time.Time) error {
+	_, err := s.pool.Exec(ctx,
+		`INSERT INTO google_calendar_watches (connection_id, calendar_id, channel_id, channel_token_hash, channel_resource_id, channel_expires_at)
+		 VALUES ($1, $2, $3, $4, $5, $6)
+		 ON CONFLICT (connection_id) DO UPDATE SET
+		     calendar_id = EXCLUDED.calendar_id, channel_id = EXCLUDED.channel_id,
+		     channel_token_hash = EXCLUDED.channel_token_hash, channel_resource_id = EXCLUDED.channel_resource_id,
+		     channel_expires_at = EXCLUDED.channel_expires_at, updated_at = now()`,
+		connectionID, calendarID, channelID, tokenHash, resourceID, expiresAt)
+	return err
+}
+
+// MarkChanged records that something changed on either side of
+// connectionID's calendar at.
+func (s *GoogleCalendarSyncStore) MarkChanged(ctx context.Context, connectionID, calendarID string, at time.Time) error {
+	_, err := s.pool.Exec(ctx,
+		`INSERT INTO google_calendar_watches (connection_id, calendar_id, last_change_at) VALUES ($1, $2, $3)
+		 ON CONFLICT (connection_id) DO UPDATE SET last_change_at = EXCLUDED.last_change_at, updated_at = now()`,
+		connectionID, calendarID, at)
+	return err
 }
 
 // WorkoutDetails reads the workouts in ids that userID may see, keyed by id;
