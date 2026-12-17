@@ -295,12 +295,22 @@ jobs:
       # only UI run; on pushes it also exercises the Staging scheme's test action
       # so Staging-specific build settings (e.g. the staging keychain service
       # key) are covered at runtime, not just compiled by Build (Staging) above.
+      #
+      # A failed UI test runs once more before it fails the run
+      # (-retry-tests-on-failure -test-iterations 2): the suite fails about as
+      # often as it passes on an element not yet hittable after a screen
+      # change, a different test each time (#60). A test that fails twice
+      # still fails the run, and every test that passed only on its retry is
+      # listed in the job summary by "Summarize failed and retried tests".
+      # Unit tests are never retried: they run in their own step without it.
       - name: Run tests (Staging scheme)
-        # ~180 smoke tests at 10-20 s each, one app launch apiece. On the hosted
-        # runner run 49222665592 was still passing tests when the old 60-minute
-        # cap cut it off, losing its result bundle, so 60 minutes is a floor and
-        # this is twice that.
-        timeout-minutes: 120
+        # ~180 smoke tests at 10-20 s each, one app launch apiece; a full run
+        # takes about 70 minutes of test time. On the hosted runner run
+        # 49222665592 was still passing tests when the old 60-minute cap cut
+        # it off, losing its result bundle. 120 minutes was twice the floor;
+        # 150 keeps that margin with room for a retried test, which can spend
+        # its waits' full timeouts twice before it fails.
+        timeout-minutes: 150
         env:
           # Full suite on the nightly schedule and when manually requested with
           # full_suite=true; smoke-only on PRs to keep them fast.
@@ -312,6 +322,7 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -resultBundlePath TestResults-Staging.xcresult \
             -skip-testing "LevitateUITests/LevitatePerformanceTests" \
+            -retry-tests-on-failure -test-iterations 2 \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
 
@@ -353,17 +364,43 @@ jobs:
       # xcodebuild's own "Failing tests:" summary can come out empty, and the
       # result bundles can't be fetched when the account's artifact quota is
       # full, so print each failure's test, file:line and message into the log.
-      - name: Summarize failed tests
-        if: failure()
+      #
+      # Runs on success too: a UI test that failed and then passed on its retry
+      # leaves the run green, so the job summary lists every such test (or says
+      # there were none) to keep a flaky test in view rather than hidden.
+      - name: Summarize failed and retried tests
+        if: always()
         run: |
+          found=""
+          retried=""
           for bundle in TestResults-Unit.xcresult TestResults.xcresult TestResults-Staging.xcresult; do
             [ -d "$bundle" ] || continue
-            echo "::group::Failures in $bundle"
-            xcrun xcresulttool get test-results summary --path "$bundle" --compact \
-              | python3 -c 'import json, sys; print("\n".join((f.get("testIdentifierString") or f.get("testName") or "?") + ": " + str(f.get("failureText")) for f in json.load(sys.stdin).get("testFailures", [])))' \
-              || echo "could not read $bundle"
-            echo "::endgroup::"
+            found=1
+            if [ "${{ job.status }}" = failure ]; then
+              echo "::group::Failures in $bundle"
+              xcrun xcresulttool get test-results summary --path "$bundle" --compact \
+                | python3 -c 'import json, sys; print("\n".join((f.get("testIdentifierString") or f.get("testName") or "?") + ": " + str(f.get("failureText")) for f in json.load(sys.stdin).get("testFailures", [])))' \
+                || echo "could not read $bundle"
+              echo "::endgroup::"
+            fi
+            names=$(xcrun xcresulttool get test-results tests --path "$bundle" --compact \
+              | python3 .github/scripts/xcresult-retried-tests.py) \
+              || names="(could not read its tests)"
+            while IFS= read -r name; do
+              if [ -n "$name" ]; then retried+="- \`$bundle\`: $name"$'\n'; fi
+            done <<<"$names"
           done
+          # No result bundle (the build failed, say): no test ran to retry.
+          [ -n "$found" ] || exit 0
+          {
+            echo "### Tests that passed only on a retry"
+            echo
+            if [ -n "$retried" ]; then
+              printf '%s' "$retried"
+            else
+              echo "None: every test that passed, passed on its first try."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test results
         if: failure()

@@ -104,7 +104,7 @@ final class AppLeadsModeUITests: XCTestCase {
         let current = reps.value as? String ?? ""
         reps.tap()
         reps.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + "5")
-        app.buttons["keyboardDone"].firstMatch.tap()
+        app.buttons["keyboardDone"].firstMatch.tapWhenHittable()
         app.buttons["Log Set"].tap()
 
         // Rest starts at once: no shortfall sheet in the way.

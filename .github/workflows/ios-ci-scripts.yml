@@ -3,7 +3,10 @@ name: iOS CI scripts
 # The script Xcode Cloud runs after cloning (ci_scripts/ci_post_clone.sh),
 # which writes Owner.xcconfig from the workflow's environment on a build of
 # the public tree, and that it keeps up with the keys Hosts.xcconfig
-# and the project expect it to set. Plain bash, so it runs on Linux, not the Mac.
+# and the project expect it to set. Also the xcodebuild wrapper iOS Tests
+# runs (levitate/ios/scripts/ci-xcodebuild.sh), against a stub xcodebuild,
+# and the reader that lists the UI tests that passed only on a retry. Plain
+# bash and python, so they run on Linux, not the Mac.
 #
 # Runner: the CI_RUNNER variable when set, otherwise GitHub-hosted.
 
@@ -14,6 +17,12 @@ on:
       - 'levitate/ios/Levitate/Levitate/Configurations/Hosts.xcconfig'
       - 'levitate/ios/Levitate/Levitate.xcodeproj/project.pbxproj'
       - '.github/scripts/test-ios-ci-post-clone.sh'
+      - 'levitate/ios/scripts/ci-xcodebuild.sh'
+      - '.github/workflows/ios-tests.yml'
+      - '.github/scripts/test-ios-ci-xcodebuild.sh'
+      - '.github/scripts/xcresult-retried-tests.py'
+      - '.github/scripts/test-xcresult-retried-tests.sh'
+      - '.github/scripts/fixtures/xcresult-tests-retried.json'
       - '.github/workflows/ios-ci-scripts.yml'
   push:
     branches: [main]
@@ -22,6 +31,12 @@ on:
       - 'levitate/ios/Levitate/Levitate/Configurations/Hosts.xcconfig'
       - 'levitate/ios/Levitate/Levitate.xcodeproj/project.pbxproj'
       - '.github/scripts/test-ios-ci-post-clone.sh'
+      - 'levitate/ios/scripts/ci-xcodebuild.sh'
+      - '.github/workflows/ios-tests.yml'
+      - '.github/scripts/test-ios-ci-xcodebuild.sh'
+      - '.github/scripts/xcresult-retried-tests.py'
+      - '.github/scripts/test-xcresult-retried-tests.sh'
+      - '.github/scripts/fixtures/xcresult-tests-retried.json'
       - '.github/workflows/ios-ci-scripts.yml'
 
 permissions:
@@ -44,3 +59,16 @@ jobs:
       # Every LEVITATE_* value, none, some, and an Owner.xcconfig already in
       # the tree; the file written overrides every key Hosts.xcconfig sets.
       - run: bash .github/scripts/test-ios-ci-post-clone.sh
+
+  xcodebuild-wrapper:
+    name: ci-xcodebuild.sh
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The UI test step's retry arguments reach xcodebuild beside the
+      # wrapper's defaults, and the unit test step passes none.
+      - run: bash .github/scripts/test-ios-ci-xcodebuild.sh
+      # The tests that failed and then passed on their retry, from a saved
+      # result-bundle tree.
+      - run: bash .github/scripts/test-xcresult-retried-tests.sh

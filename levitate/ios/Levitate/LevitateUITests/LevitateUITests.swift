@@ -19,6 +19,21 @@ extension XCTestCase {
     }
 }
 
+extension XCUIElement {
+    /// Waits up to `timeout` for the element to exist and be hittable, then
+    /// taps it. A tap straight after a screen change (a sheet sliding up, the
+    /// keyboard coming in) can find the element still moving and fail with
+    /// "not hittable" or "failed to tap"; `waitForExistence` alone does not
+    /// wait for that. If it never becomes hittable the tap fails as before.
+    func tapWhenHittable(timeout: TimeInterval = 5) {
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.exists && self.isHittable
+        }, object: nil)
+        _ = XCTWaiter().wait(for: [hittable], timeout: timeout)
+        tap()
+    }
+}
+
 final class LevitateUITests: XCTestCase {
 
     /// Tests skipped on PR runs (the individual tab loaders are all covered
