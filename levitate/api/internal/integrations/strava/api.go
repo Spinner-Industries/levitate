@@ -156,7 +156,7 @@ func (c *Client) wait(ctx context.Context) error {
 
 // get reads path from Strava's API as the athlete accessToken authorizes,
 // pausing rather than failing near a rate limit. ErrNotFound for a 403 or
-// 404.
+// 404, ErrUnauthorized for a 401.
 func (c *Client) get(ctx context.Context, accessToken, path string, query url.Values, out any) error {
 	u := c.BaseURL + "/api/v3" + path
 	if len(query) > 0 {
@@ -189,6 +189,8 @@ func decode(resp *http.Response, path string, out any) error {
 	switch {
 	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusForbidden:
 		return fmt.Errorf("strava %s: status %d: %w", path, resp.StatusCode, ErrNotFound)
+	case resp.StatusCode == http.StatusUnauthorized:
+		return fmt.Errorf("strava %s: status %d: %w", path, resp.StatusCode, ErrUnauthorized)
 	case resp.StatusCode >= 300:
 		return fmt.Errorf("strava %s: status %d", path, resp.StatusCode)
 	}
@@ -206,6 +208,13 @@ func (c *Client) GetActivity(ctx context.Context, accessToken string, id int64) 
 	var a Activity
 	err := c.get(ctx, accessToken, "/activities/"+strconv.FormatInt(id, 10), nil, &a)
 	return a, err
+}
+
+// CheckToken reads the athlete accessToken belongs to, the cheapest read
+// there is, to learn whether Strava still accepts the token: ErrUnauthorized
+// when it does not.
+func (c *Client) CheckToken(ctx context.Context, accessToken string) error {
+	return c.get(ctx, accessToken, "/athlete", nil, nil)
 }
 
 // ListActivities reads a page (from 1) of the athlete's activities started

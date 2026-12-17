@@ -300,12 +300,3 @@ func (s *IntegrationConnectionStore) UsersByExternalAccount(ctx context.Context,
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
-
-// DeleteByExternalAccount removes every connection to provider as the
-// account externalID, with its tokens, as when the provider reports the
-// account revoked access. It returns how many it removed.
-func (s *IntegrationConnectionStore) DeleteByExternalAccount(ctx context.Context, provider, externalID string) (int64, error) {
-	tag, err := s.pool.Exec(ctx, `DELETE FROM integration_connections WHERE provider=$1 AND external_account_id=$2`,
-		provider, externalID)
-	return tag.RowsAffected(), err
-}

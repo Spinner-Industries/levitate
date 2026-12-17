@@ -39,6 +39,9 @@ var (
 	// ErrNotFound is an activity Strava does not show this connection:
 	// deleted, or private beyond the scope it was granted.
 	ErrNotFound = errors.New("strava activity not found")
+	// ErrUnauthorized is Strava refusing an access token (401): the athlete
+	// revoked it, or it has expired.
+	ErrUnauthorized = errors.New("strava refused the access token")
 	// ErrNeedsReconnect is returned when Strava refused the connection's
 	// refresh token; the connection is marked needs_reconnect.
 	ErrNeedsReconnect = errors.New("strava connection needs reconnecting")

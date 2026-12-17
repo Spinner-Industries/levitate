@@ -9,7 +9,6 @@ import (
 	"errors"
 
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
-	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/strava"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/telemetry"
 	"github.com/jackc/pgx/v5"
 )
@@ -59,10 +58,19 @@ func FromEnv(getenv func(string) string, tokenKey, sendsOff bool) *Registry {
 	for _, k := range known {
 		p := Provider{Name: k.name, Label: k.label, ClientID: getenv(k.idEnv), clientSecret: getenv(k.secretEnv)}
 		p.Available = tokenKey && !sendsOff && p.ClientID != "" && p.clientSecret != ""
-		if p.Name == strava.Provider {
-			p.Revoke = strava.FromEnv(getenv).Revoke
-		}
 		r.providers = append(r.providers, p)
+	}
+	return r
+}
+
+// WithRevoke sets provider's revoke hook. The server passes its own client's,
+// so revoking reaches the provider the way everything else does (sharing,
+// for Strava, its rate-limit pause).
+func (r *Registry) WithRevoke(provider string, revoke func(ctx context.Context, tokens db.IntegrationTokens) error) *Registry {
+	for i := range r.providers {
+		if r.providers[i].Name == provider {
+			r.providers[i].Revoke = revoke
+		}
 	}
 	return r
 }

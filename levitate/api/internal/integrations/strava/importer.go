@@ -26,9 +26,16 @@ const maxEvents = 16
 // eventTimeout bounds one event's work, rate-limit pauses included.
 const eventTimeout = 20 * time.Minute
 
-// Event is a webhook event. Nothing in it is trusted beyond the athlete and
-// object it names: the activity is read from Strava with the stored token of
-// that athlete's connection.
+// backfillTimeout bounds the import on connect. It is long because the
+// import pauses rather than fails at a rate limit, and a daily limit's pause
+// lasts until midnight UTC; 90 days is a few pages, so two days is room for
+// that and no more than a stuck call needs to give up.
+const backfillTimeout = 48 * time.Hour
+
+// Event is a webhook event. The webhook is public, so nothing in it is
+// trusted beyond the athlete and object it names, and nothing is changed on
+// its word alone: what it reports is checked with Strava, using the stored
+// token of that athlete's connection, before the import follows it.
 type Event struct {
 	ObjectType string         `json:"object_type"`
 	ObjectID   int64          `json:"object_id"`
@@ -88,7 +95,8 @@ func (im *Importer) StartBackfill(userID string) {
 	im.wg.Add(1)
 	go func() {
 		defer im.wg.Done()
-		ctx := context.Background()
+		ctx, cancel := context.WithTimeout(context.Background(), backfillTimeout)
+		defer cancel()
 		err := im.Backfill(ctx, userID)
 		if err == nil || errors.Is(err, ErrNeedsReconnect) || errors.Is(err, pgx.ErrNoRows) {
 			// Done; or the connection already says why, or is gone.
@@ -104,35 +112,55 @@ func (im *Importer) StartBackfill(userID string) {
 // Wait returns when the background work started so far is done.
 func (im *Importer) Wait() { im.wg.Wait() }
 
-// HandleEvent does what ev asks: imports, updates or deletes the activity it
-// names for each user connected as its athlete, or drops the connection of an
-// athlete who revoked access. An athlete no one is connected as is ignored.
+// HandleEvent does what ev reports, once Strava confirms it, for each user
+// connected as its athlete: imports or updates the activity it names, removes
+// it when Strava no longer has it, or drops the connection of an athlete
+// whose token Strava now refuses. An athlete no one is connected as is
+// ignored.
 func (im *Importer) HandleEvent(ctx context.Context, ev Event) error {
-	athlete := strconv.FormatInt(ev.OwnerID, 10)
-	if ev.deauthorized() {
-		_, err := im.connections.DeleteByExternalAccount(ctx, Provider, athlete)
-		return err
-	}
-	if ev.ObjectType != "activity" {
+	if !ev.deauthorized() && ev.ObjectType != "activity" {
 		return nil
 	}
-	users, err := im.connections.UsersByExternalAccount(ctx, Provider, athlete)
+	users, err := im.connections.UsersByExternalAccount(ctx, Provider, strconv.FormatInt(ev.OwnerID, 10))
 	if err != nil {
 		return err
 	}
 	var errs []error
 	for _, userID := range users {
-		errs = append(errs, im.activityEvent(ctx, userID, ev))
+		if ev.deauthorized() {
+			errs = append(errs, im.deauthorization(ctx, userID))
+		} else {
+			errs = append(errs, im.activityEvent(ctx, userID, ev))
+		}
 	}
 	return errors.Join(errs...)
 }
 
+// deauthorization drops userID's connection, tokens and all, if Strava
+// refuses its token: a refresh it rejects, or a 401 on a read. A token Strava
+// still accepts means the event was not Strava's, and nothing changes.
+func (im *Importer) deauthorization(ctx context.Context, userID string) error {
+	token, err := im.client.AccessToken(ctx, im.connections, userID)
+	if err == nil {
+		err = im.client.CheckToken(ctx, token)
+	}
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, ErrNeedsReconnect), errors.Is(err, ErrUnauthorized):
+		return ignoreNoRows(im.connections.Delete(ctx, userID, Provider))
+	default:
+		return err
+	}
+}
+
+// activityEvent reads the activity ev names from Strava and follows what
+// Strava says, whatever ev's aspect: an activity Strava has is upserted, one
+// it no longer shows is removed. A delete event for an activity Strava still
+// has changes nothing.
 func (im *Importer) activityEvent(ctx context.Context, userID string, ev Event) error {
-	id := strconv.FormatInt(ev.ObjectID, 10)
 	switch ev.AspectType {
-	case "delete":
-		return ignoreNoRows(im.activities.DeleteImported(ctx, userID, Provider, id))
-	case "create", "update":
+	case "create", "update", "delete":
 	default:
 		return nil
 	}
@@ -142,13 +170,13 @@ func (im *Importer) activityEvent(ctx context.Context, userID string, ev Event) 
 	}
 	a, err := im.client.GetActivity(ctx, token, ev.ObjectID)
 	if errors.Is(err, ErrNotFound) {
-		// Deleted since, or made private beyond the granted scope.
-		return ignoreNoRows(im.activities.DeleteImported(ctx, userID, Provider, id))
+		// Deleted, or made private beyond the granted scope.
+		return ignoreNoRows(im.activities.DeleteImported(ctx, userID, Provider, strconv.FormatInt(ev.ObjectID, 10)))
 	}
 	if err != nil {
 		return err
 	}
-	if a.Athlete.ID != ev.OwnerID {
+	if ev.AspectType == "delete" || a.Athlete.ID != ev.OwnerID {
 		return nil
 	}
 	if err := im.upsert(ctx, userID, a); err != nil {

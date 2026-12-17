@@ -219,13 +219,15 @@ first. After that Strava's webhook brings each one as it is uploaded:
 (echoing `hub.challenge` when `hub.verify_token` is
 `STRAVA_WEBHOOK_VERIFY_TOKEN`, `403` otherwise), and
 `POST /integrations/strava/webhook` takes an event, answers at once and works
-afterwards. Both are public: an event is trusted only for the athlete and
-activity it names, and the activity is read from Strava with the stored token
-of the connection with that athlete id (an athlete no one connected is
-ignored). An activity `create` or `update` upserts the import on
-(`strava`, `external_id`), a `delete` removes it, and an athlete who revokes
-access in Strava loses the connection and its tokens; their imported
-activities stay. Strava owns an import's sport, name, times, distance and
+afterwards. Both are public, so an event is trusted only for the athlete and
+activity it names, and nothing changes on its word alone: each is checked
+with Strava using the stored token of the connection with that athlete id (an
+athlete no one connected is ignored). An activity `create`, `update` or
+`delete` reads the activity: one Strava has is upserted on (`strava`,
+`external_id`), one it answers 403 or 404 for is removed, and a `delete` for
+an activity Strava still has changes nothing. A deauthorization removes the
+connection and its tokens only once Strava refuses the token (a rejected
+refresh, or 401 on `GET /athlete`); the athlete's imported activities stay. Strava owns an import's sport, name, times, distance and
 elevation gain; the user's `notes` survive an update, and an import the user
 deleted stays deleted. Strava's `sport_type` maps to the nearest sport (the
 ride types to `cycling`, the run types to `running`, `Swim` to `swimming`,

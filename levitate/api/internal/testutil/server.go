@@ -125,8 +125,12 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	})
 	profileHandler := handlers.NewUserProfileHandler(db.NewUserProfileStore(pool), pool)
 	ugcContentValidator := db.NewUGCContentValidator(pool, ugcFilter)
+	if opts.Strava == nil {
+		opts.Strava = strava.FromEnv(func(string) string { return "" })
+	}
 	if opts.Integrations == nil {
-		opts.Integrations = integrations.FromEnv(func(string) string { return "" }, opts.IntegrationCipher != nil, opts.SendsOff)
+		opts.Integrations = integrations.FromEnv(func(string) string { return "" }, opts.IntegrationCipher != nil, opts.SendsOff).
+			WithRevoke(strava.Provider, opts.Strava.Revoke)
 	}
 	integrationStore := db.NewIntegrationConnectionStore(pool, opts.IntegrationCipher)
 	accountDeletionHandler := handlers.NewAccountDeletionHandler(pool, opts.AppleClient, opts.AppleTokenCipher).WithSendsOff(opts.SendsOff).
@@ -239,9 +243,6 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
 	integrationHandler := handlers.NewIntegrationHandler(integrationStore, opts.Integrations)
-	if opts.Strava == nil {
-		opts.Strava = strava.FromEnv(func(string) string { return "" })
-	}
 	if opts.StravaImporter == nil {
 		opts.StravaImporter = strava.NewImporter(opts.Strava, integrationStore, db.NewActivityStore(pool))
 	}

@@ -9449,14 +9449,18 @@ paths:
       summary: Accepts a Strava webhook event.
       description: |
         Public: Strava sends it unauthenticated, so nothing in the event is
-        trusted beyond the athlete (`owner_id`) and object it names. Answers
-        at once (Strava allows two seconds) and works afterwards: an activity
-        `create` or `update` is read from Strava with the stored token of the
-        connection with that athlete id and upserted on (`strava`,
-        `object_id`); a `delete` removes the imported activity; an athlete
-        `update` with `updates.authorized` `false` removes the connection and
-        its tokens. An athlete no one is connected as is ignored, as is every
-        event while Strava is unavailable on the server.
+        trusted beyond the athlete (`owner_id`) and object it names, and
+        nothing changes on its word alone. Answers at once (Strava allows two
+        seconds) and works afterwards, checking each event with Strava using
+        the stored token of the connection with that athlete id: an activity
+        `create`, `update` or `delete` reads the activity and follows Strava,
+        upserting it on (`strava`, `object_id`) when Strava has it and
+        removing the import when Strava answers 403 or 404 (a `delete` for an
+        activity Strava still has changes nothing); an athlete `update` with
+        `updates.authorized` `false` removes the connection and its tokens
+        only when Strava refuses the token (a rejected refresh, or 401 on
+        `GET /athlete`). An athlete no one is connected as is ignored, as is
+        every event while Strava is unavailable on the server.
       security: []
       requestBody:
         required: true

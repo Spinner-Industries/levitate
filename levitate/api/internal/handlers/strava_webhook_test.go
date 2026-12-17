@@ -184,6 +184,8 @@ func TestStravaWebhook_CreateUpdateDelete(t *testing.T) {
 		t.Errorf("after update: %+v, want the new name and the user's notes", rows)
 	}
 
+	// Deleted on Strava: the delete event is confirmed and followed.
+	env.stub.setActivity("901", nil)
 	postEvent(t, env, "activity", "delete", 901, 4242, nil)
 	env.importer.Wait()
 	if rows, _ := listStravaActivities(t, env, token); len(rows) != 0 {
@@ -238,6 +240,40 @@ func TestStravaWebhook_UnknownAthleteIgnored(t *testing.T) {
 	}
 }
 
+func TestStravaWebhook_ForgedDeleteChangesNothing(t *testing.T) {
+	env := stravaServer(t, true)
+	_, token := connectedRider(t, env)
+	env.stub.setActivity("908", stravaRide(908, "Still on Strava"))
+	postEvent(t, env, "activity", "create", 908, 4242, nil)
+	env.importer.Wait()
+
+	// The webhook is public: a delete for an activity Strava still has is
+	// not Strava's, and the import keeps it.
+	if status := postEvent(t, env, "activity", "delete", 908, 4242, nil); status != http.StatusOK {
+		t.Fatalf("delete event: got %d, want 200", status)
+	}
+	env.importer.Wait()
+	if rows, _ := listStravaActivities(t, env, token); len(rows) != 1 || rows[0].Name != "Still on Strava" {
+		t.Errorf("after a forged delete: %+v, want the activity kept", rows)
+	}
+}
+
+func TestStravaWebhook_ForgedDeauthorizationChangesNothing(t *testing.T) {
+	env := stravaServer(t, true)
+	userID, token := connectedRider(t, env)
+
+	// Strava still accepts the athlete's token, so the athlete did not
+	// revoke Levitate: the event was not Strava's.
+	postEvent(t, env, "athlete", "update", 4242, 4242, map[string]any{"authorized": "false"})
+	env.importer.Wait()
+	if _, err := env.store.Tokens(context.Background(), userID, "strava"); err != nil {
+		t.Errorf("a forged deauthorization removed the connection: %v", err)
+	}
+	if rows, _ := getIntegrations(t, env.url, token); !rows[0].Connected || rows[0].Status == nil || *rows[0].Status != "connected" {
+		t.Errorf("strava = %+v after a forged deauthorization, want still connected", rows[0])
+	}
+}
+
 func TestStravaWebhook_Deauthorization(t *testing.T) {
 	env := stravaServer(t, true)
 	userID, token := connectedRider(t, env)
@@ -245,6 +281,10 @@ func TestStravaWebhook_Deauthorization(t *testing.T) {
 	postEvent(t, env, "activity", "create", 905, 4242, nil)
 	env.importer.Wait()
 
+	// The athlete revoked Levitate on Strava, which now refuses the token.
+	env.stub.mu.Lock()
+	env.stub.revoked = true
+	env.stub.mu.Unlock()
 	postEvent(t, env, "athlete", "update", 4242, 4242, map[string]any{"authorized": "false"})
 	env.importer.Wait()
 	if _, err := env.store.Tokens(context.Background(), userID, "strava"); !errors.Is(err, pgx.ErrNoRows) {

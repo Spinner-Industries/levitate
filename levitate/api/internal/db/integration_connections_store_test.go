@@ -266,7 +266,7 @@ func TestIntegrationConnectionStore_LockTokens(t *testing.T) {
 	}
 }
 
-func TestIntegrationConnectionStore_ByExternalAccount(t *testing.T) {
+func TestIntegrationConnectionStore_UsersByExternalAccount(t *testing.T) {
 	pool := testutil.Connect(t)
 	ctx := context.Background()
 	userID := testutil.User(t, pool)
@@ -291,16 +291,6 @@ func TestIntegrationConnectionStore_ByExternalAccount(t *testing.T) {
 		t.Errorf("UsersByExternalAccount matched another provider: %v", users)
 	}
 
-	n, err := store.DeleteByExternalAccount(ctx, "strava", "777")
-	if err != nil || n != 1 {
-		t.Fatalf("DeleteByExternalAccount: %d err=%v, want 1", n, err)
-	}
-	if _, err := store.Tokens(ctx, userID, "strava"); !errors.Is(err, pgx.ErrNoRows) {
-		t.Errorf("tokens left after DeleteByExternalAccount: %v", err)
-	}
-	if _, err := store.Tokens(ctx, otherID, "strava"); err != nil {
-		t.Errorf("another account's connection was removed: %v", err)
-	}
 }
 
 func TestIntegrationConnectionStore_ImportedCountAndSyncError(t *testing.T) {

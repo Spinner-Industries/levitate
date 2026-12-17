@@ -43,6 +43,9 @@ type stravaStub struct {
 	fetchTokens []string
 	// listStatus, when set, is what the backfill's list answers.
 	listStatus int
+	// revoked refuses the athlete's access token on GET /athlete (401), as
+	// Strava does once the athlete revokes the application.
+	revoked bool
 }
 
 // calls is what the stub has been sent so far.
@@ -76,6 +79,12 @@ func (s *stravaStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/oauth/deauthorize":
 		s.deauthorized = append(s.deauthorized, r.PostForm.Get("access_token"))
 		w.Write([]byte(`{}`))
+	case "/api/v3/athlete":
+		if s.revoked {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"id": 4242})
 	case "/api/v3/athlete/activities":
 		if s.listStatus != 0 {
 			w.WriteHeader(s.listStatus)

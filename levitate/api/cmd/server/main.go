@@ -304,7 +304,9 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	})
 	profileHandler := handlers.NewUserProfileHandler(db.NewUserProfileStore(pool), pool)
 	ugcContentValidator := db.NewUGCContentValidator(pool, ugcFilter)
-	integrationRegistry := integrations.FromEnv(os.Getenv, cfg.integrationCipher != nil, sendsOff)
+	stravaClient := strava.FromEnv(os.Getenv)
+	integrationRegistry := integrations.FromEnv(os.Getenv, cfg.integrationCipher != nil, sendsOff).
+		WithRevoke(strava.Provider, stravaClient.Revoke)
 	integrationStore := db.NewIntegrationConnectionStore(pool, cfg.integrationCipher)
 	accountDeletionHandler := handlers.NewAccountDeletionHandler(pool, appleRevoker, tokenCipher).WithSendsOff(sendsOff).
 		WithIntegrations(integrationRegistry, integrationStore)
@@ -419,7 +421,6 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
 	integrationHandler := handlers.NewIntegrationHandler(integrationStore, integrationRegistry)
-	stravaClient := strava.FromEnv(os.Getenv)
 	stravaHandler := handlers.NewStravaHandler(integrationStore, integrationRegistry, integrations.NewStates(pool, jwtSecret),
 		stravaClient, strava.NewImporter(stravaClient, integrationStore, db.NewActivityStore(pool)),
 		os.Getenv("PUBLIC_SITE_URL"), os.Getenv("STRAVA_WEBHOOK_VERIFY_TOKEN"))
