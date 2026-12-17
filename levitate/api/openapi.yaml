@@ -17200,7 +17200,8 @@ paths:
       description: Scheduled workouts dated in the week and This Week entries for it, one entry per
         workout lineage resolved to the caller's latest version, each with the workout in the
         `GET /my-workouts/{id}` shape. Rows whose workout was deleted or can no longer be read are
-        returned as orphans.
+        returned as orphans. The caller's activities whose `local_date` is in the week are listed
+        under `activities` and counted in `totals.done_outside`, apart from what is planned.
       security:
       - bearer: []
       parameters:
@@ -26360,11 +26361,18 @@ components:
       - totals
       - warnings
       - targets
+      - activities
       properties:
         week_start:
           type: string
           format: date
           description: The Monday the week starts on.
+        activities:
+          type: array
+          description: The caller's activities whose `local_date` falls in the week, oldest first.
+            Totals count them under `done_outside`, not in the planned rows.
+          items:
+            $ref: '#/components/schemas/WeekPlanActivity'
         totals:
           $ref: '#/components/schemas/WeekPlanTotals'
         warnings:
@@ -26385,6 +26393,97 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WeekPlanOrphan'
+    WeekPlanActivity:
+      type: object
+      required:
+      - id
+      - sport
+      - name
+      - local_date
+      - duration_seconds
+      - distance_meters
+      - elevation_gain_meters
+      - source
+      properties:
+        id:
+          type: string
+          format: uuid
+        sport:
+          type: string
+        name:
+          type: string
+        local_date:
+          type: string
+          format: date
+        duration_seconds:
+          type:
+          - integer
+          - 'null'
+        distance_meters:
+          type:
+          - number
+          - 'null'
+        elevation_gain_meters:
+          type:
+          - number
+          - 'null'
+        source:
+          type: string
+          enum:
+          - manual
+          - strava
+          - mountain_project
+    WeekPlanDoneOutside:
+      type: object
+      description: The week's activities, kept apart from the planned counts. Each activity is one
+        session; one with no duration adds no time.
+      required:
+      - sessions
+      - duration_sec
+      - by_sport
+      - by_body_area
+      properties:
+        sessions:
+          type: integer
+        duration_sec:
+          type: integer
+        by_sport:
+          type: array
+          description: One row per sport, by sport name.
+          items:
+            type: object
+            required:
+            - sport
+            - sessions
+            - duration_sec
+            - distance_meters
+            properties:
+              sport:
+                type: string
+              sessions:
+                type: integer
+              duration_sec:
+                type: integer
+              distance_meters:
+                type: number
+        by_body_area:
+          type: array
+          description: 'One row per area, in by_body_area''s order. cycling, running, swimming, rowing
+            and triathlon count as cardio; climbing as pull; yoga and pilates as stretching; any other
+            sport as other.'
+          items:
+            type: object
+            required:
+            - area
+            - sessions
+            - duration_sec
+            properties:
+              area:
+                $ref: '#/components/schemas/WeekPlanArea'
+              sessions:
+                type: integer
+              duration_sec:
+                type: integer
     WeekPlanArea:
       type: string
       enum:
@@ -26642,6 +26741,13 @@ components:
             - met
             - over
             description: under below min_per_week, over above max_per_week, met otherwise.
+          done_outside:
+            type:
+            - integer
+            - 'null'
+            description: For a body_area target, the week's activities in that area (see
+              `WeekPlanDoneOutside`); it neither adds to `actual` nor decides `status`. Null for other
+              targets.
     WeekPlanTotals:
       type: object
       description: The week's estimated seconds, counting a workout once per day it is scheduled
@@ -26653,6 +26759,7 @@ components:
       - by_movement
       - by_muscle_group
       - by_body_area
+      - done_outside
       properties:
         required_sec:
           type: integer
@@ -26674,6 +26781,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WeekPlanBodyAreaRow'
+        done_outside:
+          $ref: '#/components/schemas/WeekPlanDoneOutside'
     WeekPlanWarning:
       type: object
       required:

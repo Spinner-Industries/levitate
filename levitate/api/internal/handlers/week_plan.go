@@ -30,6 +30,9 @@ type weekPlanResponse struct {
 	Warnings  []weekstats.Warning `json:"warnings"`
 	// Targets are the user's weekly training targets against this week.
 	Targets []weekstats.TargetResult `json:"targets"`
+	// Activities are the week's activities, oldest first; totals count them
+	// under done_outside.
+	Activities []db.WeekPlanActivity `json:"activities"`
 }
 
 type weekPlanEntry struct {
@@ -48,7 +51,10 @@ type weekPlanTotals struct {
 // estimateWeekPlan estimates every entry of plan, totals the week and lists
 // its warnings.
 func estimateWeekPlan(plan db.WeekPlan) weekPlanResponse {
-	resp := weekPlanResponse{WeekStart: plan.WeekStart, Entries: []weekPlanEntry{}, Orphans: plan.Orphans}
+	resp := weekPlanResponse{WeekStart: plan.WeekStart, Entries: []weekPlanEntry{}, Orphans: plan.Orphans, Activities: plan.Activities}
+	if resp.Activities == nil {
+		resp.Activities = []db.WeekPlanActivity{}
+	}
 	resp.Totals.Totals, resp.Warnings = weekstats.Compute(plan)
 	resp.Targets = weekstats.EvaluateTargets(plan, plan.Targets)
 	for _, e := range plan.Entries {

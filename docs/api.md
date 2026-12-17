@@ -156,6 +156,24 @@ caller's own rows, and another user's activity is a `404`.
 - `DELETE /activities/{id}` removes one. Deleting an imported activity
   records a tombstone so the next import does not bring it back.
 
+`GET /week-plan` shows the week's activities, those whose `local_date` falls
+in it, oldest first, under `activities` (id, sport, name, local date,
+duration, distance, elevation and source). They are training but not a plan,
+so the totals count them apart from the planned rows, in
+`totals.done_outside`:
+
+- `sessions` and `duration_sec` for the week. Each activity is one session;
+  one with no duration adds no time.
+- `by_sport`: per sport, its sessions, duration and distance.
+- `by_body_area`: per area, its sessions and duration. A sport maps to one
+  area (`weekstats.SportArea`): cycling, running, swimming, rowing and
+  triathlon are `cardio`; climbing is `pull`; yoga and pilates are
+  `stretching`; any other sport is `other`.
+
+A body-area target in `targets` also carries `done_outside`, the week's
+activities in its area, so a client can show "2 planned + 1 ride". It does
+not add to `actual` or decide `status`; other targets have it null.
+
 ## Staging-only routes
 
 Operations marked `x-staging-only: true` exist only on a server started with
