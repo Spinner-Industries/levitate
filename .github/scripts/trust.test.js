@@ -1,7 +1,7 @@
 // Run with: node --test .github/scripts/trust.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { trustedAuthor, senderCanWrite } = require('./trust.js');
+const { trustedAuthor, trustedLogins, senderCanWrite } = require('./trust.js');
 
 for (const association of ['OWNER', 'MEMBER', 'COLLABORATOR']) {
   test(`an issue by ${association} is trusted`, () => {
@@ -21,6 +21,47 @@ test("a GitHub App is trusted whatever its association", () => {
 
 test('a missing issue is not trusted', () => {
   assert.equal(trustedAuthor(undefined), false);
+});
+
+// TRUSTED_LOGINS: a maintainer whose organization membership is private, so
+// GitHub reports CONTRIBUTOR or NONE for their issues.
+const env = { TRUSTED_LOGINS: 'maintainer, other-maintainer' };
+const by = (login, type = 'User', association = 'CONTRIBUTOR') => ({
+  author_association: association,
+  user: { login, type },
+});
+
+test('trustedLogins reads a comma- or space-separated list, lowercased', () => {
+  assert.deepEqual(trustedLogins({ TRUSTED_LOGINS: ' Maintainer,other  third ' }), ['maintainer', 'other', 'third']);
+  assert.deepEqual(trustedLogins({}), []);
+  assert.deepEqual(trustedLogins({ TRUSTED_LOGINS: '' }), []);
+});
+
+for (const association of ['CONTRIBUTOR', 'NONE', undefined]) {
+  test(`a trusted login is trusted as ${association}`, () => {
+    assert.equal(trustedAuthor(by('maintainer', 'User', association), env), true);
+  });
+}
+
+test('a trusted login matches whatever its case', () => {
+  assert.equal(trustedAuthor(by('Other-Maintainer'), env), true);
+});
+
+test('an outsider is still not trusted when logins are configured', () => {
+  for (const login of ['mallory', 'maintainer2', 'maintaine', 'maintainer[bot]']) {
+    assert.equal(trustedAuthor(by(login), env), false, login);
+  }
+});
+
+test('only a User account matches a trusted login', () => {
+  assert.equal(trustedAuthor(by('maintainer', 'Organization'), env), false);
+  assert.equal(trustedAuthor({ author_association: 'CONTRIBUTOR', user: { login: 'maintainer' } }, env), false);
+  assert.equal(trustedAuthor(by('maintainer', ''), env), false);
+});
+
+test('with TRUSTED_LOGINS unset nobody is trusted by login', () => {
+  assert.equal(trustedAuthor(by('maintainer'), {}), false);
+  assert.equal(trustedAuthor(by(''), { TRUSTED_LOGINS: '' }), false);
 });
 
 const permissions = (map) => async (login) => {
