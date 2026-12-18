@@ -116,6 +116,20 @@ next import skips it. Activities are private: no feed, share or other user's
 route reads them. Account deletion removes both tables, and the admin delete
 preview counts activities.
 
+A day of climbing lists its routes in **activity climbs** (`activity_climbs`),
+each on one activity (deleted with it) at a `position`, in the order climbed:
+`route_name`, `grade` as the source wrote it (`5.10b`, `V4`), `route_type`
+(`sport`, `trad`, `boulder`, `top_rope`, `alpine` or `other`), `style` (`lead`,
+`follow`, `top_rope`, `solo`, `send`, `attempt`, or null) and `lead_style`
+(`onsight`, `flash`, `redpoint`, `pinkpoint`, `fell_hung`, or null) as the
+source gave them, `pitches`, `length_meters`, `location` (the area path as
+text), `notes`, the user's `stars` (0 to 4) and the route's `external_url`. An
+activity's climbs come back with it as `climbs`. The Mountain Project import
+(`mountainproject.Parse`, then `ActivityStore.Import`) writes them: one
+activity per tick date and top-level area, its `external_id` the date and area,
+and a climb matched on re-import by its route URL (the n-th tick of a route on
+a day matches the n-th climb of it), so a newer export adds only what is new.
+
 A **connected account** (`integration_connections`) is a user's link to
 another service, one per user and provider: the external account's id and
 name, the granted scopes, the access and refresh tokens AES-GCM encrypted with

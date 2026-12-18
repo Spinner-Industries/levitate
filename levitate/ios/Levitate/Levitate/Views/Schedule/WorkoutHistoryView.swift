@@ -112,7 +112,7 @@ struct WorkoutHistoryView: View {
             Button { selectedActivity = activity } label: {
                 ActivityHistoryRow(sport: activity.sport, name: activity.name, date: ActivityFormat.day(activity.localDate),
                                    durationSeconds: activity.durationSeconds, distanceMeters: activity.distanceMeters,
-                                   sports: sports)
+                                   sports: sports, climbsSummary: ClimbFormat.summary(activity.climbList))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("historyActivityRow")

@@ -31,6 +31,11 @@ struct IntegrationsView: View {
                 } footer: {
                     Text("Connected services share your training with Levitate. Disconnecting stops that and removes Levitate's access.")
                 }
+                Section {
+                    MountainProjectRow()
+                } footer: {
+                    Text("Mountain Project has no connection to make: its ticks come in as a file.")
+                }
             }
             .listStyle(.insetGrouped)
         } empty: {
@@ -110,6 +115,34 @@ struct IntegrationsView: View {
             actionTitle = "Couldn't Disconnect"
             actionError = error
         }
+    }
+}
+
+/// Mountain Project's row: its tick export is imported on the website, so
+/// the row says where, and opens it.
+private struct MountainProjectRow: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Mountain Project")
+                    .font(.body.weight(.semibold))
+                Spacer()
+                Text("Import on the website")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            Text(MountainProjectImport.explanation)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("integrationExplanation-mountain_project")
+            Link(destination: MountainProjectImport.websiteURL) {
+                Label("Open the Website", systemImage: "safari")
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("integrationWebsite-mountain_project")
+        }
+        .padding(.vertical, 4)
     }
 }
 

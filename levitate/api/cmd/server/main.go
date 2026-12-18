@@ -862,6 +862,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				// Activities: private to their owner, never in a feed or share
 				r.Get("/activities", activityHandler.List)
 				r.Post("/activities", activityHandler.Create)
+				r.Post("/activities/import/mountain-project", activityHandler.ImportMountainProject)
 				r.Get("/activities/{id}", activityHandler.Get)
 				r.Patch("/activities/{id}", activityHandler.Update)
 				r.Delete("/activities/{id}", activityHandler.Delete)

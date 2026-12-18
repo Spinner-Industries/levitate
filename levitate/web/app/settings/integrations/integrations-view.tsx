@@ -12,6 +12,7 @@ import {
   lastSyncText,
 } from "@/lib/integrations.mjs";
 import { signInHref } from "@/lib/sign-in-next.mjs";
+import MountainProjectCard from "./mountain-project-card";
 
 const TONES = {
   gray: "border-gray-300 bg-gray-50 text-gray-700",
@@ -206,6 +207,7 @@ export default function IntegrationsView({ connected }: { connected?: string | n
           ))}
         </div>
       )}
+      <MountainProjectCard />
     </div>
   );
 }

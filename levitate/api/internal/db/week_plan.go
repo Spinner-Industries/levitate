@@ -36,6 +36,8 @@ type WeekPlanActivity struct {
 	DistanceMeters      *float64 `json:"distance_meters"`
 	ElevationGainMeters *float64 `json:"elevation_gain_meters"`
 	Source              string   `json:"source"`
+	// Climbs are a day of climbing's routes, in order; empty for any other.
+	Climbs []ActivityClimb `json:"climbs"`
 }
 
 // WeekPlanEntry is one workout lineage in the week, resolved to the version
@@ -279,7 +281,22 @@ func (s *WeekPlanStore) weekActivities(ctx context.Context, userID string, weekS
 		}
 		activities = append(activities, a)
 	}
-	return activities, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	ids := make([]string, len(activities))
+	for i, a := range activities {
+		ids[i] = a.ID
+	}
+	climbs, err := climbsOf(ctx, s.pool, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range activities {
+		activities[i].Climbs = climbs[activities[i].ID]
+	}
+	return activities, nil
 }
 
 // attachLogged sets each entry's Logged from userID's newest logs of its

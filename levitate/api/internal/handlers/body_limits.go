@@ -17,4 +17,5 @@ var BodyLimits = map[string]int64{
 	"PUT /levitate/v1/my-workouts/{id}/exercises/{exerciseId}": UploadMaxBody,
 	"POST /levitate/v1/admin/movements":                        UploadMaxBody,
 	"PUT /levitate/v1/admin/movements/{id}":                    UploadMaxBody,
+	"POST /levitate/v1/activities/import/mountain-project":     mountainProjectImportMaxBody,
 }
