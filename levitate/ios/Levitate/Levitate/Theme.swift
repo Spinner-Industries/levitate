@@ -85,5 +85,15 @@ extension Color {
             static let blueText = Color("PaletteBlueText")
             static let purpleText = Color("PalettePurpleText")
         }
+
+        /// Other companies' colours, used only where their branding rules
+        /// require them.
+        enum Brand {
+            /// Google's sign-in button: fill, outline and label, light and
+            /// dark, per its branding guidelines.
+            static let googleButtonFill = Color("GoogleButtonFill")
+            static let googleButtonStroke = Color("GoogleButtonStroke")
+            static let googleButtonText = Color("GoogleButtonText")
+        }
     }
 }

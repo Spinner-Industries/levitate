@@ -27,7 +27,9 @@ final class ScheduledTimeTests: XCTestCase {
     }
 
     func testDisplaysInTheUsersClock() {
-        XCTAssertEqual(ScheduledTime.display("07:30", locale: Locale(identifier: "en_US")), "7:30 AM")
+        // The formatter puts a narrow no-break space (U+202F) before "AM".
+        let morning = ScheduledTime.display("07:30", locale: Locale(identifier: "en_US"))
+        XCTAssertEqual(morning?.replacingOccurrences(of: "\u{202F}", with: " "), "7:30 AM")
         XCTAssertEqual(ScheduledTime.display("18:05", locale: Locale(identifier: "en_GB")), "18:05")
         XCTAssertNil(ScheduledTime.display("25:00"))
         XCTAssertNil(ScheduledTime.display("noon"))

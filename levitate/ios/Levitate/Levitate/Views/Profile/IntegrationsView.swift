@@ -214,7 +214,6 @@ private struct IntegrationRow: View {
 private struct GoogleButton: View {
     let accessibilityLabel: String
     let action: () -> Void
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Button(action: action) {
@@ -225,14 +224,14 @@ private struct GoogleButton: View {
                     .accessibilityHidden(true)
                 Text("Continue with Google")
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(colorScheme == .dark ? Color(red: 0.89, green: 0.89, blue: 0.89) : Color(red: 0.12, green: 0.12, blue: 0.12))
+                    .foregroundStyle(Color.Theme.Brand.googleButtonText)
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
-            .background(colorScheme == .dark ? Color(red: 0.075, green: 0.075, blue: 0.078) : .white, in: RoundedRectangle(cornerRadius: 4))
+            .background(Color.Theme.Brand.googleButtonFill, in: RoundedRectangle(cornerRadius: 4))
             .overlay(
                 RoundedRectangle(cornerRadius: 4)
-                    .stroke(colorScheme == .dark ? Color(red: 0.557, green: 0.569, blue: 0.561) : Color(red: 0.455, green: 0.467, blue: 0.459), lineWidth: 1)
+                    .stroke(Color.Theme.Brand.googleButtonStroke, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
