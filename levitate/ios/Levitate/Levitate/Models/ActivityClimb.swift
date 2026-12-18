@@ -107,7 +107,7 @@ enum ClimbFormat {
         return grades.isEmpty ? nil : grades.joined(separator: ", ")
     }
 
-    /// "4 climbs · hardest 5.12a, V4" for a history row; nil for none.
+    /// "4 climbs · hardest 5.11c, V4" for a history row; nil for none.
     static func summary(_ climbs: [ActivityClimb]) -> String? {
         guard !climbs.isEmpty else { return nil }
         let count = climbs.count == 1 ? "1 climb" : "\(climbs.count) climbs"

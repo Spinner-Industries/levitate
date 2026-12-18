@@ -62,7 +62,7 @@ export function climbLine(climb) {
   return parts.filter(Boolean).join(" · ");
 }
 
-/** "4 climbs · hardest 5.12a, V4", for the collapsed row; "" for none. */
+/** "4 climbs · hardest 5.11c, V4", for the collapsed row; "" for none. */
 export function climbsSummary(climbs) {
   const n = (climbs ?? []).length;
   if (n === 0) return "";
