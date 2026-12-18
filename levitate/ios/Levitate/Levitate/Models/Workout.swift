@@ -68,6 +68,32 @@ enum WorkoutGroupAuthoring {
 
     static let removeFromGroupFooter =
         "Keeps the exercise in the workout, on its own. Other changes on this screen are not saved."
+
+    /// Group Settings removes a member only while the group keeps enough
+    /// members for its kind: one for a superset, two for a Choose one group.
+    static func canRemoveMember(kind: SupersetGroupKind, memberCount: Int) -> Bool {
+        memberCount - 1 >= (kind == .choice ? 2 : 1)
+    }
+
+    /// A removal in Group Settings is saved at once, while a Kind change
+    /// waits for Save, so the group must stay valid as either kind: a saved
+    /// Choose one group switched to Superset still keeps two options.
+    static func canRemoveMember(savedKind: SupersetGroupKind, editedKind: SupersetGroupKind, memberCount: Int) -> Bool {
+        canRemoveMember(kind: savedKind, memberCount: memberCount) &&
+            canRemoveMember(kind: editedKind, memberCount: memberCount)
+    }
+
+    /// The footer under Group Settings' exercise list.
+    static func membersFooter(savedKind: SupersetGroupKind, editedKind: SupersetGroupKind, memberCount: Int) -> String {
+        let reorder = editedKind == .choice
+            ? "Drag to reorder how the options are listed."
+            : "Drag to reorder how exercises rotate within the superset."
+        guard canRemoveMember(savedKind: savedKind, editedKind: editedKind, memberCount: memberCount) else {
+            return reorder
+        }
+        return reorder + " Swipe to remove one from the group; it stays in the workout on its own."
+            + " A removal is saved at once, and Cancel does not undo it."
+    }
 }
 
 @propertyWrapper
