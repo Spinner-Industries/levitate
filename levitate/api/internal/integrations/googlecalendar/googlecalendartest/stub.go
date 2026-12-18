@@ -484,7 +484,9 @@ func (s *Stub) list(w http.ResponseWriter, r *http.Request, events map[string]*s
 		}
 		event := e.event
 		if e.cancelled {
-			event.Status = "cancelled"
+			// As Google lists a deleted event: its id, etag and status, and
+			// nothing else (no times, no extended properties).
+			event = googlecalendar.Event{ID: e.event.ID, ETag: e.event.ETag, Status: "cancelled"}
 		}
 		page.Items = append(page.Items, event)
 	}

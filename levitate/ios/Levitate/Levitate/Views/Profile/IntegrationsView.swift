@@ -68,7 +68,7 @@ struct IntegrationsView: View {
             Button("Cancel", role: .cancel) {}
         } message: { provider in
             Text(IntegrationCopy.asksToDeleteCalendar(provider.provider)
-                 ? "Levitate stops writing to it and forgets its sign-in. You can also delete the Levitate calendar and its events from your Google Calendar."
+                 ? "Levitate stops writing to it and forgets its sign-in. You can also delete the Levitate calendar and its events from your Google Calendar; one you keep stays as it is, and connecting again later makes a new one."
                  : "Levitate stops reading from it and forgets its sign-in.")
         }
         .errorAlert(actionTitle, error: $actionError)

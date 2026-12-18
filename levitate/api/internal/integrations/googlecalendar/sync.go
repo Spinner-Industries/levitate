@@ -265,8 +265,8 @@ func (s *Syncer) Sync(ctx context.Context, userID string) error {
 // readBack applies the changes made on the calendar since the last read
 // (all of it after a 410), and reports whether it changed anything:
 //
-//   - only events this API wrote, still recorded, are read; one the user
-//     made, or with no Levitate id, is left alone;
+//   - only events this API wrote, still recorded, are read, matched by
+//     event id; one the user made has no record and is left alone;
 //   - an event whose etag is the one recorded is this API's own write, or
 //     unchanged, and is skipped, so a write never comes back as a change;
 //   - a moved or retimed event moves or retimes its workout, through the
@@ -311,8 +311,12 @@ func (s *Syncer) readBack(ctx context.Context, userID string, target Target, loc
 
 	changed := false
 	for _, e := range events {
+		// Matched by id alone: a deleted event comes back as only its id,
+		// etag and status, with no extended properties, and the id, made
+		// from the scheduled workout's, is recorded for this connection and
+		// calendar. An event the user made has no record.
 		record, ok := byEvent[e.ID]
-		if !ok || e.ExtendedProperties.Private["levitate_scheduled_workout_id"] != record.ScheduledWorkoutID {
+		if !ok {
 			continue
 		}
 		if record.ETag != nil && *record.ETag == e.ETag {
@@ -325,6 +329,9 @@ func (s *Syncer) readBack(ctx context.Context, userID string, target Target, loc
 		}
 		etag := e.ETag
 		record.ETag = &etag
+		// A deleted event may carry no updated time: its zero time loses to
+		// any change the app made since the last write, so that change is
+		// written back and the event restored.
 		changedAt, _ := time.Parse(time.RFC3339Nano, e.Updated)
 		if state.UpdatedAt.After(record.WrittenAt) && !changedAt.After(state.UpdatedAt) {
 			// Both changed, and the app last: write it back over the event.
@@ -349,6 +356,9 @@ func (s *Syncer) readBack(ctx context.Context, userID string, target Target, loc
 			continue
 		}
 		if date != state.Date || derefString(startTime) != derefString(state.StartTime) {
+			// The scheduled_workouts trigger queues the user again, so one
+			// more sync follows this one. It writes nothing: the event's etag
+			// is recorded below, and its content hash matches.
 			_, err := s.scheduled.Update(ctx, record.ScheduledWorkoutID, userID, date,
 				db.StartTimeChange{Set: true, Value: startTime}, state.Notes, nil, nil)
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {

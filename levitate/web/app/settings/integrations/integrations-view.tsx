@@ -106,7 +106,7 @@ function ProviderCard({
                 <>
                   <span>
                     Disconnect {provider.name}? Levitate stops writing to it and forgets its sign-in. Also delete the Levitate calendar and its events from your Google
-                    Calendar?
+                    Calendar? A calendar you keep stays as it is; connecting again later makes a new one.
                   </span>
                   <button type="button" disabled={busy} onClick={() => void disconnect(true)} className="rounded bg-red-700 px-2 py-0.5 font-medium text-white">
                     Disconnect and delete the calendar

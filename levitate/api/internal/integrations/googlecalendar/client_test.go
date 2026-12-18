@@ -131,7 +131,11 @@ func TestClient_ListAndWatch(t *testing.T) {
 	}
 	changed, next, err := client.ListEvents(ctx, tokens.AccessToken, calendarID, token)
 	if err != nil || len(changed) != 1 || changed[0].ID != "levb" || changed[0].Status != "cancelled" || next == token {
-		t.Errorf("incremental list: %+v, token %q, err %v; want levb cancelled", changed, next, err)
+		t.Fatalf("incremental list: %+v, token %q, err %v; want levb cancelled", changed, next, err)
+	}
+	// As Google lists a deleted event: only its id, etag and status.
+	if gone := changed[0]; gone.ETag == "" || gone.Updated != "" || gone.ExtendedProperties.Private != nil || gone.Start != (googlecalendar.EventTime{}) {
+		t.Errorf("deleted event = %+v, want only id, etag and status", gone)
 	}
 	stub.ExpireSyncTokens()
 	if _, _, err := client.ListEvents(ctx, tokens.AccessToken, calendarID, next); !errors.Is(err, googlecalendar.ErrGone) || !errors.Is(err, googlecalendar.ErrNotFound) {

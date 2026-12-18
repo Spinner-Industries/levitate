@@ -56,7 +56,9 @@ grouped by the same areas as its tags.
   ways: moving the event to another day or time moves the workout, deleting it
   unschedules the workout, and other edits (title, description, length) are
   put back. Levitate writes only to that calendar and reads nothing else.
-  Disconnecting asks whether to delete the calendar too.
+  Disconnecting asks whether to delete the calendar too. A calendar kept is
+  left as it is: connecting again later makes a new Levitate calendar, and
+  the old one, with its events, stays until the user deletes it.
 - **Progressions:** multi-week programs of workouts. Make your own or start
   one from the library; starting one puts its weeks on the calendar a week
   at a time.

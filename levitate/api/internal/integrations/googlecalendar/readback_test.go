@@ -213,6 +213,22 @@ func TestReadBack_BothSidesChanged(t *testing.T) {
 			t.Errorf("event on %s, want the app's 2026-12-19 written back", e.Start.Date)
 		}
 	})
+	t.Run("deleted on the calendar later than the app moved it", func(t *testing.T) {
+		// A deleted event carries no updated time, so the app's move, the
+		// only change with a time, wins, and the event is restored.
+		f, id, eventID := scheduledOnCalendar(t)
+		if _, err := f.scheduled.Update(context.Background(), id, f.userID, "2026-12-19", db.StartTimeChange{}, nil, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		f.stub.UserDeletesEvent(f.calendarID(), eventID, time.Now().Add(time.Hour))
+		f.sync(t)
+		if st, ok := f.state(t, id); !ok || st.Date != "2026-12-19" {
+			t.Errorf("after a delete with no time: %+v (scheduled %v), want the app's move kept", st, ok)
+		}
+		if e, ok := f.stub.Event(f.calendarID(), eventID); !ok || e.Start.Date != "2026-12-19" {
+			t.Errorf("event %+v (exists %v), want it written back on 2026-12-19", e, ok)
+		}
+	})
 	t.Run("deleted on the calendar after the app moved it", func(t *testing.T) {
 		f, id, eventID := scheduledOnCalendar(t)
 		if _, err := f.scheduled.Update(context.Background(), id, f.userID, "2026-12-19", db.StartTimeChange{}, nil, nil, nil); err != nil {
