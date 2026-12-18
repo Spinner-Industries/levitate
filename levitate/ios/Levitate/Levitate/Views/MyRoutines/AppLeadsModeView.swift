@@ -1529,7 +1529,6 @@ struct AppLeadsModeView: View {
     private func inputRow(for ex: WorkoutExercise) -> some View {
         let input = inputBinding(for: ex.id)
         let isBand = ex.resistanceType == "band"
-        let isBodyweight = ex.resistanceType == "bodyweight"
         let isUnilateral = ex.logsEachSide
         let isTimerWithDuration = ex.timedTarget != nil
         let focusKey = { (field: SetInputFocus.Field) in SetInputFocus(exerciseID: ex.id, field: field) }
@@ -1671,7 +1670,7 @@ struct AppLeadsModeView: View {
                         .buttonStyle(.plain)
                         repsOnlyInput(input, exerciseID: ex.id, isUnilateral: isUnilateral)
                     }
-                } else if isBodyweight {
+                } else if !ex.logsWeight {
                     repsOnlyInput(input, exerciseID: ex.id, isUnilateral: isUnilateral)
                 } else {
                     WeightedSetInput(input: input, isUnilateral: isUnilateral,
@@ -3504,7 +3503,6 @@ struct AppLeadsModeView: View {
 
     private func setDescription(_ set: LoggedSet, exercise: WorkoutExercise) -> String {
         let isBand = exercise.resistanceType == "band"
-        let isBodyweight = exercise.resistanceType == "bodyweight"
         var desc: String
         switch exercise.exerciseType {
         case "timer", "cardio":
@@ -3534,7 +3532,7 @@ struct AppLeadsModeView: View {
                 let rParts = unilateralSideLabel(weight: set.weightRight, reps: set.repsRight, unit: set.weightUnit)
                 desc = "L \(lParts) · R \(rParts)"
             } else {
-                desc = SetSummary.describe(reps: set.reps, weight: isBodyweight ? nil : set.weight, unit: set.weightUnit)
+                desc = SetSummary.describe(reps: set.reps, weight: exercise.logsWeight ? set.weight : nil, unit: set.weightUnit)
             }
         }
         if let side = exercise.laterality.sideTag { desc += " \(side)" }
