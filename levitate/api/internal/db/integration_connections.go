@@ -150,6 +150,15 @@ func (s *IntegrationConnectionStore) List(ctx context.Context, userID string) ([
 	return connections, rows.Err()
 }
 
+// Get returns userID's connection to provider, without tokens; pgx.ErrNoRows
+// when not connected.
+func (s *IntegrationConnectionStore) Get(ctx context.Context, userID, provider string) (IntegrationConnection, error) {
+	var c IntegrationConnection
+	err := scanIntegrationConnection(s.pool.QueryRow(ctx,
+		`SELECT `+integrationConnectionCols+` FROM integration_connections WHERE user_id=$1 AND provider=$2`, userID, provider), &c)
+	return c, err
+}
+
 // Tokens returns userID's decrypted tokens for provider; pgx.ErrNoRows when
 // not connected.
 func (s *IntegrationConnectionStore) Tokens(ctx context.Context, userID, provider string) (IntegrationTokens, error) {

@@ -50,6 +50,7 @@ import {
   optionalRequest,
   removeDayRequest,
   removeExerciseRequest,
+  startTimeRequest,
 } from "@/lib/week-plan-edits.mjs";
 import { WeekPlanReloadContext } from "./week-plan-context";
 import {
@@ -252,6 +253,7 @@ function ExerciseMenu({ workoutId, exercise, name, inChoice }: { workoutId: stri
 function DayBadge({ entry, day }: { entry: WeekPlanEntry; day: WeekPlanEntry["days"][number] }) {
   const edits = useContext(EditContext);
   const label = dayLabel(day.date);
+  const shown = day.start_time ? `${label} ${day.start_time}` : label;
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `day-badge:${day.scheduled_workout_id}`,
     data: { kind: "day", workoutId: entry.workout_id, id: day.scheduled_workout_id, name: `${entry.workout.name} on ${label}`, day } satisfies DragData,
@@ -264,10 +266,10 @@ function DayBadge({ entry, day }: { entry: WeekPlanEntry; day: WeekPlanEntry["da
         {...listeners}
         {...attributes}
         className="cursor-grab touch-none px-1.5 py-0.5"
-        aria-label={`${label}: drag to another day`}
+        aria-label={`${shown}: drag to another day`}
         title="Drag onto another day of the week"
       >
-        {label}
+        {shown}
       </button>
       <button
         type="button"
@@ -462,11 +464,58 @@ function DayControls({ entry }: { entry: WeekPlanEntry }) {
   );
   return (
     <div className="flex flex-wrap gap-2">
+      {entry.days.map((day) => (
+        <StartTime key={`${day.scheduled_workout_id}:${day.start_time ?? ""}`} entry={entry} day={day} />
+      ))}
       {days.length > 0 &&
         pick("Add a day", (date) => void edits.edit(addDayRequest(entry.workout_id, date), `${entry.workout.name} added on ${dayLabel(date)}.`, `add a day`), days)}
       {entry.unscheduled_count > 0 && queuedId &&
         pick("Give it a day", (date) => void edits.edit(assignQueueRequest(queuedId, date), `${entry.workout.name} scheduled on ${dayLabel(date)}.`, `schedule ${entry.workout.name}`), days)}
     </div>
+  );
+}
+
+/** A scheduled day's optional start time: set, changed or cleared; a workout with none is for the day as a whole. */
+function StartTime({ entry, day }: { entry: WeekPlanEntry; day: WeekPlanEntry["days"][number] }) {
+  const edits = useContext(EditContext);
+  // Keyed by the saved time, so a reload with another time starts afresh.
+  const [value, setValue] = useState(day.start_time ?? "");
+  if (!edits) return null;
+  const label = `${dayLabel(day.date)} ${Number(day.date.slice(8))}`;
+  const name = entry.workout.name;
+  return (
+    <form
+      aria-label={`Start time for ${name} on ${label}`}
+      className="flex items-center gap-1 text-xs"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value && value !== day.start_time) void edits.edit(startTimeRequest(day, value), `${name} on ${label} starts at ${value}.`, `set the time`);
+      }}
+    >
+      <label className="text-gray-600">
+        {dayLabel(day.date)} at
+        <input
+          type="time"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          aria-label={`Start time on ${label}`}
+          className="ml-1 rounded border border-gray-300 px-1 py-0.5 text-gray-700"
+        />
+      </label>
+      <button type="submit" disabled={!value || value === day.start_time} className="rounded border border-gray-300 px-1.5 py-0.5 disabled:opacity-50">
+        Set
+      </button>
+      {day.start_time && (
+        <button
+          type="button"
+          onClick={() => void edits.edit(startTimeRequest(day, null), `${name} on ${label} has no start time.`, `clear the time`)}
+          className="rounded border border-gray-300 px-1.5 py-0.5"
+          aria-label={`Clear the start time on ${label}`}
+        >
+          Clear
+        </button>
+      )}
+    </form>
   );
 }
 
@@ -523,7 +572,7 @@ function WorkoutColumn({
           droppable ? (
             <DayBadge key={day.scheduled_workout_id} entry={entry} day={day} />
           ) : (
-            <Badge key={day.scheduled_workout_id} tone="blue">{dayLabel(day.date)}</Badge>
+            <Badge key={day.scheduled_workout_id} tone="blue">{day.start_time ? `${dayLabel(day.date)} ${day.start_time}` : dayLabel(day.date)}</Badge>
           ),
         )}
         {entry.unscheduled_count > 0 &&
@@ -1053,7 +1102,10 @@ export default function WeekPlanView({ week }: { week: string }) {
                   <>
                     <ul className="text-xs text-gray-900">
                       {day.workouts.map((w) => (
-                        <li key={w.scheduledWorkoutId} className="truncate">{w.name}</li>
+                        <li key={w.scheduledWorkoutId} className="truncate">
+                          {w.startTime && <span className="font-medium tabular-nums">{w.startTime} </span>}
+                          {w.name}
+                        </li>
                       ))}
                     </ul>
                     <p className="text-xs text-gray-500">{formatDuration(includeOptional ? day.withOptionalSec : day.requiredSec)}</p>

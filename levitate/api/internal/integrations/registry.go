@@ -7,6 +7,7 @@ package integrations
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/telemetry"
@@ -28,7 +29,18 @@ type Provider struct {
 	// Revoke, when set, tells the provider a disconnected user's tokens are
 	// no longer wanted.
 	Revoke func(ctx context.Context, tokens db.IntegrationTokens) error
+	// RemoveData, when set, deletes what the integration wrote in the
+	// user's account at the provider, for a disconnect that asks to.
+	RemoveData func(ctx context.Context, userID string) error
 }
+
+var (
+	// ErrNoDataToRemove is a disconnect asking to remove data from a
+	// provider that has none to remove, or is not available.
+	ErrNoDataToRemove = errors.New("provider has no data to remove")
+	// ErrRemoveData wraps the provider's failure to remove data.
+	ErrRemoveData = errors.New("could not remove data at the provider")
+)
 
 // ClientSecret is the provider's OAuth client secret. It is not a field so
 // that printing a Provider cannot show it.
@@ -86,11 +98,34 @@ func (r *Registry) Get(name string) (Provider, bool) {
 	return Provider{}, false
 }
 
+// Configure changes the named provider in place, as a provider's package
+// sets its hooks.
+func (r *Registry) Configure(name string, change func(*Provider)) {
+	for i := range r.providers {
+		if r.providers[i].Name == name {
+			change(&r.providers[i])
+		}
+	}
+}
+
 // Disconnect removes userID's connection to provider, first calling the
 // provider's revoke hook when it has one and is available. Revoking is best
 // effort: a failure is logged (without the token) and the row is removed
-// anyway. pgx.ErrNoRows when there is no connection.
-func (r *Registry) Disconnect(ctx context.Context, store *db.IntegrationConnectionStore, userID, provider string) error {
+// anyway. With removeData it first calls the provider's RemoveData hook, and
+// a failure there (ErrRemoveData) keeps the connection. pgx.ErrNoRows when
+// there is no connection.
+func (r *Registry) Disconnect(ctx context.Context, store *db.IntegrationConnectionStore, userID, provider string, removeData bool) error {
+	if removeData {
+		p, _ := r.Get(provider)
+		if !p.Available || p.RemoveData == nil {
+			return ErrNoDataToRemove
+		}
+		if err := p.RemoveData(ctx, userID); errors.Is(err, pgx.ErrNoRows) {
+			return err
+		} else if err != nil {
+			return fmt.Errorf("%w: %w", ErrRemoveData, err)
+		}
+	}
 	r.revoke(ctx, store, userID, provider)
 	return store.Delete(ctx, userID, provider)
 }

@@ -28,6 +28,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/handlers"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/googlecalendar"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/strava"
 	appmiddleware "github.com/Spinner-Industries/levitate/levitate/api/internal/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/progress"
@@ -114,6 +115,9 @@ func main() {
 		if cipherErr != nil {
 			log.Fatal("invalid INTEGRATION_TOKEN_KEY")
 		}
+	}
+	if os.Getenv("GOOGLE_CALENDAR_CLIENT_ID") != "" && os.Getenv("GOOGLE_CALENDAR_REDIRECT_URI") == "" {
+		log.Print("google calendar: WARNING GOOGLE_CALENDAR_REDIRECT_URI is not set — Google will refuse every connect")
 	}
 	appleAllowedAudiences := commaSeparatedEnv("APPLE_ALLOWED_AUDIENCES")
 	// With no allowed audiences every Apple identity token is refused, so a
@@ -224,6 +228,12 @@ func main() {
 	// Retention job: delete crash reports older than 30 days.
 	go crashReportPruneJob(context.Background(), srv.crashReports)
 
+	// Google Calendar: write queued users' scheduled workouts to their
+	// Levitate calendars.
+	if srv.calendarSync != nil {
+		go srv.calendarSync.Run(context.Background(), 10*time.Second)
+	}
+
 	// Push: drain the notification outbox to APNs when a key is
 	// configured and sends are on. Otherwise the API runs with push disabled,
 	// and only pruning keeps the outbox from growing.
@@ -284,6 +294,9 @@ type server struct {
 	crashReports   *db.CrashReportStore
 	notifications  *db.NotificationStore
 	userReports    *db.UserReportStore
+	// calendarSync writes scheduled workouts to Google Calendar; nil when
+	// Google Calendar is not available.
+	calendarSync *googlecalendar.Syncer
 }
 
 // newServer builds every handler and registers every route. It starts no
@@ -308,6 +321,10 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	integrationRegistry := integrations.FromEnv(os.Getenv, cfg.integrationCipher != nil, sendsOff).
 		WithRevoke(strava.Provider, stravaClient.Revoke)
 	integrationStore := db.NewIntegrationConnectionStore(pool, cfg.integrationCipher)
+	googleCalendarQueue := db.NewGoogleCalendarSyncStore(pool)
+	googleCalendar := googlecalendar.Register(integrationRegistry, integrationStore, googleCalendarQueue, googlecalendar.Config{
+		RedirectURI: os.Getenv("GOOGLE_CALENDAR_REDIRECT_URI"), BaseURL: os.Getenv("GOOGLE_API_BASE_URL"),
+	})
 	accountDeletionHandler := handlers.NewAccountDeletionHandler(pool, appleRevoker, tokenCipher).WithSendsOff(sendsOff).
 		WithIntegrations(integrationRegistry, integrationStore)
 	adminUserHandler := handlers.NewAdminUserHandler(db.NewAdminUserStore(pool), accountDeletionHandler)
@@ -421,6 +438,12 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
 	integrationHandler := handlers.NewIntegrationHandler(integrationStore, integrationRegistry)
+	googleCalendarHandler := handlers.NewGoogleCalendarHandler(integrationRegistry, integrations.NewStates(pool, jwtSecret), googleCalendar)
+	var calendarSync *googlecalendar.Syncer
+	if p, _ := integrationRegistry.Get(googlecalendar.Provider); p.Available {
+		calendarSync = googlecalendar.NewSyncer(googleCalendar, googleCalendarQueue, db.NewWorkoutStore(pool), db.NewScheduledWorkoutStore(pool), os.Getenv("PUBLIC_SITE_URL"))
+		calendarSync.NotificationURL = os.Getenv("GOOGLE_CALENDAR_NOTIFICATION_URL")
+	}
 	stravaHandler := handlers.NewStravaHandler(integrationStore, integrationRegistry, integrations.NewStates(pool, jwtSecret),
 		stravaClient, strava.NewImporter(stravaClient, integrationStore, db.NewActivityStore(pool)),
 		os.Getenv("PUBLIC_SITE_URL"), os.Getenv("STRAVA_WEBHOOK_VERIFY_TOKEN"))
@@ -502,6 +525,9 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 
 			// Public
 			r.Get("/app-config", appConfigHandler.Get)
+			// Google's change notifications: trusted only by the channel id
+			// and token, which must match a channel this API opened.
+			r.Post("/integrations/google-calendar/notifications", googleCalendarHandler.Notify)
 			r.Post("/auth/apple", authHandler.SignInWithApple)
 			r.Get("/movements/catalog", movementHandler.ListPublicCatalog)
 			r.Get("/movements/{id}/photo", movementHandler.GetPhoto)
@@ -858,6 +884,8 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				// Connected accounts: never a token in a response
 				r.Get("/integrations", integrationHandler.List)
 				r.Delete("/integrations/{provider}", integrationHandler.Disconnect)
+				r.Get("/integrations/google-calendar/connect", googleCalendarHandler.Connect)
+				r.Get("/integrations/google-calendar/callback", googleCalendarHandler.Callback)
 				r.Get("/integrations/strava/connect", stravaHandler.Connect)
 				r.Get("/badges", badgeHandler.List)
 
@@ -1077,6 +1105,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 		crashReports:   crashReportStore,
 		notifications:  notificationStore,
 		userReports:    userReportStore,
+		calendarSync:   calendarSync,
 	}
 }
 

@@ -1,7 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { connectHref, connectResult, disconnectRequest, integrationCard, lastSyncText } from "./integrations.mjs";
+import {
+  appCallbackURL,
+  asksToDeleteCalendar,
+  callbackFailure,
+  callbackRequest,
+  connectHref,
+  connectRequest,
+  connectResult,
+  disconnectRequest,
+  integrationCard,
+  integrationNotes,
+  lastSyncText,
+} from "./integrations.mjs";
 
 const base = {
   provider: "strava", name: "Strava", available: true, connected: false, status: null, account_name: null,
@@ -24,7 +36,7 @@ test("Strava, available and not connected, offers Connect", () => {
 });
 
 test("a provider without a connect flow yet shows a disabled Connect", () => {
-  assert.equal(integrationCard({ ...base, provider: "google_calendar", name: "Google Calendar" }).connect, "disabled");
+  assert.equal(integrationCard({ ...base, provider: "other", name: "Other" }).connect, "disabled");
 });
 
 test("a connected provider names the account", () => {
@@ -58,7 +70,7 @@ test("a connection whose token stopped working says why and offers Reconnect", (
     connect: "enabled",
     disconnect: true,
   });
-  assert.equal(integrationCard({ ...base, provider: "google_calendar", connected: true, status: "needs_reconnect" }).connect, "disabled");
+  assert.equal(integrationCard({ ...base, provider: "other", connected: true, status: "needs_reconnect" }).connect, "disabled");
 });
 
 test("a connection that was unavailable since still disconnects", () => {
@@ -102,4 +114,48 @@ test("connectResult words the marker the connect flow returns with", () => {
 
 test("disconnectRequest", () => {
   assert.deepEqual(disconnectRequest("google_calendar"), { method: "DELETE", path: "/integrations/google_calendar" });
+});
+
+test("Google Calendar's Connect is enabled when available, and its card shows no import", () => {
+  const google = { ...base, provider: "google_calendar", name: "Google Calendar" };
+  assert.equal(integrationCard(google).connect, "enabled");
+  assert.equal(integrationCard({ ...google, connected: true, status: "needs_reconnect" }).connect, "enabled");
+  assert.equal(integrationCard({ ...google, available: false }).connect, "hidden");
+  // Connected and not yet synced is "importing" to the API; Google Calendar imports nothing.
+  assert.equal(integrationCard({ ...google, connected: true, status: "connected", importing: true }).importing, null);
+});
+
+test("Google Calendar's card explains both ways, and once connected where workouts go", () => {
+  const google = { ...base, provider: "google_calendar", name: "Google Calendar" };
+  const notes = integrationNotes(google);
+  assert.equal(notes.length, 2);
+  assert.match(notes[0], /deleting the event unschedules it/);
+  assert.match(notes[0], /put back/);
+  const connected = integrationNotes({ ...google, connected: true, status: "connected", account_name: "athlete@example.com" });
+  assert.match(connected[0], /calendar named Levitate/);
+  assert.deepEqual(integrationNotes({ ...google, available: false }), []);
+  assert.deepEqual(integrationNotes(base), []);
+});
+
+test("disconnecting Google Calendar can delete its calendar", () => {
+  assert.equal(asksToDeleteCalendar("google_calendar"), true);
+  assert.equal(asksToDeleteCalendar("strava"), false);
+  assert.deepEqual(disconnectRequest("google_calendar", true), { method: "DELETE", path: "/integrations/google_calendar?delete_calendar=true" });
+});
+
+test("connecting and Google's answer", () => {
+  assert.deepEqual(connectRequest("google_calendar"), { method: "GET", path: "/integrations/google-calendar/connect" });
+  const search = "?state=s.sig&code=4%2F0abc&scope=email+openid&authuser=0";
+  assert.deepEqual(callbackRequest("google_calendar", search), {
+    method: "GET",
+    path: "/integrations/google-calendar/callback?code=4%2F0abc&state=s.sig",
+  });
+  assert.equal(callbackRequest("google_calendar", "?error=access_denied&state=s").path, "/integrations/google-calendar/callback?state=s&error=access_denied");
+  assert.equal(appCallbackURL("google_calendar", search), "levitate://integrations/google-calendar/callback?code=4%2F0abc&state=s.sig");
+});
+
+test("callbackFailure", () => {
+  assert.equal(callbackFailure(400, "Google Calendar access was not granted"), "Google Calendar access was not granted");
+  assert.equal(callbackFailure(404, ""), "Google Calendar is not available here.");
+  assert.match(callbackFailure(502, ""), /could not be connected/);
 });

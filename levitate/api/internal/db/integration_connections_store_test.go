@@ -192,6 +192,30 @@ func TestIntegrationConnectionStore_OffWithoutKey(t *testing.T) {
 	}
 }
 
+func TestIntegrationConnectionStore_Get(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := testutil.User(t, pool)
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM users WHERE id=$1`, userID) })
+
+	store := db.NewIntegrationConnectionStore(pool, integrationCipher(t))
+	if _, err := store.Get(ctx, userID, "google_calendar"); !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("Get with no connection: got %v, want ErrNoRows", err)
+	}
+	in := stravaInput("42", "a", "r")
+	in.Settings = []byte(`{"calendar_id":"cal-1"}`)
+	if _, err := store.Save(ctx, userID, in); err != nil {
+		t.Fatal(err)
+	}
+	c, err := store.Get(ctx, userID, "strava")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if c.ExternalAccountID != "42" || c.Status != "connected" || !strings.Contains(string(c.Settings), `"cal-1"`) {
+		t.Errorf("Get: got %+v", c)
+	}
+}
+
 func TestIntegrationConnectionStore_LockTokens(t *testing.T) {
 	pool := testutil.Connect(t)
 	ctx := context.Background()

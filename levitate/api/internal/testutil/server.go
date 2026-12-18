@@ -24,6 +24,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/handlers"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/googlecalendar"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/strava"
 	appmiddleware "github.com/Spinner-Industries/levitate/levitate/api/internal/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/progress"
@@ -69,6 +70,9 @@ type ServerOptions struct {
 	// tokens (INTEGRATION_TOKEN_KEY); nil is none.
 	Integrations      *integrations.Registry
 	IntegrationCipher *apple.TokenCipher
+	// GoogleAPIBaseURL points the Google Calendar client at a stub
+	// (googlecalendartest); empty is Google itself.
+	GoogleAPIBaseURL string
 	// Strava is the client the Strava connect flow uses; nil is one for
 	// Strava itself with nothing configured. SiteURL is PUBLIC_SITE_URL.
 	Strava  *strava.Client
@@ -133,6 +137,9 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 			WithRevoke(strava.Provider, opts.Strava.Revoke)
 	}
 	integrationStore := db.NewIntegrationConnectionStore(pool, opts.IntegrationCipher)
+	googleCalendar := googlecalendar.Register(opts.Integrations, integrationStore, db.NewGoogleCalendarSyncStore(pool), googlecalendar.Config{
+		RedirectURI: "http://localhost:3000/settings/integrations/google-calendar/callback", BaseURL: opts.GoogleAPIBaseURL,
+	})
 	accountDeletionHandler := handlers.NewAccountDeletionHandler(pool, opts.AppleClient, opts.AppleTokenCipher).WithSendsOff(opts.SendsOff).
 		WithIntegrations(opts.Integrations, integrationStore)
 	adminUserHandler := handlers.NewAdminUserHandler(db.NewAdminUserStore(pool), accountDeletionHandler)
@@ -243,6 +250,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
 	integrationHandler := handlers.NewIntegrationHandler(integrationStore, opts.Integrations)
+	googleCalendarHandler := handlers.NewGoogleCalendarHandler(opts.Integrations, integrations.NewStates(pool, jwtSecret), googleCalendar)
 	if opts.StravaImporter == nil {
 		opts.StravaImporter = strava.NewImporter(opts.Strava, integrationStore, db.NewActivityStore(pool))
 	}
@@ -281,6 +289,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 			}
 
 			r.Get("/app-config", appConfigHandler.Get)
+			r.Post("/integrations/google-calendar/notifications", googleCalendarHandler.Notify)
 			r.Post("/auth/apple", authHandler.SignInWithApple)
 			r.Get("/movements/catalog", movementHandler.ListPublicCatalog)
 			r.Get("/movements/{id}/photo", movementHandler.GetPhoto)
@@ -573,6 +582,8 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 				// Connected accounts: never a token in a response
 				r.Get("/integrations", integrationHandler.List)
 				r.Delete("/integrations/{provider}", integrationHandler.Disconnect)
+				r.Get("/integrations/google-calendar/connect", googleCalendarHandler.Connect)
+				r.Get("/integrations/google-calendar/callback", googleCalendarHandler.Callback)
 				r.Get("/integrations/strava/connect", stravaHandler.Connect)
 				r.Get("/badges", badgeHandler.List)
 

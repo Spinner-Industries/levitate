@@ -16,7 +16,22 @@ extension APIClient {
     }
 
     /// Disconnects the caller from `provider`; the API revokes it there too.
-    func disconnectIntegration(provider: String) async throws {
-        try await delete("/integrations/\(provider)")
+    /// With deleteCalendar it also deletes the calendar the integration made
+    /// (Google Calendar's Levitate calendar).
+    func disconnectIntegration(provider: String, deleteCalendar: Bool = false) async throws {
+        try await delete("/integrations/\(provider)\(deleteCalendar ? "?delete_calendar=true" : "")")
+    }
+
+    /// The provider's consent page, for flow's connect.
+    func integrationConsentURL(_ flow: IntegrationConnectFlow) async throws -> URL {
+        struct Consent: Decodable { let url: URL }
+        let consent: Consent = try await get(flow.connectPath)
+        return consent.url
+    }
+
+    /// Finishes a connect with the provider's answer (a path from
+    /// IntegrationConnectFlow.callbackRequestPath); the connection it made.
+    func finishIntegrationConnect(_ path: String) async throws -> Integration {
+        try await get(path)
     }
 }

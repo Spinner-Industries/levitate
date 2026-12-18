@@ -135,14 +135,27 @@ another service, one per user and provider: the external account's id and
 name, the granted scopes, the access and refresh tokens AES-GCM encrypted with
 `INTEGRATION_TOKEN_KEY`, when the access token expires, a `status`
 (`connected` or `needs_reconnect`), the last sync and error, and per-provider
-`settings`. `integration_oauth_states` records the OAuth states a connect flow
+`settings` (Google Calendar's holds `calendar_id`, the Levitate calendar it
+made in the user's account). `integration_oauth_states` records the OAuth states a connect flow
 has used, so each is accepted once. Account deletion removes both.
+
+Writing scheduled workouts to Google Calendar keeps `google_calendar_events`
+(per connection and scheduled workout: the calendar, event id, last `etag`,
+a hash of what was written and the date it was written for) and
+`google_calendar_sync_queue` (users whose calendar needs writing, with a
+version, the next attempt and a worker's lease). Triggers on
+`scheduled_workouts`, `workouts`, `workout_exercises`, `workout_sections` and
+`workout_logs` queue a connected user when something their events show
+changes. `google_calendar_watches` (one per connection) holds what reading
+changes back needs: the calendar's sync token, the push channel Google
+notifies (its id, a hash of its token, Google's resource id and expiry) and
+when either side last changed.
 
 ## Planning
 
 | Table | Holds |
 | --- | --- |
-| `scheduled_workouts` | A workout on a calendar date, optionally from a program enrollment |
+| `scheduled_workouts` | A workout on a calendar date, optionally at a `start_time`, optionally from a program enrollment |
 | `queued_workouts` | The This Week list: workouts to do this week, with a target count, optional weekdays, and a weekly repeat that a background job rolls over each Sunday |
 | `recurring_workouts`, `weekly_queue_items`, `weekly_queue_seeded` | The weekly queue filled from recurring workouts |
 | `progressions` | A multi-week program: its weeks and their workouts are in `structure`. Versioned by `root_id` and `version`, like workouts |

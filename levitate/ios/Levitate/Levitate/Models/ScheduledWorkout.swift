@@ -25,6 +25,9 @@ struct ScheduledWorkout: Identifiable, Codable, Hashable {
     // so the memberwise initialiser and older responses need not supply them.
     var completed: Bool? = nil
     var completedLogId: String? = nil
+    /// The time of day it starts, "HH:mm" in the user's time zone; nil for
+    /// the day as a whole.
+    var startTime: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, date, notes
@@ -43,7 +46,11 @@ struct ScheduledWorkout: Identifiable, Codable, Hashable {
         case coachClientRelationshipId = "coach_client_relationship_id"
         case completed
         case completedLogId  = "completed_log_id"
+        case startTime       = "start_time"
     }
+
+    /// The start time in the user's clock ("7:30 AM"), nil for the day as a whole.
+    var startTimeText: String? { startTime.flatMap { ScheduledTime.display($0) } }
 
     /// Whether this scheduled workout was assigned by a coach (vs self-scheduled).
     var isAssignedByCoach: Bool { assignedByCoach ?? false }
@@ -92,4 +99,63 @@ struct ScheduledWorkout: Identifiable, Codable, Hashable {
         f.timeStyle = .none
         return f
     }()
+}
+
+/// A scheduled workout's start time: "HH:mm" as the API sends it, read into
+/// and out of a time picker, and shown in the user's own clock.
+enum ScheduledTime {
+    /// "07:30" for date's hour and minute in calendar.
+    static func string(from date: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+
+    /// hhmm on day, for a time picker; nil when hhmm is not a time of day.
+    static func date(_ hhmm: String, on day: Date, calendar: Calendar = .current) -> Date? {
+        let parts = hhmm.split(separator: ":")
+        guard parts.count == 2, let hour = Int(parts[0]), let minute = Int(parts[1]),
+              (0..<24).contains(hour), (0..<60).contains(minute) else { return nil }
+        return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day)
+    }
+
+    /// hhmm in locale's short time style: "7:30 AM", or "07:30".
+    static func display(_ hhmm: String, locale: Locale = .current) -> String? {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        guard let at = date(hhmm, on: Date(timeIntervalSince1970: 0), calendar: utc) else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.timeZone = utc.timeZone
+        formatter.dateStyle = .none
+        formatter.timeStyle = .short
+        return formatter.string(from: at)
+    }
+
+    /// The time a picker starts at when there is none yet: the next full hour.
+    static func suggested(now: Date = Date(), calendar: Calendar = .current) -> Date {
+        let hour = calendar.dateInterval(of: .hour, for: now)?.start ?? now
+        return calendar.date(byAdding: .hour, value: 1, to: hour) ?? now
+    }
+}
+
+/// The body of PUT /scheduled-workouts/{id}. A nil startTime leaves the start
+/// time as it is; .some(nil) clears it.
+struct ScheduledWorkoutUpdate: Encodable {
+    let date: String
+    let notes: String?
+    var startTime: String?? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case date, notes
+        case startTime = "start_time"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(date, forKey: .date)
+        try container.encodeIfPresent(notes, forKey: .notes)
+        if let startTime {
+            try container.encode(startTime, forKey: .startTime)
+        }
+    }
 }

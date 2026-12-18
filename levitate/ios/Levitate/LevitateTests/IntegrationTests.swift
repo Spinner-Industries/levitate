@@ -41,7 +41,8 @@ final class IntegrationTests: XCTestCase {
     func testStravaOffersConnectAndAProviderWithoutAFlowDoesNot() {
         XCTAssertEqual(IntegrationCard(provider()).state, "Not connected")
         XCTAssertEqual(IntegrationCard(provider()).connect, .enabled)
-        XCTAssertEqual(IntegrationCard(provider("google_calendar", name: "Google Calendar")).connect, .disabled)
+        XCTAssertEqual(IntegrationCard(provider("google_calendar", name: "Google Calendar")).connect, .enabled)
+        XCTAssertEqual(IntegrationCard(provider("other", name: "Other")).connect, .disabled)
     }
 
     func testConnectedNamesTheAccount() {
@@ -72,6 +73,47 @@ final class IntegrationTests: XCTestCase {
         XCTAssertEqual(card.reason, "Strava refused the token.")
         XCTAssertEqual(card.connect, .enabled)
         XCTAssertTrue(card.canDisconnect)
+    }
+
+    func testGoogleCalendarConnectsThroughItsOwnFlow() {
+        XCTAssertNil(IntegrationConnectFlow.flow(for: "strava"))
+        let google = IntegrationConnectFlow.flow(for: "google_calendar")
+        XCTAssertEqual(google, .googleCalendar)
+        XCTAssertEqual(google?.connectPath, "/integrations/google-calendar/connect")
+        XCTAssertEqual(google?.callbackScheme, "levitate")
+        XCTAssertEqual(IntegrationCard(provider("google_calendar", name: "Google Calendar")).connect, .enabled)
+        // Connected and not yet synced is "importing" to the API; Google Calendar imports nothing.
+        XCTAssertNil(IntegrationCard(provider("google_calendar", name: "Google Calendar", connected: true, status: "connected",
+                                              importing: true)).importing)
+    }
+
+    func testTheSessionsAnswerFinishesTheConnect() throws {
+        let flow = IntegrationConnectFlow.googleCalendar
+        let answer = try XCTUnwrap(URL(string: "levitate://integrations/google-calendar/callback?code=4/0abc+d&state=s.sig&scope=email"))
+        XCTAssertEqual(flow.callbackRequestPath(for: answer), "/integrations/google-calendar/callback?code=4/0abc%2Bd&state=s.sig")
+        let declined = try XCTUnwrap(URL(string: "levitate://integrations/google-calendar/callback?state=s.sig&error=access_denied"))
+        XCTAssertEqual(flow.callbackRequestPath(for: declined), "/integrations/google-calendar/callback?state=s.sig&error=access_denied")
+        XCTAssertNil(flow.callbackRequestPath(for: try XCTUnwrap(URL(string: "levitate://integrations/google-calendar/callback?code=x"))),
+                     "no state, nothing the API would accept")
+        XCTAssertNil(flow.callbackRequestPath(for: try XCTUnwrap(URL(string: "https://example.com/callback?code=x&state=s"))))
+    }
+
+    func testGoogleCalendarsCardExplainsBothWays() {
+        func google(available: Bool = true, connected: Bool = false) -> Integration {
+            provider("google_calendar", name: "Google Calendar", available: available, connected: connected,
+                     status: connected ? "connected" : nil, account: connected ? "athlete@example.com" : nil)
+        }
+        let notConnected = IntegrationCopy.notes(for: google())
+        XCTAssertEqual(notConnected.count, 1)
+        XCTAssertTrue(notConnected[0].contains("deleting the event unschedules it"))
+        XCTAssertTrue(notConnected[0].contains("put back"))
+        let connected = IntegrationCopy.notes(for: google(connected: true))
+        XCTAssertTrue(connected[0].contains("calendar named Levitate"))
+        XCTAssertEqual(IntegrationCard(google(connected: true)).state, "Connected as athlete@example.com")
+        XCTAssertEqual(IntegrationCopy.notes(for: google(available: false)), [])
+        XCTAssertEqual(IntegrationCopy.notes(for: provider()), [])
+        XCTAssertTrue(IntegrationCopy.asksToDeleteCalendar("google_calendar"))
+        XCTAssertFalse(IntegrationCopy.asksToDeleteCalendar("strava"))
     }
 
     func testTheConnectResultSaysWhoConnectedOrWhyNot() {

@@ -170,7 +170,7 @@ enum ThisWeekCopy {
     static let title = "This Week"
     static let unscheduledHeader = "Unscheduled"
     static let empty = "Nothing planned for the rest of this week."
-    static let changeDay = "Change Day…"
+    static let changeDay = "Change Day or Time…"
     static let unschedule = "Remove from Schedule"
 
     static func unscheduleTitle(_ workout: ScheduledWorkout?) -> String {
@@ -184,20 +184,26 @@ enum ThisWeekCopy {
     }
 }
 
-/// Moves a scheduled workout to another day.
+/// Moves a scheduled workout to another day, and sets, changes or clears
+/// its start time.
 struct ChangeDaySheet: View {
     let workout: ScheduledWorkout
     let onChanged: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var selectedDate: Date
+    @State private var hasStartTime: Bool
+    @State private var startTime: Date
     @State private var isSaving = false
     @State private var errorMessage: String?
 
     init(workout: ScheduledWorkout, onChanged: @escaping () -> Void) {
         self.workout = workout
         self.onChanged = onChanged
-        _selectedDate = State(initialValue: workout.parsedDate ?? Date())
+        let day = workout.parsedDate ?? Date()
+        _selectedDate = State(initialValue: day)
+        _hasStartTime = State(initialValue: workout.startTime != nil)
+        _startTime = State(initialValue: workout.startTime.flatMap { ScheduledTime.date($0, on: day) } ?? ScheduledTime.suggested())
     }
 
     var body: some View {
@@ -211,13 +217,23 @@ struct ChangeDaySheet: View {
                     DatePicker("Scheduled Date", selection: $selectedDate, displayedComponents: .date)
                         .datePickerStyle(.graphical)
                 }
+                Section {
+                    Toggle("Start Time", isOn: $hasStartTime.animation())
+                        .accessibilityIdentifier("changeStartTimeToggle")
+                    if hasStartTime {
+                        DatePicker("Starts At", selection: $startTime, displayedComponents: .hourAndMinute)
+                            .accessibilityIdentifier("changeStartTimePicker")
+                    }
+                } footer: {
+                    Text("Without a time it is for the day as a whole.")
+                }
                 if let errorMessage {
                     Section {
                         Text(errorMessage).foregroundStyle(Color.Theme.danger)
                     }
                 }
             }
-            .navigationTitle("Change Day")
+            .navigationTitle("Change Day or Time")
             .bugReportToolbarItem()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -236,16 +252,18 @@ struct ChangeDaySheet: View {
         isSaving = true
         errorMessage = nil
         let date = ScheduleWeek.dayKey(selectedDate)
+        let time: String? = hasStartTime ? ScheduledTime.string(from: startTime) : nil
         Task {
             do {
-                _ = try await APIClient.shared.updateScheduledWorkout(id: workout.id, date: date, notes: workout.notes)
+                _ = try await APIClient.shared.updateScheduledWorkout(
+                    id: workout.id, date: date, notes: workout.notes, startTime: .some(time))
                 await MainActor.run {
                     onChanged()
                     dismiss()
                 }
             } catch {
                 await MainActor.run {
-                    errorMessage = "Could not change the day. Please try again."
+                    errorMessage = "Could not change the day or time. Please try again."
                     isSaving = false
                 }
             }

@@ -216,6 +216,40 @@ the provider when it offers a way to. No response carries a token: they are
 kept encrypted on the server. Deleting an account disconnects every
 connection.
 
+Google Calendar connects with `GET /integrations/google-calendar/connect`,
+which returns `{"url": …}`, Google's consent page with a signed `state`. Google
+sends the browser to `GOOGLE_CALENDAR_REDIRECT_URI` with `code` and `state`
+(or `error=access_denied`), and the client passes those query parameters to
+`GET /integrations/google-calendar/callback`, which makes a calendar named
+Levitate in the user's account (or keeps the one an earlier connection made)
+and returns the connection. Everything the integration writes goes on that
+calendar. `DELETE /integrations/google_calendar?delete_calendar=true` also
+deletes it; without the parameter it is left in the user's account.
+
+Once connected, every scheduled workout dated from 7 days ago to 60 days ahead
+(in the calendar's time zone) has one event there: a timed event lasting the
+workout's estimated time (rounded up to 5 minutes, at least 15) when it has a
+`start_time`, an all-day event otherwise, titled with the workout's name (with
+a ✓ once a session is logged against it). Scheduling, moving, renaming or
+unscheduling only queues the change; a background worker writes it and
+retries with backoff, so no request waits on or fails because of Google. While
+writes fail, the connection's `last_error` says so.
+
+Changes made on the Levitate calendar come back. Moving an event to another
+day moves its workout; giving it a time, changing the time or making it
+all-day sets or clears `start_time`; deleting it unschedules the workout (never
+deleting the workout). A changed title, description or length is put back:
+Levitate owns those. Events the user made on that calendar themselves, or with
+no Levitate id, are left alone. A change is read back only when the event's
+`etag` differs from the one Levitate last wrote, and applying it writes nothing
+back unless Levitate's own fields differ, so edits do not bounce. When both
+sides changed since the last sync, the newer change wins and is written to the
+other side. Google tells the API of changes at the public
+`POST /integrations/google-calendar/notifications`, which trusts only a channel
+id and token it issued; channels are renewed a day before they expire, and a
+sync every 15 minutes (for a connection with a change in the last day; hourly
+otherwise) covers a missed notification.
+
 `GET /integrations/strava/connect` redirects a signed-in user to Strava's
 authorization page asking for `read` and `activity:read`
 (`activity:read_all`, private activities included, with
@@ -258,6 +292,13 @@ theirs, …) and anything else to `other`; nothing is dropped. No stream, map,
 heart rate or photo is stored. Requests to Strava pause, rather than fail,
 near its rate limits. `go run ./cmd/strava-webhook show|create|delete` (from
 `levitate/api`) manages the application's one webhook subscription.
+
+## Scheduled workouts
+
+`POST` and `PUT /scheduled-workouts[/{id}]` take an optional `start_time`,
+`"HH:MM"` in the user's time zone, returned on every scheduled workout and on
+the week plan's days. `null` is the day as a whole. A `PUT` without the field
+keeps the start time, so clients that do not know it change nothing.
 
 ## Staging-only routes
 

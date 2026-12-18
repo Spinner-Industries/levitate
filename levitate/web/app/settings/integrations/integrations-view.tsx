@@ -3,7 +3,16 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, Integration } from "@/lib/api";
-import { connectHref, connectResult, disconnectRequest, integrationCard, lastSyncText } from "@/lib/integrations.mjs";
+import {
+  asksToDeleteCalendar,
+  connectHref,
+  connectRequest,
+  connectResult,
+  disconnectRequest,
+  integrationCard,
+  integrationNotes,
+  lastSyncText,
+} from "@/lib/integrations.mjs";
 import { signInHref } from "@/lib/sign-in-next.mjs";
 import MountainProjectCard from "./mountain-project-card";
 
@@ -16,17 +25,55 @@ const TONES = {
 /** How often the page reads the list again while a first import runs. */
 const IMPORT_POLL_MS = 5000;
 
-function ProviderCard({ provider, onDisconnect }: { provider: Integration; onDisconnect: (p: Integration) => Promise<boolean> }) {
+/** Google's sign-in button, per its branding guidelines: the G logo, white, a #747775 outline, "Continue with Google". */
+function GoogleButton({ label, busy, onClick }: { label: string; busy: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={onClick}
+      aria-label={label}
+      className="inline-flex h-10 items-center gap-2.5 rounded border border-[#747775] bg-white px-3 font-medium text-[#1F1F1F] hover:bg-gray-50 disabled:opacity-60"
+      style={{ fontFamily: "Roboto, Arial, sans-serif" }}
+    >
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48">
+        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+      </svg>
+      Continue with Google
+    </button>
+  );
+}
+
+function ProviderCard({
+  provider,
+  onConnect,
+  onDisconnect,
+}: {
+  provider: Integration;
+  onConnect: (p: Integration) => Promise<void>;
+  onDisconnect: (p: Integration, deleteCalendar: boolean) => Promise<boolean>;
+}) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [includePrivate, setIncludePrivate] = useState(false);
   const card = integrationCard(provider);
+  const notes = integrationNotes(provider);
   const headingId = `integration-${provider.provider}`;
   const strava = provider.provider === "strava";
+  const google = provider.provider === "google_calendar";
 
-  async function disconnect() {
+  async function disconnect(deleteCalendar: boolean) {
     setBusy(true);
-    if (!(await onDisconnect(provider))) setBusy(false);
+    if (!(await onDisconnect(provider, deleteCalendar))) setBusy(false);
+  }
+
+  async function connect() {
+    setBusy(true);
+    await onConnect(provider);
+    setBusy(false);
   }
 
   return (
@@ -40,6 +87,13 @@ function ProviderCard({ provider, onDisconnect }: { provider: Integration; onDis
       {card.reason && <p className="text-sm text-amber-900">{card.reason}</p>}
       {card.importing && <p className="text-sm text-gray-700" data-integration-importing>{card.importing}</p>}
       {provider.connected && <p className="text-xs text-gray-600">{lastSyncText(provider.last_sync_at)}</p>}
+      {notes.length > 0 && (
+        <ul className="space-y-1 text-sm text-gray-700">
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
       {card.connect === "enabled" && strava && (
         <div className="space-y-2 text-sm">
           <label className="flex items-center gap-2">
@@ -53,6 +107,9 @@ function ProviderCard({ provider, onDisconnect }: { provider: Integration; onDis
         </div>
       )}
       <div className="flex flex-wrap gap-2 text-sm">
+        {card.connect === "enabled" && google && (
+          <GoogleButton label={provider.connected ? "Reconnect Google Calendar" : "Connect Google Calendar"} busy={busy} onClick={() => void connect()} />
+        )}
         {card.connect === "disabled" && (
           <button type="button" disabled className="cursor-not-allowed rounded-md bg-gray-300 px-3 py-1.5 font-medium text-gray-600" title="Coming soon">
             {provider.connected ? "Reconnect" : "Connect"}
@@ -61,10 +118,27 @@ function ProviderCard({ provider, onDisconnect }: { provider: Integration; onDis
         {card.disconnect &&
           (confirming ? (
             <div role="group" aria-label={`Disconnect ${provider.name}?`} className="flex flex-wrap items-center gap-2 rounded bg-red-50 p-2">
-              <span>Disconnect {provider.name}? Levitate stops reading from it and forgets its sign-in. Activities already imported stay.</span>
-              <button type="button" disabled={busy} onClick={() => void disconnect()} className="rounded bg-red-700 px-2 py-0.5 font-medium text-white">
-                Disconnect
-              </button>
+              {asksToDeleteCalendar(provider.provider) ? (
+                <>
+                  <span>
+                    Disconnect {provider.name}? Levitate stops writing to it and forgets its sign-in. Also delete the Levitate calendar and its events from your Google
+                    Calendar? A calendar you keep stays as it is; connecting again later makes a new one.
+                  </span>
+                  <button type="button" disabled={busy} onClick={() => void disconnect(true)} className="rounded bg-red-700 px-2 py-0.5 font-medium text-white">
+                    Disconnect and delete the calendar
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => void disconnect(false)} className="rounded border border-red-700 px-2 py-0.5 font-medium text-red-700">
+                    Disconnect, keep the calendar
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span>Disconnect {provider.name}? Levitate stops reading from it and forgets its sign-in. Activities already imported stay.</span>
+                  <button type="button" disabled={busy} onClick={() => void disconnect(false)} className="rounded bg-red-700 px-2 py-0.5 font-medium text-white">
+                    Disconnect
+                  </button>
+                </>
+              )}
               <button type="button" onClick={() => setConfirming(false)} className="rounded border border-gray-300 px-2 py-0.5">
                 Cancel
               </button>
@@ -115,19 +189,35 @@ export default function IntegrationsView() {
 
   // While a first import runs, read the list again now and then, so its
   // count goes up and the card settles when it is done.
-  const importing = providers?.some((p) => p.importing) ?? false;
+  const importing = providers?.some((p) => integrationCard(p).importing) ?? false;
   useEffect(() => {
     if (!importing) return;
     const timer = setTimeout(reload, IMPORT_POLL_MS);
     return () => clearTimeout(timer);
   }, [importing, providers, reload]);
 
-  async function disconnect(p: Integration): Promise<boolean> {
+  /** Google Calendar's connect: asks the API for Google's consent page and goes there; Google comes back to the redirect page. */
+  async function connect(p: Integration) {
     setNotice(null);
     try {
-      const res = await api.send(disconnectRequest(p.provider));
+      const res = await api.send(connectRequest(p.provider));
       if (res.ok) {
-        setNotice(`Disconnected ${p.name}.`);
+        window.location.assign((JSON.parse(res.text) as { url: string }).url);
+        return;
+      }
+      if (res.status === 401) router.replace(signInHref("/settings/integrations"));
+      else setNotice(`Could not connect ${p.name}: ${res.text || "the server did not accept it"}.`);
+    } catch {
+      setNotice(`Could not connect ${p.name}: the request did not reach the server.`);
+    }
+  }
+
+  async function disconnect(p: Integration, deleteCalendar: boolean): Promise<boolean> {
+    setNotice(null);
+    try {
+      const res = await api.send(disconnectRequest(p.provider, deleteCalendar));
+      if (res.ok) {
+        setNotice(deleteCalendar ? `Disconnected ${p.name} and deleted the Levitate calendar.` : `Disconnected ${p.name}.`);
         reload();
         return true;
       }
@@ -151,7 +241,7 @@ export default function IntegrationsView() {
       {providers && (
         <div className="space-y-4">
           {providers.map((p) => (
-            <ProviderCard key={p.provider} provider={p} onDisconnect={disconnect} />
+            <ProviderCard key={p.provider} provider={p} onConnect={connect} onDisconnect={disconnect} />
           ))}
         </div>
       )}

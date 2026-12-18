@@ -188,7 +188,7 @@ func TestArchiveWorkout_CannotBePlanned(t *testing.T) {
 	if _, err := store.Archive(ctx, id, userID, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.NewScheduledWorkoutStore(pool).Create(ctx, userID, &id, "2026-12-20", nil); !errors.Is(err, db.ErrWorkoutArchived) {
+	if _, err := db.NewScheduledWorkoutStore(pool).Create(ctx, userID, &id, "2026-12-20", nil, nil); !errors.Is(err, db.ErrWorkoutArchived) {
 		t.Errorf("scheduling an archived workout: err = %v, want ErrWorkoutArchived", err)
 	}
 	if _, err := db.NewQueuedWorkoutStore(pool).Create(ctx, userID, &id, "Old Push", false, 1, nil, weekPlanMonday); !errors.Is(err, db.ErrWorkoutArchived) {
@@ -200,7 +200,7 @@ func TestArchiveWorkout_CannotBePlanned(t *testing.T) {
 	if _, err := store.Unarchive(ctx, id, userID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.NewScheduledWorkoutStore(pool).Create(ctx, userID, &id, "2026-12-20", nil); err != nil {
+	if _, err := db.NewScheduledWorkoutStore(pool).Create(ctx, userID, &id, "2026-12-20", nil, nil); err != nil {
 		t.Errorf("scheduling a restored workout: %v", err)
 	}
 }

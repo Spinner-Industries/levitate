@@ -117,6 +117,75 @@ test("Disconnect asks first, then removes the connection", async ({ page }) => {
   await expect(card.getByText("Not connected")).toBeVisible();
 });
 
+test("Google Calendar connects with Google's button, and its card explains both ways", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  const consent = "http://127.0.0.1:3000/google-consent-stub";
+  await page.route("**/session-api/integrations/google-calendar/connect", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ url: consent }) }));
+  await page.route(consent, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<h1>Google consent</h1>" }));
+  await open(page, () => [{ ...google, available: true }]);
+
+  const card = page.getByRole("region", { name: "Google Calendar" });
+  await expect(card.getByText("Not connected")).toBeVisible();
+  await expect(card.getByText(/deleting the event unschedules it/)).toBeVisible();
+  const connect = card.getByRole("button", { name: "Connect Google Calendar" });
+  await expect(connect).toHaveText("Continue with Google");
+  await connect.click();
+  await expect(page).toHaveURL(consent);
+});
+
+test("a connected Google Calendar names the account and the Levitate calendar, and Disconnect asks about the calendar", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  let connected = true;
+  const deletes: string[] = [];
+  await page.route("**/session-api/integrations/google_calendar**", async (route) => {
+    const url = new URL(route.request().url());
+    deletes.push(`${route.request().method()} ${url.pathname}${url.search}`);
+    connected = false;
+    await route.fulfill({ status: 204 });
+  });
+  const on = { ...google, available: true, connected: true, status: "connected", account_name: "athlete@example.com", last_sync_at: "2026-12-17T08:05:00Z" };
+  await open(page, () => [connected ? on : { ...google, available: true }]);
+
+  const card = page.getByRole("region", { name: "Google Calendar" });
+  await expect(card.getByText("Connected as athlete@example.com")).toBeVisible();
+  await expect(card.getByText(/calendar named Levitate/)).toBeVisible();
+  await expect(card.getByText(/^Last synced 17 Dec 2026/)).toBeVisible();
+  await card.getByRole("button", { name: "Disconnect…" }).click();
+  const ask = card.getByRole("group", { name: "Disconnect Google Calendar?" });
+  await expect(ask.getByText(/Also delete the Levitate calendar/)).toBeVisible();
+  await ask.getByRole("button", { name: "Disconnect and delete the calendar" }).click();
+  await expect.poll(() => deletes).toEqual(["DELETE /session-api/integrations/google_calendar?delete_calendar=true"]);
+  await expect(page.getByRole("status")).toHaveText("Disconnected Google Calendar and deleted the Levitate calendar.");
+});
+
+test("Google's redirect page finishes the connect when signed in", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  const callbacks: string[] = [];
+  await page.context().addCookies([{ name: "levitate_session", value: "stub-token", url: "http://127.0.0.1:3000" }]);
+  await page.route("**/session-api/integrations/google-calendar/callback**", (route) => {
+    callbacks.push(new URL(route.request().url()).search);
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...google, available: true, connected: true, status: "connected" }) });
+  });
+  await page.route("**/session-api/integrations", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ ...google, available: true, connected: true, status: "connected", account_name: "athlete@example.com" }]) }));
+  await page.goto("/settings/integrations/google-calendar/callback?state=s.sig&code=4%2F0abc&scope=email");
+  // Back on Integrations with the connect flows' result marker, which the page words and drops.
+  await expect(page.getByRole("status")).toHaveText("Connected Google Calendar as athlete@example.com.");
+  await expect(page).toHaveURL(/\/settings\/integrations$/);
+  expect(callbacks).toEqual(["?code=4%2F0abc&state=s.sig"]);
+});
+
+test("Google's redirect page says why a connect failed", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.context().addCookies([{ name: "levitate_session", value: "stub-token", url: "http://127.0.0.1:3000" }]);
+  await page.route("**/session-api/integrations/google-calendar/callback**", (route) =>
+    route.fulfill({ status: 400, contentType: "text/plain", body: "Google Calendar access was not granted" }));
+  await page.goto("/settings/integrations/google-calendar/callback?state=s.sig&error=access_denied");
+  await expect(page.getByRole("alert")).toHaveText("Google Calendar access was not granted");
+  await expect(page.getByRole("link", { name: "Back to Integrations" })).toBeVisible();
+});
+
 const tickPreview = {
   dry_run: true, from: "2026-10-04", to: "2026-10-11", days_created: 2, days_updated: 0, days_unchanged: 0, climbs_added: 3,
   days: [

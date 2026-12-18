@@ -36,8 +36,12 @@ struct Integration: Identifiable, Codable, Equatable {
 /// result.
 enum IntegrationConnect {
     /// Providers whose connect flow is wired; any other available one offers
-    /// a disabled Connect.
-    static let providers: Set<String> = ["strava"]
+    /// a disabled Connect. Google Calendar's is IntegrationConnectFlow.
+    static let providers: Set<String> = ["strava", "google_calendar"]
+
+    /// Providers that import activities, whose row shows the first import's
+    /// progress.
+    static let importers: Set<String> = ["strava"]
 
     static let callbackScheme = "levitate"
 
@@ -85,6 +89,68 @@ struct IntegrationConnectResult: Equatable {
     }
 }
 
+/// How a provider connects: the API route that answers with the provider's
+/// consent page, opened in an in-app web authentication session, and the
+/// route that finishes the connect with what the session comes back with.
+/// The provider sends the browser to Levitate's web page, which, with no web
+/// session (the sheet keeps no cookies), hands its answer back on
+/// `levitate://`.
+struct IntegrationConnectFlow: Equatable {
+    let connectPath: String
+    let callbackPath: String
+    var callbackScheme = "levitate"
+
+    static let googleCalendar = IntegrationConnectFlow(
+        connectPath: "/integrations/google-calendar/connect",
+        callbackPath: "/integrations/google-calendar/callback"
+    )
+
+    /// The providers that connect this way; Strava connects through
+    /// IntegrationConnect.
+    private static let flows: [String: IntegrationConnectFlow] = ["google_calendar": .googleCalendar]
+
+    static func flow(for provider: String) -> IntegrationConnectFlow? {
+        flows[provider]
+    }
+
+    /// The finishing request's path for the URL the session ended on: only
+    /// the provider's code, state and error ride along. Nil for a URL that is
+    /// not this flow's.
+    func callbackRequestPath(for url: URL) -> String? {
+        guard url.scheme == callbackScheme,
+              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
+        var query = URLComponents()
+        query.queryItems = ["code", "state", "error"].compactMap { name in
+            items.first { $0.name == name && !($0.value ?? "").isEmpty }
+        }
+        guard query.queryItems?.contains(where: { $0.name == "state" }) == true,
+              let encoded = query.percentEncodedQuery else { return nil }
+        // A query's "+" reads as a space on the server.
+        return "\(callbackPath)?\(encoded.replacingOccurrences(of: "+", with: "%2B"))"
+    }
+}
+
+/// What a provider's row explains beyond its state, and what disconnecting
+/// asks.
+enum IntegrationCopy {
+    /// The lines under a provider's state: once connected, where things go,
+    /// and what changes made there do.
+    static func notes(for p: Integration) -> [String] {
+        guard p.provider == "google_calendar", p.available || p.connected else { return [] }
+        let always = [
+            "Moving a workout's event to another day or time moves the workout here; deleting the event unschedules it. Other edits (its title, description or length) are put back.",
+        ]
+        return p.connected
+            ? ["Your scheduled workouts go on a calendar named Levitate in your Google Calendar."] + always
+            : always
+    }
+
+    /// Whether disconnecting asks to delete what the integration made there.
+    static func asksToDeleteCalendar(_ provider: String) -> Bool {
+        provider == "google_calendar"
+    }
+}
+
 /// What a provider's row says and offers.
 struct IntegrationCard: Equatable {
     enum Connect: Equatable {
@@ -114,7 +180,7 @@ struct IntegrationCard: Equatable {
             reason = p.lastError
             connect = .hidden
             canDisconnect = true
-            if p.importing {
+            if p.importing && IntegrationConnect.importers.contains(p.provider) {
                 let count = p.importedCount
                 progress = "Importing your last 90 days from \(p.name)… \(count) \(count == 1 ? "activity" : "activities") so far."
             }

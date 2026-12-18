@@ -5,8 +5,10 @@ import AuthKit
 /// Profile → Integrations: every service the user can connect, with their
 /// connection to it. Connect asks the API for the provider's authorization
 /// page, opens it in an in-app web authentication session, and says how it
-/// went when it returns; Disconnect asks first. While a first import runs the
-/// list is read again every few seconds, so its count goes up.
+/// went when it returns (Google Calendar's connect is finished by the app,
+/// with what the session comes back with); Disconnect asks first, for Google
+/// Calendar whether to delete its Levitate calendar too. While a first import
+/// runs the list is read again every few seconds, so its count goes up.
 struct IntegrationsView: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var state: LoadState<[Integration]> = .loading
@@ -47,8 +49,8 @@ struct IntegrationsView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .task(id: providers.contains(where: \.importing)) {
-                guard providers.contains(where: \.importing) else { return }
+            .task(id: providers.contains(where: { IntegrationCard($0).importing != nil })) {
+                guard providers.contains(where: { IntegrationCard($0).importing != nil }) else { return }
                 try? await Task.sleep(for: Self.importPoll)
                 guard !Task.isCancelled else { return }
                 await load()
@@ -65,13 +67,26 @@ struct IntegrationsView: View {
         .confirmationDialog(
             toDisconnect.map { "Disconnect \($0.name)?" } ?? "",
             isPresented: Binding(get: { toDisconnect != nil }, set: { if !$0 { toDisconnect = nil } }),
-            titleVisibility: .visible
-        ) {
-            Button("Disconnect", role: .destructive) {
-                if let provider = toDisconnect { Task { await disconnect(provider) } }
+            titleVisibility: .visible,
+            presenting: toDisconnect
+        ) { provider in
+            if IntegrationCopy.asksToDeleteCalendar(provider.provider) {
+                Button("Disconnect and Delete Calendar", role: .destructive) {
+                    Task { await disconnect(provider, deleteCalendar: true) }
+                }
+                Button("Disconnect, Keep Calendar") {
+                    Task { await disconnect(provider, deleteCalendar: false) }
+                }
+            } else {
+                Button("Disconnect", role: .destructive) {
+                    Task { await disconnect(provider, deleteCalendar: false) }
+                }
             }
-        } message: {
-            Text("Levitate stops reading from it and forgets its sign-in. Activities already imported stay.")
+            Button("Cancel", role: .cancel) {}
+        } message: { provider in
+            Text(IntegrationCopy.asksToDeleteCalendar(provider.provider)
+                 ? "Levitate stops writing to it and forgets its sign-in. You can also delete the Levitate calendar and its events from your Google Calendar; one you keep stays as it is, and connecting again later makes a new one."
+                 : "Levitate stops reading from it and forgets its sign-in. Activities already imported stay.")
         }
         .errorAlert("Couldn't Connect or Disconnect", error: $actionError)
     }
@@ -90,6 +105,10 @@ struct IntegrationsView: View {
     /// result it came back with is said. Cancelled, it says nothing.
     private func connect(_ provider: Integration) async {
         connectResult = nil
+        if let flow = IntegrationConnectFlow.flow(for: provider.provider) {
+            await connect(provider, with: flow)
+            return
+        }
         let url: URL
         do {
             url = try await APIClient.shared.integrationConnectURL(provider: provider.provider, includePrivate: includePrivate)
@@ -106,11 +125,35 @@ struct IntegrationsView: View {
         }
     }
 
-    private func disconnect(_ provider: Integration) async {
+    /// Google Calendar's connect: runs the consent page and finishes the
+    /// connect with its answer, which Levitate's web page hands back to the
+    /// app (the sheet keeps no web session). Cancelled, it says nothing.
+    private func connect(_ provider: Integration, with flow: IntegrationConnectFlow) async {
+        do {
+            let consent = try await APIClient.shared.integrationConsentURL(flow)
+            let returned = try await webAuthenticationSession.authenticate(
+                using: consent, callbackURLScheme: flow.callbackScheme, preferredBrowserSession: .ephemeral
+            )
+            if let path = flow.callbackRequestPath(for: returned) {
+                let connected = try await APIClient.shared.finishIntegrationConnect(path)
+                connectResult = IntegrationConnectResult(
+                    ok: true,
+                    message: connected.accountName.map { "Connected \(connected.name) as \($0)." } ?? "Connected \(connected.name)."
+                )
+            }
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            // Closed by the user: nothing to say.
+        } catch {
+            actionError = error
+        }
+        await load()
+    }
+
+    private func disconnect(_ provider: Integration, deleteCalendar: Bool) async {
         toDisconnect = nil
         connectResult = nil
         do {
-            try await APIClient.shared.disconnectIntegration(provider: provider.provider)
+            try await APIClient.shared.disconnectIntegration(provider: provider.provider, deleteCalendar: deleteCalendar)
             await load()
         } catch {
             actionError = error
@@ -182,6 +225,12 @@ private struct IntegrationRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            ForEach(IntegrationCopy.notes(for: provider), id: \.self) { note in
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if card.connect == .enabled && isStrava {
                 Toggle("Include activities I keep private on Strava", isOn: $includePrivate)
                     .font(.footnote)
@@ -208,6 +257,9 @@ private struct IntegrationRow: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Connect with Strava")
                     .accessibilityIdentifier("integrationConnect-\(provider.provider)")
+                case .enabled where provider.provider == "google_calendar":
+                    GoogleButton(accessibilityLabel: provider.connected ? "Reconnect Google Calendar" : "Connect Google Calendar", action: onConnect)
+                        .accessibilityIdentifier("integrationConnect-\(provider.provider)")
                 case .enabled:
                     Button(provider.connected ? "Reconnect" : "Connect", action: onConnect)
                         .buttonStyle(.borderedProminent)
@@ -228,5 +280,36 @@ private struct IntegrationRow: View {
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// Google's sign-in button, per its branding guidelines: the G logo and
+/// "Continue with Google", on white with a #747775 outline (on #131314 with a
+/// #8E918F outline in dark mode).
+private struct GoogleButton: View {
+    let accessibilityLabel: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image("GoogleG")
+                    .resizable()
+                    .frame(width: 20, height: 20)
+                    .accessibilityHidden(true)
+                Text("Continue with Google")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Color.Theme.Brand.googleButtonText)
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(Color.Theme.Brand.googleButtonFill, in: RoundedRectangle(cornerRadius: 4))
+            .overlay(
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke(Color.Theme.Brand.googleButtonStroke, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel)
     }
 }

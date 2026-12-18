@@ -17,6 +17,9 @@ type ScheduledWorkout struct {
 	WeekNumber   *int      `json:"week_number"`
 	DayInWeek    *int      `json:"day_in_week"`
 	Date         time.Time `json:"date"`
+	// StartTime is the time of day it starts, "HH:MM" in the user's time
+	// zone; nil for the day as a whole.
+	StartTime    *string   `json:"start_time"`
 	Notes        *string   `json:"notes"`
 	FlagReason   *string   `json:"flag_reason"`
 	FlagNote     *string   `json:"flag_note"`
@@ -51,7 +54,7 @@ func scanScheduledWorkout(row interface{ Scan(...any) error }, sw *ScheduledWork
 	return row.Scan(
 		&sw.ID, &sw.UserID, &sw.WorkoutID, &sw.WorkoutName,
 		&sw.EnrollmentID, &sw.WeekNumber, &sw.DayInWeek,
-		&sw.Date, &sw.Notes, &sw.FlagReason, &sw.FlagNote,
+		&sw.Date, &sw.StartTime, &sw.Notes, &sw.FlagReason, &sw.FlagNote,
 		&sw.CreatedAt, &sw.UpdatedAt,
 	)
 }
@@ -59,7 +62,7 @@ func scanScheduledWorkout(row interface{ Scan(...any) error }, sw *ScheduledWork
 var scheduledWorkoutSelect = `
 	SELECT sw.id, sw.user_id, COALESCE(lw.id, sw.workout_id), COALESCE(lw.name, w.name, ''),
 	       sw.enrollment_id, sw.week_number, sw.day_in_week,
-	       sw.date, sw.notes, sw.flag_reason, sw.flag_note,
+	       sw.date, to_char(sw.start_time, 'HH24:MI'), sw.notes, sw.flag_reason, sw.flag_note,
 	       sw.created_at, sw.updated_at
 	FROM scheduled_workouts sw
 	LEFT JOIN workouts w ON w.id = sw.workout_id` + latestOwnVersionJoin("sw.user_id")
@@ -71,7 +74,7 @@ var scheduledWorkoutSelect = `
 var scheduledWorkoutSelectWithCoach = `
 	SELECT sw.id, sw.user_id, COALESCE(lw.id, sw.workout_id), COALESCE(lw.name, w.name, ''),
 	       sw.enrollment_id, sw.week_number, sw.day_in_week,
-	       sw.date, sw.notes, sw.flag_reason, sw.flag_note,
+	       sw.date, to_char(sw.start_time, 'HH24:MI'), sw.notes, sw.flag_reason, sw.flag_note,
 	       sw.created_at, sw.updated_at,
 	       (w.created_by IS NOT NULL AND w.created_by <> sw.user_id) AS assigned_by_coach,
 	       CASE WHEN w.created_by IS NOT NULL AND w.created_by <> sw.user_id
@@ -124,7 +127,7 @@ func scanScheduledWorkoutWithCoach(r interface{ Scan(...any) error }, sw *Schedu
 	if err := r.Scan(
 		&sw.ID, &sw.UserID, &sw.WorkoutID, &sw.WorkoutName,
 		&sw.EnrollmentID, &sw.WeekNumber, &sw.DayInWeek,
-		&sw.Date, &sw.Notes, &sw.FlagReason, &sw.FlagNote,
+		&sw.Date, &sw.StartTime, &sw.Notes, &sw.FlagReason, &sw.FlagNote,
 		&sw.CreatedAt, &sw.UpdatedAt,
 		&sw.AssignedByCoach, &sw.CoachName, &sw.CoachUserID, &sw.RelationshipID,
 		&sw.CompletedLogID,
@@ -164,8 +167,9 @@ func (s *ScheduledWorkoutStore) ListByEnrollment(ctx context.Context, enrollment
 }
 
 // Create inserts a new standalone scheduled workout for the given user.
-// workoutID may be nil when scheduling a plan session that has no associated workout.
-func (s *ScheduledWorkoutStore) Create(ctx context.Context, userID string, workoutID *string, date string, notes *string) (*ScheduledWorkout, error) {
+// workoutID may be nil when scheduling a plan session that has no associated workout;
+// startTime ("HH:MM") is nil for the day as a whole.
+func (s *ScheduledWorkoutStore) Create(ctx context.Context, userID string, workoutID *string, date string, startTime, notes *string) (*ScheduledWorkout, error) {
 	if err := requireNotArchived(ctx, s.pool, workoutID); err != nil {
 		return nil, err
 	}
@@ -173,18 +177,18 @@ func (s *ScheduledWorkoutStore) Create(ctx context.Context, userID string, worko
 	err := scanScheduledWorkout(s.pool.QueryRow(ctx,
 		`WITH allowed AS (SELECT w.id FROM workouts w WHERE w.id=$2::uuid AND NOT EXISTS
 		     (SELECT 1 FROM content_access_restrictions car WHERE car.content_type='workout' AND car.root_id=w.root_id AND car.owner_user_id <> $1::uuid) AND `+workoutVisibleTo("$1")+`), inserted AS (
-		     INSERT INTO scheduled_workouts (user_id, workout_id, date, notes)
-		     SELECT $1, CASE WHEN $2::uuid IS NULL THEN NULL ELSE a.id END, $3::date, $4 FROM (SELECT 1) x
+		     INSERT INTO scheduled_workouts (user_id, workout_id, date, notes, start_time)
+		     SELECT $1, CASE WHEN $2::uuid IS NULL THEN NULL ELSE a.id END, $3::date, $4, $5::time FROM (SELECT 1) x
 		     LEFT JOIN allowed a ON true WHERE $2::uuid IS NULL OR a.id IS NOT NULL
 		     RETURNING id, user_id, workout_id, enrollment_id, week_number, day_in_week,
-		               date, notes, flag_reason, flag_note, created_at, updated_at
+		               date, start_time, notes, flag_reason, flag_note, created_at, updated_at
 		 )
 		 SELECT i.id, i.user_id, i.workout_id, COALESCE(w.name, ''),
 		        i.enrollment_id, i.week_number, i.day_in_week,
-		        i.date, i.notes, i.flag_reason, i.flag_note, i.created_at, i.updated_at
+		        i.date, to_char(i.start_time, 'HH24:MI'), i.notes, i.flag_reason, i.flag_note, i.created_at, i.updated_at
 		 FROM inserted i
 		 LEFT JOIN workouts w ON w.id = i.workout_id`,
-		userID, workoutID, date, notes,
+		userID, workoutID, date, notes, startTime,
 	), &sw)
 	if err != nil {
 		return nil, err
@@ -192,29 +196,37 @@ func (s *ScheduledWorkoutStore) Create(ctx context.Context, userID string, worko
 	return &sw, nil
 }
 
-// Update changes the date, notes, and optional flag fields of an existing scheduled
-// workout owned by userID. When flagReason or flagNote are nil, existing values are
-// preserved via COALESCE. Flag fields are append-only: once set they cannot be
-// cleared through this method.
-func (s *ScheduledWorkoutStore) Update(ctx context.Context, id, userID, date string, notes *string, flagReason *string, flagNote *string) (*ScheduledWorkout, error) {
+// StartTimeChange is an update's start time: unchanged unless Set, and then
+// Value ("HH:MM"), nil clearing it.
+type StartTimeChange struct {
+	Set   bool
+	Value *string
+}
+
+// Update changes the date, notes, start time and optional flag fields of an existing
+// scheduled workout owned by userID. When flagReason or flagNote are nil, existing
+// values are preserved via COALESCE. Flag fields are append-only: once set they cannot
+// be cleared through this method.
+func (s *ScheduledWorkoutStore) Update(ctx context.Context, id, userID, date string, startTime StartTimeChange, notes *string, flagReason *string, flagNote *string) (*ScheduledWorkout, error) {
 	var sw ScheduledWorkout
 	err := scanScheduledWorkout(s.pool.QueryRow(ctx,
 		`WITH updated AS (
 		     UPDATE scheduled_workouts
 		     SET date=$3::date, notes=$4,
+		         start_time=CASE WHEN $7::boolean THEN $8::time ELSE start_time END,
 		         flag_reason=COALESCE($5, flag_reason),
 		         flag_note=COALESCE($6, flag_note),
 		         updated_at=NOW()
 		     WHERE id=$1 AND user_id=$2
 		     RETURNING id, user_id, workout_id, enrollment_id, week_number, day_in_week,
-		               date, notes, flag_reason, flag_note, created_at, updated_at
+		               date, start_time, notes, flag_reason, flag_note, created_at, updated_at
 		 )
 		 SELECT u.id, u.user_id, u.workout_id, COALESCE(w.name, ''),
 		        u.enrollment_id, u.week_number, u.day_in_week,
-		        u.date, u.notes, u.flag_reason, u.flag_note, u.created_at, u.updated_at
+		        u.date, to_char(u.start_time, 'HH24:MI'), u.notes, u.flag_reason, u.flag_note, u.created_at, u.updated_at
 		 FROM updated u
 		 LEFT JOIN workouts w ON w.id = u.workout_id`,
-		id, userID, date, notes, flagReason, flagNote,
+		id, userID, date, notes, flagReason, flagNote, startTime.Set, startTime.Value,
 	), &sw)
 	if err != nil {
 		return nil, err
@@ -296,7 +308,7 @@ func (s *ScheduledWorkoutStore) ScheduleWeek(
 			     FROM resolved r, existing x
 			     WHERE sw.id = x.id
 			     RETURNING sw.id, sw.user_id, sw.workout_id, sw.enrollment_id, sw.week_number, sw.day_in_week,
-			               sw.date, sw.notes, sw.flag_reason, sw.flag_note, sw.created_at, sw.updated_at
+			               sw.date, sw.start_time, sw.notes, sw.flag_reason, sw.flag_note, sw.created_at, sw.updated_at
 			 ), inserted AS (
 			     INSERT INTO scheduled_workouts
 			         (user_id, workout_id, enrollment_id, week_number, day_in_week, date)
@@ -304,11 +316,11 @@ func (s *ScheduledWorkoutStore) ScheduleWeek(
 			     FROM resolved r
 			     WHERE NOT EXISTS (SELECT 1 FROM existing)
 			     RETURNING id, user_id, workout_id, enrollment_id, week_number, day_in_week,
-			               date, notes, flag_reason, flag_note, created_at, updated_at
+			               date, start_time, notes, flag_reason, flag_note, created_at, updated_at
 			 )
 			 SELECT i.id, i.user_id, i.workout_id, COALESCE(w.name, ''),
 			        i.enrollment_id, i.week_number, i.day_in_week,
-			        i.date, i.notes, i.flag_reason, i.flag_note, i.created_at, i.updated_at
+			        i.date, to_char(i.start_time, 'HH24:MI'), i.notes, i.flag_reason, i.flag_note, i.created_at, i.updated_at
 			 FROM (SELECT * FROM updated UNION ALL SELECT * FROM inserted) i
 			 LEFT JOIN workouts w ON w.id = i.workout_id`,
 			a.WorkoutRootID, a.Version, userID, enrollmentID, weekNumber, dayInWeek, a.Date, kept,

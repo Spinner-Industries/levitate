@@ -248,7 +248,7 @@ func TestSchedulingWrites_OtherUsersPersonalWorkoutRefused(t *testing.T) {
 	weekly := db.NewWeeklyQueueStore(pool)
 	week := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
 
-	if _, err := scheduled.Create(ctx, otherID, &personalID, "2026-12-01", nil); !errors.Is(err, pgx.ErrNoRows) {
+	if _, err := scheduled.Create(ctx, otherID, &personalID, "2026-12-01", nil, nil); !errors.Is(err, pgx.ErrNoRows) {
 		t.Errorf("other scheduled Create(personal): got %v, want no rows", err)
 	}
 	if _, err := queued.Create(ctx, otherID, &personalID, "x", false, 1, nil, week); !errors.Is(err, pgx.ErrNoRows) {
@@ -268,7 +268,7 @@ func TestSchedulingWrites_OtherUsersPersonalWorkoutRefused(t *testing.T) {
 		t.Errorf("other recurring Update(personal): got %v, want no rows", err)
 	}
 
-	sw, err := scheduled.Create(ctx, ownerID, &personalID, "2026-12-01", nil)
+	sw, err := scheduled.Create(ctx, ownerID, &personalID, "2026-12-01", nil, nil)
 	if err != nil {
 		t.Fatalf("owner scheduled Create(personal): %v", err)
 	}
@@ -417,7 +417,7 @@ func TestScheduledRowGrantsAccessOnlyFromCoachOrProgression(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused("coach's unscheduled workout")
-	if _, err := schedules.Create(ctx, otherID, &workoutID, "2026-12-01", nil); !errors.Is(err, pgx.ErrNoRows) {
+	if _, err := schedules.Create(ctx, otherID, &workoutID, "2026-12-01", nil, nil); !errors.Is(err, pgx.ErrNoRows) {
 		t.Errorf("client Create(coach's workout): got %v, want no rows", err)
 	}
 	if _, err := schedules.ScheduleWeek(ctx, otherID, enroll(progression(otherID, "{}", false)), 1, week); !errors.Is(err, pgx.ErrNoRows) {
