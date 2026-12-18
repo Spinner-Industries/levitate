@@ -19,9 +19,12 @@ struct Activity: Identifiable, Codable, Equatable {
     let source: String
     let externalID: String?
     let externalURL: String?
+    /// A day of climbing's routes, in order. Optional so an activity cached
+    /// before climbs came with it still reads; `climbList` is never nil.
+    var climbs: [ActivityClimb]?
 
     enum CodingKeys: String, CodingKey {
-        case id, sport, name, notes, source
+        case id, sport, name, notes, source, climbs
         case startedAt = "started_at"
         case localDate = "local_date"
         case durationSeconds = "duration_seconds"
@@ -35,6 +38,8 @@ struct Activity: Identifiable, Codable, Equatable {
     var startedDate: Date? { ServerDate.parse(startedAt) }
 
     var isManual: Bool { source == "manual" }
+
+    var climbList: [ActivityClimb] { climbs ?? [] }
 
     /// The activity at its source, when it has a web link there.
     var sourceURL: URL? {

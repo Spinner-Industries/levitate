@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, Integration } from "@/lib/api";
 import { connectHref, connectResult, disconnectRequest, integrationCard, lastSyncText } from "@/lib/integrations.mjs";
 import { signInHref } from "@/lib/sign-in-next.mjs";
+import MountainProjectCard from "./mountain-project-card";
 
 const TONES = {
   gray: "border-gray-300 bg-gray-50 text-gray-700",
@@ -154,6 +155,7 @@ export default function IntegrationsView() {
           ))}
         </div>
       )}
+      <MountainProjectCard />
     </div>
   );
 }

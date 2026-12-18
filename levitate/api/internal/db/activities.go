@@ -44,6 +44,8 @@ type Activity struct {
 	ClientID  *string   `json:"client_id"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+	// Climbs are a day of climbing's routes, in order; empty for any other.
+	Climbs []ActivityClimb `json:"climbs"`
 }
 
 // ActivityInput is a manual entry. An empty LocalDate is StartedAt's date in
@@ -133,7 +135,11 @@ func (s *ActivityStore) List(ctx context.Context, userID string, f ActivityFilte
 		}
 		activities = append(activities, a)
 	}
-	return activities, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	return activities, s.withClimbs(ctx, activities)
 }
 
 func (s *ActivityStore) Get(ctx context.Context, id, userID string) (Activity, error) {
@@ -141,7 +147,20 @@ func (s *ActivityStore) Get(ctx context.Context, id, userID string) (Activity, e
 	err := scanActivity(s.pool.QueryRow(ctx,
 		`SELECT `+activityCols+` FROM activities WHERE id=$1 AND user_id=$2`, id, userID,
 	), &a)
-	return a, err
+	if err != nil {
+		return a, err
+	}
+	return a, s.withClimbOne(ctx, &a)
+}
+
+// withClimbOne fills a single activity's Climbs.
+func (s *ActivityStore) withClimbOne(ctx context.Context, a *Activity) error {
+	one := []Activity{*a}
+	if err := s.withClimbs(ctx, one); err != nil {
+		return err
+	}
+	*a = one[0]
+	return nil
 }
 
 // Create records a manual entry; its source is always manual, and its sport
@@ -188,6 +207,7 @@ func (s *ActivityStore) Create(ctx context.Context, userID string, in ActivityIn
 			`SELECT `+activityCols+` FROM activities WHERE user_id=$1 AND client_id=$2::uuid`, userID, *in.ClientID,
 		), &a)
 	}
+	a.Climbs = []ActivityClimb{}
 	return a, translateActivityErr(err)
 }
 
@@ -212,7 +232,10 @@ func (s *ActivityStore) Update(ctx context.Context, id, userID string, p Activit
 		 RETURNING `+activityCols,
 		id, userID, p.Name, p.Notes, p.DurationSeconds, p.Sport,
 	), &a)
-	return a, translateActivityErr(err)
+	if err != nil {
+		return a, translateActivityErr(err)
+	}
+	return a, s.withClimbOne(ctx, &a)
 }
 
 // Delete removes an activity. Deleting an imported one records a tombstone so

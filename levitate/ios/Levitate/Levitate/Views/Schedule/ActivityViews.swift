@@ -2,8 +2,9 @@ import SwiftUI
 import AuthKit
 
 /// An activity's row in history: its sport icon, name, date, duration and
-/// distance, marked as done outside a workout. A queued one (made offline)
-/// says it is waiting to send.
+/// distance, and for a day of climbing its climbs and hardest send, marked as
+/// done outside a workout. A queued one (made offline) says it is waiting to
+/// send.
 struct ActivityHistoryRow: View {
     let sport: String
     let name: String
@@ -12,6 +13,8 @@ struct ActivityHistoryRow: View {
     let distanceMeters: Double?
     let sports: [Sport]
     var waiting = false
+    /// "4 climbs · hardest 5.12a, V4", for a day of climbing with climbs.
+    var climbsSummary: String?
 
     private var sportLabel: String { SportIcon.label(for: sport, sports: sports) }
 
@@ -43,6 +46,11 @@ struct ActivityHistoryRow: View {
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                if let climbsSummary {
+                    Label(climbsSummary, systemImage: "figure.climbing")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Text(waiting ? "\(sportLabel) · outside a workout · waiting to send" : "\(sportLabel) · outside a workout")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
@@ -87,6 +95,10 @@ struct ActivityDetailView: View {
                     if let duration = ActivityFormat.duration(activity.durationSeconds) {
                         LabeledContent("Duration", value: duration)
                             .accessibilityIdentifier("activityDetailDuration")
+                    } else if !activity.climbList.isEmpty {
+                        // An import has no duration; Edit sets one.
+                        LabeledContent("Duration", value: "Not set")
+                            .accessibilityIdentifier("activityDetailDuration")
                     }
                     if let moving = ActivityFormat.duration(activity.movingSeconds) {
                         LabeledContent("Moving Time", value: moving)
@@ -100,6 +112,17 @@ struct ActivityDetailView: View {
                 } footer: {
                     Text(activity.sourceName.map { "Done outside a workout, from \($0)." }
                          ?? "Done outside a workout, so it counts in your week but is not a logged session.")
+                }
+                if !activity.climbList.isEmpty {
+                    Section {
+                        ForEach(activity.climbList) { climb in
+                            ClimbRow(climb: climb)
+                        }
+                    } header: {
+                        Text(ClimbFormat.summary(activity.climbList) ?? "Climbs")
+                    } footer: {
+                        Text("Climbs are imported from Mountain Project on the website; import a newer export there to add more.")
+                    }
                 }
                 if let notes = activity.notes, !notes.isEmpty {
                     Section("Notes") {
@@ -173,6 +196,39 @@ struct ActivityDetailView: View {
                 isDeleting = false
             }
         }
+    }
+}
+
+/// One climb on the activity screen: its route, linked to the route's page
+/// as its own element, then grade, type, style and pitches, and its notes.
+private struct ClimbRow: View {
+    let climb: ActivityClimb
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let url = climb.routeURL {
+                Link(destination: url) {
+                    Label(climb.routeName, systemImage: "arrow.up.right.square")
+                        .font(.body.weight(.semibold))
+                }
+                .accessibilityIdentifier("activityClimbLink")
+            } else {
+                Text(climb.routeName)
+                    .font(.body.weight(.semibold))
+            }
+            Text(ClimbFormat.line(climb))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("activityClimbLine")
+            if let notes = climb.notes, !notes.isEmpty {
+                Text(notes)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("activityClimbRow")
     }
 }
 

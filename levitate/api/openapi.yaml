@@ -231,6 +231,69 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
+  /levitate/v1/activities/import/mountain-project:
+    post:
+      operationId: importMountainProjectTicks
+      tags:
+      - Activities
+      summary: Imports a Mountain Project tick export as climbing days.
+      description: 'The body is a multipart form whose `file` is the CSV a user downloads from
+        their Mountain Project profile (Ticks → Export CSV), at most 2 MB. Columns are read by
+        header name; `Date`, `Route` and `Rating` are required and the rest are optional. Each
+        date and top-level area (the first segment of `Location`) becomes one `climbing` activity
+        with source `mountain_project`, named for the deepest area its ticks share (at most three
+        levels deep, e.g. "Climbing: Red Rock"), with no duration; its ticks are its `climbs`,
+        in file order, with lengths converted from feet to meters. The import is idempotent: an
+        activity is matched by its `external_id` (date and area) and a climb by its route URL, so
+        a newer export adds only new days and climbs and leaves a user''s edits to name, notes
+        and duration alone. A day the user deleted is not brought back; its rows are reported
+        skipped. A row without a route or with a date that is not YYYY-MM-DD is skipped.'
+      security:
+      - bearer: []
+      parameters:
+      - name: dry_run
+        in: query
+        required: false
+        description: '`true` reports what the import would do and writes nothing. A value that is
+          not a boolean answers 400.'
+        schema:
+          type: boolean
+          default: false
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: The tick export CSV, at most 2 MB.
+      responses:
+        '200':
+          description: What the import did, or in a dry run would do.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityImportResult'
+        '400':
+          description: No `file` form field, a `dry_run` that is not a boolean, or a file that is
+            not a tick export (the message names the columns expected).
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/activities/{id}:
     get:
       operationId: getActivity
@@ -18373,6 +18436,7 @@ components:
       - client_id
       - created_at
       - updated_at
+      - climbs
       properties:
         id:
           type: string
@@ -18439,6 +18503,277 @@ components:
         updated_at:
           type: string
           format: date-time
+        climbs:
+          type: array
+          description: A day of climbing's routes, in the order climbed; empty for other activities.
+          items:
+            $ref: '#/components/schemas/ActivityClimb'
+    ActivityClimb:
+      type: object
+      description: One route climbed on a day of climbing.
+      required:
+      - id
+      - activity_id
+      - position
+      - route_name
+      - grade
+      - route_type
+      - style
+      - lead_style
+      - pitches
+      - length_meters
+      - location
+      - notes
+      - stars
+      - external_url
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 0
+        route_name:
+          type: string
+        grade:
+          type:
+          - string
+          - 'null'
+          description: As the source wrote it, e.g. `5.10b` or `V4`.
+        route_type:
+          type: string
+          enum:
+          - sport
+          - trad
+          - boulder
+          - top_rope
+          - alpine
+          - other
+        style:
+          type:
+          - string
+          - 'null'
+          enum:
+          - lead
+          - follow
+          - top_rope
+          - solo
+          - send
+          - attempt
+          - null
+        lead_style:
+          type:
+          - string
+          - 'null'
+          enum:
+          - onsight
+          - flash
+          - redpoint
+          - pinkpoint
+          - fell_hung
+          - null
+        pitches:
+          type: integer
+          minimum: 1
+        length_meters:
+          type:
+          - number
+          - 'null'
+        location:
+          type:
+          - string
+          - 'null'
+          description: The area path as text, e.g. `Nevada > Southern Nevada > Red Rock > Calico Basin`.
+        notes:
+          type:
+          - string
+          - 'null'
+        stars:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 4
+          description: The user's own stars for the route.
+        external_url:
+          type:
+          - string
+          - 'null'
+          description: The route's page at its source; a re-import matches the climb by it.
+    ActivityImportClimb:
+      type: object
+      description: A climb an import adds, and the row of the file it came from.
+      required:
+      - row
+      - route_name
+      - grade
+      - route_type
+      - style
+      - lead_style
+      - pitches
+      - length_meters
+      - location
+      - notes
+      - stars
+      - external_url
+      properties:
+        row:
+          type: integer
+          description: The row in the file; the header is row 1.
+        route_name:
+          type: string
+        grade:
+          type:
+          - string
+          - 'null'
+          description: As the source wrote it, e.g. `5.10b` or `V4`.
+        route_type:
+          type: string
+          enum:
+          - sport
+          - trad
+          - boulder
+          - top_rope
+          - alpine
+          - other
+        style:
+          type:
+          - string
+          - 'null'
+          enum:
+          - lead
+          - follow
+          - top_rope
+          - solo
+          - send
+          - attempt
+          - null
+        lead_style:
+          type:
+          - string
+          - 'null'
+          enum:
+          - onsight
+          - flash
+          - redpoint
+          - pinkpoint
+          - fell_hung
+          - null
+        pitches:
+          type: integer
+          minimum: 1
+        length_meters:
+          type:
+          - number
+          - 'null'
+        location:
+          type:
+          - string
+          - 'null'
+          description: The area path as text, e.g. `Nevada > Southern Nevada > Red Rock > Calico Basin`.
+        notes:
+          type:
+          - string
+          - 'null'
+        stars:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 4
+          description: The user's own stars for the route.
+        external_url:
+          type:
+          - string
+          - 'null'
+          description: The route's page at its source; a re-import matches the climb by it.
+    ActivityImportResult:
+      type: object
+      required:
+      - dry_run
+      - from
+      - to
+      - days_created
+      - days_updated
+      - days_unchanged
+      - climbs_added
+      - days
+      - skipped
+      properties:
+        dry_run:
+          type: boolean
+        from:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: The first date the file covers; null when it has no ticks.
+        to:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: The last date the file covers; null when it has no ticks.
+        days_created:
+          type: integer
+        days_updated:
+          type: integer
+          description: Days already imported that got new climbs.
+        days_unchanged:
+          type: integer
+          description: Days already imported with nothing new.
+        climbs_added:
+          type: integer
+        days:
+          type: array
+          description: The days created or given new climbs, oldest first.
+          items:
+            type: object
+            required:
+            - activity_id
+            - external_id
+            - name
+            - local_date
+            - created
+            - climbs
+            properties:
+              activity_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+                description: Null for a day a dry run would create.
+              external_id:
+                type: string
+              name:
+                type: string
+                description: The activity's name; an existing day's, as the user may have edited it.
+              local_date:
+                type: string
+                format: date
+              created:
+                type: boolean
+              climbs:
+                type: array
+                description: The climbs added to the day.
+                items:
+                  $ref: '#/components/schemas/ActivityImportClimb'
+        skipped:
+          type: array
+          description: The rows not imported, by row, and why.
+          items:
+            type: object
+            required:
+            - row
+            - reason
+            properties:
+              row:
+                type: integer
+              reason:
+                type: string
     ActivityCreateRequest:
       type: object
       required:
@@ -26769,6 +27104,7 @@ components:
       - elevation_gain_meters
       - source
       - external_url
+      - climbs
       properties:
         id:
           type: string
@@ -26804,6 +27140,11 @@ components:
           - 'null'
           description: An imported activity's page at its source ("View on Strava"); null for a
             manual one.
+        climbs:
+          type: array
+          description: A day of climbing's routes, in the order climbed; empty for other activities.
+          items:
+            $ref: '#/components/schemas/ActivityClimb'
     WeekPlanDoneOutside:
       type: object
       description: The week's activities, kept apart from the planned counts. Each activity is one

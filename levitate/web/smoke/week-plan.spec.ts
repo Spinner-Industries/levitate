@@ -547,3 +547,63 @@ test("adds, edits and deletes an activity", async ({ page }) => {
   expect(requests[2]).toEqual({ method: "DELETE", path: "/session-api/activities/act1", body: null });
   await expect(page.getByRole("status")).toContainText("Deleted Morning ride.");
 });
+
+const climb = (id: string, over: Record<string, unknown>) => ({
+  id, activity_id: "act2", position: 0, route_name: "Route", grade: "5.10a", route_type: "sport", style: "lead", lead_style: "redpoint",
+  pitches: 1, length_meters: null, location: null, notes: null, stars: null, external_url: null, ...over,
+});
+
+/** activityWeek with an imported day of climbing on Thursday. */
+function climbingWeek() {
+  const body = activityWeek();
+  return {
+    ...body,
+    activities: [
+      ...body.activities,
+      {
+        id: "act2", sport: "climbing", name: "Climbing: Red Rock", local_date: "2026-12-17", duration_seconds: null, distance_meters: null,
+        elevation_gain_meters: null, source: "mountain_project",
+        climbs: [
+          climb("c1", { route_name: "Potato Chip", grade: "V4", route_type: "boulder", style: "send", lead_style: "flash", external_url: "https://www.mountainproject.com/route/105733001/potato-chip" }),
+          climb("c2", { route_name: "Crimson Chrysalis", grade: "5.8", route_type: "trad", lead_style: "onsight", pitches: 9, position: 1 }),
+          climb("c3", { route_name: "Sunny and Steep", grade: "5.12a", lead_style: "fell_hung", position: 2 }),
+        ],
+      },
+    ],
+  };
+}
+
+test("a day of climbing expands to its climbs, and takes a duration", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const requests: { method: string; path: string; body: unknown }[] = [];
+  await page.route("**/session-api/sports", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(SPORTS) }));
+  await page.route("**/session-api/activities/**", async (route) => {
+    const req = route.request();
+    requests.push({ method: req.method(), path: new URL(req.url()).pathname, body: req.postData() ? req.postDataJSON() : null });
+    await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+  });
+  await open(page, climbingWeek());
+
+  const thursday = page.locator('[data-day="2026-12-17"]');
+  const row = thursday.getByRole("button", { name: /Climbing · Climbing: Red Rock/ });
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  await expect(row.locator("[data-climbs-summary]")).toHaveText("3 climbs · hardest 5.8, V4");
+  await expect(thursday.getByRole("list", { name: "Climbs on Climbing: Red Rock" })).toHaveCount(0);
+
+  await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  const climbs = thursday.getByRole("list", { name: "Climbs on Climbing: Red Rock" }).getByRole("listitem");
+  await expect(climbs).toHaveCount(3);
+  await expect(climbs.nth(0).getByRole("link", { name: "Potato Chip" })).toHaveAttribute("href", "https://www.mountainproject.com/route/105733001/potato-chip");
+  await expect(climbs.nth(0)).toContainText("V4 · Send, flash");
+  await expect(climbs.nth(1)).toContainText("5.8 · Lead, onsight · 9 pitches");
+  await expect(climbs.nth(2)).toContainText("5.12a · Lead, fell/hung · 1 pitch");
+
+  await thursday.getByLabel("Duration (minutes)").fill("240");
+  await thursday.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests[0]).toEqual({ method: "PATCH", path: "/session-api/activities/act2", body: { duration_seconds: 14400 } });
+  await expect(page.getByRole("status")).toContainText("Saved the duration of Climbing: Red Rock.");
+});
