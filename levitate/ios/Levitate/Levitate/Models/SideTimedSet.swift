@@ -39,3 +39,30 @@ struct SideTimedSet: Equatable {
         )
     }
 }
+
+extension ExerciseInput {
+    /// The seconds a You Lead timer counts down from: the number in the field
+    /// beside the timer (the R row for the right side, the L or only row
+    /// otherwise), or the exercise's target when that field holds no positive
+    /// number. Nil when the exercise has no target, so its timer counts up.
+    /// A length the user typed carries over to later sets, as does one that
+    /// ran to time; a countdown stopped short does not (`recordTimedSide`).
+    func countdownSeconds(for exercise: WorkoutExercise, side: TimedSide?) -> Int? {
+        guard let target = exercise.timedTarget else { return nil }
+        let text = side == .right ? durationRightText : durationText
+        guard let typed = Int(text.trimmingCharacters(in: .whitespaces)), typed > 0 else { return target }
+        return typed
+    }
+
+    /// Fills `side`'s field with the seconds just timed, so its row shows
+    /// them. A countdown stopped short leaves the field as it was: the field
+    /// sets the next countdown's length, and a short side is not one the user
+    /// chose. Its seconds are still logged through `SideTimedSet`.
+    mutating func recordTimedSide(_ side: TimedSide, seconds: Int, endedEarly: Bool, for exercise: WorkoutExercise) {
+        if endedEarly, exercise.timedTarget != nil { return }
+        switch side {
+        case .left: durationText = String(seconds)
+        case .right: durationRightText = String(seconds)
+        }
+    }
+}
