@@ -75,6 +75,16 @@ test("climbsSummary counts the climbs and names the hardest sent", () => {
   assert.equal(climbsSummary([]), "");
 });
 
+test("climbsSummary leaves a fell/hung lead out of the hardest, as on Sat 10 Oct of the Mountain Project fixture", () => {
+  const day = [
+    climb({ route_name: "Potato Chip", grade: "V4", route_type: "boulder", style: "send", lead_style: "flash" }),
+    climb({ route_name: "Potato Chip", grade: "V4", route_type: "boulder", style: "send", lead_style: null }),
+    climb({ route_name: "Sunny and Steep", grade: "5.12a", lead_style: "fell_hung" }),
+    climb({ route_name: "Yaak Crack", grade: "5.11c", route_type: "trad", style: "top_rope", lead_style: null }),
+  ];
+  assert.equal(climbsSummary(day), "4 climbs · hardest 5.11c, V4");
+});
+
 test("routeLink keeps only http(s) links", () => {
   assert.equal(routeLink(climb({})), "https://www.mountainproject.com/route/1/route");
   assert.equal(routeLink(climb({ external_url: "javascript:alert(1)" })), null);
