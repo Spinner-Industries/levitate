@@ -549,13 +549,19 @@ final class WorkoutModeUITests: XCTestCase {
             // isHittable then fails the test instead of answering false; once
             // laid out, the iOS 26 simulator can still find no hit point on it
             // ("Activation point invalid"), so tap its centre, as Add Note does.
+            var frame = CGRect.infinite
             let laidOut = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                !reason.frame.isInfinite && !reason.frame.isEmpty
+                frame = reason.frame
+                return !frame.isInfinite && !frame.isEmpty
             }, object: nil)
             // A menu that never lays its item out on a loaded runner is retried
             // like a dropped tap: tapping the chip again closes it and reopens.
             guard XCTWaiter().wait(for: [laidOut], timeout: 5) == .completed else { continue }
-            reason.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            // Tap the frame just seen, offset from the app's origin: a coordinate
+            // relative to the item re-reads its frame at tap time, and a menu
+            // still settling can report it infinite again, which raises.
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
             // A menu item's action runs as the menu closes, so the chip relabels a
             // beat after the tap: wait for it rather than reading it at once.
             XCTAssertTrue(chip.waitForExistence(timeout: 3))
