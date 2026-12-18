@@ -24,7 +24,8 @@ export function statusLabel(status) {
 /**
  * The subject a target on this row would name, or null for a row that takes
  * none: a movement or family row of the Movements tab (not an exercise with
- * no movement), a body area, or a muscle group.
+ * no movement), a body area (not "other", which the API takes no target
+ * on), or a muscle group.
  *
  * @returns {Record<string, string> | null}
  */
@@ -35,7 +36,7 @@ export function rowSubject(tab, row) {
     if (kind === "family") return { kind: "family", family_id: id };
     return null;
   }
-  if (tab === "body_areas") return { kind: "body_area", body_area: row.area };
+  if (tab === "body_areas") return row.area === "other" ? null : { kind: "body_area", body_area: row.area };
   if (tab === "muscle_groups") return { kind: "muscle_group", muscle_group: row.muscle_group };
   return null;
 }

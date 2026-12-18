@@ -37,6 +37,7 @@ test("rowSubject says what a totals row's target is about", () => {
   assert.deepEqual(rowSubject("movements", { key: "family:f1" }), { kind: "family", family_id: "f1" });
   assert.equal(rowSubject("movements", { key: "name:plank" }), null, "an exercise with no movement takes no target");
   assert.deepEqual(rowSubject("body_areas", { area: "legs" }), { kind: "body_area", body_area: "legs" });
+  assert.equal(rowSubject("body_areas", { area: "other" }), null, "other, for work that fits no area, takes no target");
   assert.deepEqual(rowSubject("muscle_groups", { muscle_group: "Thighs" }), { kind: "muscle_group", muscle_group: "Thighs" });
   assert.equal(rowSubject("exercises", { key: "exercise:x" }), null);
 });
