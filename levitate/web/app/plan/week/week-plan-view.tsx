@@ -1059,7 +1059,7 @@ export default function WeekPlanView({ week }: { week: string }) {
                     <p className="text-xs text-gray-500">{formatDuration(includeOptional ? day.withOptionalSec : day.requiredSec)}</p>
                   </>
                 )}
-                <DayActivities activities={activitiesOn(activities, day.date)} sports={sports} onEdit={openActivity} />
+                <DayActivities activities={activitiesOn(activities, day.date)} sports={sports} onEdit={openActivity} edit={edit} />
               </DayCell>
             ))}
           </ol>

@@ -4,10 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
+	"strconv"
 	"time"
 
 	authmiddleware "github.com/Spinner-Industries/levitate/auth-kit/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/mountainproject"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/telemetry"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -182,4 +185,58 @@ func (h *ActivityHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// MountainProjectImportMaxFile caps a Mountain Project tick export; the
+// route's body limit allows it plus the multipart form around it.
+const MountainProjectImportMaxFile = 2 << 20
+
+const mountainProjectImportMaxBody = MountainProjectImportMaxFile + 64<<10
+
+// ImportMountainProject imports a Mountain Project tick export, sent as the
+// multipart form file "file": one climbing activity per day and top-level
+// area, its ticks as climbs. A re-import adds only the days and climbs it has
+// not seen. dry_run=true reports what it would import and writes nothing.
+func (h *ActivityHandler) ImportMountainProject(w http.ResponseWriter, r *http.Request) {
+	dryRun := false
+	if raw := r.URL.Query().Get("dry_run"); raw != "" {
+		v, err := strconv.ParseBool(raw)
+		if err != nil {
+			http.Error(w, "dry_run must be true or false", http.StatusBadRequest)
+			return
+		}
+		dryRun = v
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "the tick export must be at most 2 MB", http.StatusRequestEntityTooLarge)
+			return
+		}
+		http.Error(w, "send the Mountain Project tick export (a CSV file) as the multipart form field \"file\"", http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+	if header.Size > MountainProjectImportMaxFile {
+		http.Error(w, "the tick export must be at most 2 MB", http.StatusRequestEntityTooLarge)
+		return
+	}
+	export, err := mountainproject.Parse(file)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	result, err := h.store.Import(r.Context(), authmiddleware.GetUserID(r), mountainproject.Source, export.Days, dryRun)
+	if err != nil {
+		writeActivityError(w, r, err)
+		return
+	}
+	if export.From != "" {
+		result.From, result.To = &export.From, &export.To
+	}
+	result.Skipped = append(export.Skipped, result.Skipped...)
+	slices.SortStableFunc(result.Skipped, func(a, b db.ImportSkip) int { return a.Row - b.Row })
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
 }

@@ -990,6 +990,47 @@ export type WeekActivity = {
   source: "manual" | "strava" | "mountain_project";
   /** Not in GET /week-plan; GET /activities/{id} carries it. */
   notes?: string | null;
+  /** A day of climbing's routes, in the order climbed; empty for other activities. */
+  climbs: ActivityClimb[];
+};
+
+/** Mirrors db.ActivityClimb: one route climbed on a day of climbing. */
+export type ActivityClimb = {
+  id: string;
+  activity_id: string;
+  position: number;
+  route_name: string;
+  /** As the source wrote it: "5.10b", "V4". */
+  grade: string | null;
+  route_type: "sport" | "trad" | "boulder" | "top_rope" | "alpine" | "other";
+  style: "lead" | "follow" | "top_rope" | "solo" | "send" | "attempt" | null;
+  lead_style: "onsight" | "flash" | "redpoint" | "pinkpoint" | "fell_hung" | null;
+  pitches: number;
+  length_meters: number | null;
+  location: string | null;
+  notes: string | null;
+  stars: number | null;
+  external_url: string | null;
+};
+
+/** Mirrors db.ActivityImportResult: what a Mountain Project import did, or in a dry run would do. */
+export type MountainProjectImport = {
+  dry_run: boolean;
+  from: string | null;
+  to: string | null;
+  days_created: number;
+  days_updated: number;
+  days_unchanged: number;
+  climbs_added: number;
+  days: {
+    activity_id: string | null;
+    external_id: string;
+    name: string;
+    local_date: string;
+    created: boolean;
+    climbs: (Omit<ActivityClimb, "id" | "activity_id" | "position"> & { row: number })[];
+  }[];
+  skipped: { row: number; reason: string }[];
 };
 
 /** Mirrors weekstats.DoneOutside: the week's activities, apart from the planned counts. */
@@ -1145,6 +1186,17 @@ export const api = {
       headers: req.body === undefined ? undefined : { "Content-Type": "application/json" },
       body: req.body === undefined ? undefined : JSON.stringify(req.body),
     });
+    return { ok: response.ok, status: response.status, text: (await response.text()).trim() };
+  },
+
+  /**
+   * Sends a Mountain Project tick export (path from importPath) as the
+   * multipart form file "file", answering with its status and body text.
+   */
+  async importTicks(path: string, file: File): Promise<{ ok: boolean; status: number; text: string }> {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await fetch(`/session-api${path}`, { method: "POST", body: form });
     return { ok: response.ok, status: response.status, text: (await response.text()).trim() };
   },
 

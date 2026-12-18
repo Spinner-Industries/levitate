@@ -145,7 +145,8 @@ caller's own rows, and another user's activity is a `404`.
 - `GET /activities` lists them newest first, filtered by `from` and `to`
   (inclusive `local_date`s, `YYYY-MM-DD`) and `sport`, paged by `limit` and
   `offset`.
-- `GET /activities/{id}` returns one.
+- `GET /activities/{id}` returns one. Every activity carries `climbs`, a day of
+  climbing's routes in order (empty for any other).
 - `POST /activities` records a manual entry: `sport` (an active `sports`
   name), `name` and `started_at` are required; `local_date` defaults to
   `started_at`'s date in the offset it was sent with. The new row's `source`
@@ -159,10 +160,31 @@ caller's own rows, and another user's activity is a `404`.
   fields.
 - `DELETE /activities/{id}` removes one. Deleting an imported activity
   records a tombstone so the next import does not bring it back.
+- `POST /activities/import/mountain-project` imports a Mountain Project tick
+  export: the CSV from the user's profile (Ticks → Export CSV), sent as the
+  multipart form file `file`, at most 2 MB (`413` over). Mountain Project has
+  no API for a user's climbs, so this file is the way in. Columns are read by
+  header name, so order does not matter and a missing optional column is left
+  empty; without `Date`, `Route` and `Rating` the file is a `400` that says
+  what was expected. Each date and top-level area (the first segment of
+  `Location`) becomes one `climbing` activity, source `mountain_project`,
+  named for the deepest area its ticks share, at most three levels down
+  ("Climbing: Red Rock"), with no duration (the export has none). Its ticks
+  are its `climbs`, in file order, lengths converted from feet to meters.
+  Running it again is safe: a day is matched by its `external_id` (date and
+  area) and a climb by its route URL, so a newer export adds only new days and
+  climbs, and a user's edits to a day's name, notes and duration stay. A day
+  the user deleted stays deleted. A row without a route or with a date that is
+  not `YYYY-MM-DD` is skipped. The response counts `days_created`,
+  `days_updated` (given new climbs), `days_unchanged` and `climbs_added`,
+  gives the file's date range (`from`, `to`), lists the days written with the
+  climbs added, and lists `skipped` rows (by row number, the header being row
+  1) with reasons. `dry_run=true` answers the same and writes nothing.
 
 `GET /week-plan` shows the week's activities, those whose `local_date` falls
 in it, oldest first, under `activities` (id, sport, name, local date,
-duration, distance, elevation and source). They are training but not a plan,
+duration, distance, elevation, source and `climbs`, a day of climbing's
+routes, so the planner can show them without another request). They are training but not a plan,
 so the totals count them apart from the planned rows, in
 `totals.done_outside`:
 
