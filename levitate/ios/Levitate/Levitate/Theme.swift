@@ -32,6 +32,7 @@ extension Color {
             case rest = "ThemeRest"
             case record = "ThemeRecord"
             case success = "ThemeSuccess"
+            case todo = "ThemeTodo"
             case warning = "ThemeWarning"
             case danger = "ThemeDanger"
             case coach = "ThemeCoach"
@@ -49,6 +50,8 @@ extension Color {
         static let record = Token.record.color
         /// Done, approved, completed.
         static let success = Token.success.color
+        /// Still to do, whatever the date — the yellow beside `success`'s green.
+        static let todo = Token.todo.color
         /// Needs attention but nothing failed: pending, flagged, warm-up.
         static let warning = Token.warning.color
         /// Errors and destructive actions.
