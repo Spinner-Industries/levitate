@@ -11,6 +11,7 @@ import {
   doneOutsideLines,
   formatDistance,
   outsideSessions,
+  sourceLink,
   sportLabel,
 } from "./activities.mjs";
 
@@ -140,4 +141,18 @@ test("outsideSessions reads an area's sessions done outside a workout", () => {
   assert.equal(outsideSessions(done, "cardio"), 2);
   assert.equal(outsideSessions(done, "legs"), 0);
   assert.equal(outsideSessions(undefined, "legs"), 0);
+});
+
+test("sourceLink is View on Strava for an imported activity with a web page", () => {
+  const imported = { source: "strava", external_url: "https://www.strava.com/activities/901" };
+  assert.deepEqual(sourceLink(imported), { href: "https://www.strava.com/activities/901", text: "View on Strava" });
+  assert.equal(sourceLink({ source: "manual", external_url: null }), null);
+  assert.equal(sourceLink({ source: "strava", external_url: null }), null);
+  assert.equal(sourceLink({ source: "strava" }), null);
+  assert.equal(sourceLink({ source: "strava", external_url: "javascript:alert(1)" }), null);
+  assert.equal(sourceLink({ source: "strava", external_url: "not a url" }), null);
+  assert.deepEqual(sourceLink({ source: "mountain_project", external_url: "https://www.mountainproject.com/x" }), {
+    href: "https://www.mountainproject.com/x",
+    text: "View on Mountain Project",
+  });
 });

@@ -5,7 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { api, Integration } from "@/lib/api";
 import {
   asksToDeleteCalendar,
+  connectHref,
   connectRequest,
+  connectResult,
   disconnectRequest,
   integrationCard,
   integrationNotes,
@@ -19,6 +21,9 @@ const TONES = {
   green: "border-green-300 bg-green-50 text-green-900",
   amber: "border-amber-300 bg-amber-50 text-amber-900",
 };
+
+/** How often the page reads the list again while a first import runs. */
+const IMPORT_POLL_MS = 5000;
 
 /** Google's sign-in button, per its branding guidelines: the G logo, white, a #747775 outline, "Continue with Google". */
 function GoogleButton({ label, busy, onClick }: { label: string; busy: boolean; onClick: () => void }) {
@@ -53,9 +58,12 @@ function ProviderCard({
 }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [includePrivate, setIncludePrivate] = useState(false);
   const card = integrationCard(provider);
   const notes = integrationNotes(provider);
   const headingId = `integration-${provider.provider}`;
+  const strava = provider.provider === "strava";
+  const google = provider.provider === "google_calendar";
 
   async function disconnect(deleteCalendar: boolean) {
     setBusy(true);
@@ -77,6 +85,7 @@ function ProviderCard({
         </span>
       </div>
       {card.reason && <p className="text-sm text-amber-900">{card.reason}</p>}
+      {card.importing && <p className="text-sm text-gray-700" data-integration-importing>{card.importing}</p>}
       {provider.connected && <p className="text-xs text-gray-600">{lastSyncText(provider.last_sync_at)}</p>}
       {notes.length > 0 && (
         <ul className="space-y-1 text-sm text-gray-700">
@@ -85,15 +94,22 @@ function ProviderCard({
           ))}
         </ul>
       )}
+      {card.connect === "enabled" && strava && (
+        <div className="space-y-2 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={includePrivate} onChange={(e) => setIncludePrivate(e.target.checked)} />
+            Include activities I keep private on Strava
+          </label>
+          {/* Strava's own button artwork, unmodified, as its brand guidelines require. */}
+          <a href={connectHref(provider.provider, includePrivate)} className="inline-block" data-integration-connect>
+            <img src="/strava/btn_strava_connect_with_orange.svg" alt="Connect with Strava" width={237} height={48} />
+          </a>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2 text-sm">
-        {card.connect === "enabled" &&
-          (provider.provider === "google_calendar" ? (
-            <GoogleButton label={provider.connected ? "Reconnect Google Calendar" : "Connect Google Calendar"} busy={busy} onClick={() => void connect()} />
-          ) : (
-            <button type="button" disabled={busy} onClick={() => void connect()} className="rounded-md bg-gray-900 px-3 py-1.5 font-medium text-white">
-              {provider.connected ? "Reconnect" : "Connect"}
-            </button>
-          ))}
+        {card.connect === "enabled" && google && (
+          <GoogleButton label={provider.connected ? "Reconnect Google Calendar" : "Connect Google Calendar"} busy={busy} onClick={() => void connect()} />
+        )}
         {card.connect === "disabled" && (
           <button type="button" disabled className="cursor-not-allowed rounded-md bg-gray-300 px-3 py-1.5 font-medium text-gray-600" title="Coming soon">
             {provider.connected ? "Reconnect" : "Connect"}
@@ -117,7 +133,7 @@ function ProviderCard({
                 </>
               ) : (
                 <>
-                  <span>Disconnect {provider.name}? Levitate stops reading from it and forgets its sign-in.</span>
+                  <span>Disconnect {provider.name}? Levitate stops reading from it and forgets its sign-in. Activities already imported stay.</span>
                   <button type="button" disabled={busy} onClick={() => void disconnect(false)} className="rounded bg-red-700 px-2 py-0.5 font-medium text-white">
                     Disconnect
                   </button>
@@ -133,15 +149,18 @@ function ProviderCard({
             </button>
           ))}
       </div>
+      {strava && (
+        <img src="/strava/api_logo_pwrdBy_strava_horiz_orange.svg" alt="Powered by Strava" width={146} height={15} data-powered-by-strava />
+      )}
     </section>
   );
 }
 
-export default function IntegrationsView({ connected }: { connected?: string | null }) {
+export default function IntegrationsView() {
   const router = useRouter();
   const [providers, setProviders] = useState<Integration[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(connected === "google_calendar" ? "Google Calendar connected." : null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -149,7 +168,17 @@ export default function IntegrationsView({ connected }: { connected?: string | n
     let cancelled = false;
     api
       .integrations()
-      .then((loaded) => { if (!cancelled) setProviders(loaded); })
+      .then((loaded) => {
+        if (cancelled) return;
+        setProviders(loaded);
+        // Back from a connect flow: say how it went, once, and drop the
+        // marker from the address.
+        const result = connectResult(new URLSearchParams(window.location.search), loaded);
+        if (result) {
+          setNotice(result.message);
+          router.replace("/settings/integrations");
+        }
+      })
       .catch((reason: Error & { status?: number }) => {
         if (cancelled) return;
         if (reason.status === 401) router.replace(signInHref("/settings/integrations"));
@@ -158,7 +187,16 @@ export default function IntegrationsView({ connected }: { connected?: string | n
     return () => { cancelled = true; };
   }, [version, router]);
 
-  /** Asks the API for the provider's consent page and goes there; Google comes back to the connect page. */
+  // While a first import runs, read the list again now and then, so its
+  // count goes up and the card settles when it is done.
+  const importing = providers?.some((p) => integrationCard(p).importing) ?? false;
+  useEffect(() => {
+    if (!importing) return;
+    const timer = setTimeout(reload, IMPORT_POLL_MS);
+    return () => clearTimeout(timer);
+  }, [importing, providers, reload]);
+
+  /** Google Calendar's connect: asks the API for Google's consent page and goes there; Google comes back to the redirect page. */
   async function connect(p: Integration) {
     setNotice(null);
     try {

@@ -382,3 +382,85 @@ func TestActivityStore_Create_RefusesADeactivatedSport(t *testing.T) {
 		t.Errorf("Create with a deactivated sport: got %v, want ErrInvalidActivitySport", err)
 	}
 }
+
+func importedInput(externalID, name string) db.ImportedActivityInput {
+	duration, moving, distance := 3600, 3300, 30000.0
+	url := "https://www.strava.com/activities/" + externalID
+	return db.ImportedActivityInput{
+		Source: "strava", ExternalID: externalID, ExternalURL: &url, Sport: "cycling", Name: name,
+		StartedAt: time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC), LocalDate: "2026-11-30",
+		DurationSeconds: &duration, MovingSeconds: &moving, DistanceMeters: &distance,
+	}
+}
+
+func TestActivityStore_UpsertImported(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := testutil.User(t, pool)
+	otherID := testutil.User(t, pool)
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM users WHERE id = ANY($1)`, []string{userID, otherID}) })
+	store := db.NewActivityStore(pool)
+
+	first, err := store.UpsertImported(ctx, userID, importedInput("901", "Morning ride"))
+	if err != nil {
+		t.Fatalf("UpsertImported: %v", err)
+	}
+	if first.Source != "strava" || first.ExternalID == nil || *first.ExternalID != "901" || first.LocalDate != "2026-11-30" ||
+		first.ExternalURL == nil || first.Sport != "cycling" || first.MovingSeconds == nil || *first.MovingSeconds != 3300 {
+		t.Errorf("UpsertImported: got %+v", first)
+	}
+
+	// The user's notes survive a second import; the fields Strava owns follow it.
+	notes := "felt strong"
+	if _, err := store.Update(ctx, first.ID, userID, db.ActivityPatch{Notes: &notes}); err != nil {
+		t.Fatal(err)
+	}
+	again := importedInput("901", "Renamed on Strava")
+	again.Sport = "running"
+	second, err := store.UpsertImported(ctx, userID, again)
+	if err != nil {
+		t.Fatalf("UpsertImported again: %v", err)
+	}
+	if second.ID != first.ID || second.Name != "Renamed on Strava" || second.Sport != "running" || second.Notes == nil || *second.Notes != notes {
+		t.Errorf("second UpsertImported: got %+v, want the same row renamed with its notes kept", second)
+	}
+
+	// Another user importing the same Strava id gets a row of their own.
+	if other, err := store.UpsertImported(ctx, otherID, importedInput("901", "Theirs")); err != nil || other.ID == first.ID {
+		t.Errorf("another user's import: %+v err=%v", other, err)
+	}
+
+	// Deleted here, it stays deleted.
+	if err := store.Delete(ctx, first.ID, userID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.UpsertImported(ctx, userID, importedInput("901", "Back again")); !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("UpsertImported of a deleted activity: got %v, want ErrNoRows", err)
+	}
+	if list, _ := store.List(ctx, userID, db.ActivityFilter{Limit: 10}); len(list) != 0 {
+		t.Errorf("deleted activity came back: %+v", list)
+	}
+}
+
+func TestActivityStore_DeleteImported(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := testutil.User(t, pool)
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM users WHERE id=$1`, userID) })
+	store := db.NewActivityStore(pool)
+
+	if _, err := store.UpsertImported(ctx, userID, importedInput("902", "Ride")); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.DeleteImported(ctx, userID, "strava", "902"); err != nil {
+		t.Fatalf("DeleteImported: %v", err)
+	}
+	if err := store.DeleteImported(ctx, userID, "strava", "902"); !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("DeleteImported twice: got %v, want ErrNoRows", err)
+	}
+	// Deleted at the source, not by the user: no tombstone, so a later
+	// import (Strava restoring it) brings it back.
+	if _, err := store.UpsertImported(ctx, userID, importedInput("902", "Ride")); err != nil {
+		t.Errorf("UpsertImported after DeleteImported: %v", err)
+	}
+}

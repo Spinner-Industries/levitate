@@ -75,6 +75,18 @@ func FromEnv(getenv func(string) string, tokenKey, sendsOff bool) *Registry {
 	return r
 }
 
+// WithRevoke sets provider's revoke hook. The server passes its own client's,
+// so revoking reaches the provider the way everything else does (sharing,
+// for Strava, its rate-limit pause).
+func (r *Registry) WithRevoke(provider string, revoke func(ctx context.Context, tokens db.IntegrationTokens) error) *Registry {
+	for i := range r.providers {
+		if r.providers[i].Name == provider {
+			r.providers[i].Revoke = revoke
+		}
+	}
+	return r
+}
+
 func (r *Registry) Providers() []Provider { return r.providers }
 
 func (r *Registry) Get(name string) (Provider, bool) {

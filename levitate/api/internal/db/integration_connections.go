@@ -30,6 +30,9 @@ type IntegrationConnection struct {
 	Settings            json.RawMessage `json:"settings"`
 	CreatedAt           time.Time       `json:"created_at"`
 	UpdatedAt           time.Time       `json:"updated_at"`
+	// ImportedCount is how many of the user's activities came from the
+	// provider; List fills it.
+	ImportedCount int `json:"imported_count"`
 }
 
 // IntegrationTokens are a connection's decrypted tokens. They format as
@@ -124,10 +127,13 @@ func (s *IntegrationConnectionStore) Save(ctx context.Context, userID string, in
 	return c, err
 }
 
-// List returns userID's connections, without tokens.
+// List returns userID's connections, without tokens, each with how many
+// activities it imported.
 func (s *IntegrationConnectionStore) List(ctx context.Context, userID string) ([]IntegrationConnection, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT `+integrationConnectionCols+` FROM integration_connections WHERE user_id=$1 ORDER BY provider`, userID)
+		`SELECT `+integrationConnectionCols+`,
+		        (SELECT count(*)::int FROM activities a WHERE a.user_id = c.user_id AND a.source = c.provider)
+		 FROM integration_connections c WHERE c.user_id=$1 ORDER BY c.provider`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +141,8 @@ func (s *IntegrationConnectionStore) List(ctx context.Context, userID string) ([
 	connections := []IntegrationConnection{}
 	for rows.Next() {
 		var c IntegrationConnection
-		if err := scanIntegrationConnection(rows, &c); err != nil {
+		if err := rows.Scan(&c.ID, &c.Provider, &c.ExternalAccountID, &c.ExternalAccountName, &c.Scopes, &c.ExpiresAt,
+			&c.Status, &c.LastSyncAt, &c.LastError, &c.Settings, &c.CreatedAt, &c.UpdatedAt, &c.ImportedCount); err != nil {
 			return nil, err
 		}
 		connections = append(connections, c)
@@ -166,6 +173,10 @@ func (s *IntegrationConnectionStore) Tokens(ctx context.Context, userID, provide
 	).Scan(&access, &refresh, &t.ExpiresAt); err != nil {
 		return IntegrationTokens{}, err
 	}
+	return s.decryptTokens(access, refresh, t)
+}
+
+func (s *IntegrationConnectionStore) decryptTokens(access, refresh []byte, t IntegrationTokens) (IntegrationTokens, error) {
 	var err error
 	if t.AccessToken, err = s.cipher.Decrypt(access); err != nil {
 		return IntegrationTokens{}, err
@@ -176,6 +187,59 @@ func (s *IntegrationConnectionStore) Tokens(ctx context.Context, userID, provide
 		}
 	}
 	return t, nil
+}
+
+// LockTokens calls fn with userID's decrypted tokens for provider while
+// holding the connection's row locked, so a token refresh runs one at a time
+// per connection: a second caller waits, then reads what the first stored.
+// When fn returns tokens they replace the stored ones as UpdateTokens does
+// (an empty refresh token keeps the stored one). It returns the tokens in
+// force afterwards, fn's error when it fails (nothing is stored), and
+// pgx.ErrNoRows when not connected.
+func (s *IntegrationConnectionStore) LockTokens(ctx context.Context, userID, provider string,
+	fn func(IntegrationTokens) (*IntegrationTokens, error)) (IntegrationTokens, error) {
+	if s.cipher == nil {
+		return IntegrationTokens{}, ErrIntegrationsOff
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return IntegrationTokens{}, err
+	}
+	defer tx.Rollback(ctx)
+	var access, refresh []byte
+	var current IntegrationTokens
+	if err := tx.QueryRow(ctx,
+		`SELECT access_token_encrypted, refresh_token_encrypted, expires_at FROM integration_connections
+		 WHERE user_id=$1 AND provider=$2 FOR UPDATE`,
+		userID, provider,
+	).Scan(&access, &refresh, &current.ExpiresAt); err != nil {
+		return IntegrationTokens{}, err
+	}
+	if current, err = s.decryptTokens(access, refresh, current); err != nil {
+		return IntegrationTokens{}, err
+	}
+	next, err := fn(current)
+	if err != nil {
+		return IntegrationTokens{}, err
+	}
+	if next == nil {
+		return current, tx.Commit(ctx)
+	}
+	if next.RefreshToken == "" {
+		next.RefreshToken = current.RefreshToken
+	}
+	if access, refresh, err = s.encryptTokens(*next); err != nil {
+		return IntegrationTokens{}, err
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE integration_connections
+		 SET access_token_encrypted=$3, refresh_token_encrypted=$4, expires_at=$5,
+		     status='connected', last_error=NULL, updated_at=now()
+		 WHERE user_id=$1 AND provider=$2`,
+		userID, provider, access, refresh, next.ExpiresAt); err != nil {
+		return IntegrationTokens{}, err
+	}
+	return *next, tx.Commit(ctx)
 }
 
 func execOne(ctx context.Context, pool *pgxpool.Pool, query string, args ...any) error {
@@ -220,8 +284,8 @@ func (s *IntegrationConnectionStore) RecordSync(ctx context.Context, userID, pro
 		userID, provider, at)
 }
 
-// RecordSyncError records a failed sync, with message, which the user reads,
-// as last_error; the connection stays connected.
+// RecordSyncError records message, which the user reads, as last_error,
+// leaving the connection connected: a sync failed, not its token.
 func (s *IntegrationConnectionStore) RecordSyncError(ctx context.Context, userID, provider, message string) error {
 	return execOne(ctx, s.pool,
 		`UPDATE integration_connections SET last_error=$3, updated_at=now() WHERE user_id=$1 AND provider=$2`,
@@ -232,4 +296,16 @@ func (s *IntegrationConnectionStore) RecordSyncError(ctx context.Context, userID
 // none.
 func (s *IntegrationConnectionStore) Delete(ctx context.Context, userID, provider string) error {
 	return execOne(ctx, s.pool, `DELETE FROM integration_connections WHERE user_id=$1 AND provider=$2`, userID, provider)
+}
+
+// UsersByExternalAccount returns the users connected to provider as the
+// account externalID, which is how a provider's webhook names them.
+func (s *IntegrationConnectionStore) UsersByExternalAccount(ctx context.Context, provider, externalID string) ([]string, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT user_id::text FROM integration_connections WHERE provider=$1 AND external_account_id=$2 ORDER BY user_id`,
+		provider, externalID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }

@@ -360,9 +360,9 @@ func TestWeekPlan_ActivitiesByLocalDate(t *testing.T) {
 	otherID := weekPlanUser(t, pool)
 	insert := func(owner, name, startedAt, localDate string) {
 		t.Helper()
-		if _, err := pool.Exec(ctx, `INSERT INTO activities (user_id, sport, name, started_at, local_date, duration_seconds, distance_meters, source, external_id)
+		if _, err := pool.Exec(ctx, `INSERT INTO activities (user_id, sport, name, started_at, local_date, duration_seconds, distance_meters, source, external_id, external_url)
 			VALUES ($1, 'cycling', $2, $3::timestamptz, $4::date, 3600, 20000, CASE WHEN $2 = 'Imported' THEN 'strava' ELSE 'manual' END,
-			        CASE WHEN $2 = 'Imported' THEN 'ext-1' END)`,
+			        CASE WHEN $2 = 'Imported' THEN 'ext-1' END, CASE WHEN $2 = 'Imported' THEN 'https://www.strava.com/activities/1' END)`,
 			owner, name, startedAt, localDate); err != nil {
 			t.Fatalf("insert activity: %v", err)
 		}
@@ -389,8 +389,12 @@ func TestWeekPlan_ActivitiesByLocalDate(t *testing.T) {
 	}
 	a := plan.Activities[1]
 	if a.ID == "" || a.Sport != "cycling" || a.LocalDate != "2026-12-15" || a.Source != "strava" ||
-		a.DurationSeconds == nil || *a.DurationSeconds != 3600 || a.DistanceMeters == nil || *a.DistanceMeters != 20000 || a.ElevationGainMeters != nil {
+		a.DurationSeconds == nil || *a.DurationSeconds != 3600 || a.DistanceMeters == nil || *a.DistanceMeters != 20000 || a.ElevationGainMeters != nil ||
+		a.ExternalURL == nil || *a.ExternalURL != "https://www.strava.com/activities/1" {
 		t.Errorf("activity = %+v", a)
+	}
+	if plan.Activities[0].ExternalURL != nil {
+		t.Errorf("a manual activity has an external_url: %v", *plan.Activities[0].ExternalURL)
 	}
 
 	empty, err := db.NewWeekPlanStore(pool).Get(ctx, userID, weekPlanMonday.AddDate(0, 0, 14))

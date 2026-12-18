@@ -23,7 +23,7 @@ export default function GoogleCalendarCallbackView({ signedIn }: { signedIn: boo
     api
       .send(callbackRequest("google_calendar", search))
       .then((res) => {
-        if (res.ok) router.replace("/settings/integrations?connected=google_calendar");
+        if (res.ok) router.replace("/settings/integrations?provider=google_calendar&result=connected");
         else setFailure(callbackFailure(res.status, res.text));
       })
       .catch(() => setFailure(callbackFailure(0, "")));

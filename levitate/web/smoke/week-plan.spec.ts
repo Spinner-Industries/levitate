@@ -436,13 +436,14 @@ const SPORTS = [
   { id: "s2", name: "climbing", label: "Climbing", sort_order: 4, is_active: true },
 ];
 
-/** A week with one workout and a ride on Tuesday, counted under done_outside. */
+/** A week with one workout, a ride on Tuesday counted under done_outside, and a run imported from Strava on Friday. */
 function activityWeek() {
   const body = plan([entry(0, ["2026-12-14", "2026-12-17"])]);
   return {
     ...body,
     activities: [
-      { id: "act1", sport: "cycling", name: "Morning ride", local_date: "2026-12-15", duration_seconds: 3600, distance_meters: 25000, elevation_gain_meters: null, source: "manual" },
+      { id: "act1", sport: "cycling", name: "Morning ride", local_date: "2026-12-15", duration_seconds: 3600, distance_meters: 25000, elevation_gain_meters: null, source: "manual", external_url: null },
+      { id: "act2", sport: "running", name: "Lunch run", local_date: "2026-12-18", duration_seconds: 1800, distance_meters: null, elevation_gain_meters: null, source: "strava", external_url: "https://www.strava.com/activities/901" },
     ],
     totals: {
       ...body.totals,
@@ -484,6 +485,11 @@ test("the week shows its activities on their day and in the totals", async ({ pa
   const tuesday = page.locator('[data-day="2026-12-15"]');
   await expect(tuesday.getByRole("button", { name: "Edit Cycling · Morning ride · 1 h · 25 km" })).toBeVisible();
   await expect(tuesday.getByText("Rest")).toHaveCount(0);
+  // A manual activity has no source to link to; an imported one links back.
+  await expect(tuesday.getByRole("link", { name: /^View on/ })).toHaveCount(0);
+  const imported = page.locator('[data-day="2026-12-18"]').getByRole("link", { name: "View on Strava: Lunch run" });
+  await expect(imported).toHaveAttribute("href", "https://www.strava.com/activities/901");
+  await expect(imported).toHaveText("View on Strava");
 
   const panel = page.getByRole("region", { name: "Weekly totals" });
   const outside = panel.locator("[data-done-outside]");

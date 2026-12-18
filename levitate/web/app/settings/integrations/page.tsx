@@ -9,8 +9,7 @@ export const metadata: Metadata = {
 };
 
 /** The signed-in user's links to other services. Not admin-only. */
-export default async function IntegrationsPage({ searchParams }: { searchParams: Promise<{ connected?: string | string[] }> }) {
+export default async function IntegrationsPage() {
   if (!(await getSessionToken())) redirect(signInHref("/settings/integrations"));
-  const { connected } = await searchParams;
-  return <IntegrationsView connected={typeof connected === "string" ? connected : null} />;
+  return <IntegrationsView />;
 }

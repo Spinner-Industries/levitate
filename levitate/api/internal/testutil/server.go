@@ -25,6 +25,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/handlers"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/googlecalendar"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/strava"
 	appmiddleware "github.com/Spinner-Industries/levitate/levitate/api/internal/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/progress"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/science"
@@ -72,6 +73,15 @@ type ServerOptions struct {
 	// GoogleAPIBaseURL points the Google Calendar client at a stub
 	// (googlecalendartest); empty is Google itself.
 	GoogleAPIBaseURL string
+	// Strava is the client the Strava connect flow uses; nil is one for
+	// Strava itself with nothing configured. SiteURL is PUBLIC_SITE_URL.
+	Strava  *strava.Client
+	SiteURL string
+	// StravaImporter imports what Strava's webhook and a new connection
+	// bring; nil is one on Strava. StravaWebhookVerifyToken is
+	// STRAVA_WEBHOOK_VERIFY_TOKEN.
+	StravaImporter           *strava.Importer
+	StravaWebhookVerifyToken string
 	// Badges stands in for the badge evaluator run after each workout log is
 	// saved. Nil means the real db.BadgeStore.
 	Badges handlers.BadgeEvaluator
@@ -119,8 +129,12 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	})
 	profileHandler := handlers.NewUserProfileHandler(db.NewUserProfileStore(pool), pool)
 	ugcContentValidator := db.NewUGCContentValidator(pool, ugcFilter)
+	if opts.Strava == nil {
+		opts.Strava = strava.FromEnv(func(string) string { return "" })
+	}
 	if opts.Integrations == nil {
-		opts.Integrations = integrations.FromEnv(func(string) string { return "" }, opts.IntegrationCipher != nil, opts.SendsOff)
+		opts.Integrations = integrations.FromEnv(func(string) string { return "" }, opts.IntegrationCipher != nil, opts.SendsOff).
+			WithRevoke(strava.Provider, opts.Strava.Revoke)
 	}
 	integrationStore := db.NewIntegrationConnectionStore(pool, opts.IntegrationCipher)
 	googleCalendar := googlecalendar.Register(opts.Integrations, integrationStore, db.NewGoogleCalendarSyncStore(pool), googlecalendar.Config{
@@ -237,6 +251,11 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
 	integrationHandler := handlers.NewIntegrationHandler(integrationStore, opts.Integrations)
 	googleCalendarHandler := handlers.NewGoogleCalendarHandler(opts.Integrations, integrations.NewStates(pool, jwtSecret), googleCalendar)
+	if opts.StravaImporter == nil {
+		opts.StravaImporter = strava.NewImporter(opts.Strava, integrationStore, db.NewActivityStore(pool))
+	}
+	stravaHandler := handlers.NewStravaHandler(integrationStore, opts.Integrations, integrations.NewStates(pool, jwtSecret),
+		opts.Strava, opts.StravaImporter, opts.SiteURL, opts.StravaWebhookVerifyToken)
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -287,6 +306,14 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 			// The share-card page's post summary: 404 unless the author
 			// turned public cards on.
 			r.Get("/posts/{id}/public", activityPostHandler.Public)
+			// Strava sends the browser back here without a session; the
+			// signed state says whose connection it is.
+			r.Get("/integrations/strava/callback", stravaHandler.Callback)
+			// Strava's webhook: its subscription check and its events.
+			// An event is trusted only for the athlete and activity it
+			// names; each fetch uses that athlete's stored token.
+			r.Get("/integrations/strava/webhook", stravaHandler.ValidateWebhook)
+			r.Post("/integrations/strava/webhook", stravaHandler.Webhook)
 
 			r.Group(func(r chi.Router) {
 				r.Use(authmiddleware.JWTAuthWithConfig(jwtSecret, appmiddleware.Tokens(pool)))
@@ -557,6 +584,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 				r.Delete("/integrations/{provider}", integrationHandler.Disconnect)
 				r.Get("/integrations/google-calendar/connect", googleCalendarHandler.Connect)
 				r.Get("/integrations/google-calendar/callback", googleCalendarHandler.Callback)
+				r.Get("/integrations/strava/connect", stravaHandler.Connect)
 				r.Get("/badges", badgeHandler.List)
 
 				// Coach notes

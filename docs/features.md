@@ -85,10 +85,30 @@ grouped by the same areas as its tags.
   added offline waits on the device and is sent once, and history keeps the
   last list for offline use.
 - **Integrations** (Profile → Integrations; web `/settings/integrations`): the
-  services an account can connect, each with its state, Connect (Google
-  Calendar, with Google's "Continue with Google" button) and Disconnect. A
-  connected Google Calendar names the Google account, says workouts go on the
-  Levitate calendar, and when it last synced.
+  services an account can connect, each with its state, Connect and
+  Disconnect. One a deployment is not configured for says "Not set up here".
+  A connected Google Calendar (Google's "Continue with Google" button) names
+  the Google account, says workouts go on the Levitate calendar, and when it
+  last synced.
+- **Strava**: **Connect with Strava** (Strava's own button) signs in at
+  Strava, in an in-app browser on iOS, and comes back to Integrations saying
+  which athlete was connected, or why not (consent declined, the activity
+  permission unticked, the sign-in too old). A choice before connecting also
+  imports the activities kept private on Strava.
+  - **What is imported:** the last 90 days on connect, newest first (the card
+    says so and counts them while it runs), then each activity as it is
+    uploaded, changed or deleted on Strava. For each: its name, sport (the
+    nearest Levitate sport, else Other), start time and day, elapsed and
+    moving time, distance and elevation gain. Each imported activity links
+    back with **View on Strava** on the week planner, in iOS history and on
+    its detail screen.
+  - **What is not:** no GPS streams or maps, heart rate, photos, kudos or
+    comments. Imported activities are seen only by their owner.
+  - The user's own notes on an imported activity survive Strava's changes;
+    the rest follows Strava. One deleted in Levitate is not imported again.
+  - **Disconnecting** (Integrations → Disconnect, or revoking Levitate in
+    Strava's settings) stops the import and removes Levitate's access.
+    Activities already imported stay; delete any that are no longer wanted.
 
 ## Library (iOS: Library; web)
 

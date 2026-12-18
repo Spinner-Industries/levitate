@@ -3,33 +3,44 @@ import AuthenticationServices
 import AuthKit
 
 /// Profile → Integrations: every service the user can connect, with their
-/// connection to it. Connect asks the API for the provider's consent page,
-/// opens it in an in-app web authentication session, finishes the connect
-/// with what the session comes back with, and reloads the list; Disconnect
-/// asks first (for Google Calendar, whether to delete its Levitate calendar
-/// too).
+/// connection to it. Connect asks the API for the provider's authorization
+/// page, opens it in an in-app web authentication session, and says how it
+/// went when it returns (Google Calendar's connect is finished by the app,
+/// with what the session comes back with); Disconnect asks first, for Google
+/// Calendar whether to delete its Levitate calendar too. While a first import
+/// runs the list is read again every few seconds, so its count goes up.
 struct IntegrationsView: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var state: LoadState<[Integration]> = .loading
     @State private var toDisconnect: Integration?
     @State private var actionError: Error?
-    @State private var actionTitle = "Couldn't Disconnect"
+    @State private var connectResult: IntegrationConnectResult?
+    @State private var includePrivate = false
+
+    /// How often the list is read again while a first import runs.
+    private static let importPoll: Duration = .seconds(5)
 
     var body: some View {
         LoadStateView(state, failedTitle: "Couldn't Load Integrations", retry: load) { providers in
             List {
+                if let connectResult {
+                    Section {
+                        Label(connectResult.message,
+                              systemImage: connectResult.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                            .foregroundStyle(connectResult.ok ? Color.Theme.success : Color.Theme.warning)
+                            .accessibilityIdentifier("integrationConnectResult")
+                    }
+                }
                 Section {
                     ForEach(providers) { provider in
-                        IntegrationRow(provider: provider, card: IntegrationCard(
-                            provider, connectFlow: IntegrationConnectFlow.flow(for: provider.provider)
-                        )) { flow in
-                            Task { await connect(flow) }
+                        IntegrationRow(provider: provider, card: IntegrationCard(provider), includePrivate: $includePrivate) {
+                            Task { await connect(provider) }
                         } onDisconnect: {
                             toDisconnect = provider
                         }
                     }
                 } footer: {
-                    Text("Connected services share your training with Levitate. Disconnecting stops that and removes Levitate's access.")
+                    Text("Connected services share your training with Levitate. Disconnecting stops that and removes Levitate's access; activities already imported stay.")
                 }
                 Section {
                     MountainProjectRow()
@@ -38,6 +49,12 @@ struct IntegrationsView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .task(id: providers.contains(where: { IntegrationCard($0).importing != nil })) {
+                guard providers.contains(where: { IntegrationCard($0).importing != nil }) else { return }
+                try? await Task.sleep(for: Self.importPoll)
+                guard !Task.isCancelled else { return }
+                await load()
+            }
         } empty: {
             ContentUnavailableView("No Integrations", systemImage: AppIcon.integrations.systemImage,
                                    description: Text("There is nothing to connect yet."))
@@ -69,9 +86,9 @@ struct IntegrationsView: View {
         } message: { provider in
             Text(IntegrationCopy.asksToDeleteCalendar(provider.provider)
                  ? "Levitate stops writing to it and forgets its sign-in. You can also delete the Levitate calendar and its events from your Google Calendar; one you keep stays as it is, and connecting again later makes a new one."
-                 : "Levitate stops reading from it and forgets its sign-in.")
+                 : "Levitate stops reading from it and forgets its sign-in. Activities already imported stay.")
         }
-        .errorAlert(actionTitle, error: $actionError)
+        .errorAlert("Couldn't Connect or Disconnect", error: $actionError)
     }
 
     private func load() async {
@@ -83,24 +100,50 @@ struct IntegrationsView: View {
         }
     }
 
-    /// Runs the provider's consent page and finishes the connect with its
-    /// answer; finished, refused or cancelled, the list is read again, as
-    /// only the API knows whether it connected.
-    private func connect(_ flow: IntegrationConnectFlow) async {
+    /// Asks the API for the provider's authorization page and runs it. Only
+    /// the API knows whether it connected, so the list is read again, then the
+    /// result it came back with is said. Cancelled, it says nothing.
+    private func connect(_ provider: Integration) async {
+        connectResult = nil
+        if let flow = IntegrationConnectFlow.flow(for: provider.provider) {
+            await connect(provider, with: flow)
+            return
+        }
+        let url: URL
+        do {
+            url = try await APIClient.shared.integrationConnectURL(provider: provider.provider, includePrivate: includePrivate)
+        } catch {
+            actionError = error
+            return
+        }
+        let callback = try? await webAuthenticationSession.authenticate(
+            using: url, callbackURLScheme: IntegrationConnect.callbackScheme, preferredBrowserSession: .ephemeral
+        )
+        await load()
+        if let callback, let providers = state.value {
+            connectResult = IntegrationConnectResult(callback: callback, providers: providers)
+        }
+    }
+
+    /// Google Calendar's connect: runs the consent page and finishes the
+    /// connect with its answer, which Levitate's web page hands back to the
+    /// app (the sheet keeps no web session). Cancelled, it says nothing.
+    private func connect(_ provider: Integration, with flow: IntegrationConnectFlow) async {
         do {
             let consent = try await APIClient.shared.integrationConsentURL(flow)
-            // Ephemeral: the sheet keeps no web session, so Levitate's page
-            // hands the provider's answer back to the app.
             let returned = try await webAuthenticationSession.authenticate(
                 using: consent, callbackURLScheme: flow.callbackScheme, preferredBrowserSession: .ephemeral
             )
             if let path = flow.callbackRequestPath(for: returned) {
-                _ = try await APIClient.shared.finishIntegrationConnect(path)
+                let connected = try await APIClient.shared.finishIntegrationConnect(path)
+                connectResult = IntegrationConnectResult(
+                    ok: true,
+                    message: connected.accountName.map { "Connected \(connected.name) as \($0)." } ?? "Connected \(connected.name)."
+                )
             }
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             // Closed by the user: nothing to say.
         } catch {
-            actionTitle = "Couldn't Connect"
             actionError = error
         }
         await load()
@@ -108,11 +151,11 @@ struct IntegrationsView: View {
 
     private func disconnect(_ provider: Integration, deleteCalendar: Bool) async {
         toDisconnect = nil
+        connectResult = nil
         do {
             try await APIClient.shared.disconnectIntegration(provider: provider.provider, deleteCalendar: deleteCalendar)
             await load()
         } catch {
-            actionTitle = "Couldn't Disconnect"
             actionError = error
         }
     }
@@ -149,8 +192,11 @@ private struct MountainProjectRow: View {
 private struct IntegrationRow: View {
     let provider: Integration
     let card: IntegrationCard
-    let onConnect: (IntegrationConnectFlow) -> Void
+    @Binding var includePrivate: Bool
+    let onConnect: () -> Void
     let onDisconnect: () -> Void
+
+    private var isStrava: Bool { provider.provider == "strava" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -169,6 +215,11 @@ private struct IntegrationRow: View {
                     .font(.footnote)
                     .foregroundStyle(Color.Theme.warning)
             }
+            if let importing = card.importing {
+                Label(importing, systemImage: "arrow.down.circle")
+                    .font(.footnote)
+                    .accessibilityIdentifier("integrationImporting-\(provider.provider)")
+            }
             if provider.connected {
                 Text(provider.lastSyncDate.map { "Last synced \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Never synced")
                     .font(.caption)
@@ -180,6 +231,11 @@ private struct IntegrationRow: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if card.connect == .enabled && isStrava {
+                Toggle("Include activities I keep private on Strava", isOn: $includePrivate)
+                    .font(.footnote)
+                    .accessibilityIdentifier("integrationIncludePrivate-\(provider.provider)")
+            }
             HStack(spacing: 12) {
                 switch card.connect {
                 case .hidden:
@@ -189,11 +245,23 @@ private struct IntegrationRow: View {
                         .buttonStyle(.bordered)
                         .disabled(true)
                         .accessibilityIdentifier("integrationConnect-\(provider.provider)")
-                case .enabled(let flow) where provider.provider == "google_calendar":
-                    GoogleButton(accessibilityLabel: provider.connected ? "Reconnect Google Calendar" : "Connect Google Calendar") { onConnect(flow) }
+                case .enabled where isStrava:
+                    // Strava's own button artwork, unmodified, as its brand
+                    // guidelines require.
+                    Button(action: onConnect) {
+                        Image("StravaConnectButton")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 48)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Connect with Strava")
+                    .accessibilityIdentifier("integrationConnect-\(provider.provider)")
+                case .enabled where provider.provider == "google_calendar":
+                    GoogleButton(accessibilityLabel: provider.connected ? "Reconnect Google Calendar" : "Connect Google Calendar", action: onConnect)
                         .accessibilityIdentifier("integrationConnect-\(provider.provider)")
-                case .enabled(let flow):
-                    Button(provider.connected ? "Reconnect" : "Connect") { onConnect(flow) }
+                case .enabled:
+                    Button(provider.connected ? "Reconnect" : "Connect", action: onConnect)
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("integrationConnect-\(provider.provider)")
                 }
@@ -202,6 +270,13 @@ private struct IntegrationRow: View {
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("integrationDisconnect-\(provider.provider)")
                 }
+            }
+            if isStrava {
+                Image("PoweredByStrava")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 15)
+                    .accessibilityLabel("Powered by Strava")
             }
         }
         .padding(.vertical, 4)

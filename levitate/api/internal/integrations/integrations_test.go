@@ -133,3 +133,36 @@ func TestStates(t *testing.T) {
 		t.Errorf("expired state: got %v, want ErrStateExpired", err)
 	}
 }
+
+func TestStates_Redeem(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := testutil.User(t, pool)
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM users WHERE id=$1`, userID) })
+
+	states := integrations.NewStates(pool, []byte("test-secret"))
+	state, err := states.Issue(userID, "strava")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := states.Redeem(ctx, state, "google_calendar"); !errors.Is(err, integrations.ErrStateInvalid) {
+		t.Errorf("another provider's state: got %v, want ErrStateInvalid", err)
+	}
+	if _, err := states.Redeem(ctx, state+"x", "strava"); !errors.Is(err, integrations.ErrStateInvalid) {
+		t.Errorf("tampered state: got %v, want ErrStateInvalid", err)
+	}
+	got, err := states.Redeem(ctx, state, "strava")
+	if err != nil || got != userID {
+		t.Fatalf("Redeem = %q, %v; want the user it was issued to", got, err)
+	}
+	if _, err := states.Redeem(ctx, state, "strava"); !errors.Is(err, integrations.ErrStateUsed) {
+		t.Errorf("reused state: got %v, want ErrStateUsed", err)
+	}
+
+	states.Now = func() time.Time { return time.Now().Add(-integrations.StateTTL - time.Second) }
+	old, _ := states.Issue(userID, "strava")
+	states.Now = time.Now
+	if _, err := states.Redeem(ctx, old, "strava"); !errors.Is(err, integrations.ErrStateExpired) {
+		t.Errorf("expired state: got %v, want ErrStateExpired", err)
+	}
+}
