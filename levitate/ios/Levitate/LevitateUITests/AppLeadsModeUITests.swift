@@ -137,7 +137,13 @@ final class AppLeadsModeUITests: XCTestCase {
                 Thread.sleep(forTimeInterval: 0.25)
                 chip = chips.allElementsBoundByIndex.first(where: \.isHittable)
             }
-            (chip ?? chips.firstMatch).tap()
+            // The iOS 26 simulator can report the chip's Menu as never
+            // hittable, as WorkoutModeUITests notes; tap its centre then.
+            if let chip {
+                chip.tap()
+            } else {
+                chips.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
             let reason = app.buttons["Out of time"]
             // A dropped tap opens no menu; open it again, as a dropped pick is
             // picked again. The assertions after the loop fail the test if no

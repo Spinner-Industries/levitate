@@ -64,7 +64,6 @@ struct ExerciseCard: View {
     @AppStorage("weightUnit") private var weightUnit = "lb"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var isBodyweight: Bool { exercise.resistanceType == "bodyweight" }
     private var isBand: Bool { exercise.resistanceType == "band" }
 
     private var hasSuggestions: Bool {
@@ -699,7 +698,7 @@ struct ExerciseCard: View {
                         .buttonStyle(.plain)
                         repsOnlyInput(isUnilateral: isUnilateral)
                     }
-                } else if isBodyweight {
+                } else if !exercise.logsWeight {
                     repsOnlyInput(isUnilateral: isUnilateral)
                 } else {
                     WeightedSetInput(input: $input, isUnilateral: isUnilateral,
@@ -881,7 +880,7 @@ struct ExerciseCard: View {
                 let rParts = recentSideLabel(weight: set.weightRight, reps: set.repsRight, unit: set.weightUnit)
                 desc = "L \(lParts) · R \(rParts)"
             } else {
-                desc = SetSummary.describe(reps: set.reps, weight: isBodyweight ? nil : set.weight, unit: set.weightUnit)
+                desc = SetSummary.describe(reps: set.reps, weight: exercise.logsWeight ? set.weight : nil, unit: set.weightUnit)
             }
         }
         if let rir = RepsInReserve.summary(left: set.rir, right: set.rirRight) { desc += " · \(rir)" }
@@ -922,7 +921,7 @@ struct ExerciseCard: View {
                 let rParts = sideLabel(weight: set.weightRight, reps: set.repsRight, unit: set.weightUnit)
                 desc = "L \(lParts) · R \(rParts)"
             } else {
-                desc = SetSummary.describe(reps: set.reps, weight: isBodyweight ? nil : set.weight, unit: set.weightUnit)
+                desc = SetSummary.describe(reps: set.reps, weight: exercise.logsWeight ? set.weight : nil, unit: set.weightUnit)
             }
         }
         if let rir = RepsInReserve.summary(left: set.rir, right: set.rirRight) { desc += " · \(rir)" }
