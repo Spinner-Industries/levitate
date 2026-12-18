@@ -83,12 +83,53 @@ unavailable and none can be connected. To turn one on, give the API:
 | Variable | What it is |
 | --- | --- |
 | `INTEGRATION_TOKEN_KEY` | A base64-encoded 32-byte key that encrypts connected accounts' tokens at rest (`openssl rand -base64 32`). Without it no integration is available. |
-| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Your Strava API application's OAuth client. |
+| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Your Strava API application's OAuth client (below). |
+| `PUBLIC_SITE_URL` | The web app's address, where a connect flow comes back to (`http://localhost:3000` in the stack). |
 | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | Your Google Cloud OAuth client. |
 
 A provider is available only when the key and both of its own values are
 set, and never on a copy running with outward sends off. Changing the key
 makes every stored token unreadable, so users would have to connect again.
+
+Put them in `levitate/api/.env`; `docker-compose.yml` passes them to the API.
+
+### Connecting Strava locally
+
+1. Sign in at <https://www.strava.com/settings/api> and create an API
+   application. Any name, website and category will do.
+2. Set **Authorization Callback Domain** to `localhost`. Strava sends the
+   browser back to `PUBLIC_SITE_URL` + `/api/integrations/strava/callback`,
+   and the stack's `PUBLIC_SITE_URL` is `http://localhost:3000`: the web app
+   passes `/api/*` on to the API. A deployment gives its own site's host
+   instead (`staging-scotsgym.duckdns.org` on staging) and sets
+   `PUBLIC_SITE_URL` to match.
+3. Copy the application's **Client ID** and **Client Secret** into
+   `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET`, set `INTEGRATION_TOKEN_KEY`,
+   and restart the API.
+
+`GET /integrations` then lists `strava` as available, and
+`GET /integrations/strava/connect` starts the flow. A new Strava application
+can be connected by its own athlete only until Strava raises its athlete
+limit, which is enough to try it.
+
+Strava sends new activities to a webhook, which it can only reach on a
+public address, so locally only the 90-day import on connect runs. A
+deployment sets `STRAVA_WEBHOOK_VERIFY_TOKEN` to a random string and, once
+the API answers on `PUBLIC_SITE_URL`, subscribes with the same environment
+(from `levitate/api`):
+
+```sh
+go run ./cmd/strava-webhook create   # also: show, delete
+```
+
+Strava allows one subscription per application; `create` refuses while one
+exists.
+
+`STRAVA_BASE_URL` (default `https://www.strava.com`) is where the API reaches
+Strava. Point it at a stub that answers `/oauth/authorize`, `/oauth/token`,
+`/oauth/deauthorize`, `/api/v3/athlete/activities` and
+`/api/v3/activities/{id}` to work without a Strava account, as the API's
+tests do.
 
 ## The legal pages are not yours
 

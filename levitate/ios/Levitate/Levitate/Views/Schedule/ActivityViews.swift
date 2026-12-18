@@ -129,12 +129,22 @@ struct ActivityDetailView: View {
                         Text(notes)
                     }
                 }
-                if let url = activity.sourceURL {
+                if let url = activity.sourceURL, let title = activity.sourceLinkTitle {
                     Section {
+                        // Worded and set in bold as Strava's brand guidelines ask.
                         Link(destination: url) {
-                            Label("View on \(activity.sourceName ?? "Its Source")", systemImage: "arrow.up.right.square")
+                            Label(title, systemImage: "arrow.up.right.square")
+                                .bold()
                         }
                         .accessibilityIdentifier("activitySourceLink")
+                    } footer: {
+                        if activity.source == "strava" {
+                            Image("PoweredByStrava")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(height: 15)
+                                .accessibilityLabel("Powered by Strava")
+                        }
                     }
                 }
                 Section {

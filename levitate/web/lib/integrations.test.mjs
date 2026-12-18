@@ -1,39 +1,64 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { disconnectRequest, integrationCard, lastSyncText } from "./integrations.mjs";
+import { connectHref, connectResult, disconnectRequest, integrationCard, lastSyncText } from "./integrations.mjs";
 
-const base = { provider: "strava", name: "Strava", available: true, connected: false, status: null, account_name: null, last_sync_at: null, last_error: null };
+const base = {
+  provider: "strava", name: "Strava", available: true, connected: false, status: null, account_name: null,
+  last_sync_at: null, last_error: null, importing: false, imported_count: 0,
+};
 
-test("a provider this deployment cannot connect", () => {
+test("a provider this deployment cannot connect says it is not set up here", () => {
   assert.deepEqual(integrationCard({ ...base, available: false }), {
-    state: "Not available here",
+    state: "Not set up here",
     tone: "gray",
     reason: null,
+    importing: null,
     connect: "hidden",
     disconnect: false,
   });
 });
 
-test("an available provider not connected shows a disabled Connect", () => {
-  assert.deepEqual(integrationCard(base), { state: "Not connected", tone: "gray", reason: null, connect: "disabled", disconnect: false });
+test("Strava, available and not connected, offers Connect", () => {
+  assert.deepEqual(integrationCard(base), { state: "Not connected", tone: "gray", reason: null, importing: null, connect: "enabled", disconnect: false });
+});
+
+test("a provider without a connect flow yet shows a disabled Connect", () => {
+  assert.equal(integrationCard({ ...base, provider: "google_calendar", name: "Google Calendar" }).connect, "disabled");
 });
 
 test("a connected provider names the account", () => {
-  const card = integrationCard({ ...base, connected: true, status: "connected", account_name: "Weekend Rider" });
-  assert.deepEqual(card, { state: "Connected as Weekend Rider", tone: "green", reason: null, connect: "hidden", disconnect: true });
+  const card = integrationCard({ ...base, connected: true, status: "connected", account_name: "Weekend Rider", last_sync_at: "2026-12-17T08:05:00Z" });
+  assert.deepEqual(card, { state: "Connected as Weekend Rider", tone: "green", reason: null, importing: null, connect: "hidden", disconnect: true });
   assert.equal(integrationCard({ ...base, connected: true, status: "connected" }).state, "Connected");
 });
 
-test("a connection whose token stopped working says why", () => {
+test("while the first import runs the card says so, with the count", () => {
+  const card = integrationCard({ ...base, connected: true, status: "connected", account_name: "Weekend Rider", importing: true, imported_count: 12 });
+  assert.equal(card.importing, "Importing your last 90 days from Strava… 12 activities so far.");
+  assert.equal(integrationCard({ ...base, connected: true, status: "connected", importing: true, imported_count: 1 }).importing,
+    "Importing your last 90 days from Strava… 1 activity so far.");
+  assert.equal(integrationCard({ ...base, connected: true, status: "connected", importing: false, imported_count: 12 }).importing, null);
+});
+
+test("a connection whose last sync stopped says why but stays connected", () => {
+  const card = integrationCard({ ...base, connected: true, status: "connected", account_name: "Weekend Rider", last_error: "The import stopped." });
+  assert.equal(card.state, "Connected as Weekend Rider");
+  assert.equal(card.tone, "amber");
+  assert.equal(card.reason, "The import stopped.");
+});
+
+test("a connection whose token stopped working says why and offers Reconnect", () => {
   const card = integrationCard({ ...base, connected: true, status: "needs_reconnect", last_error: "Strava refused the refresh token" });
   assert.deepEqual(card, {
     state: "Needs reconnecting",
     tone: "amber",
     reason: "Strava refused the refresh token",
-    connect: "disabled",
+    importing: null,
+    connect: "enabled",
     disconnect: true,
   });
+  assert.equal(integrationCard({ ...base, provider: "google_calendar", connected: true, status: "needs_reconnect" }).connect, "disabled");
 });
 
 test("a connection that was unavailable since still disconnects", () => {
@@ -45,6 +70,34 @@ test("a connection that was unavailable since still disconnects", () => {
 test("lastSyncText", () => {
   assert.equal(lastSyncText(null), "Never synced");
   assert.equal(lastSyncText("2026-12-17T08:05:00Z", "UTC"), "Last synced 17 Dec 2026, 08:05");
+});
+
+test("connectHref goes to the API's connect through the session proxy", () => {
+  assert.equal(connectHref("strava", false), "/session-api/integrations/strava/connect");
+  assert.equal(connectHref("strava", true), "/session-api/integrations/strava/connect?include_private=true");
+});
+
+test("connectResult words the marker the connect flow returns with", () => {
+  const connected = [{ ...base, connected: true, status: "connected", account_name: "Weekend Rider" }];
+  const params = (q) => new URLSearchParams(q);
+  assert.deepEqual(connectResult(params("provider=strava&result=connected"), connected), { ok: true, message: "Connected Strava as Weekend Rider." });
+  assert.deepEqual(connectResult(params("provider=strava&result=connected"), [base]), { ok: true, message: "Connected Strava." });
+  assert.deepEqual(connectResult(params("provider=strava&result=denied"), [base]), {
+    ok: false,
+    message: "Strava was not connected: you did not allow Levitate access.",
+  });
+  assert.deepEqual(connectResult(params("provider=strava&result=missing_scope"), [base]), {
+    ok: false,
+    message: "Strava was not connected: Levitate needs permission to read your activities. Connect again and leave that box ticked.",
+  });
+  for (const r of ["invalid_state", "expired"]) {
+    assert.equal(connectResult(params(`provider=strava&result=${r}`), [base]).message, "Strava was not connected: the sign-in took too long or was already used. Try again.");
+  }
+  assert.equal(connectResult(params("provider=strava&result=unavailable"), [base]).message, "Strava was not connected: it is not set up on this server.");
+  assert.equal(connectResult(params("provider=strava&result=failed"), [base]).message, "Strava was not connected: something went wrong. Try again.");
+  assert.equal(connectResult(params("provider=strava&result=whatever"), [base]).message, "Strava was not connected: something went wrong. Try again.");
+  assert.equal(connectResult(params(""), [base]), null);
+  assert.equal(connectResult(params("provider=myspace&result=connected"), [base]), null);
 });
 
 test("disconnectRequest", () => {

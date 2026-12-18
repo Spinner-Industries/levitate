@@ -64,33 +64,69 @@ func (s *States) Issue(userID, provider string) (string, error) {
 // Consume checks state for userID and provider and spends it. A state that
 // is refused is not spent.
 func (s *States) Consume(ctx context.Context, state, userID, provider string) error {
+	c, err := s.check(state, provider)
+	if err == nil && c.userID != userID {
+		err = ErrStateInvalid
+	}
+	if err == nil {
+		err = s.spend(ctx, c)
+	}
+	return err
+}
+
+// Redeem checks state for provider, spends it, and returns the user it was
+// issued to. It is for a provider's callback, which the provider sends the
+// browser to without the user's session: the signed state is what says
+// whose connection it is.
+func (s *States) Redeem(ctx context.Context, state, provider string) (string, error) {
+	c, err := s.check(state, provider)
+	if err != nil {
+		return "", err
+	}
+	if err := s.spend(ctx, c); err != nil {
+		return "", err
+	}
+	return c.userID, nil
+}
+
+type checkedState struct {
+	userID, nonce string
+	expires       time.Time
+}
+
+// check verifies state's signature, provider and expiry without spending it.
+func (s *States) check(state, provider string) (checkedState, error) {
 	payload, sig, ok := strings.Cut(state, ".")
 	if !ok || !hmac.Equal([]byte(sig), []byte(s.sign(payload))) {
-		return ErrStateInvalid
+		return checkedState{}, ErrStateInvalid
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(payload)
 	if err != nil {
-		return ErrStateInvalid
+		return checkedState{}, ErrStateInvalid
 	}
 	parts := strings.Split(string(raw), "|")
-	if len(parts) != 4 || parts[0] != userID || parts[1] != provider {
-		return ErrStateInvalid
+	if len(parts) != 4 || parts[1] != provider {
+		return checkedState{}, ErrStateInvalid
 	}
 	expiresUnix, err := strconv.ParseInt(parts[3], 10, 64)
 	if err != nil {
-		return ErrStateInvalid
+		return checkedState{}, ErrStateInvalid
 	}
-	expires := time.Unix(expiresUnix, 0)
-	if !s.Now().Before(expires) {
-		return ErrStateExpired
+	c := checkedState{userID: parts[0], nonce: parts[2], expires: time.Unix(expiresUnix, 0)}
+	if !s.Now().Before(c.expires) {
+		return checkedState{}, ErrStateExpired
 	}
+	return c, nil
+}
 
+// spend records c's nonce as used; ErrStateUsed when it already was.
+func (s *States) spend(ctx context.Context, c checkedState) error {
 	if _, err := s.pool.Exec(ctx, `DELETE FROM integration_oauth_states WHERE expires_at < now()`); err != nil {
 		return err
 	}
 	tag, err := s.pool.Exec(ctx,
 		`INSERT INTO integration_oauth_states (nonce, user_id, expires_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
-		parts[2], userID, expires)
+		c.nonce, c.userID, c.expires)
 	if err != nil {
 		return err
 	}

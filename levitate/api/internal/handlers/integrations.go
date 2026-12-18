@@ -34,6 +34,11 @@ type integrationStatus struct {
 	AccountName *string    `json:"account_name"`
 	LastSyncAt  *time.Time `json:"last_sync_at"`
 	LastError   *string    `json:"last_error"`
+	// Importing is true while a new connection's first import runs: it is
+	// connected, has not synced, and has no error. ImportedCount is how
+	// many activities came from the provider so far.
+	Importing     bool `json:"importing"`
+	ImportedCount int  `json:"imported_count"`
 }
 
 // List returns every known provider, with the caller's connection to it.
@@ -51,6 +56,8 @@ func (h *IntegrationHandler) List(w http.ResponseWriter, r *http.Request) {
 			if c.Provider == p.Name {
 				status := c.Status
 				s.Connected, s.Status, s.AccountName, s.LastSyncAt, s.LastError = true, &status, c.ExternalAccountName, c.LastSyncAt, c.LastError
+				s.Importing = c.Status == "connected" && c.LastSyncAt == nil && c.LastError == nil
+				s.ImportedCount = c.ImportedCount
 			}
 		}
 		out = append(out, s)

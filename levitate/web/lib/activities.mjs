@@ -28,6 +28,26 @@ export function activityLine(activity, sports) {
   return parts.join(" · ");
 }
 
+const SOURCES = { strava: "Strava", mountain_project: "Mountain Project" };
+
+/**
+ * An imported activity's link back to its source: { href, text } with the
+ * wording Strava's brand guidelines ask for ("View on Strava"); null for a
+ * manual activity or one without a web page.
+ */
+export function sourceLink(activity) {
+  const name = SOURCES[activity.source];
+  if (!name || !activity.external_url) return null;
+  let url;
+  try {
+    url = new URL(activity.external_url);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  return { href: activity.external_url, text: `View on ${name}` };
+}
+
 /** The activities on date, in the order the week lists them. */
 export function activitiesOn(activities, date) {
   return (activities ?? []).filter((a) => a.local_date === date);

@@ -28,6 +28,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/handlers"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/strava"
 	appmiddleware "github.com/Spinner-Industries/levitate/levitate/api/internal/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/progress"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/push"
@@ -303,7 +304,9 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	})
 	profileHandler := handlers.NewUserProfileHandler(db.NewUserProfileStore(pool), pool)
 	ugcContentValidator := db.NewUGCContentValidator(pool, ugcFilter)
-	integrationRegistry := integrations.FromEnv(os.Getenv, cfg.integrationCipher != nil, sendsOff)
+	stravaClient := strava.FromEnv(os.Getenv)
+	integrationRegistry := integrations.FromEnv(os.Getenv, cfg.integrationCipher != nil, sendsOff).
+		WithRevoke(strava.Provider, stravaClient.Revoke)
 	integrationStore := db.NewIntegrationConnectionStore(pool, cfg.integrationCipher)
 	accountDeletionHandler := handlers.NewAccountDeletionHandler(pool, appleRevoker, tokenCipher).WithSendsOff(sendsOff).
 		WithIntegrations(integrationRegistry, integrationStore)
@@ -418,6 +421,9 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
 	integrationHandler := handlers.NewIntegrationHandler(integrationStore, integrationRegistry)
+	stravaHandler := handlers.NewStravaHandler(integrationStore, integrationRegistry, integrations.NewStates(pool, jwtSecret),
+		stravaClient, strava.NewImporter(stravaClient, integrationStore, db.NewActivityStore(pool)),
+		os.Getenv("PUBLIC_SITE_URL"), os.Getenv("STRAVA_WEBHOOK_VERIFY_TOKEN"))
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -512,6 +518,14 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 			// The share-card page's post summary: 404 unless the author
 			// turned public cards on.
 			r.Get("/posts/{id}/public", activityPostHandler.Public)
+			// Strava sends the browser back here without a session; the
+			// signed state says whose connection it is.
+			r.Get("/integrations/strava/callback", stravaHandler.Callback)
+			// Strava's webhook: its subscription check and its events.
+			// An event is trusted only for the athlete and activity it
+			// names; each fetch uses that athlete's stored token.
+			r.Get("/integrations/strava/webhook", stravaHandler.ValidateWebhook)
+			r.Post("/integrations/strava/webhook", stravaHandler.Webhook)
 
 			// Bug and crash reports are private, so they skip the UGC filter,
 			// which would also read the body before the handler's size cap
@@ -844,6 +858,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				// Connected accounts: never a token in a response
 				r.Get("/integrations", integrationHandler.List)
 				r.Delete("/integrations/{provider}", integrationHandler.Disconnect)
+				r.Get("/integrations/strava/connect", stravaHandler.Connect)
 				r.Get("/badges", badgeHandler.List)
 
 				// Coach notes

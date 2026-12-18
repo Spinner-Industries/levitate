@@ -183,9 +183,10 @@ caller's own rows, and another user's activity is a `404`.
 
 `GET /week-plan` shows the week's activities, those whose `local_date` falls
 in it, oldest first, under `activities` (id, sport, name, local date,
-duration, distance, elevation, source and `climbs`, a day of climbing's
-routes, so the planner can show them without another request). They are training but not a plan,
-so the totals count them apart from the planned rows, in
+duration, distance, elevation, source, an imported one's `external_url`, and
+`climbs`, a day of climbing's routes, so the planner can show them without
+another request). They are training but not a plan, so the totals count them
+apart from the planned rows, in
 `totals.done_outside`:
 
 - `sessions` and `duration_sec` for the week. Each activity is one session;
@@ -206,11 +207,57 @@ not add to `actual` or decide `status`; other targets have it null.
 `google_calendar`) with `available` (whether this deployment can connect it;
 see `docs/local-stack.md`), `connected`, the connection's `status`
 (`connected`, or `needs_reconnect` after a token stopped working, with
-`last_error` saying why), the account's display name and `last_sync_at`.
+`last_error` saying why), the account's display name and `last_sync_at`,
+`importing` while a new connection's first import runs (connected, never
+synced, no error; a first import that stops says why in `last_error`), and
+`imported_count`, the activities that came from it.
 `DELETE /integrations/{provider}` disconnects, revoking the connection with
 the provider when it offers a way to. No response carries a token: they are
 kept encrypted on the server. Deleting an account disconnects every
 connection.
+
+`GET /integrations/strava/connect` redirects a signed-in user to Strava's
+authorization page asking for `read` and `activity:read`
+(`activity:read_all`, private activities included, with
+`include_private=true`), with a signed `state` bound to the user, single-use
+and good for ten minutes. Strava sends the browser back to the public
+`GET /integrations/strava/callback` through the web site's `/api` proxy; the
+callback checks the state, exchanges the code, stores the tokens with the
+athlete's id and name, and redirects to the web Integrations page (or
+`levitate://integrations` when the connect request carried `client=app`,
+which also answers the authorization page's URL as JSON, `{"url": …}`, instead
+of redirecting: the app's web authentication session cannot follow a redirect
+that needs the user's token)
+with `provider=strava&result=…`: `connected`, `denied`, `missing_scope`,
+`invalid_state`, `expired`, `unavailable` or `failed`. Only `connected`
+stores anything. An access token is refreshed when it expires within five
+minutes, one refresh at a time per connection; a refresh Strava rejects
+marks the connection `needs_reconnect`. Disconnecting deauthorizes with
+Strava; imported activities stay.
+
+Connecting imports the last 90 days of activities in the background, newest
+first. After that Strava's webhook brings each one as it is uploaded:
+`GET /integrations/strava/webhook` answers Strava's subscription check
+(echoing `hub.challenge` when `hub.verify_token` is
+`STRAVA_WEBHOOK_VERIFY_TOKEN`, `403` otherwise), and
+`POST /integrations/strava/webhook` takes an event, answers at once and works
+afterwards. Both are public, so an event is trusted only for the athlete and
+activity it names, and nothing changes on its word alone: each is checked
+with Strava using the stored token of the connection with that athlete id (an
+athlete no one connected is ignored). An activity `create`, `update` or
+`delete` reads the activity: one Strava has is upserted on (`strava`,
+`external_id`), one it answers 403 or 404 for is removed, and a `delete` for
+an activity Strava still has changes nothing. A deauthorization removes the
+connection and its tokens only once Strava refuses the token (a rejected
+refresh, or 401 on `GET /athlete`); the athlete's imported activities stay. Strava owns an import's sport, name, times, distance and
+elevation gain; the user's `notes` survive an update, and an import the user
+deleted stays deleted. Strava's `sport_type` maps to the nearest sport (the
+ride types to `cycling`, the run types to `running`, `Swim` to `swimming`,
+`Rowing` to `rowing`, `RockClimbing` to `climbing`, `Yoga` and `Pilates` to
+theirs, …) and anything else to `other`; nothing is dropped. No stream, map,
+heart rate or photo is stored. Requests to Strava pause, rather than fail,
+near its rate limits. `go run ./cmd/strava-webhook show|create|delete` (from
+`levitate/api`) manages the application's one webhook subscription.
 
 ## Staging-only routes
 

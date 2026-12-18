@@ -1,6 +1,7 @@
 import { POSE_VERSION_HEADER } from "@/lib/api";
 import { getSessionToken } from "@/lib/auth";
 import { isSameOrigin } from "@/lib/same-origin.mjs";
+import { proxyResponseHeaders } from "@/lib/session-proxy.mjs";
 import { NextResponse } from "next/server";
 
 const API_BASE =
@@ -32,16 +33,12 @@ async function proxy(request: Request, context: RouteContext) {
     headers,
     body: method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer(),
     cache: "no-store",
+    // A connect flow answers a redirect to the provider: the browser
+    // follows it, not this server.
+    redirect: "manual",
   });
 
-  const responseHeaders = new Headers();
-  responseHeaders.set("Cache-Control", "private, no-store");
-  responseHeaders.set("X-Content-Type-Options", "nosniff");
-  const upstreamContentType = upstream.headers.get("content-type");
-  if (upstreamContentType) responseHeaders.set("Content-Type", upstreamContentType);
-  const upstreamDisposition = upstream.headers.get("content-disposition");
-  if (upstreamDisposition) responseHeaders.set("Content-Disposition", upstreamDisposition);
-  return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+  return new Response(upstream.body, { status: upstream.status, headers: proxyResponseHeaders(upstream.status, upstream.headers) });
 }
 
 export const GET = proxy;

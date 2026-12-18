@@ -9346,6 +9346,231 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+  /levitate/v1/integrations/strava/connect:
+    get:
+      operationId: connectStrava
+      tags:
+      - Integrations
+      summary: Starts connecting the caller's Strava account.
+      description: Redirects to Strava's authorization page with a signed state bound to the
+        caller, asking for `read` and `activity:read`. Strava sends the browser back to
+        `PUBLIC_SITE_URL` + `/api/integrations/strava/callback`.
+      security:
+      - bearer: []
+      parameters:
+      - name: include_private
+        in: query
+        required: false
+        description: '`true` asks for `activity:read_all` instead, which includes the activities
+          the athlete keeps private.'
+        schema:
+          type: boolean
+      - name: client
+        in: query
+        required: false
+        description: '`app` answers the authorization page''s URL as JSON (the app opens it in
+          its web authentication session, which cannot follow a redirect with the caller''s token)
+          and ends the flow at the app''s `levitate://integrations` callback instead of the web
+          Integrations page.'
+        schema:
+          type: string
+          enum:
+          - app
+      responses:
+        '200':
+          description: With `client=app`, the authorization page's URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - url
+                properties:
+                  url:
+                    type: string
+                    format: uri
+        '302':
+          description: To Strava's authorization page.
+          headers:
+            Location:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: Strava is not available on this server (see `GET /integrations`).
+          content:
+            text/plain:
+              schema:
+                type: string
+  /levitate/v1/integrations/strava/callback:
+    get:
+      operationId: stravaCallback
+      tags:
+      - Integrations
+      summary: Where Strava sends the browser back after its authorization page.
+      description: |
+        Public: Strava sends the browser here without a session, so the signed,
+        single-use `state` says whose connection it is. Checks the state,
+        exchanges the code, stores the tokens and the athlete's id and name,
+        then redirects to `PUBLIC_SITE_URL` + `/settings/integrations` (or
+        `levitate://integrations` when `client=app`) with `provider=strava`
+        and `result`: `connected`, `denied` (the athlete declined),
+        `missing_scope` (granted without `activity:read` or
+        `activity:read_all`), `invalid_state`, `expired`, `unavailable` or
+        `failed`. Anything but `connected` stores nothing. No token is in the
+        redirect.
+      security: []
+      parameters:
+      - name: state
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: scope
+        in: query
+        required: false
+        description: The scopes the athlete granted, comma-separated.
+        schema:
+          type: string
+      - name: error
+        in: query
+        required: false
+        description: '`access_denied` when the athlete declined.'
+        schema:
+          type: string
+      - name: client
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - app
+      responses:
+        '302':
+          description: To the web Integrations page or the app, with the result.
+          headers:
+            Location:
+              schema:
+                type: string
+  /levitate/v1/integrations/strava/webhook:
+    get:
+      operationId: validateStravaWebhook
+      tags:
+      - Integrations
+      summary: Answers Strava's validation of a new webhook subscription.
+      description: Echoes `hub.challenge` when `hub.verify_token` equals
+        `STRAVA_WEBHOOK_VERIFY_TOKEN`. With no token configured every validation is refused.
+      security: []
+      parameters:
+      - name: hub.mode
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: hub.challenge
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: hub.verify_token
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The challenge, echoed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - hub.challenge
+                properties:
+                  hub.challenge:
+                    type: string
+        '403':
+          description: The verify token is wrong, or none is configured.
+          content:
+            text/plain:
+              schema:
+                type: string
+    post:
+      operationId: stravaWebhookEvent
+      tags:
+      - Integrations
+      summary: Accepts a Strava webhook event.
+      description: |
+        Public: Strava sends it unauthenticated, so nothing in the event is
+        trusted beyond the athlete (`owner_id`) and object it names, and
+        nothing changes on its word alone. Answers at once (Strava allows two
+        seconds) and works afterwards, checking each event with Strava using
+        the stored token of the connection with that athlete id: an activity
+        `create`, `update` or `delete` reads the activity and follows Strava,
+        upserting it on (`strava`, `object_id`) when Strava has it and
+        removing the import when Strava answers 403 or 404 (a `delete` for an
+        activity Strava still has changes nothing); an athlete `update` with
+        `updates.authorized` `false` removes the connection and its tokens
+        only when Strava refuses the token (a rejected refresh, or 401 on
+        `GET /athlete`). An athlete no one is connected as is ignored, as is
+        every event while Strava is unavailable on the server.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                object_type:
+                  type: string
+                  enum:
+                  - activity
+                  - athlete
+                object_id:
+                  type: integer
+                  format: int64
+                aspect_type:
+                  type: string
+                  enum:
+                  - create
+                  - update
+                  - delete
+                owner_id:
+                  type: integer
+                  format: int64
+                subscription_id:
+                  type: integer
+                event_time:
+                  type: integer
+                updates:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: Accepted; the work happens afterwards.
+        '400':
+          description: The body is not an event.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '503':
+          description: Too many events are being worked on; Strava sends this one again.
+          content:
+            text/plain:
+              schema:
+                type: string
   /levitate/v1/integrations/{provider}:
     delete:
       operationId: disconnectIntegration
@@ -22504,6 +22729,8 @@ components:
       - account_name
       - last_sync_at
       - last_error
+      - importing
+      - imported_count
       properties:
         provider:
           type: string
@@ -22542,6 +22769,15 @@ components:
           type:
           - string
           - 'null'
+          description: Why the connection needs reconnecting, or why its last sync (the first
+            import, say) stopped.
+        importing:
+          type: boolean
+          description: A new connection's first import is still running (connected, never synced,
+            no error).
+        imported_count:
+          type: integer
+          description: How many of the caller's activities came from the provider.
     Invite:
       type: object
       required:
@@ -26867,6 +27103,7 @@ components:
       - distance_meters
       - elevation_gain_meters
       - source
+      - external_url
       - climbs
       properties:
         id:
@@ -26897,6 +27134,12 @@ components:
           - manual
           - strava
           - mountain_project
+        external_url:
+          type:
+          - string
+          - 'null'
+          description: An imported activity's page at its source ("View on Strava"); null for a
+            manual one.
         climbs:
           type: array
           description: A day of climbing's routes, in the order climbed; empty for other activities.

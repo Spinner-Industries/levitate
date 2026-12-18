@@ -68,6 +68,13 @@ services:
       APP_ENV: development
       APPLE_SDK_STUB: ${APPLE_SDK_STUB:-true}
       APPLE_ALLOWED_AUDIENCES: ${APPLE_ALLOWED_AUDIENCES:-com.example.levitate.web}
+      # Integrations stay off until these are set (docs/local-stack.md).
+      INTEGRATION_TOKEN_KEY: ${INTEGRATION_TOKEN_KEY:-}
+      STRAVA_CLIENT_ID: ${STRAVA_CLIENT_ID:-}
+      STRAVA_CLIENT_SECRET: ${STRAVA_CLIENT_SECRET:-}
+      STRAVA_BASE_URL: ${STRAVA_BASE_URL:-}
+      STRAVA_WEBHOOK_VERIFY_TOKEN: ${STRAVA_WEBHOOK_VERIFY_TOKEN:-}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:3000}
       PORT: 8080
     configs:
       - source: ugc_deny_list

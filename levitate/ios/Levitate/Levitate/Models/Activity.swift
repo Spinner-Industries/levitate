@@ -48,6 +48,13 @@ struct Activity: Identifiable, Codable, Equatable {
         return url
     }
 
+    /// The link back to the activity at its source, worded as Strava's brand
+    /// guidelines ask ("View on Strava"); nil when there is no web link.
+    var sourceLinkTitle: String? {
+        guard sourceURL != nil, let sourceName else { return nil }
+        return "View on \(sourceName)"
+    }
+
     /// "Strava", "Mountain Project"; nil for a manual activity.
     var sourceName: String? {
         switch source {

@@ -109,13 +109,24 @@ struct WorkoutHistoryView: View {
             }
             .buttonStyle(.plain)
         case .activity(let activity):
-            Button { selectedActivity = activity } label: {
-                ActivityHistoryRow(sport: activity.sport, name: activity.name, date: ActivityFormat.day(activity.localDate),
-                                   durationSeconds: activity.durationSeconds, distanceMeters: activity.distanceMeters,
-                                   sports: sports, climbsSummary: ClimbFormat.summary(activity.climbList))
+            VStack(alignment: .leading, spacing: 4) {
+                Button { selectedActivity = activity } label: {
+                    ActivityHistoryRow(sport: activity.sport, name: activity.name, date: ActivityFormat.day(activity.localDate),
+                                       durationSeconds: activity.durationSeconds, distanceMeters: activity.distanceMeters,
+                                       sports: sports, climbsSummary: ClimbFormat.summary(activity.climbList))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("historyActivityRow")
+                // Its own element, apart from the row's button: Strava asks
+                // every imported activity to link back, as "View on Strava".
+                if let url = activity.sourceURL, let title = activity.sourceLinkTitle {
+                    Link(title, destination: url)
+                        .font(.caption.bold())
+                        .buttonStyle(.borderless)
+                        .padding(.leading, 40)
+                        .accessibilityIdentifier("historyActivitySourceLink")
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("historyActivityRow")
         case .queued(let draft):
             ActivityHistoryRow(sport: draft.sport, name: draft.name, date: ActivityFormat.day(draft.localDate),
                                durationSeconds: draft.durationSeconds, distanceMeters: draft.distanceMeters,

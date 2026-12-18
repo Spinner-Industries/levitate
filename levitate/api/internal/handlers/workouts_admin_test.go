@@ -378,7 +378,12 @@ func TestWorkouts_AdminPatch_UpdatesCatalogStatus(t *testing.T) {
 func TestWorkouts_AdminPatch_UpdatesEveryEditableFieldAndPreservesOmitted(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)
-	testutil.Truncate(t, pool, "user_workout_library", "workout_exercises", "workout_supersets", "workouts", "sports", "user_profiles", "users")
+	testutil.Truncate(t, pool, "user_workout_library", "workout_exercises", "workout_supersets", "workouts", "user_profiles", "users")
+	// Only this test's sport goes: the sports list is the migrations' lookup
+	// rows, which later packages' tests (activities, imports) rely on.
+	removeSport := func() { pool.Exec(context.Background(), `DELETE FROM sports WHERE name = 'patch-sport-xqzt'`) }
+	removeSport()
+	t.Cleanup(removeSport)
 
 	adminID := testutil.UserWithProfile(t, pool, "admin")
 	token := testutil.SignedToken(t, adminID, testSecret)

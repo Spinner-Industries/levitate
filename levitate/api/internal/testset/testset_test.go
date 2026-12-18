@@ -22,7 +22,7 @@ var lookups = map[string]int{
 	"equipment":        9,
 	"muscles":          50,
 	"resistance_types": 4,
-	"sports":           20,
+	"sports":           21,
 	"weight_types":     9,
 }
 
