@@ -142,17 +142,18 @@ extension ScheduleWeek {
 
 /// The indicator dots under a calendar day.
 enum CalendarDayDot: Equatable {
-    case done, coach, scheduled
+    case done, todo
 
-    /// A logged scheduled workout is green rather than its scheduled colour.
-    /// A day with a log that no scheduled workout accounts for (free form, or
-    /// a workout that was never scheduled) keeps one green dot of its own.
+    /// A scheduled workout is done or still to do, and nothing else decides
+    /// its dot: not who assigned it, and not whether its day has passed. A
+    /// day with a log that no scheduled workout accounts for (free form, or
+    /// a workout that was never scheduled) keeps one done dot of its own.
     /// At most three dots, done ones first.
     static func dots(scheduled: [ScheduledWorkout], dayHasLog: Bool) -> [CalendarDayDot] {
         var dots: [CalendarDayDot] = []
         if dayHasLog && !scheduled.contains(where: \.isCompleted) { dots.append(.done) }
         dots += scheduled.filter(\.isCompleted).map { _ in .done }
-        dots += scheduled.filter { !$0.isCompleted }.map { $0.isAssignedByCoach ? .coach : .scheduled }
+        dots += scheduled.filter { !$0.isCompleted }.map { _ in .todo }
         return Array(dots.prefix(3))
     }
 }
