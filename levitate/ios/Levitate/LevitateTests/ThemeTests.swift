@@ -15,7 +15,7 @@ final class ThemeTests: XCTestCase {
 
     func testTheTokens() {
         XCTAssertEqual(Color.Theme.Token.allCases, [
-            .accent, .rest, .record, .success, .warning, .danger, .coach, .surface, .onTint,
+            .accent, .rest, .record, .success, .todo, .warning, .danger, .coach, .surface, .onTint,
         ])
     }
 
@@ -32,6 +32,7 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(Color.Theme.rest, Color.Theme.Token.rest.color)
         XCTAssertEqual(Color.Theme.record, Color.Theme.Token.record.color)
         XCTAssertEqual(Color.Theme.success, Color.Theme.Token.success.color)
+        XCTAssertEqual(Color.Theme.todo, Color.Theme.Token.todo.color)
         XCTAssertEqual(Color.Theme.warning, Color.Theme.Token.warning.color)
         XCTAssertEqual(Color.Theme.danger, Color.Theme.Token.danger.color)
         XCTAssertEqual(Color.Theme.coach, Color.Theme.Token.coach.color)
@@ -46,6 +47,17 @@ final class ThemeTests: XCTestCase {
             XCTAssertTrue(try resolved(.accent, style).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha))
             XCTAssertEqual(Double(hue * 360), 200, accuracy: 10, "\(style.rawValue)")
             XCTAssertGreaterThan(saturation, 0.7, "\(style.rawValue)")
+        }
+    }
+
+    /// Still-to-do workouts are yellow (#107): a hue near 50°, apart from the
+    /// warning token's orange and the accent's blue.
+    func testTodoIsYellow() throws {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+            XCTAssertTrue(try resolved(.todo, style).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha))
+            XCTAssertEqual(Double(hue * 360), 50, accuracy: 6, "\(style.rawValue)")
+            XCTAssertGreaterThan(saturation, 0.8, "\(style.rawValue)")
         }
     }
 

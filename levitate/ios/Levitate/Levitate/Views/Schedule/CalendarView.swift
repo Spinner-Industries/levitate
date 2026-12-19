@@ -188,8 +188,7 @@ struct CalendarView: View {
     private static func dotColor(_ dot: CalendarDayDot) -> Color {
         switch dot {
         case .done: return Color.Theme.success
-        case .coach: return Color.Theme.coach
-        case .scheduled: return Color.Theme.accent
+        case .todo: return Color.Theme.todo
         }
     }
 
@@ -212,9 +211,8 @@ struct CalendarView: View {
                 )
 
                 // Indicator dots: green = done (a logged scheduled workout, or a
-                // log nothing was scheduled for); a workout still to do uses its
-                // own color — purple = coach-assigned, accent = self-scheduled
-                // — matching that workout's row/stripe elsewhere.
+                // log nothing was scheduled for); yellow = still to do, past
+                // days' missed workouts included.
                 HStack(spacing: 2) {
                     let dots = CalendarDayDot.dots(scheduled: scheduled, dayHasLog: completed)
                     ForEach(Array(dots.enumerated()), id: \.offset) { _, dot in
