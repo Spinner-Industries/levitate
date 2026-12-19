@@ -151,7 +151,10 @@ final class AppLeadsModeUITests: XCTestCase {
             menuOpened = true
             let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: reason)
             XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 5), .completed, "Out of time never became tappable")
-            reason.tap()
+            // Even once hittable, the iOS 26 simulator can drop a plain tap on a
+            // menu item ("Activation point invalid"); tap its centre, as
+            // WorkoutModeUITests does.
+            reason.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             // The chip relabels once the menu has closed, not on the tap itself.
             // The menu's dismiss animation alone has run past 3 s on a loaded
             // runner, so give it the same headroom as a launch wait.

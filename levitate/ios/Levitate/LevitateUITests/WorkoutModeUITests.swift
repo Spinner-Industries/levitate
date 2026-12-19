@@ -550,7 +550,9 @@ final class WorkoutModeUITests: XCTestCase {
         for _ in 0..<3 {
             chip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let reason = app.buttons["Form broke down"]
-            XCTAssertTrue(reason.waitForExistence(timeout: 3))
+            // A dropped tap opens no menu; open it again. The assertion after
+            // the loop fails the test if no attempt lands.
+            guard reason.waitForExistence(timeout: 3) else { continue }
             // Until the menu lays the item out its frame is infinite, and asking
             // isHittable then fails the test instead of answering false; once
             // laid out, the iOS 26 simulator can still find no hit point on it
@@ -558,7 +560,9 @@ final class WorkoutModeUITests: XCTestCase {
             let laidOut = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !reason.frame.isInfinite && !reason.frame.isEmpty
             }, object: nil)
-            XCTAssertEqual(XCTWaiter().wait(for: [laidOut], timeout: 5), .completed, "Form broke down never laid out")
+            // A menu that never lays its item out on a loaded runner is retried
+            // like a dropped tap: tapping the chip again closes it and reopens.
+            guard XCTWaiter().wait(for: [laidOut], timeout: 5) == .completed else { continue }
             reason.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             // A menu item's action runs as the menu closes, so the chip relabels a
             // beat after the tap: wait for it rather than reading it at once.
