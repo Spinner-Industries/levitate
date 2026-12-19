@@ -117,17 +117,21 @@ final class WorkoutModeUITests: XCTestCase {
         // As with the Why-short menu: a tap on Add Note while the menu is still
         // animating open only dismisses it, so reopen the menu and pick again
         // until the sheet shows.
+        // The ellipsis is tapped at its centre: the iOS 26 simulator reports its
+        // Menu as not hittable, as it does the Why-short chip's, so tap() fails.
         for _ in 0..<3 {
-            actions.tapWhenHittable()
+            actions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let addNote = app.buttons["Add Note"]
-            XCTAssertTrue(addNote.waitForExistence(timeout: 3))
+            // A dropped tap opens no menu; open it again. The assertion after
+            // the loop fails the test if no attempt lands.
+            guard addNote.waitForExistence(timeout: 3) else { continue }
             // As with Form broke down, asking isHittable before the menu lays the
             // item out fails the test; and once laid out, the iOS 26 simulator
             // can still find no hit point on it, so tap its centre.
             let laidOut = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !addNote.frame.isInfinite && !addNote.frame.isEmpty
             }, object: nil)
-            XCTAssertEqual(XCTWaiter().wait(for: [laidOut], timeout: 5), .completed, "Add Note never laid out")
+            guard XCTWaiter().wait(for: [laidOut], timeout: 5) == .completed else { continue }
             // Tap the centre it was laid out at, not the item: an item coordinate
             // resolves the item again at tap time, and if the menu is animating
             // by then its frame is infinite and XCTest raises instead of tapping.
