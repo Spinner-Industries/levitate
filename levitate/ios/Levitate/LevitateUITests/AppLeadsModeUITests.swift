@@ -149,9 +149,20 @@ final class AppLeadsModeUITests: XCTestCase {
             // attempt lands.
             guard reason.waitForExistence(timeout: 3) else { continue }
             menuOpened = true
-            let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: reason)
-            XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 5), .completed, "Out of time never became tappable")
-            reason.tap()
+            // As in WorkoutModeUITests: the iOS 26 simulator can report a laid-out
+            // menu item as never hittable, so wait for its frame instead, and
+            // retry like a dropped tap if the menu never lays it out.
+            var frame = CGRect.infinite
+            let laidOut = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                frame = reason.frame
+                return !frame.isInfinite && !frame.isEmpty
+            }, object: nil)
+            guard XCTWaiter().wait(for: [laidOut], timeout: 5) == .completed else { continue }
+            // Tap the frame just seen, offset from the app's origin: a coordinate
+            // relative to the item re-reads its frame at tap time, and a menu
+            // still settling can report it infinite again, which raises.
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
             // The chip relabels once the menu has closed, not on the tap itself.
             // The menu's dismiss animation alone has run past 3 s on a loaded
             // runner, so give it the same headroom as a launch wait.
