@@ -50,13 +50,22 @@ final class PostDetailUITests: XCTestCase {
     private func type(_ text: String) {
         let field = element("commentField")
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText(text)
         // Send stays disabled until the draft reaches the model; a tap before then is dropped.
         let send = app.buttons["sendComment"]
         let enabled = NSPredicate(format: "isEnabled == true")
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: send)], timeout: 5), .completed,
-                       "Send enables once there's a comment to send")
+        // Focusing the field grows the sheet to its large detent, and on a
+        // loaded runner keystrokes sent during that resize can be lost: clear
+        // what landed (an empty field reports its placeholder) and type again.
+        var result = XCTWaiter.Result.timedOut
+        for _ in 0..<3 {
+            let current = field.value as? String ?? ""
+            field.tap()
+            guard app.keyboards.firstMatch.waitForExistence(timeout: 5) else { continue }
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
+            result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: send)], timeout: 5)
+            if result == .completed { break }
+        }
+        XCTAssertEqual(result, .completed, "Send enables once there's a comment to send")
         send.tap()
     }
 

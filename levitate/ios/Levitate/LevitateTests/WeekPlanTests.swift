@@ -94,14 +94,27 @@ final class WeekPlanTests: XCTestCase {
         let done = scheduled("done", on: "2026-12-02", done: true)
         let todo = scheduled("todo", on: "2026-12-02")
         let coach = scheduled("coach", on: "2026-12-02", coach: true)
-        // The logged workout's own dot is green; it is not also drawn as scheduled.
+        // The logged workout's own dot is green; it is not also drawn as to do.
         XCTAssertEqual(CalendarDayDot.dots(scheduled: [done], dayHasLog: true), [.done])
-        XCTAssertEqual(CalendarDayDot.dots(scheduled: [todo, done, coach], dayHasLog: true), [.done, .scheduled, .coach])
+        XCTAssertEqual(CalendarDayDot.dots(scheduled: [todo, done, coach], dayHasLog: true), [.done, .todo, .todo])
         // A log nothing was scheduled for still gets a green dot beside the to-dos.
-        XCTAssertEqual(CalendarDayDot.dots(scheduled: [todo], dayHasLog: true), [.done, .scheduled])
+        XCTAssertEqual(CalendarDayDot.dots(scheduled: [todo], dayHasLog: true), [.done, .todo])
         XCTAssertEqual(CalendarDayDot.dots(scheduled: [], dayHasLog: true), [.done])
-        XCTAssertEqual(CalendarDayDot.dots(scheduled: [todo], dayHasLog: false), [.scheduled])
+        XCTAssertEqual(CalendarDayDot.dots(scheduled: [todo], dayHasLog: false), [.todo])
         XCTAssertEqual(CalendarDayDot.dots(scheduled: [todo, todo, todo, todo], dayHasLog: true).count, 3)
+    }
+
+    /// A dot's colour depends only on whether its workout is done (#107): a
+    /// coach-assigned workout is no different, and a missed one from a past
+    /// day keeps its to-do dot.
+    func testCalendarDotsAreTodoUntilDoneWhateverTheDate() {
+        let missed = scheduled("missed", on: "2025-01-06")
+        let coachMissed = scheduled("coach-missed", on: "2025-01-06", coach: true)
+        let future = scheduled("future", on: "2099-01-06", coach: true)
+        let pastDone = scheduled("past-done", on: "2025-01-06", done: true)
+        XCTAssertEqual(CalendarDayDot.dots(scheduled: [missed, coachMissed], dayHasLog: false), [.todo, .todo])
+        XCTAssertEqual(CalendarDayDot.dots(scheduled: [future], dayHasLog: false), [.todo])
+        XCTAssertEqual(CalendarDayDot.dots(scheduled: [missed, pastDone], dayHasLog: true), [.done, .todo])
     }
 
     // MARK: - Upcoming's This Week
