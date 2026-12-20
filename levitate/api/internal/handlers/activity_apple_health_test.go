@@ -203,8 +203,9 @@ func TestIntegrations_AppleHealth(t *testing.T) {
 	}
 
 	for query, want := range map[string]int{
-		"?delete_activities=true": http.StatusNotFound, // no longer connected
-		"?delete_activities=yes":  http.StatusBadRequest,
+		"?delete_activities=true":                      http.StatusNotFound, // no longer connected
+		"?delete_activities=yes":                       http.StatusBadRequest,
+		"?delete_activities=true&delete_calendar=true": http.StatusBadRequest,
 	} {
 		resp := doRequest(t, "DELETE", srv.URL+"/levitate/v1/integrations/apple_health"+query, token, "")
 		resp.Body.Close()

@@ -82,7 +82,9 @@ func statusOf(p integrations.Provider, c *db.IntegrationConnection) integrationS
 // with the provider when it can. With ?delete_calendar=true it first deletes
 // the calendar the integration made (Google Calendar's Levitate calendar).
 // With ?delete_activities=true it also deletes the activities that came from
-// the provider (Apple Health's workouts).
+// the provider, whichever it is (Apple Health's workouts, Strava's rides),
+// without tombstones. It deletes them before the connection, so a retry after
+// a failure finds the connection still there.
 func (h *IntegrationHandler) Disconnect(w http.ResponseWriter, r *http.Request) {
 	provider := chi.URLParam(r, "provider")
 	if _, ok := h.registry.Get(provider); !ok {
@@ -105,10 +107,19 @@ func (h *IntegrationHandler) Disconnect(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
+	if deleteCalendar && deleteActivities {
+		http.Error(w, "delete_calendar and delete_activities cannot be combined", http.StatusBadRequest)
+		return
+	}
 	userID := authmiddleware.GetUserID(r)
-	err := h.registry.Disconnect(r.Context(), h.store, userID, provider, deleteCalendar)
-	if err == nil && deleteActivities {
-		err = h.store.DeleteActivities(r.Context(), userID, provider)
+	var err error
+	if deleteActivities {
+		if _, err = h.store.Get(r.Context(), userID, provider); err == nil {
+			err = h.store.DeleteActivities(r.Context(), userID, provider)
+		}
+	}
+	if err == nil {
+		err = h.registry.Disconnect(r.Context(), h.store, userID, provider, deleteCalendar)
 	}
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):

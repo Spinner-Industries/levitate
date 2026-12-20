@@ -150,6 +150,9 @@ final class AppleHealthSync {
     }
 
     private func syncOnce() async throws {
+        // Forgotten while a sync ran, a pass it goes round for would read
+        // 90 days afresh and reconnect the account.
+        guard stored.connected else { return }
         let started = generation
         let start = stored.windowStart ?? now().addingTimeInterval(-Self.window)
         for _ in 0..<Self.maxPages {

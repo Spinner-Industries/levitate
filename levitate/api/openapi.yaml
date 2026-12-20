@@ -9657,9 +9657,11 @@ paths:
       - name: delete_activities
         in: query
         required: false
-        description: Also delete the caller's activities from the provider (Apple Health's
-          workouts), without tombstones, so connecting again may bring them back. A value that
-          is not a boolean is `400`.
+        description: Also delete the caller's activities from the provider, whichever it is
+          (Apple Health's workouts, Strava's rides), without tombstones, so connecting again may
+          bring them back. They are deleted before the connection, so a retry after a failure
+          still finds it. A value that is not a boolean, or `true` together with
+          `delete_calendar=true`, is `400`.
         schema:
           type: boolean
           default: false

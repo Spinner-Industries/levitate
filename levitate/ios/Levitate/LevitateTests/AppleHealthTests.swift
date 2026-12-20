@@ -307,6 +307,32 @@ final class AppleHealthSyncTests: XCTestCase {
         XCTAssertFalse(sync.status.foundNothing)
     }
 
+    func testForgettingDuringASyncStopsItGoingRoundAgain() async throws {
+        let first = workout(daysAgo: 2), second = workout(daysAgo: 1)
+        health.log = [.added(first)]
+        let sync = makeSync()
+        try await sync.connect()
+        uploaded = []
+        let queried = health.queriedAnchors.count
+
+        health.log.append(.added(second))
+        holdNextUpload = true
+        let running = Task { try await sync.sync() }
+        while gate == nil { await Task.yield() }
+        try await sync.sync() // asks the running sync to go round again
+        sync.forget()
+        gate?.resume()
+        try await running.value
+
+        // The held batch was already on its way; nothing after it is sent.
+        XCTAssertEqual(uploadedIDs, [second.id.uuidString])
+        XCTAssertEqual(health.queriedAnchors.count, queried + 1, "no fresh 90-day read after forgetting")
+        XCTAssertFalse(sync.isSyncing)
+        XCTAssertFalse(sync.status.connectedHere)
+        XCTAssertFalse(makeSync().status.connectedHere, "nothing saved onto the forgotten state")
+        XCTAssertNil(defaults.data(forKey: "appleHealthSync").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["anchor"])
+    }
+
     func testForgettingStopsObservingAndStartsOverNextConnect() async throws {
         let ride = workout(daysAgo: 1)
         health.log = [.added(ride)]
