@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, Integration } from "@/lib/api";
 import {
+  asksToDeleteActivities,
   asksToDeleteCalendar,
   connectHref,
   connectRequest,
@@ -54,7 +55,7 @@ function ProviderCard({
 }: {
   provider: Integration;
   onConnect: (p: Integration) => Promise<void>;
-  onDisconnect: (p: Integration, deleteCalendar: boolean) => Promise<boolean>;
+  onDisconnect: (p: Integration, deleteCalendar: boolean, deleteActivities: boolean) => Promise<boolean>;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -65,9 +66,9 @@ function ProviderCard({
   const strava = provider.provider === "strava";
   const google = provider.provider === "google_calendar";
 
-  async function disconnect(deleteCalendar: boolean) {
+  async function disconnect(deleteCalendar: boolean, deleteActivities = false) {
     setBusy(true);
-    if (!(await onDisconnect(provider, deleteCalendar))) setBusy(false);
+    if (!(await onDisconnect(provider, deleteCalendar, deleteActivities))) setBusy(false);
   }
 
   async function connect() {
@@ -110,6 +111,12 @@ function ProviderCard({
         {card.connect === "enabled" && google && (
           <GoogleButton label={provider.connected ? "Reconnect Google Calendar" : "Connect Google Calendar"} busy={busy} onClick={() => void connect()} />
         )}
+        {card.connect === "enabled" && !strava && !google && (
+          // The API's connect redirects to the provider's sign-in page (Wahoo's).
+          <a href={connectHref(provider.provider)} className="rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-700" data-integration-connect>
+            {provider.connected ? `Reconnect ${provider.name}` : `Connect ${provider.name}`}
+          </a>
+        )}
         {card.connect === "disabled" && (
           <button type="button" disabled className="cursor-not-allowed rounded-md bg-gray-300 px-3 py-1.5 font-medium text-gray-600" title="Coming soon">
             {provider.connected ? "Reconnect" : "Connect"}
@@ -129,6 +136,19 @@ function ProviderCard({
                   </button>
                   <button type="button" disabled={busy} onClick={() => void disconnect(false)} className="rounded border border-red-700 px-2 py-0.5 font-medium text-red-700">
                     Disconnect, keep the calendar
+                  </button>
+                </>
+              ) : asksToDeleteActivities(provider.provider) ? (
+                <>
+                  <span>
+                    Disconnect {provider.name}? Levitate stops reading from it and forgets its sign-in. Keep the activities already imported from {provider.name}, or
+                    delete them too?
+                  </span>
+                  <button type="button" disabled={busy} onClick={() => void disconnect(false)} className="rounded bg-red-700 px-2 py-0.5 font-medium text-white">
+                    Disconnect, keep activities
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => void disconnect(false, true)} className="rounded border border-red-700 px-2 py-0.5 font-medium text-red-700">
+                    Disconnect and delete imported activities
                   </button>
                 </>
               ) : (
@@ -212,12 +232,18 @@ export default function IntegrationsView() {
     }
   }
 
-  async function disconnect(p: Integration, deleteCalendar: boolean): Promise<boolean> {
+  async function disconnect(p: Integration, deleteCalendar: boolean, deleteActivities: boolean): Promise<boolean> {
     setNotice(null);
     try {
-      const res = await api.send(disconnectRequest(p.provider, deleteCalendar));
+      const res = await api.send(disconnectRequest(p.provider, deleteCalendar, deleteActivities));
       if (res.ok) {
-        setNotice(deleteCalendar ? `Disconnected ${p.name} and deleted the Levitate calendar.` : `Disconnected ${p.name}.`);
+        setNotice(
+          deleteCalendar
+            ? `Disconnected ${p.name} and deleted the Levitate calendar.`
+            : deleteActivities
+              ? `Disconnected ${p.name} and deleted the activities imported from it.`
+              : `Disconnected ${p.name}.`,
+        );
         reload();
         return true;
       }

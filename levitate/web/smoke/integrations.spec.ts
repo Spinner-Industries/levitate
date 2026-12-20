@@ -111,7 +111,7 @@ test("Disconnect asks first, then removes the connection", async ({ page }) => {
   expect(deletes).toEqual([]);
 
   await card.getByRole("button", { name: "Disconnect…" }).click();
-  await card.getByRole("group", { name: "Disconnect Strava?" }).getByRole("button", { name: "Disconnect" }).click();
+  await card.getByRole("group", { name: "Disconnect Strava?" }).getByRole("button", { name: "Disconnect, keep activities" }).click();
   await expect.poll(() => deletes).toEqual(["DELETE /session-api/integrations/strava"]);
   await expect(page.getByRole("status")).toHaveText("Disconnected Strava.");
   await expect(card.getByText("Not connected")).toBeVisible();
@@ -184,6 +184,69 @@ test("Google's redirect page says why a connect failed", async ({ page }) => {
   await page.goto("/settings/integrations/google-calendar/callback?state=s.sig&error=access_denied");
   await expect(page.getByRole("alert")).toHaveText("Google Calendar access was not granted");
   await expect(page.getByRole("link", { name: "Back to Integrations" })).toBeVisible();
+});
+
+const wahoo = {
+  provider: "wahoo", name: "Wahoo", available: true, connected: false, status: null, account_name: null,
+  last_sync_at: null, last_error: null, importing: false, imported_count: 0,
+};
+
+test("Wahoo's card: Connect goes to the API's connect, and back the page says who was connected", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await open(page, () => [wahoo]);
+  const card = page.getByRole("region", { name: "Wahoo" });
+  await expect(card.getByText("Not connected")).toBeVisible();
+  await expect(card.getByRole("link", { name: "Connect Wahoo" })).toHaveAttribute("href", "/session-api/integrations/wahoo/connect");
+  await expect(card.getByRole("button", { name: "Disconnect…" })).toHaveCount(0);
+
+  await open(page, () => [{ ...wahoo, connected: true, status: "connected", account_name: "Indoor Rider", last_sync_at: "2026-12-17T08:05:00Z" }],
+    "?provider=wahoo&result=connected");
+  await expect(page.getByRole("status")).toHaveText("Connected Wahoo as Indoor Rider.");
+  await expect(card.getByText("Connected as Indoor Rider")).toBeVisible();
+  await expect(card.getByText(/^Last synced 17 Dec 2026/)).toBeVisible();
+  await expect(card.getByRole("link", { name: /Connect Wahoo/ })).toHaveCount(0);
+});
+
+test("Wahoo's card when its access stopped working says why and offers Reconnect", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await open(page, () => [{
+    ...wahoo, connected: true, status: "needs_reconnect", account_name: "Indoor Rider", last_sync_at: "2026-12-17T08:05:00Z",
+    last_error: "Wahoo no longer accepts Levitate's access. Connect Wahoo again.",
+  }]);
+  const card = page.getByRole("region", { name: "Wahoo" });
+  await expect(card.getByText("Needs reconnecting")).toBeVisible();
+  await expect(card.getByText("Wahoo no longer accepts Levitate's access. Connect Wahoo again.")).toBeVisible();
+  await expect(card.getByRole("link", { name: "Reconnect Wahoo" })).toHaveAttribute("href", "/session-api/integrations/wahoo/connect");
+  await expect(card.getByRole("button", { name: "Disconnect…" })).toBeVisible();
+});
+
+test("Wahoo's first import counts up on its card", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await open(page, () => [{ ...wahoo, connected: true, status: "connected", account_name: "Indoor Rider", importing: true, imported_count: 2 }]);
+  await expect(page.getByRole("region", { name: "Wahoo" }).getByText("Importing your last 90 days from Wahoo… 2 activities so far.")).toBeVisible();
+});
+
+test("disconnecting Wahoo can also delete the activities imported from it", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  let connected = true;
+  const deletes: string[] = [];
+  await page.route("**/session-api/integrations/wahoo**", async (route) => {
+    const url = new URL(route.request().url());
+    deletes.push(`${route.request().method()} ${url.pathname}${url.search}`);
+    connected = false;
+    await route.fulfill({ status: 204 });
+  });
+  await open(page, () => [connected ? { ...wahoo, connected: true, status: "connected", account_name: "Indoor Rider" } : wahoo]);
+
+  const card = page.getByRole("region", { name: "Wahoo" });
+  await card.getByRole("button", { name: "Disconnect…" }).click();
+  const ask = card.getByRole("group", { name: "Disconnect Wahoo?" });
+  await expect(ask.getByText(/Keep the activities already imported from Wahoo, or delete them too\?/)).toBeVisible();
+  await expect(ask.getByRole("button", { name: "Disconnect, keep activities" })).toBeVisible();
+  await ask.getByRole("button", { name: "Disconnect and delete imported activities" }).click();
+  await expect.poll(() => deletes).toEqual(["DELETE /session-api/integrations/wahoo?delete_activities=true"]);
+  await expect(page.getByRole("status")).toHaveText("Disconnected Wahoo and deleted the activities imported from it.");
+  await expect(card.getByText("Not connected")).toBeVisible();
 });
 
 const tickPreview = {

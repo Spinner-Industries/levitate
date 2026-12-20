@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   appCallbackURL,
+  asksToDeleteActivities,
   asksToDeleteCalendar,
   callbackFailure,
   callbackRequest,
@@ -158,4 +159,40 @@ test("callbackFailure", () => {
   assert.equal(callbackFailure(400, "Google Calendar access was not granted"), "Google Calendar access was not granted");
   assert.equal(callbackFailure(404, ""), "Google Calendar is not available here.");
   assert.match(callbackFailure(502, ""), /could not be connected/);
+});
+
+const wahoo = { ...base, provider: "wahoo", name: "Wahoo" };
+
+test("Wahoo's card: not set up, not connected, connected, importing, needs reconnecting", () => {
+  assert.deepEqual(integrationCard({ ...wahoo, available: false }), {
+    state: "Not set up here", tone: "gray", reason: null, importing: null, connect: "hidden", disconnect: false,
+  });
+  assert.deepEqual(integrationCard(wahoo), { state: "Not connected", tone: "gray", reason: null, importing: null, connect: "enabled", disconnect: false });
+  assert.deepEqual(integrationCard({ ...wahoo, connected: true, status: "connected", account_name: "Indoor Rider", last_sync_at: "2026-12-17T08:05:00Z" }), {
+    state: "Connected as Indoor Rider", tone: "green", reason: null, importing: null, connect: "hidden", disconnect: true,
+  });
+  assert.equal(integrationCard({ ...wahoo, connected: true, status: "connected", importing: true, imported_count: 4 }).importing,
+    "Importing your last 90 days from Wahoo… 4 activities so far.");
+  assert.deepEqual(integrationCard({ ...wahoo, connected: true, status: "needs_reconnect", account_name: "Indoor Rider", last_error: "Wahoo no longer accepts Levitate's access. Connect Wahoo again." }), {
+    state: "Needs reconnecting", tone: "amber", reason: "Wahoo no longer accepts Levitate's access. Connect Wahoo again.",
+    importing: null, connect: "enabled", disconnect: true,
+  });
+  assert.deepEqual(integrationNotes(wahoo), []);
+});
+
+test("Wahoo's Connect goes to the API's connect, and its result is worded", () => {
+  assert.equal(connectHref("wahoo"), "/session-api/integrations/wahoo/connect");
+  const providers = [{ ...wahoo, connected: true, account_name: "Indoor Rider" }];
+  assert.deepEqual(connectResult(new URLSearchParams("provider=wahoo&result=connected"), providers), { ok: true, message: "Connected Wahoo as Indoor Rider." });
+  assert.deepEqual(connectResult(new URLSearchParams("provider=wahoo&result=missing_scope"), [wahoo]), {
+    ok: false, message: "Wahoo was not connected: Levitate needs permission to read your activities. Connect again and leave that box ticked.",
+  });
+});
+
+test("disconnecting a provider that imports can delete its imported activities", () => {
+  assert.equal(asksToDeleteActivities("wahoo"), true);
+  assert.equal(asksToDeleteActivities("strava"), true);
+  assert.equal(asksToDeleteActivities("google_calendar"), false);
+  assert.deepEqual(disconnectRequest("wahoo", false, true), { method: "DELETE", path: "/integrations/wahoo?delete_activities=true" });
+  assert.deepEqual(disconnectRequest("wahoo"), { method: "DELETE", path: "/integrations/wahoo" });
 });

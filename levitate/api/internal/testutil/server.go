@@ -261,7 +261,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	injuryHandler := handlers.NewInjuryHandler(db.NewInjuryStore(pool), os.Getenv("CLAUDE_BIN"))
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
-	integrationHandler := handlers.NewIntegrationHandler(integrationStore, opts.Integrations)
+	integrationHandler := handlers.NewIntegrationHandler(integrationStore, opts.Integrations, db.NewActivityStore(pool))
 	googleCalendarHandler := handlers.NewGoogleCalendarHandler(opts.Integrations, integrations.NewStates(pool, jwtSecret), googleCalendar)
 	if opts.StravaImporter == nil {
 		opts.StravaImporter = strava.NewImporter(opts.Strava, integrationStore, db.NewActivityStore(pool))

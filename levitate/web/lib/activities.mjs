@@ -28,7 +28,12 @@ export function activityLine(activity, sports) {
   return parts.join(" · ");
 }
 
-const SOURCES = { strava: "Strava", mountain_project: "Mountain Project" };
+const SOURCES = { strava: "Strava", mountain_project: "Mountain Project", wahoo: "Wahoo" };
+
+/** "Strava", "Wahoo", "Mountain Project": where an imported activity came from; null for a manual one. */
+export function sourceName(activity) {
+  return SOURCES[activity.source] ?? null;
+}
 
 /**
  * An imported activity's link back to its source: { href, text } with the

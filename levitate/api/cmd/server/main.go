@@ -440,7 +440,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	injuryHandler := handlers.NewInjuryHandler(db.NewInjuryStore(pool), modelBinary(sendsOff))
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
-	integrationHandler := handlers.NewIntegrationHandler(integrationStore, integrationRegistry)
+	integrationHandler := handlers.NewIntegrationHandler(integrationStore, integrationRegistry, db.NewActivityStore(pool))
 	googleCalendarHandler := handlers.NewGoogleCalendarHandler(integrationRegistry, integrations.NewStates(pool, jwtSecret), googleCalendar)
 	var calendarSync *googlecalendar.Syncer
 	if p, _ := integrationRegistry.Get(googlecalendar.Provider); p.Available {

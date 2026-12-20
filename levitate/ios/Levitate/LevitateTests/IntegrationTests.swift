@@ -154,4 +154,56 @@ final class IntegrationTests: XCTestCase {
                                               from: Data(#"{"url":"https://www.strava.com/oauth/authorize?client_id=1"}"#.utf8))
         XCTAssertEqual(answer.url, URL(string: "https://www.strava.com/oauth/authorize?client_id=1"))
     }
+
+    func testWahooConnectsThroughTheAppFlowAndImports() {
+        let wahoo = provider("wahoo", name: "Wahoo")
+        XCTAssertEqual(IntegrationCard(wahoo).state, "Not connected")
+        XCTAssertEqual(IntegrationCard(wahoo).connect, .enabled)
+        XCTAssertNil(IntegrationConnectFlow.flow(for: "wahoo"), "Wahoo ends on the app's scheme, like Strava")
+        // Only Strava asks about private activities.
+        XCTAssertEqual(IntegrationConnect.path(provider: "wahoo", includePrivate: true), "/integrations/wahoo/connect?client=app")
+        let importing = IntegrationCard(provider("wahoo", name: "Wahoo", connected: true, status: "connected", account: "Indoor Rider",
+                                                 importing: true, importedCount: 3))
+        XCTAssertEqual(importing.state, "Connected as Indoor Rider")
+        XCTAssertEqual(importing.importing, "Importing your last 90 days from Wahoo… 3 activities so far.")
+        XCTAssertTrue(importing.canDisconnect)
+    }
+
+    func testWahooNeedingReconnectSaysWhyAndOffersConnect() {
+        let card = IntegrationCard(provider("wahoo", name: "Wahoo", connected: true, status: "needs_reconnect", account: "Indoor Rider",
+                                            lastError: "Wahoo no longer accepts Levitate's access. Connect Wahoo again."))
+        XCTAssertEqual(card.state, "Needs reconnecting")
+        XCTAssertEqual(card.reason, "Wahoo no longer accepts Levitate's access. Connect Wahoo again.")
+        XCTAssertEqual(card.connect, .enabled)
+        XCTAssertTrue(card.canDisconnect)
+    }
+
+    func testWahoosCallbackSaysWhoConnectedOrWhyNot() {
+        let wahoo = provider("wahoo", name: "Wahoo")
+        let connected = provider("wahoo", name: "Wahoo", connected: true, status: "connected", account: "Indoor Rider")
+        func result(_ query: String, _ providers: [Integration]) -> IntegrationConnectResult? {
+            IntegrationConnectResult(callback: URL(string: "levitate://integrations?\(query)")!, providers: providers)
+        }
+        XCTAssertEqual(result("provider=wahoo&result=connected", [provider(), connected]),
+                       IntegrationConnectResult(ok: true, message: "Connected Wahoo as Indoor Rider."))
+        XCTAssertEqual(result("provider=wahoo&result=denied", [wahoo]),
+                       IntegrationConnectResult(ok: false, message: "Wahoo was not connected: you did not allow Levitate access."))
+        XCTAssertEqual(result("provider=wahoo&result=missing_scope", [wahoo])?.message,
+                       "Wahoo was not connected: Levitate needs permission to read your activities. Connect again and leave that box ticked.")
+        XCTAssertEqual(result("provider=wahoo&result=invalid_state", [wahoo])?.message,
+                       "Wahoo was not connected: the sign-in took too long or was already used. Try again.")
+        XCTAssertEqual(result("provider=wahoo&result=unavailable", [wahoo])?.message,
+                       "Wahoo was not connected: it is not set up on this server.")
+        XCTAssertNil(result("provider=wahoo&result=connected", [provider()]), "a provider the list does not have")
+    }
+
+    func testDisconnectingAnImporterCanDeleteItsActivities() {
+        XCTAssertTrue(IntegrationCopy.asksToDeleteActivities("wahoo"))
+        XCTAssertTrue(IntegrationCopy.asksToDeleteActivities("strava"))
+        XCTAssertFalse(IntegrationCopy.asksToDeleteActivities("google_calendar"))
+        XCTAssertEqual(IntegrationConnect.disconnectPath(provider: "wahoo"), "/integrations/wahoo")
+        XCTAssertEqual(IntegrationConnect.disconnectPath(provider: "wahoo", deleteActivities: true), "/integrations/wahoo?delete_activities=true")
+        XCTAssertEqual(IntegrationConnect.disconnectPath(provider: "google_calendar", deleteCalendar: true),
+                       "/integrations/google_calendar?delete_calendar=true")
+    }
 }

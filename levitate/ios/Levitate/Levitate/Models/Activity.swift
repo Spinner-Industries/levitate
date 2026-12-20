@@ -55,10 +55,11 @@ struct Activity: Identifiable, Codable, Equatable {
         return "View on \(sourceName)"
     }
 
-    /// "Strava", "Mountain Project"; nil for a manual activity.
+    /// "Strava", "Wahoo", "Mountain Project"; nil for a manual activity.
     var sourceName: String? {
         switch source {
         case "strava": "Strava"
+        case "wahoo": "Wahoo"
         case "mountain_project": "Mountain Project"
         default: nil
         }
@@ -199,6 +200,16 @@ enum SportIcon {
 }
 
 enum ActivityFormat {
+    /// A history row's last line: "Cycling · outside a workout", naming the
+    /// source of an imported one ("· from Wahoo"), or saying a queued one is
+    /// waiting to send.
+    static func historyCaption(sportLabel: String, sourceName: String?, waiting: Bool = false) -> String {
+        var caption = "\(sportLabel) · outside a workout"
+        if let sourceName { caption += " · from \(sourceName)" }
+        if waiting { caption += " · waiting to send" }
+        return caption
+    }
+
     /// "45 min", "1 h", "1 h 5 min", rounded to the minute; nil for none.
     static func duration(_ seconds: Int?) -> String? {
         guard let seconds else { return nil }

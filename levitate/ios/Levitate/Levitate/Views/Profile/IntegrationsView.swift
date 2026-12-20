@@ -7,7 +7,8 @@ import AuthKit
 /// page, opens it in an in-app web authentication session, and says how it
 /// went when it returns (Google Calendar's connect is finished by the app,
 /// with what the session comes back with); Disconnect asks first, for Google
-/// Calendar whether to delete its Levitate calendar too. While a first import
+/// Calendar whether to delete its Levitate calendar too, and for a provider
+/// that imports (Strava, Wahoo) whether to delete what it imported. While a first import
 /// runs the list is read again every few seconds, so its count goes up.
 struct IntegrationsView: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
@@ -40,7 +41,7 @@ struct IntegrationsView: View {
                         }
                     }
                 } footer: {
-                    Text("Connected services share your training with Levitate. Disconnecting stops that and removes Levitate's access; activities already imported stay.")
+                    Text("Connected services share your training with Levitate. Disconnecting stops that and removes Levitate's access; you choose whether activities already imported stay.")
                 }
                 Section {
                     MountainProjectRow()
@@ -77,6 +78,13 @@ struct IntegrationsView: View {
                 Button("Disconnect, Keep Calendar") {
                     Task { await disconnect(provider, deleteCalendar: false) }
                 }
+            } else if IntegrationCopy.asksToDeleteActivities(provider.provider) {
+                Button("Disconnect, Keep Activities") {
+                    Task { await disconnect(provider, deleteCalendar: false) }
+                }
+                Button("Disconnect and Delete Activities", role: .destructive) {
+                    Task { await disconnect(provider, deleteCalendar: false, deleteActivities: true) }
+                }
             } else {
                 Button("Disconnect", role: .destructive) {
                     Task { await disconnect(provider, deleteCalendar: false) }
@@ -84,9 +92,13 @@ struct IntegrationsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { provider in
-            Text(IntegrationCopy.asksToDeleteCalendar(provider.provider)
-                 ? "Levitate stops writing to it and forgets its sign-in. You can also delete the Levitate calendar and its events from your Google Calendar; one you keep stays as it is, and connecting again later makes a new one."
-                 : "Levitate stops reading from it and forgets its sign-in. Activities already imported stay.")
+            if IntegrationCopy.asksToDeleteCalendar(provider.provider) {
+                Text("Levitate stops writing to it and forgets its sign-in. You can also delete the Levitate calendar and its events from your Google Calendar; one you keep stays as it is, and connecting again later makes a new one.")
+            } else if IntegrationCopy.asksToDeleteActivities(provider.provider) {
+                Text("Levitate stops reading from it and forgets its sign-in. Keep the activities already imported from \(provider.name), or delete them too.")
+            } else {
+                Text("Levitate stops reading from it and forgets its sign-in. Activities already imported stay.")
+            }
         }
         .errorAlert("Couldn't Connect or Disconnect", error: $actionError)
     }
@@ -149,11 +161,12 @@ struct IntegrationsView: View {
         await load()
     }
 
-    private func disconnect(_ provider: Integration, deleteCalendar: Bool) async {
+    private func disconnect(_ provider: Integration, deleteCalendar: Bool, deleteActivities: Bool = false) async {
         toDisconnect = nil
         connectResult = nil
         do {
-            try await APIClient.shared.disconnectIntegration(provider: provider.provider, deleteCalendar: deleteCalendar)
+            try await APIClient.shared.disconnectIntegration(provider: provider.provider, deleteCalendar: deleteCalendar,
+                                                             deleteActivities: deleteActivities)
             await load()
         } catch {
             actionError = error

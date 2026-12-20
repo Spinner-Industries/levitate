@@ -5,10 +5,10 @@
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Providers whose connect flow is wired; any other available one offers a disabled Connect. */
-const CONNECTABLE = new Set(["strava", "google_calendar"]);
+const CONNECTABLE = new Set(["strava", "google_calendar", "wahoo"]);
 
 /** Providers that import activities, whose card shows the first import's progress. */
-const IMPORTS = new Set(["strava"]);
+const IMPORTS = new Set(["strava", "wahoo"]);
 
 /** What a provider's card explains beyond its state. */
 const NOTES = {
@@ -90,9 +90,14 @@ export function lastSyncText(at, timeZone) {
   return `Last synced ${Number(parts.day)} ${MONTHS[Number(parts.month) - 1]} ${parts.year}, ${parts.hour}:${parts.minute}`;
 }
 
-/** Disconnects provider; deleteCalendar also deletes the calendar it made (Google Calendar's Levitate calendar). */
-export function disconnectRequest(provider, deleteCalendar = false) {
-  return { method: "DELETE", path: `/integrations/${provider}${deleteCalendar ? "?delete_calendar=true" : ""}` };
+/**
+ * Disconnects provider; deleteCalendar also deletes the calendar it made
+ * (Google Calendar's Levitate calendar), deleteActivities the activities
+ * imported from it.
+ */
+export function disconnectRequest(provider, deleteCalendar = false, deleteActivities = false) {
+  const query = deleteCalendar ? "?delete_calendar=true" : deleteActivities ? "?delete_activities=true" : "";
+  return { method: "DELETE", path: `/integrations/${provider}${query}` };
 }
 
 /** The lines a provider's card explains: what connecting does, and once connected, where things go. */
@@ -100,6 +105,11 @@ export function integrationNotes(p) {
   const notes = NOTES[p.provider];
   if (!notes || (!p.available && !p.connected)) return [];
   return [...(p.connected ? notes.connected : []), ...notes.always];
+}
+
+/** Whether disconnecting asks to delete the activities imported from the provider too. */
+export function asksToDeleteActivities(provider) {
+  return IMPORTS.has(provider);
 }
 
 /** Whether disconnecting asks to delete what the integration made there too. */

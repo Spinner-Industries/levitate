@@ -988,7 +988,7 @@ export type WeekActivity = {
   duration_seconds: number | null;
   distance_meters: number | null;
   elevation_gain_meters: number | null;
-  source: "manual" | "strava" | "mountain_project";
+  source: "manual" | "strava" | "mountain_project" | "wahoo";
   /** An imported activity's page at its source; null for a manual one. */
   external_url: string | null;
   /** Not in GET /week-plan; GET /activities/{id} carries it. */

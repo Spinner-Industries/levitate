@@ -12,6 +12,7 @@ import {
   formatDistance,
   outsideSessions,
   sourceLink,
+  sourceName,
   sportLabel,
 } from "./activities.mjs";
 
@@ -155,4 +156,13 @@ test("sourceLink is View on Strava for an imported activity with a web page", ()
     href: "https://www.mountainproject.com/x",
     text: "View on Mountain Project",
   });
+});
+
+test("sourceName names an imported activity's source, which Wahoo's carry without a link", () => {
+  assert.equal(sourceName({ source: "wahoo", external_url: null }), "Wahoo");
+  assert.equal(sourceLink({ source: "wahoo", external_url: null }), null);
+  assert.equal(sourceName({ source: "strava" }), "Strava");
+  assert.equal(sourceName({ source: "mountain_project" }), "Mountain Project");
+  assert.equal(sourceName({ source: "manual" }), null);
+  assert.equal(sourceName({ source: "somewhere_new" }), null);
 });

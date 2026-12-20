@@ -3,8 +3,8 @@ import AuthKit
 
 /// An activity's row in history: its sport icon, name, date, duration and
 /// distance, and for a day of climbing its climbs and hardest send, marked as
-/// done outside a workout. A queued one (made offline) says it is waiting to
-/// send.
+/// done outside a workout and, imported, with where from. A queued one (made
+/// offline) says it is waiting to send.
 struct ActivityHistoryRow: View {
     let sport: String
     let name: String
@@ -15,6 +15,8 @@ struct ActivityHistoryRow: View {
     var waiting = false
     /// "4 climbs · hardest 5.12a, V4", for a day of climbing with climbs.
     var climbsSummary: String?
+    /// "Wahoo", "Strava": where an imported activity came from.
+    var sourceName: String?
 
     private var sportLabel: String { SportIcon.label(for: sport, sports: sports) }
 
@@ -51,7 +53,7 @@ struct ActivityHistoryRow: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Text(waiting ? "\(sportLabel) · outside a workout · waiting to send" : "\(sportLabel) · outside a workout")
+                Text(ActivityFormat.historyCaption(sportLabel: sportLabel, sourceName: sourceName, waiting: waiting))
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }

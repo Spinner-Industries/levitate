@@ -16,12 +16,13 @@ import (
 )
 
 type IntegrationHandler struct {
-	store    *db.IntegrationConnectionStore
-	registry *integrations.Registry
+	store      *db.IntegrationConnectionStore
+	registry   *integrations.Registry
+	activities *db.ActivityStore
 }
 
-func NewIntegrationHandler(store *db.IntegrationConnectionStore, registry *integrations.Registry) *IntegrationHandler {
-	return &IntegrationHandler{store: store, registry: registry}
+func NewIntegrationHandler(store *db.IntegrationConnectionStore, registry *integrations.Registry, activities *db.ActivityStore) *IntegrationHandler {
+	return &IntegrationHandler{store: store, registry: registry, activities: activities}
 }
 
 // integrationStatus is one provider as the caller sees it. It never carries a
@@ -79,7 +80,9 @@ func statusOf(p integrations.Provider, c *db.IntegrationConnection) integrationS
 
 // Disconnect removes the caller's connection to the provider, revoking it
 // with the provider when it can. With ?delete_calendar=true it first deletes
-// the calendar the integration made (Google Calendar's Levitate calendar).
+// the calendar the integration made (Google Calendar's Levitate calendar);
+// with ?delete_activities=true it then deletes the activities imported from
+// the provider (otherwise they stay).
 func (h *IntegrationHandler) Disconnect(w http.ResponseWriter, r *http.Request) {
 	provider := chi.URLParam(r, "provider")
 	if _, ok := h.registry.Get(provider); !ok {
@@ -94,7 +97,23 @@ func (h *IntegrationHandler) Disconnect(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
-	err := h.registry.Disconnect(r.Context(), h.store, authmiddleware.GetUserID(r), provider, deleteCalendar)
+	deleteActivities := false
+	if raw := r.URL.Query().Get("delete_activities"); raw != "" {
+		var err error
+		if deleteActivities, err = strconv.ParseBool(raw); err != nil {
+			http.Error(w, "delete_activities must be true or false", http.StatusBadRequest)
+			return
+		}
+	}
+	userID := authmiddleware.GetUserID(r)
+	err := h.registry.Disconnect(r.Context(), h.store, userID, provider, deleteCalendar)
+	if err == nil && deleteActivities {
+		if _, err = h.activities.DeleteFromSource(r.Context(), userID, provider); err != nil {
+			telemetry.Logf(r.Context(), "IntegrationHandler.Disconnect: delete activities provider=%s: %v", provider, err)
+			http.Error(w, "disconnected, but the imported activities could not be deleted", http.StatusInternalServerError)
+			return
+		}
+	}
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		http.Error(w, "not connected", http.StatusNotFound)

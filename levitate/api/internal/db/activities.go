@@ -316,3 +316,14 @@ func (s *ActivityStore) DeleteImported(ctx context.Context, userID, source, exte
 	}
 	return nil
 }
+
+// DeleteFromSource removes every activity userID imported from source, as a
+// disconnect that asks to. It records no tombstones, so connecting again
+// imports them again. It returns how many it removed.
+func (s *ActivityStore) DeleteFromSource(ctx context.Context, userID, source string) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM activities WHERE user_id=$1 AND source=$2 AND external_id IS NOT NULL`, userID, source)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}

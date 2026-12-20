@@ -37,16 +37,26 @@ struct Integration: Identifiable, Codable, Equatable {
 enum IntegrationConnect {
     /// Providers whose connect flow is wired; any other available one offers
     /// a disabled Connect. Google Calendar's is IntegrationConnectFlow.
-    static let providers: Set<String> = ["strava", "google_calendar"]
+    static let providers: Set<String> = ["strava", "google_calendar", "wahoo"]
 
     /// Providers that import activities, whose row shows the first import's
     /// progress.
-    static let importers: Set<String> = ["strava"]
+    static let importers: Set<String> = ["strava", "wahoo"]
 
     static let callbackScheme = "levitate"
 
+    /// `includePrivate` asks Strava for private activities too; no other
+    /// provider has such a choice.
     static func path(provider: String, includePrivate: Bool) -> String {
-        "/integrations/\(provider)/connect?client=app" + (includePrivate ? "&include_private=true" : "")
+        "/integrations/\(provider)/connect?client=app" + (includePrivate && provider == "strava" ? "&include_private=true" : "")
+    }
+
+    /// Disconnecting `provider`: `deleteCalendar` also deletes the calendar
+    /// it made (Google Calendar's Levitate calendar), `deleteActivities` the
+    /// activities imported from it.
+    static func disconnectPath(provider: String, deleteCalendar: Bool = false, deleteActivities: Bool = false) -> String {
+        let query = deleteCalendar ? "?delete_calendar=true" : (deleteActivities ? "?delete_activities=true" : "")
+        return "/integrations/\(provider)\(query)"
     }
 
     /// The API's answer: the authorization page to open.
@@ -148,6 +158,12 @@ enum IntegrationCopy {
     /// Whether disconnecting asks to delete what the integration made there.
     static func asksToDeleteCalendar(_ provider: String) -> Bool {
         provider == "google_calendar"
+    }
+
+    /// Whether disconnecting asks to delete the activities imported from the
+    /// provider too.
+    static func asksToDeleteActivities(_ provider: String) -> Bool {
+        IntegrationConnect.importers.contains(provider)
     }
 }
 

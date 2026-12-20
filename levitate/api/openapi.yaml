@@ -9791,7 +9791,9 @@ paths:
       description: Revokes the connection with the provider when it offers a way to (best effort),
         then removes it and its tokens. With `delete_calendar=true` it first deletes the
         calendar the integration made (Google Calendar's Levitate calendar, with its events);
-        if that fails the connection is kept.
+        if that fails the connection is kept. With `delete_activities=true` it then deletes
+        every activity imported from the provider (no tombstones, so connecting again imports
+        them again); otherwise imported activities stay.
       security:
       - bearer: []
       parameters:
@@ -9811,6 +9813,14 @@ paths:
         required: false
         description: Also delete the Levitate calendar. Only `google_calendar` has one; for any
           other provider `true` is `400`.
+        schema:
+          type: boolean
+          default: false
+      - name: delete_activities
+        in: query
+        required: false
+        description: Also delete the activities imported from the provider (`source` equal to
+          the provider's key). Manual activities are never touched.
         schema:
           type: boolean
           default: false
