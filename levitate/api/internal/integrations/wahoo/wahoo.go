@@ -42,6 +42,15 @@ const ReconnectMessage = "Wahoo no longer accepts Levitate's access. Connect Wah
 // maxAttempts is how often one request is tried when Wahoo answers 429.
 const maxAttempts = 3
 
+// InteractiveWait is the longest a request made while a user waits
+// (Interactive) pauses for the rate limits; past it, ErrRateLimited.
+const InteractiveWait = 5 * time.Second
+
+// interactiveReserve is how many of a day's requests background work leaves
+// for interactive ones (at most a tenth of the day's), so a connect or
+// disconnect still goes through after a backfill has used the rest.
+const interactiveReserve = 10
+
 var (
 	// ErrRejected is Wahoo refusing a token request: a code or refresh token
 	// it does not accept.
@@ -54,7 +63,25 @@ var (
 	// ErrNeedsReconnect is returned when Wahoo refused the connection's
 	// refresh token; the connection is marked needs_reconnect.
 	ErrNeedsReconnect = errors.New("wahoo connection needs reconnecting")
+	// ErrRateLimited is an interactive request that would have to wait
+	// longer than InteractiveWait for Wahoo's rate limits.
+	ErrRateLimited = errors.New("wahoo rate limit reached; try again later")
 )
+
+type interactiveKey struct{}
+
+// Interactive marks ctx as a request a user is waiting on (a connect, a
+// disconnect): Wahoo's rate limits refuse it with ErrRateLimited rather
+// than pause it for longer than InteractiveWait. Background work (the
+// backfill, webhook imports) is not marked, and waits.
+func Interactive(ctx context.Context) context.Context {
+	return context.WithValue(ctx, interactiveKey{}, true)
+}
+
+func isInteractive(ctx context.Context) bool {
+	v, _ := ctx.Value(interactiveKey{}).(bool)
+	return v
+}
 
 // Limit is at most Max requests in any Window.
 type Limit struct {
@@ -157,14 +184,16 @@ func (c *Client) tokens(t tokenResponse) db.IntegrationTokens {
 }
 
 // reserve waits until a request may go out under the rate limits and any
-// pause a 429 asked for, then counts it.
+// pause a 429 asked for, then counts it. An Interactive request that would
+// wait longer than InteractiveWait gets ErrRateLimited instead.
 func (c *Client) reserve(ctx context.Context) error {
+	interactive := isInteractive(ctx)
 	for {
 		c.mu.Lock()
 		now := c.Now()
 		d := c.pauseUntil.Sub(now)
 		if d <= 0 {
-			d = c.limitWait(now)
+			d = c.limitWait(now, interactive)
 		}
 		if d <= 0 {
 			c.sent = append(c.sent, now)
@@ -172,6 +201,9 @@ func (c *Client) reserve(ctx context.Context) error {
 			return nil
 		}
 		c.mu.Unlock()
+		if interactive && d > InteractiveWait {
+			return ErrRateLimited
+		}
 		if err := c.Sleep(ctx, d); err != nil {
 			return err
 		}
@@ -179,8 +211,9 @@ func (c *Client) reserve(ctx context.Context) error {
 }
 
 // limitWait drops requests older than every window and returns how long
-// until one more fits all of them. c.mu is held.
-func (c *Client) limitWait(now time.Time) time.Duration {
+// until one more fits all of them; background requests leave a day's
+// interactive reserve unused. c.mu is held.
+func (c *Client) limitWait(now time.Time, interactive bool) time.Duration {
 	var longest time.Duration
 	for _, l := range c.Limits {
 		longest = max(longest, l.Window)
@@ -188,15 +221,21 @@ func (c *Client) limitWait(now time.Time) time.Duration {
 	c.sent = slices.DeleteFunc(c.sent, func(t time.Time) bool { return now.Sub(t) >= longest })
 	var wait time.Duration
 	for _, l := range c.Limits {
+		allowed := l.Max
+		if !interactive && l.Window >= 24*time.Hour {
+			allowed -= min(interactiveReserve, l.Max/10)
+		}
 		inWindow := 0
 		for _, t := range c.sent {
 			if now.Sub(t) < l.Window {
 				inWindow++
 			}
 		}
-		if inWindow >= l.Max {
+		if allowed <= 0 {
+			wait = max(wait, l.Window)
+		} else if inWindow >= allowed {
 			// The request that must age out for one more to fit.
-			wait = max(wait, c.sent[len(c.sent)-l.Max].Add(l.Window).Sub(now))
+			wait = max(wait, c.sent[len(c.sent)-allowed].Add(l.Window).Sub(now))
 		}
 	}
 	return wait
@@ -294,8 +333,9 @@ func (c *Client) tokenRequest(ctx context.Context, form url.Values) (tokenRespon
 
 // Exchange trades the code Wahoo's authorization page returned for the
 // user's tokens and the scopes they granted. redirectURI is the one the
-// authorization page was given.
+// authorization page was given. A user is waiting on it (Interactive).
 func (c *Client) Exchange(ctx context.Context, code, redirectURI string) (db.IntegrationTokens, []string, error) {
+	ctx = Interactive(ctx)
 	t, err := c.tokenRequest(ctx, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {redirectURI}})
 	if err != nil {
 		return db.IntegrationTokens{}, nil, err
@@ -314,8 +354,10 @@ func (c *Client) Refresh(ctx context.Context, refreshToken string) (db.Integrati
 }
 
 // RevokeToken revokes one token (access or refresh, which revokes its pair),
-// so it stops counting against Wahoo's cap on unrevoked tokens per user.
+// so it stops counting against Wahoo's cap on unrevoked tokens per user. A
+// user is waiting on it (Interactive).
 func (c *Client) RevokeToken(ctx context.Context, token string) error {
+	ctx = Interactive(ctx)
 	return c.do(ctx, http.MethodPost, "/oauth/revoke",
 		url.Values{"token": {token}, "client_id": {c.ClientID}, "client_secret": {c.clientSecret}}, "", nil)
 }
@@ -342,15 +384,21 @@ func (c *Client) User(ctx context.Context, accessToken string) (User, error) {
 }
 
 // Deauthorize revokes the application's access to the user accessToken
-// belongs to: every token it holds for them.
+// belongs to: every token it holds for them. A user is waiting on it
+// (Interactive).
 func (c *Client) Deauthorize(ctx context.Context, accessToken string) error {
+	ctx = Interactive(ctx)
 	return c.do(ctx, http.MethodDelete, "/v1/permissions", nil, accessToken, nil)
 }
 
 // Revoke is Wahoo's revoke hook in the integrations registry: it
 // deauthorizes, refreshing first when the access token has expired, as
-// Wahoo accepts only a live one.
+// Wahoo accepts only a live one. A user is waiting on it (a disconnect, an
+// account deletion), so it is Interactive: rather than wait out a rate limit
+// it fails with ErrRateLimited, which the registry logs before removing the
+// connection anyway.
 func (c *Client) Revoke(ctx context.Context, tokens db.IntegrationTokens) error {
+	ctx = Interactive(ctx)
 	access := tokens.AccessToken
 	if tokens.ExpiresAt != nil && !c.Now().Before(*tokens.ExpiresAt) && tokens.RefreshToken != "" {
 		fresh, err := c.Refresh(ctx, tokens.RefreshToken)

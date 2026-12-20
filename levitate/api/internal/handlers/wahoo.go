@@ -101,9 +101,11 @@ func (h *WahooHandler) Connect(w http.ResponseWriter, r *http.Request) {
 // redirects to the web Integrations page or the app with the result. A
 // denied consent, or one without workouts_read and offline_data, stores
 // nothing. Wahoo caps a user's unrevoked tokens per application, so a token
-// that is not kept (and the one a reconnect replaces) is revoked.
+// that is not kept (and the one a reconnect replaces) is revoked. A user is
+// waiting, so a call that would have to wait out Wahoo's rate limits fails
+// at once (wahoo.ErrRateLimited) and the flow ends failed.
 func (h *WahooHandler) Callback(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+	ctx := wahoo.Interactive(r.Context())
 	q := r.URL.Query()
 	fromApp := q.Get("client") == "app"
 	finish := func(result string) { http.Redirect(w, r, h.resultURL(fromApp, result), http.StatusFound) }

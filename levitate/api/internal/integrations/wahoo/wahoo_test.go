@@ -400,3 +400,74 @@ func TestAccessToken_TransientFailureKeepsConnection(t *testing.T) {
 		t.Errorf("status = %s after a 502, want connected", connections[0].Status)
 	}
 }
+
+func TestRateLimit_InteractiveCallsDoNotWaitOutTheDay(t *testing.T) {
+	s := &stub{}
+	c := wahoo.NewClient(s.server(t).URL, "client-1", "secret-1")
+	clock := &fakeClock{now: time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)}
+	c.Now, c.Sleep = clock.Now, clock.Sleep
+	c.Limits = []wahoo.Limit{{Window: 5 * time.Minute, Max: 25}, {Window: 24 * time.Hour, Max: 3}}
+	ctx := context.Background()
+
+	// A backfill has used the day's budget.
+	for range 3 {
+		if _, err := c.User(ctx, "access-1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := c.Exchange(ctx, "the-code", "https://levitate.test/cb"); !errors.Is(err, wahoo.ErrRateLimited) {
+		t.Errorf("Exchange with the day used up: got %v, want ErrRateLimited", err)
+	}
+	future := clock.Now().Add(time.Hour)
+	if err := c.Revoke(ctx, db.IntegrationTokens{AccessToken: "access-live", ExpiresAt: &future}); !errors.Is(err, wahoo.ErrRateLimited) {
+		t.Errorf("Revoke with the day used up: got %v, want ErrRateLimited", err)
+	}
+	if _, err := c.User(wahoo.Interactive(ctx), "access-1"); !errors.Is(err, wahoo.ErrRateLimited) {
+		t.Errorf("an interactive read with the day used up: got %v, want ErrRateLimited", err)
+	}
+	clock.mu.Lock()
+	sleeps := clock.sleeps
+	clock.mu.Unlock()
+	if len(sleeps) != 0 {
+		t.Errorf("sleeps = %v, want none: a user is waiting", sleeps)
+	}
+	if _, exchanges, _, deauthorized := s.calls(); len(exchanges) != 0 || len(deauthorized) != 0 {
+		t.Errorf("rate-limited calls reached Wahoo")
+	}
+	if strings.Contains(wahoo.ErrRateLimited.Error(), "access") {
+		t.Errorf("ErrRateLimited names a token")
+	}
+}
+
+func TestRateLimit_BackgroundWorkLeavesTheInteractiveReserve(t *testing.T) {
+	s := &stub{}
+	c := wahoo.NewClient(s.server(t).URL, "client-1", "secret-1")
+	clock := &fakeClock{now: time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)}
+	c.Now, c.Sleep = clock.Now, clock.Sleep
+	c.Limits = []wahoo.Limit{{Window: 5 * time.Minute, Max: 1000}, {Window: 24 * time.Hour, Max: 100}}
+	ctx := context.Background()
+
+	// Background work stops 10 short of the day's 100.
+	for range 90 {
+		if _, err := c.User(ctx, "access-1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(clock.sleeps) != 0 {
+		t.Fatalf("sleeps = %v before the reserve", clock.sleeps)
+	}
+	// A user's connect still goes through at once.
+	if _, _, err := c.Exchange(ctx, "the-code", "https://levitate.test/cb"); err != nil {
+		t.Fatalf("Exchange inside the reserve: %v", err)
+	}
+	if len(clock.sleeps) != 0 {
+		t.Errorf("an interactive call waited: %v", clock.sleeps)
+	}
+	// The next background request waits for the day to free up.
+	if _, err := c.User(ctx, "access-1"); err != nil {
+		t.Fatal(err)
+	}
+	if len(clock.sleeps) != 1 || clock.sleeps[0] != 24*time.Hour {
+		t.Errorf("sleeps = %v, want the background request to wait a day", clock.sleeps)
+	}
+}

@@ -84,6 +84,7 @@ func (s *wahooStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 type wahooEnv struct {
 	url      string
+	client   *wahoo.Client
 	stub     *wahooStub
 	store    *db.IntegrationConnectionStore
 	importer *wahoo.Importer
@@ -129,7 +130,7 @@ func wahooServerWithHookToken(t *testing.T, available bool, hookToken string) wa
 	// Registered after the server, so it runs first: the background work
 	// ends before the server and the stub close.
 	t.Cleanup(importer.Wait)
-	return wahooEnv{url: server.URL, stub: stub, store: store, importer: importer, logs: logs}
+	return wahooEnv{url: server.URL, client: client, stub: stub, store: store, importer: importer, logs: logs}
 }
 
 func startWahooConnect(t *testing.T, env wahooEnv, token string) *url.URL {
@@ -516,4 +517,62 @@ func TestWahoo_WebhookUnknownUserIsAcknowledged(t *testing.T) {
 	if got := wahooActivities(t, userID); len(got) != 0 {
 		t.Errorf("another Wahoo user's workout was imported: %+v", got)
 	}
+}
+
+// useUpTheDay leaves the client's daily budget spent, as a long backfill
+// does: any request now would wait for hours.
+func useUpTheDay(env wahooEnv) {
+	env.client.Limits = []wahoo.Limit{{Window: 24 * time.Hour, Max: 0}}
+}
+
+func TestWahoo_CallbackFailsAtOnceWhenRateLimited(t *testing.T) {
+	env := wahooServer(t, true)
+	pool := testutil.Connect(t)
+	userID := testutil.User(t, pool)
+	authorize := startWahooConnect(t, env, testutil.SignedToken(t, userID, testSecret))
+	useUpTheDay(env)
+
+	done := make(chan *url.URL)
+	go func() { done <- finishWahooConnect(t, env, authorize, url.Values{"code": {"c"}}) }()
+	select {
+	case result := <-done:
+		assertWahooResult(t, result, wahooSite+"/settings/integrations", "failed")
+	case <-time.After(30 * time.Second):
+		t.Fatal("the callback waited on the rate limit")
+	}
+	if exchanges, _, _ := env.stub.calls(); len(exchanges) != 0 {
+		t.Errorf("a rate-limited callback reached Wahoo")
+	}
+	if connections, _ := env.store.List(context.Background(), userID); len(connections) != 0 {
+		t.Errorf("a rate-limited callback stored %+v", connections)
+	}
+	assertNoWahooTokens(t, env)
+}
+
+func TestWahoo_DisconnectWhenRateLimitedStillRemovesTheConnection(t *testing.T) {
+	env := wahooServer(t, true)
+	userID := connectWahoo(t, env)
+	useUpTheDay(env)
+
+	done := make(chan int)
+	go func() {
+		resp := doRequest(t, http.MethodDelete, env.url+"/levitate/v1/integrations/wahoo", testutil.SignedToken(t, userID, testSecret), "")
+		resp.Body.Close()
+		done <- resp.StatusCode
+	}()
+	select {
+	case status := <-done:
+		if status != http.StatusNoContent {
+			t.Fatalf("DELETE /integrations/wahoo: got %d, want 204", status)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("the disconnect waited on the rate limit")
+	}
+	if _, _, deauthorized := env.stub.calls(); len(deauthorized) != 0 {
+		t.Errorf("a rate-limited revoke reached Wahoo")
+	}
+	if connections, _ := env.store.List(context.Background(), userID); len(connections) != 0 {
+		t.Errorf("connection left after disconnect: %+v", connections)
+	}
+	assertNoWahooTokens(t, env)
 }
