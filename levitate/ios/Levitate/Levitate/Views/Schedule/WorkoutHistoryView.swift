@@ -113,8 +113,7 @@ struct WorkoutHistoryView: View {
                 Button { selectedActivity = activity } label: {
                     ActivityHistoryRow(sport: activity.sport, name: activity.name, date: ActivityFormat.day(activity.localDate),
                                        durationSeconds: activity.durationSeconds, distanceMeters: activity.distanceMeters,
-                                       sports: sports, climbsSummary: ClimbFormat.summary(activity.climbList),
-                                       sourceName: activity.sourceName)
+                                       sports: sports, climbsSummary: ClimbFormat.summary(activity.climbList))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("historyActivityRow")
@@ -126,6 +125,12 @@ struct WorkoutHistoryView: View {
                         .buttonStyle(.borderless)
                         .padding(.leading, 40)
                         .accessibilityIdentifier("historyActivitySourceLink")
+                } else if let label = activity.sourceLabel {
+                    Text(label)
+                        .font(.caption.bold())
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 40)
+                        .accessibilityIdentifier("historyActivitySource")
                 }
             }
         case .queued(let draft):

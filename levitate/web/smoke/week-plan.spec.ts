@@ -444,7 +444,7 @@ function activityWeek() {
     activities: [
       { id: "act1", sport: "cycling", name: "Morning ride", local_date: "2026-12-15", duration_seconds: 3600, distance_meters: 25000, elevation_gain_meters: null, source: "manual", external_url: null },
       { id: "act2", sport: "running", name: "Lunch run", local_date: "2026-12-18", duration_seconds: 1800, distance_meters: null, elevation_gain_meters: null, source: "strava", external_url: "https://www.strava.com/activities/901" },
-      { id: "act3", sport: "cycling", name: "Trainer ride", local_date: "2026-12-19", duration_seconds: 2700, distance_meters: 30000, elevation_gain_meters: 120, source: "wahoo", external_url: null },
+      { id: "act4", sport: "cycling", name: "Trainer ride", local_date: "2026-12-19", duration_seconds: 2700, distance_meters: 30000, elevation_gain_meters: 120, source: "wahoo", external_url: null },
     ],
     totals: {
       ...body.totals,
@@ -478,6 +478,29 @@ async function openWithActivities(page: Page, requests: { method: string; path: 
   await open(page, activityWeek());
 }
 
+test("an activity from Apple Health is labelled with where it came from", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/session-api/sports", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(SPORTS) }));
+  const week = activityWeek();
+  await open(page, {
+    ...week,
+    activities: [
+      ...week.activities,
+      { id: "act3", sport: "cycling", name: "Outdoor Cycle", local_date: "2026-12-16", duration_seconds: 2700, distance_meters: 18000, elevation_gain_meters: 120, source: "apple_health", external_url: null },
+    ],
+  });
+
+  const wednesday = page.locator('[data-day="2026-12-16"]');
+  await expect(wednesday.getByRole("button", { name: "Edit Cycling · Outdoor Cycle · 45 min · 18 km" })).toBeVisible();
+  await expect(wednesday.locator("[data-activity-source]")).toHaveText("Apple Health");
+  await expect(wednesday.getByRole("link", { name: /^View on/ })).toHaveCount(0);
+  // A manual activity carries no label, and a Strava one says it in its link.
+  await expect(page.locator('[data-day="2026-12-15"] [data-activity-source]')).toHaveCount(0);
+  await expect(page.locator('[data-day="2026-12-18"] [data-activity-source]')).toHaveCount(0);
+});
+
 test("the week shows its activities on their day and in the totals", async ({ page }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -494,7 +517,7 @@ test("the week shows its activities on their day and in the totals", async ({ pa
   await expect(page.locator('[data-day="2026-12-18"] [data-activity-source]')).toHaveCount(0);
   // Wahoo has no page to link to: its rides say where they came from.
   const saturday = page.locator('[data-day="2026-12-19"]');
-  await expect(saturday.locator("[data-activity-source]")).toHaveText("From Wahoo");
+  await expect(saturday.locator("[data-activity-source]")).toHaveText("Wahoo");
   await expect(saturday.getByRole("link", { name: /^View on/ })).toHaveCount(0);
   await expect(tuesday.locator("[data-activity-source]")).toHaveCount(0);
 

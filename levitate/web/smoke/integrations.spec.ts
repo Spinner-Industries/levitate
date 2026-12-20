@@ -245,8 +245,57 @@ test("disconnecting Wahoo can also delete the activities imported from it", asyn
   await expect(ask.getByRole("button", { name: "Disconnect, keep activities" })).toBeVisible();
   await ask.getByRole("button", { name: "Disconnect and delete imported activities" }).click();
   await expect.poll(() => deletes).toEqual(["DELETE /session-api/integrations/wahoo?delete_activities=true"]);
-  await expect(page.getByRole("status")).toHaveText("Disconnected Wahoo and deleted the activities imported from it.");
+  await expect(page.getByRole("status")).toHaveText("Disconnected Wahoo and deleted the activities it imported.");
   await expect(card.getByText("Not connected")).toBeVisible();
+});
+
+const appleHealth = {
+  provider: "apple_health", kind: "device", name: "Apple Health", available: true, connected: false, status: null,
+  account_name: null, last_sync_at: null, last_error: null, importing: false, imported_count: 0,
+};
+
+test("Apple Health, never synced, says to set it up in the iPhone app", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await open(page, () => [strava, google, appleHealth]);
+  const card = page.getByRole("region", { name: "Apple Health" });
+  await expect(card.locator("[data-integration-state]")).toHaveText("Set up in the Levitate iPhone app");
+  await expect(card.getByText(/open Profile → Integrations and connect Apple Health/)).toBeVisible();
+  await expect(card.getByText(/synced/)).toHaveCount(0);
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await expect(card.getByRole("link")).toHaveCount(0);
+});
+
+test("Apple Health, synced from the app, shows when and disconnects, asking about its activities", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  let connected = true;
+  const deletes: string[] = [];
+  await page.route("**/session-api/integrations/apple_health**", async (route) => {
+    const url = new URL(route.request().url());
+    deletes.push(`${route.request().method()} ${url.pathname}${url.search}`);
+    connected = false;
+    await route.fulfill({ status: 204 });
+  });
+  const synced = { ...appleHealth, connected: true, status: "connected", last_sync_at: "2026-12-17T08:05:00Z", imported_count: 4 };
+  await open(page, () => [connected ? synced : appleHealth]);
+
+  const card = page.getByRole("region", { name: "Apple Health" });
+  await expect(card.locator("[data-integration-state]")).toHaveText("Connected");
+  await expect(card.getByText(/^Last synced 17 Dec 2026/)).toBeVisible();
+  await expect(card.getByText(/connect Apple Health/)).toHaveCount(0);
+
+  // Disconnecting: it asks first, and Cancel sends nothing.
+  await card.getByRole("button", { name: "Disconnect…" }).click();
+  const ask = card.getByRole("group", { name: "Disconnect Apple Health?" });
+  await expect(ask.getByText(/Also delete the activities it imported\?/)).toBeVisible();
+  await expect(ask.getByRole("button", { name: "Disconnect, keep the activities" })).toBeVisible();
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  expect(deletes).toEqual([]);
+
+  await card.getByRole("button", { name: "Disconnect…" }).click();
+  await card.getByRole("group", { name: "Disconnect Apple Health?" }).getByRole("button", { name: "Disconnect and delete the activities" }).click();
+  await expect.poll(() => deletes).toEqual(["DELETE /session-api/integrations/apple_health?delete_activities=true"]);
+  await expect(page.getByRole("status")).toHaveText("Disconnected Apple Health and deleted the activities it imported.");
+  await expect(card.locator("[data-integration-state]")).toHaveText("Set up in the Levitate iPhone app");
 });
 
 const tickPreview = {

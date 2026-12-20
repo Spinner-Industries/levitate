@@ -281,10 +281,17 @@ type ImportedActivityInput struct {
 
 // UpsertImported creates or updates userID's import of in. The fields the
 // source owns follow it; the user's notes are kept. pgx.ErrNoRows when the
-// user deleted the activity here: it stays deleted.
+// user deleted the activity here: it stays deleted. A direct source wins over
+// Apple Health: storing its activity removes the Apple Health activities it
+// overlaps, and tombstones them so the app's next batch skips them.
 func (s *ActivityStore) UpsertImported(ctx context.Context, userID string, in ImportedActivityInput) (Activity, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Activity{}, err
+	}
+	defer tx.Rollback(ctx)
 	var a Activity
-	err := scanActivity(s.pool.QueryRow(ctx,
+	err = scanActivity(tx.QueryRow(ctx,
 		`INSERT INTO activities (user_id, sport, name, started_at, local_date, duration_seconds, moving_seconds,
 		                         distance_meters, elevation_gain_meters, source, external_id, external_url)
 		 SELECT $1::uuid, $2::text, $3::text, $4::timestamptz, $5::date, $6::int, $7::int, $8::float8, $9::float8,
@@ -299,7 +306,15 @@ func (s *ActivityStore) UpsertImported(ctx context.Context, userID string, in Im
 		userID, in.Sport, in.Name, in.StartedAt, in.LocalDate, in.DurationSeconds, in.MovingSeconds,
 		in.DistanceMeters, in.ElevationGainMeters, in.Source, in.ExternalID, in.ExternalURL,
 	), &a)
-	return a, translateActivityErr(err)
+	if err != nil {
+		return a, translateActivityErr(err)
+	}
+	if directSource(in.Source) {
+		if err := removeOverlappingAppleHealth(ctx, tx, userID, in.StartedAt, in.DurationSeconds); err != nil {
+			return a, err
+		}
+	}
+	return a, tx.Commit(ctx)
 }
 
 // DeleteImported removes userID's import of (source, externalID), as when it
@@ -315,15 +330,4 @@ func (s *ActivityStore) DeleteImported(ctx context.Context, userID, source, exte
 		return pgx.ErrNoRows
 	}
 	return nil
-}
-
-// DeleteFromSource removes every activity userID imported from source, as a
-// disconnect that asks to. It records no tombstones, so connecting again
-// imports them again. It returns how many it removed.
-func (s *ActivityStore) DeleteFromSource(ctx context.Context, userID, source string) (int64, error) {
-	tag, err := s.pool.Exec(ctx, `DELETE FROM activities WHERE user_id=$1 AND source=$2 AND external_id IS NOT NULL`, userID, source)
-	if err != nil {
-		return 0, err
-	}
-	return tag.RowsAffected(), nil
 }

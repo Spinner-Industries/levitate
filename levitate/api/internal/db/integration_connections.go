@@ -298,6 +298,14 @@ func (s *IntegrationConnectionStore) Delete(ctx context.Context, userID, provide
 	return execOne(ctx, s.pool, `DELETE FROM integration_connections WHERE user_id=$1 AND provider=$2`, userID, provider)
 }
 
+// DeleteActivities removes userID's activities that came from provider, as a
+// disconnect that asks to. It records no tombstones: connecting again may
+// bring them back.
+func (s *IntegrationConnectionStore) DeleteActivities(ctx context.Context, userID, provider string) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM activities WHERE user_id=$1 AND source=$2`, userID, provider)
+	return err
+}
+
 // UsersByExternalAccount returns the users connected to provider as the
 // account externalID, which is how a provider's webhook names them.
 func (s *IntegrationConnectionStore) UsersByExternalAccount(ctx context.Context, provider, externalID string) ([]string, error) {

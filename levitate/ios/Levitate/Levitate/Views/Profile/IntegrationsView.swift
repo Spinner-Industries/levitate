@@ -7,9 +7,12 @@ import AuthKit
 /// page, opens it in an in-app web authentication session, and says how it
 /// went when it returns (Google Calendar's connect is finished by the app,
 /// with what the session comes back with); Disconnect asks first, for Google
-/// Calendar whether to delete its Levitate calendar too, and for a provider
-/// that imports (Strava, Wahoo) whether to delete what it imported. While a first import
-/// runs the list is read again every few seconds, so its count goes up.
+/// Calendar whether to delete its Levitate calendar too, for Apple Health
+/// and a provider that imports (Strava, Wahoo) whether to delete the
+/// activities it brought. Apple Health connects on the device: it asks
+/// HealthKit for access and syncs (AppleHealthSync), and its row offers Sync
+/// now. While a first import runs the list is read again every few seconds,
+/// so its count goes up.
 struct IntegrationsView: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var state: LoadState<[Integration]> = .loading
@@ -17,6 +20,8 @@ struct IntegrationsView: View {
     @State private var actionError: Error?
     @State private var connectResult: IntegrationConnectResult?
     @State private var includePrivate = false
+    @State private var syncError: Error?
+    private let appleHealth = AppleHealthSync.shared
 
     /// How often the list is read again while a first import runs.
     private static let importPoll: Duration = .seconds(5)
@@ -34,10 +39,13 @@ struct IntegrationsView: View {
                 }
                 Section {
                     ForEach(providers) { provider in
-                        IntegrationRow(provider: provider, card: IntegrationCard(provider), includePrivate: $includePrivate) {
+                        IntegrationRow(provider: provider, card: IntegrationCard(provider, appleHealth: appleHealth.status),
+                                       includePrivate: $includePrivate, syncing: appleHealth.isSyncing) {
                             Task { await connect(provider) }
                         } onDisconnect: {
                             toDisconnect = provider
+                        } onSyncNow: {
+                            Task { await syncAppleHealth() }
                         }
                     }
                 } footer: {
@@ -71,19 +79,19 @@ struct IntegrationsView: View {
             titleVisibility: .visible,
             presenting: toDisconnect
         ) { provider in
-            if IntegrationCopy.asksToDeleteCalendar(provider.provider) {
+            if IntegrationCopy.asksToDeleteActivities(provider.provider) {
+                Button("Disconnect and Delete Activities", role: .destructive) {
+                    Task { await disconnect(provider, deleteActivities: true) }
+                }
+                Button("Disconnect, Keep Activities") {
+                    Task { await disconnect(provider, deleteActivities: false) }
+                }
+            } else if IntegrationCopy.asksToDeleteCalendar(provider.provider) {
                 Button("Disconnect and Delete Calendar", role: .destructive) {
                     Task { await disconnect(provider, deleteCalendar: true) }
                 }
                 Button("Disconnect, Keep Calendar") {
                     Task { await disconnect(provider, deleteCalendar: false) }
-                }
-            } else if IntegrationCopy.asksToDeleteActivities(provider.provider) {
-                Button("Disconnect, Keep Activities") {
-                    Task { await disconnect(provider, deleteCalendar: false) }
-                }
-                Button("Disconnect and Delete Activities", role: .destructive) {
-                    Task { await disconnect(provider, deleteCalendar: false, deleteActivities: true) }
                 }
             } else {
                 Button("Disconnect", role: .destructive) {
@@ -92,15 +100,18 @@ struct IntegrationsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { provider in
-            if IntegrationCopy.asksToDeleteCalendar(provider.provider) {
-                Text("Levitate stops writing to it and forgets its sign-in. You can also delete the Levitate calendar and its events from your Google Calendar; one you keep stays as it is, and connecting again later makes a new one.")
+            if provider.provider == AppleHealthIntegration.provider {
+                Text("Levitate stops reading your workouts from Apple Health. You can also delete the activities it imported; ones you keep stay in your history.")
             } else if IntegrationCopy.asksToDeleteActivities(provider.provider) {
                 Text("Levitate stops reading from it and forgets its sign-in. Keep the activities already imported from \(provider.name), or delete them too.")
             } else {
-                Text("Levitate stops reading from it and forgets its sign-in. Activities already imported stay.")
+                Text(IntegrationCopy.asksToDeleteCalendar(provider.provider)
+                     ? "Levitate stops writing to it and forgets its sign-in. You can also delete the Levitate calendar and its events from your Google Calendar; one you keep stays as it is, and connecting again later makes a new one."
+                     : "Levitate stops reading from it and forgets its sign-in. Activities already imported stay.")
             }
         }
         .errorAlert("Couldn't Connect or Disconnect", error: $actionError)
+        .errorAlert("Couldn't Sync Apple Health", error: $syncError)
     }
 
     private func load() async {
@@ -117,6 +128,10 @@ struct IntegrationsView: View {
     /// result it came back with is said. Cancelled, it says nothing.
     private func connect(_ provider: Integration) async {
         connectResult = nil
+        if provider.provider == AppleHealthIntegration.provider {
+            await connectAppleHealth()
+            return
+        }
         if let flow = IntegrationConnectFlow.flow(for: provider.provider) {
             await connect(provider, with: flow)
             return
@@ -161,12 +176,37 @@ struct IntegrationsView: View {
         await load()
     }
 
-    private func disconnect(_ provider: Integration, deleteCalendar: Bool, deleteActivities: Bool = false) async {
+    /// Asks HealthKit for access and imports; the API's row then says when.
+    private func connectAppleHealth() async {
+        do {
+            try await appleHealth.connect()
+        } catch {
+            actionError = error
+        }
+        await load()
+    }
+
+    private func syncAppleHealth() async {
+        do {
+            try await appleHealth.sync()
+        } catch {
+            syncError = error
+        }
+        await load()
+    }
+
+    private func disconnect(_ provider: Integration, deleteCalendar: Bool = false, deleteActivities: Bool = false) async {
         toDisconnect = nil
         connectResult = nil
+        let isAppleHealth = provider.provider == AppleHealthIntegration.provider
+        // Stop syncing first, so no batch reconnects it after the API forgets it.
+        if isAppleHealth { appleHealth.forget() }
         do {
             try await APIClient.shared.disconnectIntegration(provider: provider.provider, deleteCalendar: deleteCalendar,
                                                              deleteActivities: deleteActivities)
+            await load()
+        } catch APIError.httpError(404, _) where isAppleHealth {
+            // Connected only on this device: its first batch never arrived.
             await load()
         } catch {
             actionError = error
@@ -206,8 +246,10 @@ private struct IntegrationRow: View {
     let provider: Integration
     let card: IntegrationCard
     @Binding var includePrivate: Bool
+    let syncing: Bool
     let onConnect: () -> Void
     let onDisconnect: () -> Void
+    let onSyncNow: () -> Void
 
     private var isStrava: Bool { provider.provider == "strava" }
 
@@ -270,6 +312,10 @@ private struct IntegrationRow: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Connect with Strava")
                     .accessibilityIdentifier("integrationConnect-\(provider.provider)")
+                case .enabled where provider.provider == AppleHealthIntegration.provider:
+                    Button("Connect Apple Health", action: onConnect)
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("integrationConnect-\(provider.provider)")
                 case .enabled where provider.provider == "google_calendar":
                     GoogleButton(accessibilityLabel: provider.connected ? "Reconnect Google Calendar" : "Connect Google Calendar", action: onConnect)
                         .accessibilityIdentifier("integrationConnect-\(provider.provider)")
@@ -277,6 +323,19 @@ private struct IntegrationRow: View {
                     Button(provider.connected ? "Reconnect" : "Connect", action: onConnect)
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("integrationConnect-\(provider.provider)")
+                }
+                if card.canSyncNow {
+                    Button(action: onSyncNow) {
+                        if syncing {
+                            ProgressView()
+                        } else {
+                            Text("Sync Now")
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(syncing)
+                    .accessibilityLabel(syncing ? "Syncing" : "Sync Now")
+                    .accessibilityIdentifier("integrationSyncNow-\(provider.provider)")
                 }
                 if card.canDisconnect {
                     Button("Disconnect", role: .destructive, action: onDisconnect)

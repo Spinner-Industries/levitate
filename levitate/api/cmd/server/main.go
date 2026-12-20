@@ -440,7 +440,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	injuryHandler := handlers.NewInjuryHandler(db.NewInjuryStore(pool), modelBinary(sendsOff))
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
-	integrationHandler := handlers.NewIntegrationHandler(integrationStore, integrationRegistry, db.NewActivityStore(pool))
+	integrationHandler := handlers.NewIntegrationHandler(integrationStore, integrationRegistry)
 	googleCalendarHandler := handlers.NewGoogleCalendarHandler(integrationRegistry, integrations.NewStates(pool, jwtSecret), googleCalendar)
 	var calendarSync *googlecalendar.Syncer
 	if p, _ := integrationRegistry.Get(googlecalendar.Provider); p.Available {
@@ -889,6 +889,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Get("/activities", activityHandler.List)
 				r.Post("/activities", activityHandler.Create)
 				r.Post("/activities/import/mountain-project", activityHandler.ImportMountainProject)
+				r.Post("/activities/import/apple-health", activityHandler.ImportAppleHealth)
 				r.Get("/activities/{id}", activityHandler.Get)
 				r.Patch("/activities/{id}", activityHandler.Update)
 				r.Delete("/activities/{id}", activityHandler.Delete)

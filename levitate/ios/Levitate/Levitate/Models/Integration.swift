@@ -160,11 +160,22 @@ enum IntegrationCopy {
         provider == "google_calendar"
     }
 
-    /// Whether disconnecting asks to delete the activities imported from the
-    /// provider too.
+    /// Whether disconnecting asks to delete the activities it brought:
+    /// Apple Health's, and an importer's (Strava's, Wahoo's).
     static func asksToDeleteActivities(_ provider: String) -> Bool {
-        IntegrationConnect.importers.contains(provider)
+        provider == AppleHealthIntegration.provider || IntegrationConnect.importers.contains(provider)
     }
+
+    /// What Apple Health's row says when its syncs have found no workouts:
+    /// HealthKit never says whether read access was denied.
+    static let appleHealthFoundNothing =
+        "No workouts came from Apple Health. If you have some, check that Levitate may read them: Settings → Health → Data Access → Levitate."
+}
+
+/// Apple Health is connected on the device, not through a consent page: the
+/// app asks HealthKit for access and sends what it reads (AppleHealthSync).
+enum AppleHealthIntegration {
+    static let provider = "apple_health"
 }
 
 /// What a provider's row says and offers.
@@ -182,8 +193,21 @@ struct IntegrationCard: Equatable {
     let importing: String?
     let connect: Connect
     let canDisconnect: Bool
+    /// Apple Health's "Sync now", once this device is connected.
+    var canSyncNow = false
 
-    init(_ p: Integration) {
+    /// `appleHealth` is this device's side of Apple Health, which only its
+    /// row reads.
+    init(_ p: Integration, appleHealth: AppleHealthStatus = AppleHealthStatus()) {
+        if p.provider == AppleHealthIntegration.provider {
+            self.init(appleHealth: p, here: appleHealth)
+        } else {
+            self.init(connectedAccount: p)
+        }
+    }
+
+    /// A provider connected through its consent page.
+    private init(connectedAccount p: Integration) {
         let offer: Connect = !p.available ? .hidden : (IntegrationConnect.providers.contains(p.provider) ? .enabled : .disabled)
         var progress: String?
         if p.connected && p.status == "needs_reconnect" {
@@ -207,5 +231,22 @@ struct IntegrationCard: Equatable {
             canDisconnect = false
         }
         importing = progress
+    }
+
+    /// Connected here, it syncs; connected only on another device (or this
+    /// one's connection forgotten), it can be connected here too.
+    private init(appleHealth p: Integration, here: AppleHealthStatus) {
+        let connected = p.connected || here.connectedHere
+        if !here.available {
+            state = "Not available on this device"
+            connect = .hidden
+        } else {
+            state = connected ? "Connected" : "Not connected"
+            connect = here.connectedHere ? .hidden : .enabled
+        }
+        reason = p.lastError ?? (here.foundNothing ? IntegrationCopy.appleHealthFoundNothing : nil)
+        importing = nil
+        canDisconnect = connected
+        canSyncNow = here.available && here.connectedHere
     }
 }

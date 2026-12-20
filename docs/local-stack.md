@@ -76,9 +76,12 @@ on. See `levitate/web/docs/local-apple-auth.md` for how the stub works.
 
 ## Integrations are off
 
-Connecting another service (Strava, Google Calendar, Wahoo) needs configuration the
-stack does not have, so `GET /integrations` lists every provider as
-unavailable and none can be connected. To turn one on, give the API:
+Connecting another service (Strava, Google Calendar, Wahoo) needs
+configuration the stack does not have, so `GET /integrations` lists every
+OAuth provider as unavailable and none can be connected. Apple Health is the
+exception: it needs nothing configured, so it is always available, and
+connected once the app sends a batch. To turn one of the others on, give the
+API:
 
 | Variable | What it is |
 | --- | --- |

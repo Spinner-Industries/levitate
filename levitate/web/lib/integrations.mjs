@@ -12,6 +12,11 @@ const IMPORTS = new Set(["strava", "wahoo"]);
 
 /** What a provider's card explains beyond its state. */
 const NOTES = {
+  apple_health: {
+    notConnected: [
+      "Apple Health is read on your iPhone. In the Levitate app, open Profile → Integrations and connect Apple Health; its workouts then show here.",
+    ],
+  },
   google_calendar: {
     connected: ["Your scheduled workouts go on a calendar named Levitate in your Google Calendar."],
     always: [
@@ -28,6 +33,11 @@ const NOTES = {
  * whether it can be disconnected.
  */
 export function integrationCard(p) {
+  // A device provider (Apple Health) is connected from the iPhone app, never here.
+  if (p.kind === "device") {
+    if (!p.connected) return { state: "Set up in the Levitate iPhone app", tone: "gray", reason: null, importing: null, connect: "hidden", disconnect: false };
+    return { state: "Connected", tone: p.last_error ? "amber" : "green", reason: p.last_error ?? null, importing: null, connect: "hidden", disconnect: true };
+  }
   const offer = !p.available ? "hidden" : CONNECTABLE.has(p.provider) ? "enabled" : "disabled";
   if (p.connected && p.status === "needs_reconnect") {
     return { state: "Needs reconnecting", tone: "amber", reason: p.last_error ?? null, importing: null, connect: offer, disconnect: true };
@@ -91,9 +101,8 @@ export function lastSyncText(at, timeZone) {
 }
 
 /**
- * Disconnects provider; deleteCalendar also deletes the calendar it made
- * (Google Calendar's Levitate calendar), deleteActivities the activities
- * imported from it.
+ * Disconnects provider; deleteCalendar also deletes the calendar it made (Google Calendar's Levitate calendar),
+ * deleteActivities the activities it imported (Apple Health's workouts, Strava's and Wahoo's rides).
  */
 export function disconnectRequest(provider, deleteCalendar = false, deleteActivities = false) {
   const query = deleteCalendar ? "?delete_calendar=true" : deleteActivities ? "?delete_activities=true" : "";
@@ -104,17 +113,17 @@ export function disconnectRequest(provider, deleteCalendar = false, deleteActivi
 export function integrationNotes(p) {
   const notes = NOTES[p.provider];
   if (!notes || (!p.available && !p.connected)) return [];
-  return [...(p.connected ? notes.connected : []), ...notes.always];
-}
-
-/** Whether disconnecting asks to delete the activities imported from the provider too. */
-export function asksToDeleteActivities(provider) {
-  return IMPORTS.has(provider);
+  return [...((p.connected ? notes.connected : notes.notConnected) ?? []), ...(notes.always ?? [])];
 }
 
 /** Whether disconnecting asks to delete what the integration made there too. */
 export function asksToDeleteCalendar(provider) {
   return provider === "google_calendar";
+}
+
+/** Whether disconnecting asks to delete the activities the integration imported (Apple Health's, Strava's, Wahoo's). */
+export function asksToDeleteActivities(provider) {
+  return provider === "apple_health" || IMPORTS.has(provider);
 }
 
 /** Starts Google Calendar's connect: the API answers with Google's consent page, { url }. */

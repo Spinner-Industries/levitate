@@ -50,10 +50,8 @@ final class ActivityTests: XCTestCase {
         XCTAssertEqual(wahoo.sourceName, "Wahoo")
         XCTAssertNil(wahoo.sourceLinkTitle, "Wahoo has no page to link to")
         XCTAssertNil(activity().sourceName)
-        XCTAssertEqual(ActivityFormat.historyCaption(sportLabel: "Cycling", sourceName: "Wahoo"), "Cycling · outside a workout · from Wahoo")
-        XCTAssertEqual(ActivityFormat.historyCaption(sportLabel: "Cycling", sourceName: nil), "Cycling · outside a workout")
-        XCTAssertEqual(ActivityFormat.historyCaption(sportLabel: "Running", sourceName: nil, waiting: true),
-                       "Running · outside a workout · waiting to send")
+        XCTAssertEqual(wahoo.sourceLabel, "Wahoo", "history labels it, having no link")
+        XCTAssertNil(activity().sourceLabel)
     }
 
     func testSportIconsAndLabels() {
