@@ -26,6 +26,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/googlecalendar"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/strava"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/wahoo"
 	appmiddleware "github.com/Spinner-Industries/levitate/levitate/api/internal/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/progress"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/science"
@@ -82,6 +83,9 @@ type ServerOptions struct {
 	// STRAVA_WEBHOOK_VERIFY_TOKEN.
 	StravaImporter           *strava.Importer
 	StravaWebhookVerifyToken string
+	// Wahoo is the client the Wahoo connect flow uses; nil is one for Wahoo
+	// itself with nothing configured.
+	Wahoo *wahoo.Client
 	// Badges stands in for the badge evaluator run after each workout log is
 	// saved. Nil means the real db.BadgeStore.
 	Badges handlers.BadgeEvaluator
@@ -132,9 +136,13 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	if opts.Strava == nil {
 		opts.Strava = strava.FromEnv(func(string) string { return "" })
 	}
+	if opts.Wahoo == nil {
+		opts.Wahoo = wahoo.FromEnv(func(string) string { return "" })
+	}
 	if opts.Integrations == nil {
 		opts.Integrations = integrations.FromEnv(func(string) string { return "" }, opts.IntegrationCipher != nil, opts.SendsOff).
-			WithRevoke(strava.Provider, opts.Strava.Revoke)
+			WithRevoke(strava.Provider, opts.Strava.Revoke).
+			WithRevoke(wahoo.Provider, opts.Wahoo.Revoke)
 	}
 	integrationStore := db.NewIntegrationConnectionStore(pool, opts.IntegrationCipher)
 	googleCalendar := googlecalendar.Register(opts.Integrations, integrationStore, db.NewGoogleCalendarSyncStore(pool), googlecalendar.Config{
@@ -256,6 +264,8 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	}
 	stravaHandler := handlers.NewStravaHandler(integrationStore, opts.Integrations, integrations.NewStates(pool, jwtSecret),
 		opts.Strava, opts.StravaImporter, opts.SiteURL, opts.StravaWebhookVerifyToken)
+	wahooHandler := handlers.NewWahooHandler(integrationStore, opts.Integrations, integrations.NewStates(pool, jwtSecret),
+		opts.Wahoo, opts.SiteURL)
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -314,6 +324,9 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 			// names; each fetch uses that athlete's stored token.
 			r.Get("/integrations/strava/webhook", stravaHandler.ValidateWebhook)
 			r.Post("/integrations/strava/webhook", stravaHandler.Webhook)
+			// Wahoo sends the browser back here without a session; the
+			// signed state says whose connection it is.
+			r.Get("/integrations/wahoo/callback", wahooHandler.Callback)
 
 			r.Group(func(r chi.Router) {
 				r.Use(authmiddleware.JWTAuthWithConfig(jwtSecret, appmiddleware.Tokens(pool)))
@@ -585,6 +598,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 				r.Get("/integrations/google-calendar/connect", googleCalendarHandler.Connect)
 				r.Get("/integrations/google-calendar/callback", googleCalendarHandler.Callback)
 				r.Get("/integrations/strava/connect", stravaHandler.Connect)
+				r.Get("/integrations/wahoo/connect", wahooHandler.Connect)
 				r.Get("/badges", badgeHandler.List)
 
 				// Coach notes

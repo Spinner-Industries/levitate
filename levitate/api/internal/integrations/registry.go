@@ -60,6 +60,7 @@ func NewRegistry(providers ...Provider) *Registry {
 var known = []struct{ name, label, idEnv, secretEnv string }{
 	{"strava", "Strava", "STRAVA_CLIENT_ID", "STRAVA_CLIENT_SECRET"},
 	{"google_calendar", "Google Calendar", "GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET"},
+	{"wahoo", "Wahoo", "WAHOO_CLIENT_ID", "WAHOO_CLIENT_SECRET"},
 }
 
 // FromEnv is every known provider, configured from getenv. tokenKey says

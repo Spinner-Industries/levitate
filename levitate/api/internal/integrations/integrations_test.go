@@ -23,8 +23,8 @@ func TestFromEnv_AvailableOnlyWhenConfigured(t *testing.T) {
 		return out
 	}
 	none := integrations.FromEnv(env(nil), false, false)
-	if got := strings.Join(names(none), ","); got != "strava,google_calendar" {
-		t.Fatalf("providers = %s, want strava,google_calendar", got)
+	if got := strings.Join(names(none), ","); got != "strava,google_calendar,wahoo" {
+		t.Fatalf("providers = %s, want strava,google_calendar,wahoo", got)
 	}
 	for _, p := range none.Providers() {
 		if p.Available {
@@ -55,6 +55,16 @@ func TestFromEnv_AvailableOnlyWhenConfigured(t *testing.T) {
 	}
 	if g, _ := integrations.FromEnv(env(strava), true, false).Get("google_calendar"); g.Available {
 		t.Errorf("google_calendar available with only Strava configured")
+	}
+	wahoo := map[string]string{"WAHOO_CLIENT_ID": "wid", "WAHOO_CLIENT_SECRET": "wsecret"}
+	if w, _ := integrations.FromEnv(env(wahoo), true, false).Get("wahoo"); !w.Available || w.ClientID != "wid" || w.ClientSecret() != "wsecret" {
+		t.Errorf("wahoo = available %v, client %q; want available with WAHOO_CLIENT_ID", w.Available, w.ClientID)
+	}
+	if w, _ := integrations.FromEnv(env(wahoo), false, false).Get("wahoo"); w.Available {
+		t.Errorf("wahoo available without INTEGRATION_TOKEN_KEY")
+	}
+	if w, _ := integrations.FromEnv(env(strava), true, false).Get("wahoo"); w.Available {
+		t.Errorf("wahoo available with only Strava configured")
 	}
 	if _, ok := none.Get("myspace"); ok {
 		t.Errorf("Get of an unknown provider succeeded")

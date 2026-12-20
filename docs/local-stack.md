@@ -76,7 +76,7 @@ on. See `levitate/web/docs/local-apple-auth.md` for how the stub works.
 
 ## Integrations are off
 
-Connecting another service (Strava, Google Calendar) needs configuration the
+Connecting another service (Strava, Google Calendar, Wahoo) needs configuration the
 stack does not have, so `GET /integrations` lists every provider as
 unavailable and none can be connected. To turn one on, give the API:
 
@@ -84,6 +84,8 @@ unavailable and none can be connected. To turn one on, give the API:
 | --- | --- |
 | `INTEGRATION_TOKEN_KEY` | A base64-encoded 32-byte key that encrypts connected accounts' tokens at rest (`openssl rand -base64 32`). Without it no integration is available. |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Your Strava API application's OAuth client (below). |
+| `WAHOO_CLIENT_ID`, `WAHOO_CLIENT_SECRET` | Your Wahoo developer application's OAuth client (below). |
+| `WAHOO_BASE_URL` | Optional. Where the API reaches Wahoo (default `https://api.wahooligan.com`) — for a stub. |
 | `PUBLIC_SITE_URL` | The web app's address, where a connect flow comes back to (`http://localhost:3000` in the stack); calendar events link to the week planner there. |
 | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | Your Google Cloud OAuth client (below). |
 | `GOOGLE_CALENDAR_REDIRECT_URI` | Where Google sends the browser back after consent; must be listed on the OAuth client. |
@@ -133,6 +135,44 @@ Strava. Point it at a stub that answers `/oauth/authorize`, `/oauth/token`,
 `/oauth/deauthorize`, `/api/v3/athlete/activities` and
 `/api/v3/activities/{id}` to work without a Strava account, as the API's
 tests do.
+
+### Connecting Wahoo locally
+
+1. Sign in at <https://developers.wahooligan.com/> with a Wahoo account and
+   create an application. Any name and description will do.
+2. Give it the redirect URI
+   `http://localhost:3000/api/integrations/wahoo/callback`: Wahoo sends the
+   browser back to `PUBLIC_SITE_URL` + `/api/integrations/wahoo/callback`,
+   and the web app passes `/api/*` on to the API. A flow started in the iOS
+   app comes back to the same URL with `?client=app` added, which Wahoo
+   accepts for the registered URI. If Wahoo insists on an `https` URI, run
+   the web app behind a tunnel and set `PUBLIC_SITE_URL` to its address. A
+   deployment gives its own site's address instead
+   (`https://staging-scotsgym.duckdns.org/api/integrations/wahoo/callback` on
+   staging).
+3. Tick the scopes `user_read`, `workouts_read` and `offline_data`; the
+   connect flow asks for all three, and a consent without `workouts_read` and
+   `offline_data` is reported as `missing_scope` and stores nothing.
+4. Copy the application's **Client ID** and **Secret** into
+   `WAHOO_CLIENT_ID` and `WAHOO_CLIENT_SECRET`, set `INTEGRATION_TOKEN_KEY`,
+   and restart the API.
+
+`GET /integrations` then lists `wahoo` as available, and
+`GET /integrations/wahoo/connect` starts the flow.
+
+A new application starts in Wahoo's **sandbox** tier: 25 requests per 5
+minutes and 250 a day across all its users. The API's client keeps under
+those limits by pausing, not failing, so an import on a sandbox application
+is slow but finishes. Ask Wahoo to move the application to production for
+higher limits. Wahoo also caps the unrevoked tokens one user can hold for an
+application, so the API revokes a token it replaces (a reconnect) or does
+not keep (a consent without the scopes it needs), and disconnecting revokes
+the application's access at Wahoo (`DELETE /v1/permissions`); activities
+already imported stay.
+
+`WAHOO_BASE_URL` points the API at a stub that answers `/oauth/authorize`,
+`/oauth/token`, `/oauth/revoke`, `/v1/user` and `/v1/permissions`, as the
+API's tests do.
 
 ### Google Calendar
 

@@ -9462,6 +9462,118 @@ paths:
             Location:
               schema:
                 type: string
+  /levitate/v1/integrations/wahoo/connect:
+    get:
+      operationId: connectWahoo
+      tags:
+      - Integrations
+      summary: Starts connecting the caller's Wahoo account.
+      description: Redirects to Wahoo's authorization page with a signed state bound to the
+        caller, asking for `user_read workouts_read offline_data`. Wahoo sends the browser back
+        to `PUBLIC_SITE_URL` + `/api/integrations/wahoo/callback`.
+      security:
+      - bearer: []
+      parameters:
+      - name: client
+        in: query
+        required: false
+        description: '`app` answers the authorization page''s URL as JSON (the app opens it in
+          its web authentication session, which cannot follow a redirect with the caller''s token)
+          and ends the flow at the app''s `levitate://integrations` callback instead of the web
+          Integrations page.'
+        schema:
+          type: string
+          enum:
+          - app
+      responses:
+        '200':
+          description: With `client=app`, the authorization page's URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - url
+                properties:
+                  url:
+                    type: string
+                    format: uri
+        '302':
+          description: To Wahoo's authorization page.
+          headers:
+            Location:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: Wahoo is not available on this server (see `GET /integrations`).
+          content:
+            text/plain:
+              schema:
+                type: string
+  /levitate/v1/integrations/wahoo/callback:
+    get:
+      operationId: wahooCallback
+      tags:
+      - Integrations
+      summary: Where Wahoo sends the browser back after its authorization page.
+      description: |
+        Public: Wahoo sends the browser here without a session, so the signed,
+        single-use `state` says whose connection it is. Checks the state,
+        exchanges the code, reads the Wahoo user, stores the tokens and the
+        user's id and name, then redirects to `PUBLIC_SITE_URL` +
+        `/settings/integrations` (or `levitate://integrations` when
+        `client=app`) with `provider=wahoo` and `result`: `connected`,
+        `denied` (the user declined), `missing_scope` (granted without
+        `workouts_read` and `offline_data`), `invalid_state`, `expired`,
+        `unavailable` or `failed`. Anything but `connected` stores nothing,
+        and a token the exchange minted but the connection does not keep is
+        revoked at Wahoo, as is the one a reconnect replaces. No token is in
+        the redirect.
+      security: []
+      parameters:
+      - name: state
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: scope
+        in: query
+        required: false
+        description: The scopes granted, space-separated, when Wahoo names them; the token answer's
+          scopes are checked either way.
+        schema:
+          type: string
+      - name: error
+        in: query
+        required: false
+        description: '`access_denied` when the user declined.'
+        schema:
+          type: string
+      - name: client
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - app
+      responses:
+        '302':
+          description: To the web Integrations page or the app, with the result.
+          headers:
+            Location:
+              schema:
+                type: string
   /levitate/v1/integrations/strava/webhook:
     get:
       operationId: validateStravaWebhook
@@ -9594,6 +9706,7 @@ paths:
           enum:
           - strava
           - google_calendar
+          - wahoo
       - name: delete_calendar
         in: query
         required: false
@@ -22899,6 +23012,7 @@ components:
           enum:
           - strava
           - google_calendar
+          - wahoo
         name:
           type: string
           description: The provider's display name.
