@@ -205,11 +205,14 @@ final class PushNotifications: ObservableObject {
 /// Opens the app's push callbacks to `PushNotifications`: the device token,
 /// a tapped push, and a push that arrives while the app is open, which shows
 /// as a banner. Local notifications (rest over, checkpoints) keep not showing
-/// while the app is open.
+/// while the app is open. At launch it also registers Apple Health's observer.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // Health wakes the app in the background to sync only if its observer
+        // is registered at launch.
+        AppleHealthSync.shared.resumeObserving()
         return true
     }
 
