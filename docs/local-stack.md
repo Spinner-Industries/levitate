@@ -86,6 +86,7 @@ unavailable and none can be connected. To turn one on, give the API:
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Your Strava API application's OAuth client (below). |
 | `WAHOO_CLIENT_ID`, `WAHOO_CLIENT_SECRET` | Your Wahoo developer application's OAuth client (below). |
 | `WAHOO_BASE_URL` | Optional. Where the API reaches Wahoo (default `https://api.wahooligan.com`) — for a stub. |
+| `WAHOO_WEBHOOK_TOKEN` | Optional. The webhook token set on the Wahoo application, which every workout summary Wahoo posts must carry. Unset, the webhook refuses every post (below). |
 | `PUBLIC_SITE_URL` | The web app's address, where a connect flow comes back to (`http://localhost:3000` in the stack); calendar events link to the week planner there. |
 | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | Your Google Cloud OAuth client (below). |
 | `GOOGLE_CALENDAR_REDIRECT_URI` | Where Google sends the browser back after consent; must be listed on the OAuth client. |
@@ -170,9 +171,35 @@ not keep (a consent without the scopes it needs), and disconnecting revokes
 the application's access at Wahoo (`DELETE /v1/permissions`); activities
 already imported stay.
 
+Connecting imports the user's workouts from the last 90 days in the
+background: it pages through `GET /v1/workouts` and fetches each workout's
+summary, pausing at the rate limits. On a sandbox application that can take
+more than a day for a busy rider.
+
+New workouts come by webhook, which Wahoo can only reach on a public
+address, so locally only the import on connect runs. A deployment:
+
+1. Generates a random token (`openssl rand -hex 32`) and sets it as
+   `WAHOO_WEBHOOK_TOKEN` on the API.
+2. In the Wahoo application's settings on
+   <https://developers.wahooligan.com/>, sets the **Webhook URL** to its
+   public API address +
+   `/levitate/v1/integrations/wahoo/webhook`
+   (`https://staging-scotsgym.duckdns.org/levitate/v1/integrations/wahoo/webhook`
+   on staging) and the **Webhook token** to the same value, and enables the
+   `workout_summary` event.
+
+Wahoo puts the token in each post's body; the API compares it in constant
+time and answers anything else `401`, and answers every post `401` while
+`WAHOO_WEBHOOK_TOKEN` is unset. Wahoo retries a post that does not get a
+`200` for days and can send one twice; the import upserts on the workout's
+id, so a repeat changes nothing, and a workout the user deleted in Levitate
+is not imported again.
+
 `WAHOO_BASE_URL` points the API at a stub that answers `/oauth/authorize`,
-`/oauth/token`, `/oauth/revoke`, `/v1/user` and `/v1/permissions`, as the
-API's tests do.
+`/oauth/token`, `/oauth/revoke`, `/v1/user`, `/v1/permissions`,
+`/v1/workouts` and `/v1/workouts/{id}/workout_summary`, as the API's tests
+do.
 
 ### Google Calendar
 

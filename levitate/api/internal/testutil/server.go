@@ -86,6 +86,10 @@ type ServerOptions struct {
 	// Wahoo is the client the Wahoo connect flow uses; nil is one for Wahoo
 	// itself with nothing configured.
 	Wahoo *wahoo.Client
+	// WahooImporter imports what Wahoo's webhook and a new connection
+	// bring; nil is one on Wahoo. WahooWebhookToken is WAHOO_WEBHOOK_TOKEN.
+	WahooImporter     *wahoo.Importer
+	WahooWebhookToken string
 	// Badges stands in for the badge evaluator run after each workout log is
 	// saved. Nil means the real db.BadgeStore.
 	Badges handlers.BadgeEvaluator
@@ -264,8 +268,11 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	}
 	stravaHandler := handlers.NewStravaHandler(integrationStore, opts.Integrations, integrations.NewStates(pool, jwtSecret),
 		opts.Strava, opts.StravaImporter, opts.SiteURL, opts.StravaWebhookVerifyToken)
+	if opts.WahooImporter == nil {
+		opts.WahooImporter = wahoo.NewImporter(opts.Wahoo, integrationStore, db.NewActivityStore(pool))
+	}
 	wahooHandler := handlers.NewWahooHandler(integrationStore, opts.Integrations, integrations.NewStates(pool, jwtSecret),
-		opts.Wahoo, opts.SiteURL)
+		opts.Wahoo, opts.WahooImporter, opts.SiteURL, opts.WahooWebhookToken)
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -327,6 +334,9 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 			// Wahoo sends the browser back here without a session; the
 			// signed state says whose connection it is.
 			r.Get("/integrations/wahoo/callback", wahooHandler.Callback)
+			// Wahoo's webhook: a workout summary, trusted on its
+			// webhook_token (WAHOO_WEBHOOK_TOKEN).
+			r.Post("/integrations/wahoo/webhook", wahooHandler.Webhook)
 
 			r.Group(func(r chi.Router) {
 				r.Use(authmiddleware.JWTAuthWithConfig(jwtSecret, appmiddleware.Tokens(pool)))

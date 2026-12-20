@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -17,26 +18,32 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// WahooHandler is Wahoo's connect flow. Disconnecting is
+// WahooHandler is Wahoo's connect flow and webhook. Disconnecting is
 // IntegrationHandler.Disconnect, through the registry's revoke hook.
 type WahooHandler struct {
 	store    *db.IntegrationConnectionStore
 	registry *integrations.Registry
 	states   *integrations.States
 	client   *wahoo.Client
+	importer *wahoo.Importer
 	siteURL  string
+	// webhookToken is WAHOO_WEBHOOK_TOKEN; empty refuses every webhook
+	// post.
+	webhookToken string
 }
 
 // NewWahooHandler serves the flow for the web site at siteURL
 // (PUBLIC_SITE_URL; a local web app when empty): Wahoo sends the browser
 // back through the site's /api proxy, and a flow started on the web ends on
-// its Integrations page.
+// its Integrations page. importer imports what the webhook and a new
+// connection bring.
 func NewWahooHandler(store *db.IntegrationConnectionStore, registry *integrations.Registry, states *integrations.States,
-	client *wahoo.Client, siteURL string) *WahooHandler {
+	client *wahoo.Client, importer *wahoo.Importer, siteURL, webhookToken string) *WahooHandler {
 	if siteURL == "" {
 		siteURL = "http://localhost:3000"
 	}
-	return &WahooHandler{store: store, registry: registry, states: states, client: client, siteURL: strings.TrimRight(siteURL, "/")}
+	return &WahooHandler{store: store, registry: registry, states: states, client: client, importer: importer,
+		siteURL: strings.TrimRight(siteURL, "/"), webhookToken: webhookToken}
 }
 
 // callbackURL is where Wahoo sends the browser back; fromApp marks a flow
@@ -169,7 +176,29 @@ func (h *WahooHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	if hasReplaced {
 		h.retire(ctx, replaced)
 	}
+	h.importer.StartBackfill(userID)
 	finish("connected")
+}
+
+// Webhook accepts a Wahoo workout summary and answers at once; the importer
+// does the work afterwards. The body's webhook_token must be
+// WAHOO_WEBHOOK_TOKEN (401 otherwise, and always when it is unset). 503
+// when the importer is too busy, so Wahoo sends the summary again.
+func (h *WahooHandler) Webhook(w http.ResponseWriter, r *http.Request) {
+	var ev wahoo.Event
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&ev); err != nil {
+		http.Error(w, "invalid event", http.StatusBadRequest)
+		return
+	}
+	if h.webhookToken == "" || subtle.ConstantTimeCompare([]byte(ev.WebhookToken), []byte(h.webhookToken)) != 1 {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if h.available() && !h.importer.Enqueue(ev) {
+		http.Error(w, "busy", http.StatusServiceUnavailable)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
 }
 
 // retire revokes tokens the connection does not keep; a failure is logged

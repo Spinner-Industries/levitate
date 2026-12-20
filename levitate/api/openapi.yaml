@@ -9533,8 +9533,10 @@ paths:
         `workouts_read` and `offline_data`), `invalid_state`, `expired`,
         `unavailable` or `failed`. Anything but `connected` stores nothing,
         and a token the exchange minted but the connection does not keep is
-        revoked at Wahoo, as is the one a reconnect replaces. No token is in
-        the redirect.
+        revoked at Wahoo, as is the one a reconnect replaces. A new
+        connection starts importing the user's last 90 days of workouts in
+        the background (paging `GET /v1/workouts` and fetching each summary,
+        within Wahoo's rate limits). No token is in the redirect.
       security: []
       parameters:
       - name: state
@@ -9572,6 +9574,103 @@ paths:
           description: To the web Integrations page or the app, with the result.
           headers:
             Location:
+              schema:
+                type: string
+  /levitate/v1/integrations/wahoo/webhook:
+    post:
+      operationId: wahooWebhookEvent
+      tags:
+      - Integrations
+      summary: Accepts a Wahoo workout summary.
+      description: |
+        Public: Wahoo posts a `workout_summary` when a workout finishes. The
+        body's `webhook_token` must equal `WAHOO_WEBHOOK_TOKEN` (compared in
+        constant time); every post is refused while it is unset. Answers at
+        once and imports afterwards, for each user connected as the body's
+        `user.id`, upserting an activity on (`wahoo`, the workout's id): a
+        duplicate or retried summary updates the same activity, and one the
+        user deleted in Levitate is not imported again. A Wahoo user no one
+        is connected as is acknowledged and dropped, as is any other event
+        type, and every event while Wahoo is unavailable on the server. Heart
+        rate, power, calories and the FIT file are not kept.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - webhook_token
+              properties:
+                event_type:
+                  type: string
+                  description: '`workout_summary`; anything else is ignored.'
+                webhook_token:
+                  type: string
+                user:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                      format: int64
+                workout_summary:
+                  type: object
+                  description: Measurements are decimal strings or numbers, in seconds and meters.
+                  additionalProperties: true
+                  properties:
+                    duration_total_accum:
+                      type:
+                      - string
+                      - number
+                    duration_active_accum:
+                      type:
+                      - string
+                      - number
+                    distance_accum:
+                      type:
+                      - string
+                      - number
+                    ascent_accum:
+                      type:
+                      - string
+                      - number
+                    time_zone:
+                      type: string
+                      description: IANA time zone; the activity's local date is the start's date there.
+                    workout:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        id:
+                          type: integer
+                          format: int64
+                        name:
+                          type: string
+                        workout_type_id:
+                          type: integer
+                        starts:
+                          type: string
+                          format: date-time
+      responses:
+        '200':
+          description: Accepted; the work happens afterwards.
+        '400':
+          description: The body is not an event.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          description: The `webhook_token` is wrong or missing, or `WAHOO_WEBHOOK_TOKEN` is unset.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '503':
+          description: Too many events are being worked on; Wahoo sends this one again.
+          content:
+            text/plain:
               schema:
                 type: string
   /levitate/v1/integrations/strava/webhook:
@@ -18763,6 +18862,7 @@ components:
           - manual
           - strava
           - mountain_project
+          - wahoo
         external_id:
           type:
           - string
@@ -27425,6 +27525,7 @@ components:
           - manual
           - strava
           - mountain_project
+          - wahoo
         external_url:
           type:
           - string

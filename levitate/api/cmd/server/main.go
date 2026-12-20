@@ -451,7 +451,8 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 		stravaClient, strava.NewImporter(stravaClient, integrationStore, db.NewActivityStore(pool)),
 		os.Getenv("PUBLIC_SITE_URL"), os.Getenv("STRAVA_WEBHOOK_VERIFY_TOKEN"))
 	wahooHandler := handlers.NewWahooHandler(integrationStore, integrationRegistry, integrations.NewStates(pool, jwtSecret),
-		wahooClient, os.Getenv("PUBLIC_SITE_URL"))
+		wahooClient, wahoo.NewImporter(wahooClient, integrationStore, db.NewActivityStore(pool)),
+		os.Getenv("PUBLIC_SITE_URL"), os.Getenv("WAHOO_WEBHOOK_TOKEN"))
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -560,6 +561,9 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 			// Wahoo sends the browser back here without a session; the
 			// signed state says whose connection it is.
 			r.Get("/integrations/wahoo/callback", wahooHandler.Callback)
+			// Wahoo's webhook: a workout summary, trusted on its
+			// webhook_token (WAHOO_WEBHOOK_TOKEN).
+			r.Post("/integrations/wahoo/webhook", wahooHandler.Webhook)
 
 			// Bug and crash reports are private, so they skip the UGC filter,
 			// which would also read the body before the handler's size cap

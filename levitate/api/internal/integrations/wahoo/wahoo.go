@@ -46,6 +46,9 @@ var (
 	// ErrRejected is Wahoo refusing a token request: a code or refresh token
 	// it does not accept.
 	ErrRejected = errors.New("wahoo rejected the request")
+	// ErrNotFound is something Wahoo does not have, such as a summary of a
+	// workout not yet finished (404).
+	ErrNotFound = errors.New("wahoo: not found")
 	// ErrUnauthorized is Wahoo refusing an access token (401).
 	ErrUnauthorized = errors.New("wahoo refused the access token")
 	// ErrNeedsReconnect is returned when Wahoo refused the connection's
@@ -217,7 +220,7 @@ func (c *Client) pause(resp *http.Response) {
 // do sends method to path, with form as the body and accessToken as the
 // bearer when set, and decodes the answer into out. It waits for the rate
 // limits rather than failing on them. A 400, 401 or 403 from an /oauth path
-// is ErrRejected; a 401 elsewhere is ErrUnauthorized. Neither the form, the
+// is ErrRejected; a 401 elsewhere is ErrUnauthorized, a 404 ErrNotFound. Neither the form, the
 // token nor the answer appears in an error.
 func (c *Client) do(ctx context.Context, method, path string, form url.Values, accessToken string, out any) error {
 	for attempt := 1; ; attempt++ {
@@ -262,6 +265,8 @@ func decode(resp *http.Response, path string, out any) error {
 		return fmt.Errorf("wahoo %s: status %d: %w", path, resp.StatusCode, ErrRejected)
 	case resp.StatusCode == http.StatusUnauthorized:
 		return fmt.Errorf("wahoo %s: status %d: %w", path, resp.StatusCode, ErrUnauthorized)
+	case resp.StatusCode == http.StatusNotFound:
+		return fmt.Errorf("wahoo %s: status %d: %w", path, resp.StatusCode, ErrNotFound)
 	case resp.StatusCode >= 300:
 		return fmt.Errorf("wahoo %s: status %d", path, resp.StatusCode)
 	}

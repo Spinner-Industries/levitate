@@ -22,7 +22,10 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
-const wahooSite = "https://levitate.test"
+const (
+	wahooSite      = "https://levitate.test"
+	wahooHookToken = "wahoo-hook-secret"
+)
 
 // wahooStub stands in for Wahoo: it grants "wahoo-access-N" and
 // "wahoo-refresh-N" for the Nth code, with scope as the granted scopes, and
@@ -69,6 +72,8 @@ func (s *wahooStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{}`))
 	case "/v1/user":
 		json.NewEncoder(w).Encode(map[string]any{"id": 6060, "first": "Indoor", "last": "Rider"})
+	case "/v1/workouts":
+		json.NewEncoder(w).Encode(map[string]any{"workouts": []any{}, "total": 0, "page": 1, "per_page": 30})
 	case "/v1/permissions":
 		s.deauthorized = append(s.deauthorized, r.Header.Get("Authorization"))
 		w.Write([]byte(`{"success":"Permissions revoked"}`))
@@ -78,15 +83,24 @@ func (s *wahooStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type wahooEnv struct {
-	url   string
-	stub  *wahooStub
-	store *db.IntegrationConnectionStore
-	logs  *lockedBuffer
+	url      string
+	stub     *wahooStub
+	store    *db.IntegrationConnectionStore
+	importer *wahoo.Importer
+	logs     *lockedBuffer
 }
 
 // wahooServer is a server with Wahoo available (or not) and pointed at a
-// stub, and the log captured so a test can check no token reaches it.
+// stub, its webhook expecting wahooHookToken, and the log captured so a test
+// can check no token reaches it.
 func wahooServer(t *testing.T, available bool) wahooEnv {
+	t.Helper()
+	return wahooServerWithHookToken(t, available, wahooHookToken)
+}
+
+// wahooServerWithHookToken is wahooServer with WAHOO_WEBHOOK_TOKEN set to
+// hookToken; empty is unset.
+func wahooServerWithHookToken(t *testing.T, available bool, hookToken string) wahooEnv {
 	t.Helper()
 	pool := testutil.Connect(t)
 	testutil.Truncate(t, pool, "integration_connections", "users")
@@ -104,13 +118,18 @@ func wahooServer(t *testing.T, available bool) wahooEnv {
 		integrations.Provider{Name: "wahoo", Label: "Wahoo", Available: available, ClientID: "wahoo-client", Revoke: client.Revoke},
 	)
 	store := db.NewIntegrationConnectionStore(pool, cipher)
+	importer := wahoo.NewImporter(client, store, db.NewActivityStore(pool))
 	server := testutil.NewServerWithOptions(t, pool, testSecret, testutil.ServerOptions{
 		Integrations: registry, IntegrationCipher: cipher, Wahoo: client, SiteURL: wahooSite,
+		WahooImporter: importer, WahooWebhookToken: hookToken,
 	})
 	logs := &lockedBuffer{}
 	log.SetOutput(logs)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
-	return wahooEnv{url: server.URL, stub: stub, store: store, logs: logs}
+	// Registered after the server, so it runs first: the background work
+	// ends before the server and the stub close.
+	t.Cleanup(importer.Wait)
+	return wahooEnv{url: server.URL, stub: stub, store: store, importer: importer, logs: logs}
 }
 
 func startWahooConnect(t *testing.T, env wahooEnv, token string) *url.URL {
@@ -155,7 +174,7 @@ func assertWahooResult(t *testing.T, got *url.URL, wantBase, wantResult string) 
 func assertNoWahooTokens(t *testing.T, env wahooEnv, texts ...string) {
 	t.Helper()
 	for _, text := range append(texts, env.logs.String()) {
-		for _, secret := range []string{"wahoo-access", "wahoo-refresh", "wahoo-secret"} {
+		for _, secret := range []string{"wahoo-access", "wahoo-refresh", "wahoo-secret", wahooHookToken} {
 			if strings.Contains(text, secret) {
 				t.Errorf("%q appears in a response or log line: %s", secret, text)
 			}
@@ -372,4 +391,129 @@ func TestWahoo_DisconnectRevokesPermissions(t *testing.T) {
 		t.Errorf("connection left after disconnect: %+v", connections)
 	}
 	assertNoWahooTokens(t, env, string(body))
+}
+
+// wahooSummary is the body Wahoo posts when a workout finishes.
+func wahooSummary(token string, wahooUserID, workoutID int) string {
+	raw, _ := json.Marshal(map[string]any{
+		"event_type": "workout_summary", "webhook_token": token, "user": map[string]any{"id": wahooUserID},
+		"workout_summary": map[string]any{
+			"id": workoutID * 10, "distance_accum": "42000.0", "duration_total_accum": "5400.0", "duration_active_accum": "5100.0",
+			"ascent_accum": "380.0", "heart_rate_avg": "150.0", "power_avg": "210.0", "time_zone": "Europe/London",
+			"file": map[string]any{"url": "https://cdn.wahooligan.com/ride.fit"},
+			"workout": map[string]any{"id": workoutID, "name": "Saturday Ride", "workout_type_id": 15,
+				"starts": time.Now().Add(-3 * time.Hour).UTC().Format(time.RFC3339)},
+		},
+	})
+	return string(raw)
+}
+
+func postWahooWebhook(t *testing.T, env wahooEnv, body string) int {
+	t.Helper()
+	resp := doRequest(t, http.MethodPost, env.url+"/levitate/v1/integrations/wahoo/webhook", "", body)
+	resp.Body.Close()
+	return resp.StatusCode
+}
+
+// connectWahoo connects a new user's Wahoo account through the flow and
+// waits for the import on connect to finish.
+func connectWahoo(t *testing.T, env wahooEnv) string {
+	t.Helper()
+	pool := testutil.Connect(t)
+	userID := testutil.User(t, pool)
+	result := finishWahooConnect(t, env, startWahooConnect(t, env, testutil.SignedToken(t, userID, testSecret)), url.Values{"code": {"c"}})
+	assertWahooResult(t, result, wahooSite+"/settings/integrations", "connected")
+	env.importer.Wait()
+	return userID
+}
+
+func wahooActivities(t *testing.T, userID string) []db.Activity {
+	t.Helper()
+	got, err := db.NewActivityStore(testutil.Connect(t)).List(context.Background(), userID, db.ActivityFilter{Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestWahoo_ConnectStartsTheBackfill(t *testing.T) {
+	env := wahooServer(t, true)
+	userID := connectWahoo(t, env)
+	connections, _ := env.store.List(context.Background(), userID)
+	if len(connections) != 1 || connections[0].LastSyncAt == nil || connections[0].LastError != nil {
+		t.Errorf("connection = %+v, want the import on connect recorded as a sync", connections)
+	}
+}
+
+func TestWahoo_WebhookImportsSummaryOnce(t *testing.T) {
+	env := wahooServer(t, true)
+	userID := connectWahoo(t, env)
+
+	// Wahoo retries and can send duplicates: the same summary twice is one
+	// activity.
+	for i := range 2 {
+		if status := postWahooWebhook(t, env, wahooSummary(wahooHookToken, 6060, 5150)); status != http.StatusOK {
+			t.Fatalf("POST %d: got %d, want 200", i+1, status)
+		}
+		env.importer.Wait()
+	}
+	got := wahooActivities(t, userID)
+	if len(got) != 1 {
+		t.Fatalf("activities = %+v, want one", got)
+	}
+	a := got[0]
+	if a.Source != "wahoo" || a.ExternalID == nil || *a.ExternalID != "5150" || a.Sport != "cycling" || a.Name != "Saturday Ride" ||
+		a.DurationSeconds == nil || *a.DurationSeconds != 5400 || a.MovingSeconds == nil || *a.MovingSeconds != 5100 ||
+		a.DistanceMeters == nil || *a.DistanceMeters != 42000 || a.ElevationGainMeters == nil || *a.ElevationGainMeters != 380 {
+		t.Errorf("activity = %+v", a)
+	}
+	assertNoWahooTokens(t, env)
+}
+
+func TestWahoo_WebhookRefusesWrongOrMissingToken(t *testing.T) {
+	env := wahooServer(t, true)
+	userID := connectWahoo(t, env)
+
+	for name, body := range map[string]string{
+		"wrong token":   wahooSummary("not-the-token", 6060, 1),
+		"missing token": wahooSummary("", 6060, 2),
+	} {
+		if status := postWahooWebhook(t, env, body); status != http.StatusUnauthorized {
+			t.Errorf("%s: got %d, want 401", name, status)
+		}
+	}
+	env.importer.Wait()
+	if got := wahooActivities(t, userID); len(got) != 0 {
+		t.Errorf("a refused webhook imported %+v", got)
+	}
+	if status := postWahooWebhook(t, env, `{not json`); status != http.StatusBadRequest {
+		t.Errorf("invalid body: got %d, want 400", status)
+	}
+	assertNoWahooTokens(t, env)
+}
+
+func TestWahoo_WebhookRefusedWhenTokenUnset(t *testing.T) {
+	env := wahooServerWithHookToken(t, true, "")
+	userID := connectWahoo(t, env)
+	for _, token := range []string{"", "anything"} {
+		if status := postWahooWebhook(t, env, wahooSummary(token, 6060, 3)); status != http.StatusUnauthorized {
+			t.Errorf("token %q with WAHOO_WEBHOOK_TOKEN unset: got %d, want 401", token, status)
+		}
+	}
+	env.importer.Wait()
+	if got := wahooActivities(t, userID); len(got) != 0 {
+		t.Errorf("imported %+v with the webhook off", got)
+	}
+}
+
+func TestWahoo_WebhookUnknownUserIsAcknowledged(t *testing.T) {
+	env := wahooServer(t, true)
+	userID := connectWahoo(t, env)
+	if status := postWahooWebhook(t, env, wahooSummary(wahooHookToken, 9999, 4)); status != http.StatusOK {
+		t.Errorf("unknown Wahoo user: got %d, want 200", status)
+	}
+	env.importer.Wait()
+	if got := wahooActivities(t, userID); len(got) != 0 {
+		t.Errorf("another Wahoo user's workout was imported: %+v", got)
+	}
 }
