@@ -100,14 +100,15 @@ func TestIntegrations_List_NothingConfigured(t *testing.T) {
 	token := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
 
 	rows, _ := getIntegrations(t, srv.URL, token)
-	if len(rows) != 3 || rows[0].Provider != "strava" || rows[1].Provider != "google_calendar" || rows[2].Provider != "apple_health" {
-		t.Fatalf("providers = %+v, want strava, google_calendar and apple_health", rows)
+	if len(rows) != 4 || rows[0].Provider != "strava" || rows[1].Provider != "google_calendar" || rows[2].Provider != "wahoo" ||
+		rows[3].Provider != "apple_health" {
+		t.Fatalf("providers = %+v, want strava, google_calendar, wahoo and apple_health", rows)
 	}
 	// Apple Health needs nothing configured: it is always available.
-	if h := rows[2]; !h.Available || h.Connected || h.Kind != "device" || h.Name == "" {
+	if h := rows[3]; !h.Available || h.Connected || h.Kind != "device" || h.Name == "" {
 		t.Errorf("apple_health = %+v, want a named, available, unconnected device", h)
 	}
-	for _, r := range rows[:2] {
+	for _, r := range rows[:3] {
 		if r.Available || r.Connected || r.Status != nil || r.Name == "" || r.Kind != "oauth" {
 			t.Errorf("%s = %+v, want a named, unavailable, unconnected provider", r.Provider, r)
 		}
@@ -230,5 +231,75 @@ func TestIntegrations_List_ImportProgress(t *testing.T) {
 	}
 	if rows, _ := getIntegrations(t, url, token); rows[0].Importing || rows[0].ImportedCount != 1 {
 		t.Errorf("after the first sync: importing=%v count=%d, want done with 1", rows[0].Importing, rows[0].ImportedCount)
+	}
+}
+
+func TestIntegrations_DisconnectDeletingActivities(t *testing.T) {
+	url, store, revoked := integrationServer(t)
+	pool := testutil.Connect(t)
+	userID := testutil.User(t, pool)
+	token := testutil.SignedToken(t, userID, testSecret)
+	activities := db.NewActivityStore(pool)
+	ctx := context.Background()
+	importRide := func(id string) {
+		t.Helper()
+		if _, err := activities.UpsertImported(ctx, userID, db.ImportedActivityInput{
+			Source: "strava", ExternalID: id, Sport: "cycling", Name: "Ride", StartedAt: time.Now(), LocalDate: "2026-12-01",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func() int {
+		t.Helper()
+		list, err := activities.List(ctx, userID, db.ActivityFilter{Limit: 50})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(list)
+	}
+	if _, err := activities.Create(ctx, userID, db.ActivityInput{Sport: "running", Name: "By hand", StartedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Without the choice, imported activities stay.
+	connectStrava(t, store, userID)
+	importRide("1")
+	resp := doRequest(t, http.MethodDelete, url+"/levitate/v1/integrations/strava", token, "")
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent || count() != 2 {
+		t.Fatalf("plain disconnect: got %d with %d activities, want 204 keeping both", resp.StatusCode, count())
+	}
+
+	// With it, the provider's imports go; the manual activity stays.
+	connectStrava(t, store, userID)
+	importRide("2")
+	resp = doRequest(t, http.MethodDelete, url+"/levitate/v1/integrations/strava?delete_activities=true", token, "")
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("DELETE ?delete_activities=true: got %d, want 204", resp.StatusCode)
+	}
+	if count() != 1 {
+		t.Errorf("activities left = %d, want only the manual one", count())
+	}
+	if len(*revoked) != 2 {
+		t.Errorf("revoke hook calls = %d, want 2", len(*revoked))
+	}
+
+	resp = doRequest(t, http.MethodDelete, url+"/levitate/v1/integrations/strava?delete_activities=maybe", token, "")
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("delete_activities=maybe: got %d, want 400", resp.StatusCode)
+	}
+	// Not connected: nothing is deleted.
+	importRide("3")
+	resp = doRequest(t, http.MethodDelete, url+"/levitate/v1/integrations/strava?delete_activities=true", token, "")
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound || count() != 2 {
+		t.Errorf("not connected: got %d with %d activities, want 404 deleting nothing", resp.StatusCode, count())
+	}
+	resp = doRequest(t, http.MethodDelete, url+"/levitate/v1/integrations/strava?delete_activities=true", "", "")
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("without a token: got %d, want 401", resp.StatusCode)
 	}
 }

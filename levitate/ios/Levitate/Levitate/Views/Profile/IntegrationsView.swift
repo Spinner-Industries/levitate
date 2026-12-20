@@ -8,10 +8,11 @@ import AuthKit
 /// went when it returns (Google Calendar's connect is finished by the app,
 /// with what the session comes back with); Disconnect asks first, for Google
 /// Calendar whether to delete its Levitate calendar too, for Apple Health
-/// whether to delete the activities it brought. Apple Health connects on the
-/// device: it asks HealthKit for access and syncs (AppleHealthSync), and its
-/// row offers Sync now. While a first import runs the list is read again
-/// every few seconds, so its count goes up.
+/// and a provider that imports (Strava, Wahoo) whether to delete the
+/// activities it brought. Apple Health connects on the device: it asks
+/// HealthKit for access and syncs (AppleHealthSync), and its row offers Sync
+/// now. While a first import runs the list is read again every few seconds,
+/// so its count goes up.
 struct IntegrationsView: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var state: LoadState<[Integration]> = .loading
@@ -48,7 +49,7 @@ struct IntegrationsView: View {
                         }
                     }
                 } footer: {
-                    Text("Connected services share your training with Levitate. Disconnecting stops that and removes Levitate's access; activities already imported stay.")
+                    Text("Connected services share your training with Levitate. Disconnecting stops that and removes Levitate's access; you choose whether activities already imported stay.")
                 }
                 Section {
                     MountainProjectRow()
@@ -99,8 +100,10 @@ struct IntegrationsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { provider in
-            if IntegrationCopy.asksToDeleteActivities(provider.provider) {
+            if provider.provider == AppleHealthIntegration.provider {
                 Text("Levitate stops reading your workouts from Apple Health. You can also delete the activities it imported; ones you keep stay in your history.")
+            } else if IntegrationCopy.asksToDeleteActivities(provider.provider) {
+                Text("Levitate stops reading from it and forgets its sign-in. Keep the activities already imported from \(provider.name), or delete them too.")
             } else {
                 Text(IntegrationCopy.asksToDeleteCalendar(provider.provider)
                      ? "Levitate stops writing to it and forgets its sign-in. You can also delete the Levitate calendar and its events from your Google Calendar; one you keep stays as it is, and connecting again later makes a new one."

@@ -5,10 +5,10 @@
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Providers whose connect flow is wired; any other available one offers a disabled Connect. */
-const CONNECTABLE = new Set(["strava", "google_calendar"]);
+const CONNECTABLE = new Set(["strava", "google_calendar", "wahoo"]);
 
 /** Providers that import activities, whose card shows the first import's progress. */
-const IMPORTS = new Set(["strava"]);
+const IMPORTS = new Set(["strava", "wahoo"]);
 
 /** What a provider's card explains beyond its state. */
 const NOTES = {
@@ -102,7 +102,7 @@ export function lastSyncText(at, timeZone) {
 
 /**
  * Disconnects provider; deleteCalendar also deletes the calendar it made (Google Calendar's Levitate calendar),
- * deleteActivities the activities it imported (Apple Health's workouts).
+ * deleteActivities the activities it imported (Apple Health's workouts, Strava's and Wahoo's rides).
  */
 export function disconnectRequest(provider, deleteCalendar = false, deleteActivities = false) {
   const query = deleteCalendar ? "?delete_calendar=true" : deleteActivities ? "?delete_activities=true" : "";
@@ -121,9 +121,9 @@ export function asksToDeleteCalendar(provider) {
   return provider === "google_calendar";
 }
 
-/** Whether disconnecting asks to delete the activities the integration imported. */
+/** Whether disconnecting asks to delete the activities the integration imported (Apple Health's, Strava's, Wahoo's). */
 export function asksToDeleteActivities(provider) {
-  return provider === "apple_health";
+  return provider === "apple_health" || IMPORTS.has(provider);
 }
 
 /** Starts Google Calendar's connect: the API answers with Google's consent page, { url }. */

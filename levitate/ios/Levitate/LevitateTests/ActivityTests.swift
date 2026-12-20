@@ -45,6 +45,15 @@ final class ActivityTests: XCTestCase {
         XCTAssertNil(activity(source: "strava", url: "not a url").sourceLinkTitle)
     }
 
+    func testAWahooActivityNamesItsSourceWithoutALink() {
+        let wahoo = activity(source: "wahoo")
+        XCTAssertEqual(wahoo.sourceName, "Wahoo")
+        XCTAssertNil(wahoo.sourceLinkTitle, "Wahoo has no page to link to")
+        XCTAssertNil(activity().sourceName)
+        XCTAssertEqual(wahoo.sourceLabel, "Wahoo", "history labels it, having no link")
+        XCTAssertNil(activity().sourceLabel)
+    }
+
     func testSportIconsAndLabels() {
         XCTAssertEqual(SportIcon.systemImage(for: "cycling"), "figure.outdoor.cycle")
         XCTAssertEqual(SportIcon.systemImage(for: "climbing"), "figure.climbing")

@@ -160,6 +160,8 @@ test("sourceLink is View on Strava for an imported activity with a web page", ()
 
 test("sourceLabel names where an imported activity without a web page came from", () => {
   assert.equal(sourceLabel({ source: "apple_health", external_url: null }), "Apple Health");
+  assert.equal(sourceLabel({ source: "wahoo", external_url: null }), "Wahoo");
+  assert.equal(sourceLink({ source: "wahoo", external_url: null }), null);
   // One that links back says so in its link instead.
   assert.equal(sourceLabel({ source: "strava", external_url: "https://www.strava.com/activities/901" }), null);
   assert.equal(sourceLabel({ source: "manual", external_url: null }), null);

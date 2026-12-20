@@ -18,10 +18,9 @@ extension APIClient {
     /// Disconnects the caller from `provider`; the API revokes it there too.
     /// With deleteCalendar it also deletes the calendar the integration made
     /// (Google Calendar's Levitate calendar); with deleteActivities, the
-    /// activities that came from it (Apple Health's workouts).
+    /// activities that came from it (Apple Health's workouts, an importer's).
     func disconnectIntegration(provider: String, deleteCalendar: Bool = false, deleteActivities: Bool = false) async throws {
-        let query = deleteCalendar ? "?delete_calendar=true" : (deleteActivities ? "?delete_activities=true" : "")
-        try await delete("/integrations/\(provider)\(query)")
+        try await delete(IntegrationConnect.disconnectPath(provider: provider, deleteCalendar: deleteCalendar, deleteActivities: deleteActivities))
     }
 
     /// `POST /activities/import/apple-health`: one batch of Health's changes.

@@ -9512,6 +9512,217 @@ paths:
             Location:
               schema:
                 type: string
+  /levitate/v1/integrations/wahoo/connect:
+    get:
+      operationId: connectWahoo
+      tags:
+      - Integrations
+      summary: Starts connecting the caller's Wahoo account.
+      description: Redirects to Wahoo's authorization page with a signed state bound to the
+        caller, asking for `user_read workouts_read offline_data`. Wahoo sends the browser back
+        to `PUBLIC_SITE_URL` + `/api/integrations/wahoo/callback`.
+      security:
+      - bearer: []
+      parameters:
+      - name: client
+        in: query
+        required: false
+        description: '`app` answers the authorization page''s URL as JSON (the app opens it in
+          its web authentication session, which cannot follow a redirect with the caller''s token)
+          and ends the flow at the app''s `levitate://integrations` callback instead of the web
+          Integrations page.'
+        schema:
+          type: string
+          enum:
+          - app
+      responses:
+        '200':
+          description: With `client=app`, the authorization page's URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - url
+                properties:
+                  url:
+                    type: string
+                    format: uri
+        '302':
+          description: To Wahoo's authorization page.
+          headers:
+            Location:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: Wahoo is not available on this server (see `GET /integrations`).
+          content:
+            text/plain:
+              schema:
+                type: string
+  /levitate/v1/integrations/wahoo/callback:
+    get:
+      operationId: wahooCallback
+      tags:
+      - Integrations
+      summary: Where Wahoo sends the browser back after its authorization page.
+      description: |
+        Public: Wahoo sends the browser here without a session, so the signed,
+        single-use `state` says whose connection it is. Checks the state,
+        exchanges the code, reads the Wahoo user, stores the tokens and the
+        user's id and name, then redirects to `PUBLIC_SITE_URL` +
+        `/settings/integrations` (or `levitate://integrations` when
+        `client=app`) with `provider=wahoo` and `result`: `connected`,
+        `denied` (the user declined), `missing_scope` (granted without
+        `workouts_read` and `offline_data`), `invalid_state`, `expired`,
+        `unavailable` or `failed`. Anything but `connected` stores nothing,
+        and a token the exchange minted but the connection does not keep is
+        revoked at Wahoo, as is the one a reconnect replaces. A new
+        connection starts importing the user's last 90 days of workouts in
+        the background (paging `GET /v1/workouts` and fetching each summary,
+        within Wahoo's rate limits). No token is in the redirect.
+      security: []
+      parameters:
+      - name: state
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: scope
+        in: query
+        required: false
+        description: The scopes granted, space-separated, when Wahoo names them; the token answer's
+          scopes are checked either way.
+        schema:
+          type: string
+      - name: error
+        in: query
+        required: false
+        description: '`access_denied` when the user declined.'
+        schema:
+          type: string
+      - name: client
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - app
+      responses:
+        '302':
+          description: To the web Integrations page or the app, with the result.
+          headers:
+            Location:
+              schema:
+                type: string
+  /levitate/v1/integrations/wahoo/webhook:
+    post:
+      operationId: wahooWebhookEvent
+      tags:
+      - Integrations
+      summary: Accepts a Wahoo workout summary.
+      description: |
+        Public: Wahoo posts a `workout_summary` when a workout finishes. The
+        body's `webhook_token` must equal `WAHOO_WEBHOOK_TOKEN` (compared in
+        constant time); every post is refused while it is unset. Answers at
+        once and imports afterwards, for each user connected as the body's
+        `user.id`, upserting an activity on (`wahoo`, the workout's id): a
+        duplicate or retried summary updates the same activity, and one the
+        user deleted in Levitate is not imported again. A Wahoo user no one
+        is connected as is acknowledged and dropped, as is any other event
+        type, and every event while Wahoo is unavailable on the server. Heart
+        rate, power, calories and the FIT file are not kept.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - webhook_token
+              properties:
+                event_type:
+                  type: string
+                  description: '`workout_summary`; anything else is ignored.'
+                webhook_token:
+                  type: string
+                user:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                      format: int64
+                workout_summary:
+                  type: object
+                  description: Measurements are decimal strings or numbers, in seconds and meters.
+                  additionalProperties: true
+                  properties:
+                    duration_total_accum:
+                      type:
+                      - string
+                      - number
+                    duration_active_accum:
+                      type:
+                      - string
+                      - number
+                    distance_accum:
+                      type:
+                      - string
+                      - number
+                    ascent_accum:
+                      type:
+                      - string
+                      - number
+                    time_zone:
+                      type: string
+                      description: IANA time zone; the activity's local date is the start's date there.
+                    workout:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        id:
+                          type: integer
+                          format: int64
+                        name:
+                          type: string
+                        workout_type_id:
+                          type: integer
+                        starts:
+                          type: string
+                          format: date-time
+      responses:
+        '200':
+          description: Accepted; the work happens afterwards.
+        '400':
+          description: The body is not an event.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          description: The `webhook_token` is wrong or missing, or `WAHOO_WEBHOOK_TOKEN` is unset.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '503':
+          description: Too many events are being worked on; Wahoo sends this one again.
+          content:
+            text/plain:
+              schema:
+                type: string
   /levitate/v1/integrations/strava/webhook:
     get:
       operationId: validateStravaWebhook
@@ -9631,7 +9842,7 @@ paths:
         then removes it and its tokens. With `delete_calendar=true` it first deletes the
         calendar the integration made (Google Calendar's Levitate calendar, with its events);
         if that fails the connection is kept. With `delete_activities=true` it also deletes the
-        activities that came from the provider.
+        activities that came from the provider; otherwise imported activities stay.
       security:
       - bearer: []
       parameters:
@@ -9645,6 +9856,7 @@ paths:
           enum:
           - strava
           - google_calendar
+          - wahoo
           - apple_health
       - name: delete_calendar
         in: query
@@ -23050,6 +23262,7 @@ components:
           enum:
           - strava
           - google_calendar
+          - wahoo
           - apple_health
         kind:
           type: string
@@ -27470,6 +27683,7 @@ components:
           - manual
           - strava
           - mountain_project
+          - wahoo
         external_url:
           type:
           - string

@@ -402,7 +402,7 @@ final class AppleHealthIntegrationCardTests: XCTestCase {
 
     func testDisconnectAsksAboutTheImportedActivities() {
         XCTAssertTrue(IntegrationCopy.asksToDeleteActivities("apple_health"))
-        XCTAssertFalse(IntegrationCopy.asksToDeleteActivities("strava"))
+        XCTAssertFalse(IntegrationCopy.asksToDeleteActivities("google_calendar"))
     }
 
     func testAnActivityFromHealthIsLabelledInHistory() throws {

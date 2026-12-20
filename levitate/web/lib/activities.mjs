@@ -28,7 +28,7 @@ export function activityLine(activity, sports) {
   return parts.join(" · ");
 }
 
-const SOURCES = { strava: "Strava", mountain_project: "Mountain Project", apple_health: "Apple Health" };
+const SOURCES = { strava: "Strava", mountain_project: "Mountain Project", apple_health: "Apple Health", wahoo: "Wahoo" };
 
 /**
  * An imported activity's link back to its source: { href, text } with the

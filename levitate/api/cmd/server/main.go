@@ -30,6 +30,7 @@ import (
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/googlecalendar"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/strava"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations/wahoo"
 	appmiddleware "github.com/Spinner-Industries/levitate/levitate/api/internal/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/progress"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/push"
@@ -318,8 +319,10 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	profileHandler := handlers.NewUserProfileHandler(db.NewUserProfileStore(pool), pool)
 	ugcContentValidator := db.NewUGCContentValidator(pool, ugcFilter)
 	stravaClient := strava.FromEnv(os.Getenv)
+	wahooClient := wahoo.FromEnv(os.Getenv)
 	integrationRegistry := integrations.FromEnv(os.Getenv, cfg.integrationCipher != nil, sendsOff).
-		WithRevoke(strava.Provider, stravaClient.Revoke)
+		WithRevoke(strava.Provider, stravaClient.Revoke).
+		WithRevoke(wahoo.Provider, wahooClient.Revoke)
 	integrationStore := db.NewIntegrationConnectionStore(pool, cfg.integrationCipher)
 	googleCalendarQueue := db.NewGoogleCalendarSyncStore(pool)
 	googleCalendar := googlecalendar.Register(integrationRegistry, integrationStore, googleCalendarQueue, googlecalendar.Config{
@@ -447,6 +450,9 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	stravaHandler := handlers.NewStravaHandler(integrationStore, integrationRegistry, integrations.NewStates(pool, jwtSecret),
 		stravaClient, strava.NewImporter(stravaClient, integrationStore, db.NewActivityStore(pool)),
 		os.Getenv("PUBLIC_SITE_URL"), os.Getenv("STRAVA_WEBHOOK_VERIFY_TOKEN"))
+	wahooHandler := handlers.NewWahooHandler(integrationStore, integrationRegistry, integrations.NewStates(pool, jwtSecret),
+		wahooClient, wahoo.NewImporter(wahooClient, integrationStore, db.NewActivityStore(pool)),
+		os.Getenv("PUBLIC_SITE_URL"), os.Getenv("WAHOO_WEBHOOK_TOKEN"))
 	coachNoteHandler := handlers.NewCoachNoteHandler(db.NewCoachNoteStore(pool))
 	badgeHandler := handlers.NewBadgeHandler(db.NewBadgeStore(pool))
 	boardHandler := handlers.NewBoardHandler(db.NewBoardStore(pool))
@@ -552,6 +558,12 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 			// names; each fetch uses that athlete's stored token.
 			r.Get("/integrations/strava/webhook", stravaHandler.ValidateWebhook)
 			r.Post("/integrations/strava/webhook", stravaHandler.Webhook)
+			// Wahoo sends the browser back here without a session; the
+			// signed state says whose connection it is.
+			r.Get("/integrations/wahoo/callback", wahooHandler.Callback)
+			// Wahoo's webhook: a workout summary, trusted on its
+			// webhook_token (WAHOO_WEBHOOK_TOKEN).
+			r.Post("/integrations/wahoo/webhook", wahooHandler.Webhook)
 
 			// Bug and crash reports are private, so they skip the UGC filter,
 			// which would also read the body before the handler's size cap
@@ -888,6 +900,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Get("/integrations/google-calendar/connect", googleCalendarHandler.Connect)
 				r.Get("/integrations/google-calendar/callback", googleCalendarHandler.Callback)
 				r.Get("/integrations/strava/connect", stravaHandler.Connect)
+				r.Get("/integrations/wahoo/connect", wahooHandler.Connect)
 				r.Get("/badges", badgeHandler.List)
 
 				// Coach notes

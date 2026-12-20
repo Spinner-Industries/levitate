@@ -55,11 +55,12 @@ struct Activity: Identifiable, Codable, Equatable {
         return "View on \(sourceName)"
     }
 
-    /// "Strava", "Mountain Project", "Apple Health"; nil for a manual
-    /// activity.
+    /// "Strava", "Wahoo", "Mountain Project", "Apple Health"; nil for a
+    /// manual activity.
     var sourceName: String? {
         switch source {
         case "strava": "Strava"
+        case "wahoo": "Wahoo"
         case "mountain_project": "Mountain Project"
         case "apple_health": "Apple Health"
         default: nil

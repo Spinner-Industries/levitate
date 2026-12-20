@@ -444,6 +444,7 @@ function activityWeek() {
     activities: [
       { id: "act1", sport: "cycling", name: "Morning ride", local_date: "2026-12-15", duration_seconds: 3600, distance_meters: 25000, elevation_gain_meters: null, source: "manual", external_url: null },
       { id: "act2", sport: "running", name: "Lunch run", local_date: "2026-12-18", duration_seconds: 1800, distance_meters: null, elevation_gain_meters: null, source: "strava", external_url: "https://www.strava.com/activities/901" },
+      { id: "act4", sport: "cycling", name: "Trainer ride", local_date: "2026-12-19", duration_seconds: 2700, distance_meters: 30000, elevation_gain_meters: 120, source: "wahoo", external_url: null },
     ],
     totals: {
       ...body.totals,
@@ -513,6 +514,12 @@ test("the week shows its activities on their day and in the totals", async ({ pa
   const imported = page.locator('[data-day="2026-12-18"]').getByRole("link", { name: "View on Strava: Lunch run" });
   await expect(imported).toHaveAttribute("href", "https://www.strava.com/activities/901");
   await expect(imported).toHaveText("View on Strava");
+  await expect(page.locator('[data-day="2026-12-18"] [data-activity-source]')).toHaveCount(0);
+  // Wahoo has no page to link to: its rides say where they came from.
+  const saturday = page.locator('[data-day="2026-12-19"]');
+  await expect(saturday.locator("[data-activity-source]")).toHaveText("Wahoo");
+  await expect(saturday.getByRole("link", { name: /^View on/ })).toHaveCount(0);
+  await expect(tuesday.locator("[data-activity-source]")).toHaveCount(0);
 
   const panel = page.getByRole("region", { name: "Weekly totals" });
   const outside = panel.locator("[data-done-outside]");
