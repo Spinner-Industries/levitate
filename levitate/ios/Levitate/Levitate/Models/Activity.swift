@@ -55,13 +55,21 @@ struct Activity: Identifiable, Codable, Equatable {
         return "View on \(sourceName)"
     }
 
-    /// "Strava", "Mountain Project"; nil for a manual activity.
+    /// "Strava", "Mountain Project", "Apple Health"; nil for a manual
+    /// activity.
     var sourceName: String? {
         switch source {
         case "strava": "Strava"
         case "mountain_project": "Mountain Project"
+        case "apple_health": "Apple Health"
         default: nil
         }
+    }
+
+    /// The small label history shows under an imported activity with no web
+    /// link to show instead ("Apple Health").
+    var sourceLabel: String? {
+        sourceLinkTitle == nil ? sourceName : nil
     }
 }
 
@@ -182,6 +190,8 @@ enum SportIcon {
         "skiing": "figure.skiing.downhill",
         "snowboarding": "figure.snowboarding",
         "surfing": "figure.surfing",
+        "walking": "figure.walk",
+        "hiking": "figure.hiking",
     ]
 
     static var known: [String] { symbols.keys.sorted() }

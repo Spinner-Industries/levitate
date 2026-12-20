@@ -23,11 +23,15 @@ func TestFromEnv_AvailableOnlyWhenConfigured(t *testing.T) {
 		return out
 	}
 	none := integrations.FromEnv(env(nil), false, false)
-	if got := strings.Join(names(none), ","); got != "strava,google_calendar" {
-		t.Fatalf("providers = %s, want strava,google_calendar", got)
+	if got := strings.Join(names(none), ","); got != "strava,google_calendar,apple_health" {
+		t.Fatalf("providers = %s, want strava,google_calendar,apple_health", got)
+	}
+	// Apple Health has nothing to configure: the app sends its workouts.
+	if h, _ := none.Get("apple_health"); !h.Available || h.Kind != integrations.KindDevice {
+		t.Errorf("apple_health = %+v, want an available device", h)
 	}
 	for _, p := range none.Providers() {
-		if p.Available {
+		if p.Available && p.Kind != integrations.KindDevice {
 			t.Errorf("%s available with nothing configured", p.Name)
 		}
 	}

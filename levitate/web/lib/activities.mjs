@@ -28,7 +28,7 @@ export function activityLine(activity, sports) {
   return parts.join(" · ");
 }
 
-const SOURCES = { strava: "Strava", mountain_project: "Mountain Project" };
+const SOURCES = { strava: "Strava", mountain_project: "Mountain Project", apple_health: "Apple Health" };
 
 /**
  * An imported activity's link back to its source: { href, text } with the
@@ -46,6 +46,16 @@ export function sourceLink(activity) {
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
   return { href: activity.external_url, text: `View on ${name}` };
+}
+
+/**
+ * Where an imported activity came from, as a small label ("Apple Health"),
+ * when it has no web page to link back to; null for a manual one, or one
+ * whose link says it.
+ */
+export function sourceLabel(activity) {
+  const name = SOURCES[activity.source];
+  return name && !sourceLink(activity) ? name : null;
 }
 
 /** The activities on date, in the order the week lists them. */

@@ -52,7 +52,8 @@ func writeActivityError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, db.ErrActivityNameRequired), errors.Is(err, db.ErrActivityStartRequired),
 		errors.Is(err, db.ErrInvalidActivitySport), errors.Is(err, db.ErrInvalidActivityDate),
-		errors.Is(err, db.ErrInvalidActivityMetric):
+		errors.Is(err, db.ErrInvalidActivityMetric), errors.Is(err, db.ErrAppleHealthBatchTooLarge),
+		errors.Is(err, db.ErrActivityExternalIDRequired), errors.Is(err, db.ErrActivityEndsBeforeStart):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, pgx.ErrNoRows):
 		http.Error(w, "not found", http.StatusNotFound)
@@ -237,6 +238,25 @@ func (h *ActivityHandler) ImportMountainProject(w http.ResponseWriter, r *http.R
 	}
 	result.Skipped = append(export.Skipped, result.Skipped...)
 	slices.SortStableFunc(result.Skipped, func(a, b db.ImportSkip) int { return a.Row - b.Row })
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
+}
+
+// ImportAppleHealth applies a batch of Apple Health workouts the app read:
+// at most 200 workouts to upsert and 200 ids Health deleted. A workout a
+// direct source (Strava) already has, or one the user deleted here, is
+// skipped. The first batch marks Apple Health connected.
+func (h *ActivityHandler) ImportAppleHealth(w http.ResponseWriter, r *http.Request) {
+	var batch db.AppleHealthBatch
+	if err := json.NewDecoder(r.Body).Decode(&batch); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	result, err := h.store.ImportAppleHealth(r.Context(), authmiddleware.GetUserID(r), batch)
+	if err != nil {
+		writeActivityError(w, r, err)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(result)
 }

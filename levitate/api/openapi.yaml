@@ -294,6 +294,55 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '500':
           $ref: '#/components/responses/InternalError'
+  /levitate/v1/activities/import/apple-health:
+    post:
+      operationId: importAppleHealthWorkouts
+      tags:
+      - Activities
+      summary: Applies a batch of Apple Health workouts the app read.
+      description: 'The iOS app sends the workouts Health added or changed, at most 200, and the
+        ids of ones Health deleted, at most 200. Each workout is upserted as an activity with
+        source `apple_health` under its HealthKit UUID (`external_id`); a deleted id removes its
+        row. Direct sources win: a workout is skipped as a duplicate when the caller has an
+        activity from a direct source (any but `manual`, `apple_health` and `mountain_project`)
+        whose span (start plus duration) overlaps it, or, when either span is missing, whose
+        start is within 10 minutes of it. A workout the user deleted in Levitate is skipped
+        too. The app maps HealthKit''s activity types to sports; a sport the list lacks is
+        stored as `other`. The batch is all or nothing: an invalid workout answers 400 and
+        writes nothing. Every batch, even an empty one, marks the `apple_health` integration
+        connected and records its time as `last_sync_at`.'
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppleHealthBatch'
+      responses:
+        '200':
+          description: What the batch did.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppleHealthImportResult'
+        '400':
+          description: A body that is not JSON, more than 200 workouts or deleted ids, or a workout
+            without `external_id`, `name` or `started_at`, ending before it starts, with a
+            `local_date` that is not YYYY-MM-DD, or with a negative metric. The message names the
+            workout (`workouts[3]`).
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/activities/{id}:
     get:
       operationId: getActivity
@@ -9326,9 +9375,10 @@ paths:
       tags:
       - Integrations
       summary: Lists every known provider with the caller's connection to it.
-      description: A provider is `available` when the deployment has its client id and secret and
-        `INTEGRATION_TOKEN_KEY`; otherwise it is listed but cannot be connected. No response ever
-        carries a token.
+      description: An OAuth provider is `available` when the deployment has its client id and
+        secret and `INTEGRATION_TOKEN_KEY`; otherwise it is listed but cannot be connected. A
+        `device` provider (Apple Health) is always available, and connected once the app has
+        sent a batch. No response ever carries a token.
       security:
       - bearer: []
       responses:
@@ -9580,7 +9630,8 @@ paths:
       description: Revokes the connection with the provider when it offers a way to (best effort),
         then removes it and its tokens. With `delete_calendar=true` it first deletes the
         calendar the integration made (Google Calendar's Levitate calendar, with its events);
-        if that fails the connection is kept.
+        if that fails the connection is kept. With `delete_activities=true` it also deletes the
+        activities that came from the provider.
       security:
       - bearer: []
       parameters:
@@ -9594,11 +9645,23 @@ paths:
           enum:
           - strava
           - google_calendar
+          - apple_health
       - name: delete_calendar
         in: query
         required: false
         description: Also delete the Levitate calendar. Only `google_calendar` has one; for any
           other provider `true` is `400`.
+        schema:
+          type: boolean
+          default: false
+      - name: delete_activities
+        in: query
+        required: false
+        description: Also delete the caller's activities from the provider, whichever it is
+          (Apple Health's workouts, Strava's rides), without tombstones, so connecting again may
+          bring them back. They are deleted before the connection, so a retry after a failure
+          still finds it. A value that is not a boolean, or `true` together with
+          `delete_calendar=true`, is `400`.
         schema:
           type: boolean
           default: false
@@ -18650,6 +18713,8 @@ components:
           - manual
           - strava
           - mountain_project
+          - apple_health
+          - wahoo
         external_id:
           type:
           - string
@@ -18852,6 +18917,91 @@ components:
           - string
           - 'null'
           description: The route's page at its source; a re-import matches the climb by it.
+    AppleHealthWorkout:
+      type: object
+      description: One Apple Health workout as the app read it.
+      required:
+      - external_id
+      - name
+      - started_at
+      properties:
+        external_id:
+          type: string
+          description: The HealthKit workout's UUID.
+        sport:
+          type: string
+          description: A sports list name the app mapped HealthKit's activity type to. One the list
+            lacks (or none) is stored as `other`.
+        name:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: With `started_at`, the workout's span, which the duplicate rule compares.
+        local_date:
+          type: string
+          format: date
+          description: The day in the user's time zone. Omitted, it is `started_at`'s date in the
+            offset given.
+        duration_seconds:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Omitted, it is `ended_at` less `started_at`.
+        distance_meters:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+        elevation_gain_meters:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+    AppleHealthBatch:
+      type: object
+      properties:
+        workouts:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/AppleHealthWorkout'
+        deleted:
+          type: array
+          maxItems: 200
+          description: HealthKit UUIDs of workouts Health deleted.
+          items:
+            type: string
+    AppleHealthImportResult:
+      type: object
+      required:
+      - imported
+      - updated
+      - skipped_duplicate
+      - skipped_deleted
+      - removed
+      properties:
+        imported:
+          type: integer
+          description: Workouts new to Levitate.
+        updated:
+          type: integer
+          description: Workouts already imported, updated.
+        skipped_duplicate:
+          type: integer
+          description: Workouts a direct source (Strava) already has.
+        skipped_deleted:
+          type: integer
+          description: Workouts the user deleted in Levitate.
+        removed:
+          type: integer
+          description: Deleted ids that had an activity, now removed.
     ActivityImportResult:
       type: object
       required:
@@ -22884,6 +23034,7 @@ components:
       description: One provider and the caller's connection to it. Never a token.
       required:
       - provider
+      - kind
       - name
       - available
       - connected
@@ -22899,6 +23050,14 @@ components:
           enum:
           - strava
           - google_calendar
+          - apple_health
+        kind:
+          type: string
+          enum:
+          - oauth
+          - device
+          description: How it is linked. `oauth` through the provider's consent page; `device`
+            from the app, which sends what it reads (Apple Health).
         name:
           type: string
           description: The provider's display name.

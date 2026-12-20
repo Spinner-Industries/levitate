@@ -18,6 +18,7 @@ import (
 
 type integrationRow struct {
 	Provider    string  `json:"provider"`
+	Kind        string  `json:"kind"`
 	Name        string  `json:"name"`
 	Available   bool    `json:"available"`
 	Connected   bool    `json:"connected"`
@@ -48,6 +49,7 @@ func integrationServer(t *testing.T) (srv string, store *db.IntegrationConnectio
 			return nil
 		}},
 		integrations.Provider{Name: "google_calendar", Label: "Google Calendar"},
+		integrations.AppleHealth(),
 	)
 	server := testutil.NewServerWithOptions(t, pool, testSecret, testutil.ServerOptions{Integrations: registry, IntegrationCipher: cipher})
 	return server.URL, db.NewIntegrationConnectionStore(pool, cipher), revoked
@@ -98,11 +100,15 @@ func TestIntegrations_List_NothingConfigured(t *testing.T) {
 	token := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
 
 	rows, _ := getIntegrations(t, srv.URL, token)
-	if len(rows) != 2 || rows[0].Provider != "strava" || rows[1].Provider != "google_calendar" {
-		t.Fatalf("providers = %+v, want strava and google_calendar", rows)
+	if len(rows) != 3 || rows[0].Provider != "strava" || rows[1].Provider != "google_calendar" || rows[2].Provider != "apple_health" {
+		t.Fatalf("providers = %+v, want strava, google_calendar and apple_health", rows)
 	}
-	for _, r := range rows {
-		if r.Available || r.Connected || r.Status != nil || r.Name == "" {
+	// Apple Health needs nothing configured: it is always available.
+	if h := rows[2]; !h.Available || h.Connected || h.Kind != "device" || h.Name == "" {
+		t.Errorf("apple_health = %+v, want a named, available, unconnected device", h)
+	}
+	for _, r := range rows[:2] {
+		if r.Available || r.Connected || r.Status != nil || r.Name == "" || r.Kind != "oauth" {
 			t.Errorf("%s = %+v, want a named, unavailable, unconnected provider", r.Provider, r)
 		}
 	}

@@ -477,6 +477,29 @@ async function openWithActivities(page: Page, requests: { method: string; path: 
   await open(page, activityWeek());
 }
 
+test("an activity from Apple Health is labelled with where it came from", async ({ page }) => {
+  test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/session-api/sports", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(SPORTS) }));
+  const week = activityWeek();
+  await open(page, {
+    ...week,
+    activities: [
+      ...week.activities,
+      { id: "act3", sport: "cycling", name: "Outdoor Cycle", local_date: "2026-12-16", duration_seconds: 2700, distance_meters: 18000, elevation_gain_meters: 120, source: "apple_health", external_url: null },
+    ],
+  });
+
+  const wednesday = page.locator('[data-day="2026-12-16"]');
+  await expect(wednesday.getByRole("button", { name: "Edit Cycling · Outdoor Cycle · 45 min · 18 km" })).toBeVisible();
+  await expect(wednesday.locator("[data-activity-source]")).toHaveText("Apple Health");
+  await expect(wednesday.getByRole("link", { name: /^View on/ })).toHaveCount(0);
+  // A manual activity carries no label, and a Strava one says it in its link.
+  await expect(page.locator('[data-day="2026-12-15"] [data-activity-source]')).toHaveCount(0);
+  await expect(page.locator('[data-day="2026-12-18"] [data-activity-source]')).toHaveCount(0);
+});
+
 test("the week shows its activities on their day and in the totals", async ({ page }) => {
   test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "needs the stubbed API");
   await page.setViewportSize({ width: 1440, height: 900 });

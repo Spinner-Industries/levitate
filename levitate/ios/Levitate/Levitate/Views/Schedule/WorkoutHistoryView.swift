@@ -125,6 +125,12 @@ struct WorkoutHistoryView: View {
                         .buttonStyle(.borderless)
                         .padding(.leading, 40)
                         .accessibilityIdentifier("historyActivitySourceLink")
+                } else if let label = activity.sourceLabel {
+                    Text(label)
+                        .font(.caption.bold())
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 40)
+                        .accessibilityIdentifier("historyActivitySource")
                 }
             }
         case .queued(let draft):

@@ -268,7 +268,8 @@ class UserSession: ObservableObject {
         crashReports: CrashReportQueue = .shared,
         draftStore: WorkoutDraftStore = .shared,
         activities: ActivityQueue = .shared,
-        activityCache: ActivityCache = .shared
+        activityCache: ActivityCache = .shared,
+        appleHealth: AppleHealthSync = .shared
     ) {
         // A queued bug or crash report belongs to this account; never send it
         // as the next one.
@@ -284,6 +285,9 @@ class UserSession: ObservableObject {
         // The cached activities are one account's history; never show them to
         // the next.
         activityCache.removeAll()
+        // Apple Health's anchor says what this account was sent; the next
+        // account connects afresh.
+        appleHealth.forget()
         // Nor is an unfinished workout ever offered to the next account to
         // resume; a `draftOwner` gets it back on signing in again.
         draftStore.holdForSignedOutUser(draftOwner)

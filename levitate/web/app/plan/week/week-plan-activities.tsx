@@ -9,6 +9,7 @@ import {
   defaultActivityDate,
   deleteActivityRequest,
   doneOutsideLines,
+  sourceLabel,
   sourceLink,
 } from "@/lib/activities.mjs";
 import { climbLine, climbsSummary, durationRequest, routeLink } from "@/lib/climbs.mjs";
@@ -39,6 +40,7 @@ export function DayActivities({
     <ul className="mt-1 space-y-0.5 text-xs" aria-label="Done outside workouts">
       {activities.map((a) => {
         const link = sourceLink(a);
+        const label = sourceLabel(a);
         return (
           <li key={a.id} data-activity-id={a.id}>
             {(a.climbs ?? []).length > 0 ? (
@@ -63,6 +65,11 @@ export function DayActivities({
               >
                 {link.text}
               </a>
+            )}
+            {label && (
+              <span className="block px-1 text-gray-600" data-activity-source>
+                {label}
+              </span>
             )}
           </li>
         );

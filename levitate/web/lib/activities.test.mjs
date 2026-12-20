@@ -11,6 +11,7 @@ import {
   doneOutsideLines,
   formatDistance,
   outsideSessions,
+  sourceLabel,
   sourceLink,
   sportLabel,
 } from "./activities.mjs";
@@ -155,4 +156,12 @@ test("sourceLink is View on Strava for an imported activity with a web page", ()
     href: "https://www.mountainproject.com/x",
     text: "View on Mountain Project",
   });
+});
+
+test("sourceLabel names where an imported activity without a web page came from", () => {
+  assert.equal(sourceLabel({ source: "apple_health", external_url: null }), "Apple Health");
+  // One that links back says so in its link instead.
+  assert.equal(sourceLabel({ source: "strava", external_url: "https://www.strava.com/activities/901" }), null);
+  assert.equal(sourceLabel({ source: "manual", external_url: null }), null);
+  assert.equal(sourceLabel({ source: "something_new", external_url: null }), null);
 });

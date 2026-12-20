@@ -20,6 +20,9 @@ type Provider struct {
 	// URL segment.
 	Name  string
 	Label string
+	// Kind is how the user links it: KindOAuth through the provider's
+	// consent page, KindDevice from the app, which sends what it reads.
+	Kind string
 	// Available is true when the deployment can connect it: its client id
 	// and secret and INTEGRATION_TOKEN_KEY are configured, and outward sends
 	// are on. An unavailable provider is listed, not connectable.
@@ -33,6 +36,11 @@ type Provider struct {
 	// user's account at the provider, for a disconnect that asks to.
 	RemoveData func(ctx context.Context, userID string) error
 }
+
+const (
+	KindOAuth  = "oauth"
+	KindDevice = "device"
+)
 
 var (
 	// ErrNoDataToRemove is a disconnect asking to remove data from a
@@ -62,16 +70,24 @@ var known = []struct{ name, label, idEnv, secretEnv string }{
 	{"google_calendar", "Google Calendar", "GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET"},
 }
 
+// AppleHealth is the iOS app's Health workouts. It has no tokens and nothing
+// to configure, so it is always available; its connection row is made by the
+// first batch the app sends.
+func AppleHealth() Provider {
+	return Provider{Name: "apple_health", Label: "Apple Health", Kind: KindDevice, Available: true}
+}
+
 // FromEnv is every known provider, configured from getenv. tokenKey says
 // whether INTEGRATION_TOKEN_KEY is set: without it no token can be stored,
-// so no provider is available. Nor is any when outward sends are off.
+// so no OAuth provider is available. Nor is any when outward sends are off.
 func FromEnv(getenv func(string) string, tokenKey, sendsOff bool) *Registry {
 	r := &Registry{}
 	for _, k := range known {
-		p := Provider{Name: k.name, Label: k.label, ClientID: getenv(k.idEnv), clientSecret: getenv(k.secretEnv)}
+		p := Provider{Name: k.name, Label: k.label, Kind: KindOAuth, ClientID: getenv(k.idEnv), clientSecret: getenv(k.secretEnv)}
 		p.Available = tokenKey && !sendsOff && p.ClientID != "" && p.clientSecret != ""
 		r.providers = append(r.providers, p)
 	}
+	r.providers = append(r.providers, AppleHealth())
 	return r
 }
 
