@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, Integration } from "@/lib/api";
 import {
+  asksToDeleteActivities,
   asksToDeleteCalendar,
   connectHref,
   connectRequest,
@@ -54,7 +55,8 @@ function ProviderCard({
 }: {
   provider: Integration;
   onConnect: (p: Integration) => Promise<void>;
-  onDisconnect: (p: Integration, deleteCalendar: boolean) => Promise<boolean>;
+  /** removeData also deletes what the integration made: Google Calendar's calendar, Apple Health's activities. */
+  onDisconnect: (p: Integration, removeData: boolean) => Promise<boolean>;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -65,9 +67,9 @@ function ProviderCard({
   const strava = provider.provider === "strava";
   const google = provider.provider === "google_calendar";
 
-  async function disconnect(deleteCalendar: boolean) {
+  async function disconnect(removeData: boolean) {
     setBusy(true);
-    if (!(await onDisconnect(provider, deleteCalendar))) setBusy(false);
+    if (!(await onDisconnect(provider, removeData))) setBusy(false);
   }
 
   async function connect() {
@@ -118,7 +120,20 @@ function ProviderCard({
         {card.disconnect &&
           (confirming ? (
             <div role="group" aria-label={`Disconnect ${provider.name}?`} className="flex flex-wrap items-center gap-2 rounded bg-red-50 p-2">
-              {asksToDeleteCalendar(provider.provider) ? (
+              {asksToDeleteActivities(provider.provider) ? (
+                <>
+                  <span>
+                    Disconnect {provider.name}? Levitate forgets it here; to stop your iPhone sending workouts, disconnect it in the Levitate app too. Also delete
+                    the activities it imported?
+                  </span>
+                  <button type="button" disabled={busy} onClick={() => void disconnect(true)} className="rounded bg-red-700 px-2 py-0.5 font-medium text-white">
+                    Disconnect and delete the activities
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => void disconnect(false)} className="rounded border border-red-700 px-2 py-0.5 font-medium text-red-700">
+                    Disconnect, keep the activities
+                  </button>
+                </>
+              ) : asksToDeleteCalendar(provider.provider) ? (
                 <>
                   <span>
                     Disconnect {provider.name}? Levitate stops writing to it and forgets its sign-in. Also delete the Levitate calendar and its events from your Google
@@ -212,12 +227,20 @@ export default function IntegrationsView() {
     }
   }
 
-  async function disconnect(p: Integration, deleteCalendar: boolean): Promise<boolean> {
+  async function disconnect(p: Integration, removeData: boolean): Promise<boolean> {
     setNotice(null);
+    const deleteCalendar = removeData && asksToDeleteCalendar(p.provider);
+    const deleteActivities = removeData && asksToDeleteActivities(p.provider);
     try {
-      const res = await api.send(disconnectRequest(p.provider, deleteCalendar));
+      const res = await api.send(disconnectRequest(p.provider, deleteCalendar, deleteActivities));
       if (res.ok) {
-        setNotice(deleteCalendar ? `Disconnected ${p.name} and deleted the Levitate calendar.` : `Disconnected ${p.name}.`);
+        setNotice(
+          deleteCalendar
+            ? `Disconnected ${p.name} and deleted the Levitate calendar.`
+            : deleteActivities
+              ? `Disconnected ${p.name} and deleted the activities it imported.`
+              : `Disconnected ${p.name}.`,
+        );
         reload();
         return true;
       }

@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   appCallbackURL,
+  asksToDeleteActivities,
   asksToDeleteCalendar,
   callbackFailure,
   callbackRequest,
@@ -158,4 +159,46 @@ test("callbackFailure", () => {
   assert.equal(callbackFailure(400, "Google Calendar access was not granted"), "Google Calendar access was not granted");
   assert.equal(callbackFailure(404, ""), "Google Calendar is not available here.");
   assert.match(callbackFailure(502, ""), /could not be connected/);
+});
+
+const health = {
+  provider: "apple_health", kind: "device", name: "Apple Health", available: true, connected: false, status: null, account_name: null,
+  last_sync_at: null, last_error: null, importing: false, imported_count: 0,
+};
+
+test("Apple Health, until the app has synced, says to set it up in the iPhone app and offers nothing to click", () => {
+  assert.deepEqual(integrationCard(health), {
+    state: "Set up in the Levitate iPhone app",
+    tone: "gray",
+    reason: null,
+    importing: null,
+    connect: "hidden",
+    disconnect: false,
+  });
+  assert.deepEqual(integrationNotes(health), [
+    "Apple Health is read on your iPhone. In the Levitate app, open Profile → Integrations and connect Apple Health; its workouts then show here.",
+  ]);
+});
+
+test("Apple Health, once the app has synced, is connected and can be disconnected", () => {
+  const connected = { ...health, connected: true, status: "connected", last_sync_at: "2026-12-17T08:05:00Z", imported_count: 4 };
+  assert.deepEqual(integrationCard(connected), {
+    state: "Connected",
+    tone: "green",
+    reason: null,
+    importing: null,
+    connect: "hidden",
+    disconnect: true,
+  });
+  // The first batch is the import: no progress to count.
+  assert.equal(integrationCard({ ...connected, last_sync_at: null, importing: true }).importing, null);
+  assert.deepEqual(integrationNotes(connected), []);
+});
+
+test("disconnecting Apple Health can delete the activities it imported", () => {
+  assert.equal(asksToDeleteActivities("apple_health"), true);
+  assert.equal(asksToDeleteActivities("strava"), false);
+  assert.equal(asksToDeleteCalendar("apple_health"), false);
+  assert.deepEqual(disconnectRequest("apple_health", false, true), { method: "DELETE", path: "/integrations/apple_health?delete_activities=true" });
+  assert.deepEqual(disconnectRequest("apple_health", false, false), { method: "DELETE", path: "/integrations/apple_health" });
 });
