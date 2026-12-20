@@ -28,6 +28,7 @@ func NewIntegrationHandler(store *db.IntegrationConnectionStore, registry *integ
 // token.
 type integrationStatus struct {
 	Provider    string     `json:"provider"`
+	Kind        string     `json:"kind"`
 	Name        string     `json:"name"`
 	Available   bool       `json:"available"`
 	Connected   bool       `json:"connected"`
@@ -67,7 +68,7 @@ func (h *IntegrationHandler) List(w http.ResponseWriter, r *http.Request) {
 // statusOf is provider p with the caller's connection to it, nil when there
 // is none.
 func statusOf(p integrations.Provider, c *db.IntegrationConnection) integrationStatus {
-	s := integrationStatus{Provider: p.Name, Name: p.Label, Available: p.Available}
+	s := integrationStatus{Provider: p.Name, Kind: p.Kind, Name: p.Label, Available: p.Available}
 	if c != nil {
 		status := c.Status
 		s.Connected, s.Status, s.AccountName, s.LastSyncAt, s.LastError = true, &status, c.ExternalAccountName, c.LastSyncAt, c.LastError
@@ -80,6 +81,8 @@ func statusOf(p integrations.Provider, c *db.IntegrationConnection) integrationS
 // Disconnect removes the caller's connection to the provider, revoking it
 // with the provider when it can. With ?delete_calendar=true it first deletes
 // the calendar the integration made (Google Calendar's Levitate calendar).
+// With ?delete_activities=true it also deletes the activities that came from
+// the provider (Apple Health's workouts).
 func (h *IntegrationHandler) Disconnect(w http.ResponseWriter, r *http.Request) {
 	provider := chi.URLParam(r, "provider")
 	if _, ok := h.registry.Get(provider); !ok {
@@ -94,7 +97,19 @@ func (h *IntegrationHandler) Disconnect(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
-	err := h.registry.Disconnect(r.Context(), h.store, authmiddleware.GetUserID(r), provider, deleteCalendar)
+	deleteActivities := false
+	if raw := r.URL.Query().Get("delete_activities"); raw != "" {
+		var err error
+		if deleteActivities, err = strconv.ParseBool(raw); err != nil {
+			http.Error(w, "delete_activities must be true or false", http.StatusBadRequest)
+			return
+		}
+	}
+	userID := authmiddleware.GetUserID(r)
+	err := h.registry.Disconnect(r.Context(), h.store, userID, provider, deleteCalendar)
+	if err == nil && deleteActivities {
+		err = h.store.DeleteActivities(r.Context(), userID, provider)
+	}
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		http.Error(w, "not connected", http.StatusNotFound)
