@@ -98,8 +98,8 @@ func TestIntegrations_List_NothingConfigured(t *testing.T) {
 	token := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
 
 	rows, _ := getIntegrations(t, srv.URL, token)
-	if len(rows) != 2 || rows[0].Provider != "strava" || rows[1].Provider != "google_calendar" {
-		t.Fatalf("providers = %+v, want strava and google_calendar", rows)
+	if len(rows) != 3 || rows[0].Provider != "strava" || rows[1].Provider != "google_calendar" || rows[2].Provider != "wahoo" {
+		t.Fatalf("providers = %+v, want strava, google_calendar and wahoo", rows)
 	}
 	for _, r := range rows {
 		if r.Available || r.Connected || r.Status != nil || r.Name == "" {
