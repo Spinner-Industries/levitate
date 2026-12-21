@@ -127,8 +127,10 @@ extension APIClient {
                              body: Body(name: name, isOptional: isOptional, sessionMode: sessionMode))
     }
 
-    func deleteWorkoutSection(workoutId: String, sectionId: String) async throws {
-        try await delete("/my-workouts/\(workoutId)/sections/\(sectionId)")
+    /// Deletes a section. One that still holds exercises is refused with a
+    /// conflict unless `deletingContents` is set, which deletes them with it.
+    func deleteWorkoutSection(workoutId: String, sectionId: String, deletingContents: Bool = false) async throws {
+        try await delete("/my-workouts/\(workoutId)/sections/\(sectionId)\(deletingContents ? "?contents=delete" : "")")
     }
 
     func reorderWorkoutSections(workoutId: String, sectionIds: [String]) async throws -> [WorkoutSection] {

@@ -13740,7 +13740,9 @@ paths:
       operationId: deleteWorkoutSection
       tags:
       - Workouts
-      summary: Deletes an empty section.
+      summary: Deletes a section.
+      description: A section that still holds exercises or groups is refused with 409 unless
+        `contents=delete` is sent, which deletes them with the section.
       security:
       - bearer: []
       parameters:
@@ -13754,9 +13756,19 @@ paths:
         required: true
         schema:
           type: string
+      - name: contents
+        in: query
+        required: false
+        description: Set to `delete` to delete the section's exercises and groups with it.
+        schema:
+          type: string
+          enum:
+          - delete
       responses:
         '204':
           description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

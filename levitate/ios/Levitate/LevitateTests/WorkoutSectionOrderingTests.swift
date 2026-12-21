@@ -275,6 +275,20 @@ final class WorkoutSectionOrderingTests: XCTestCase {
         }
     }
 
+    func testDeleteSectionWithContentsSendsQuery() async throws {
+        defer { WorkoutSectionURLProtocolMock.requestHandler = nil }
+        let client = makeClient()
+        WorkoutSectionURLProtocolMock.requestHandler = { request in
+            XCTAssertEqual(request.url?.path, "/my-workouts/workout-id/sections/section-id")
+            XCTAssertEqual(request.url?.query, "contents=delete")
+            XCTAssertEqual(request.httpMethod, "DELETE")
+            return Self.response(for: request, status: 204, body: "")
+        }
+
+        try await client.deleteWorkoutSection(workoutId: "workout-id", sectionId: "section-id",
+                                              deletingContents: true)
+    }
+
     private func makeClient() -> APIClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [WorkoutSectionURLProtocolMock.self]

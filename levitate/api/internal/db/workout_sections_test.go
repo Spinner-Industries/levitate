@@ -309,7 +309,7 @@ func TestWorkoutStore_DeleteSection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateSection empty: %v", err)
 	}
-	if err := store.DeleteSection(ctx, empty.ID, workoutID, userID); err != nil {
+	if err := store.DeleteSection(ctx, empty.ID, workoutID, userID, false); err != nil {
 		t.Fatalf("DeleteSection empty: %v", err)
 	}
 	var exists bool
@@ -333,9 +333,76 @@ func TestWorkoutStore_DeleteSection(t *testing.T) {
 		if err != nil {
 			t.Fatalf("insert %s: %v", child, err)
 		}
-		if err := store.DeleteSection(ctx, section.ID, workoutID, userID); !errors.Is(err, db.ErrSectionNotEmpty) {
+		if err := store.DeleteSection(ctx, section.ID, workoutID, userID, false); !errors.Is(err, db.ErrSectionNotEmpty) {
 			t.Errorf("DeleteSection used by %s = %v, want ErrSectionNotEmpty", child, err)
 		}
+	}
+}
+
+// With its contents, a section goes along with its exercises, its groups and
+// those groups' members; the rest of the workout stays.
+func TestWorkoutStore_DeleteSectionWithContents(t *testing.T) {
+	store, ctx, userID, workoutID := newSectionTestWorkout(t, "Section delete contents workout")
+	pool := testutil.Connect(t)
+
+	doomed, err := store.CreateSection(ctx, workoutID, userID, "Doomed")
+	if err != nil {
+		t.Fatalf("CreateSection doomed: %v", err)
+	}
+	kept, err := store.CreateSection(ctx, workoutID, userID, "Kept")
+	if err != nil {
+		t.Fatalf("CreateSection kept: %v", err)
+	}
+	var groupID string
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO workout_supersets (workout_id, name, section, section_id)
+		VALUES ($1, 'Group', 'doomed', $2) RETURNING id`, workoutID, doomed.ID).Scan(&groupID); err != nil {
+		t.Fatalf("insert group: %v", err)
+	}
+	for _, row := range []struct {
+		name, section, sectionID string
+		groupID                  *string
+	}{
+		{"Loose", "doomed", doomed.ID, nil},
+		{"Member", "doomed", doomed.ID, &groupID},
+		{"Survivor", "kept", kept.ID, nil},
+	} {
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO workout_exercises (workout_id, exercise_name, section, section_id, superset_id)
+			VALUES ($1, $2, $3, $4, $5)`, workoutID, row.name, row.section, row.sectionID, row.groupID); err != nil {
+			t.Fatalf("insert exercise %s: %v", row.name, err)
+		}
+	}
+
+	if err := store.DeleteSection(ctx, doomed.ID, workoutID, userID, true); err != nil {
+		t.Fatalf("DeleteSection with contents: %v", err)
+	}
+
+	var sections, groups int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM workout_sections WHERE workout_id=$1`, workoutID).Scan(&sections); err != nil {
+		t.Fatalf("count sections: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM workout_supersets WHERE workout_id=$1`, workoutID).Scan(&groups); err != nil {
+		t.Fatalf("count groups: %v", err)
+	}
+	if sections != 1 || groups != 0 {
+		t.Errorf("after delete: %d sections, %d groups; want 1, 0", sections, groups)
+	}
+	rows, err := pool.Query(ctx, `SELECT exercise_name FROM workout_exercises WHERE workout_id=$1`, workoutID)
+	if err != nil {
+		t.Fatalf("query exercises: %v", err)
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatalf("scan exercise: %v", err)
+		}
+		names = append(names, name)
+	}
+	if len(names) != 1 || names[0] != "Survivor" {
+		t.Errorf("exercises after delete = %v, want [Survivor]", names)
 	}
 }
 
