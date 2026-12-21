@@ -159,7 +159,8 @@ final class FirstWorkoutTourUITests: XCTestCase {
         let squat = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Squat'")).firstMatch
         XCTAssertTrue(squat.waitForExistence(timeout: 10))
         squat.tap()
-        let addExercise = app.navigationBars["Add Exercise"].buttons["Add"]
+        // The picker under this sheet is titled Add Exercise too, with an Add of its own.
+        let addExercise = app.buttons["addExerciseToWorkoutButton"]
         XCTAssertTrue(addExercise.waitForExistence(timeout: 10))
         XCTAssertTrue(app.textFields["Sets"].exists)
         XCTAssertTrue(app.textFields["Reps"].exists)

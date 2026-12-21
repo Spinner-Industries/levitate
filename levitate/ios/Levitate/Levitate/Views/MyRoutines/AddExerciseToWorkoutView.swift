@@ -285,6 +285,7 @@ struct AddExerciseToWorkoutView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Add") { submit() }
                         .disabled(selectedExercise == nil || isSubmitting)
+                        .accessibilityIdentifier("addExerciseToWorkoutButton")
                 }
             }
         }
