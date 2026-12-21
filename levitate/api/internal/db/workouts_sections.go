@@ -92,7 +92,11 @@ func (s *WorkoutStore) UpdateSectionWithOptional(ctx context.Context, sectionID,
 	return section, nil
 }
 
-func (s *WorkoutStore) DeleteSection(ctx context.Context, sectionID, workoutID, userID string) error {
+// DeleteSection removes a section from a workout owned by userID. A section
+// that still holds exercises or groups is refused with ErrSectionNotEmpty
+// unless withContents is set, in which case they are deleted with it: every
+// exercise in the section, every group in it, and those groups' members.
+func (s *WorkoutStore) DeleteSection(ctx context.Context, sectionID, workoutID, userID string, withContents bool) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -123,8 +127,26 @@ func (s *WorkoutStore) DeleteSection(ctx context.Context, sectionID, workoutID, 
 		)`, workoutID, sectionID).Scan(&inUse); err != nil {
 		return err
 	}
-	if inUse {
+	if inUse && !withContents {
 		return ErrSectionNotEmpty
+	}
+	if inUse {
+		const inSection = `workout_id=$1 AND (section_id=$2 OR superset_id IN (
+			SELECT id FROM workout_supersets WHERE workout_id=$1 AND section_id=$2))`
+		// exercise_log_notes.exercise_id is a bare FK, as in DeleteExercise:
+		// detach the notes so they do not block the delete.
+		if _, err := tx.Exec(ctx, `
+			UPDATE exercise_log_notes SET exercise_id=NULL
+			WHERE exercise_id IN (SELECT id FROM workout_exercises WHERE `+inSection+`)`,
+			workoutID, sectionID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM workout_exercises WHERE `+inSection, workoutID, sectionID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM workout_supersets WHERE workout_id=$1 AND section_id=$2`, workoutID, sectionID); err != nil {
+			return err
+		}
 	}
 
 	tag, err := tx.Exec(ctx, `DELETE FROM workout_sections WHERE id=$1 AND workout_id=$2`, sectionID, workoutID)

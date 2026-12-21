@@ -7,6 +7,9 @@ struct EditWorkoutView: View {
     let workoutId: String
     var onSaved: (Workout) -> Void
     var onSectionsChanged: ([WorkoutSection]) -> Void
+    /// Called after a section was deleted along with its exercises, so the
+    /// caller's copy of the workout's exercises is out of date.
+    var onSectionContentsDeleted: () -> Void
     /// Called with the newest version when an edit hit a version that was
     /// replaced while this screen was open; the screen then closes.
     var onWorkoutReplaced: (String) -> Void
@@ -29,6 +32,10 @@ struct EditWorkoutView: View {
     @State private var sectionAlertMessage: String?
     @State private var editMode: EditMode = .inactive
     @State private var replacedVersionID: String?
+    /// Chosen for deletion in Section Settings; deleted once that sheet closes.
+    @State private var sectionPendingDelete: WorkoutSection?
+    /// Still holds exercises; waits on the confirmation to delete them too.
+    @State private var sectionToDeleteWithContents: WorkoutSection?
 
     private let sessionModes = [("youLead", "You Lead"), ("appLeads", "App Leads")]
 
@@ -36,12 +43,14 @@ struct EditWorkoutView: View {
          initialRestDuration: Int, initialSetupDuration: Int, initialSportId: String?,
          initialNotes: String?, initialSections: [WorkoutSection],
          onSectionsChanged: @escaping ([WorkoutSection]) -> Void,
+         onSectionContentsDeleted: @escaping () -> Void = {},
          onWorkoutReplaced: @escaping (String) -> Void = { _ in },
          updateSection: @escaping WorkoutSectionUpdate = WorkoutSectionSettingsSheet.updateWithAPI,
          onSaved: @escaping (Workout) -> Void) {
         self.workoutId = workoutId
         self.onSaved = onSaved
         self.onSectionsChanged = onSectionsChanged
+        self.onSectionContentsDeleted = onSectionContentsDeleted
         self.onWorkoutReplaced = onWorkoutReplaced
         self.updateSection = updateSection
         _name = State(initialValue: initialName)
@@ -99,7 +108,7 @@ struct EditWorkoutView: View {
                         .textCase(nil)
                     }
                 } footer: {
-                    Text("Tap a section to edit it. Swipe left to delete an empty section.")
+                    Text("Tap a section to edit or delete it.")
                 }
 
                 Section {
@@ -162,15 +171,34 @@ struct EditWorkoutView: View {
             }
             .sheet(item: $sectionToRename, onDismiss: {
                 // The section sheet found the workout replaced; close this one too.
-                if let latest = replacedVersionID { workoutReplaced(latest) }
+                if let latest = replacedVersionID {
+                    workoutReplaced(latest)
+                } else if let section = sectionPendingDelete {
+                    sectionPendingDelete = nil
+                    deleteSection(section)
+                }
             }) { section in
                 WorkoutSectionSettingsSheet(workoutId: workoutId, section: section,
                                             update: updateSection,
-                                            onWorkoutReplaced: { replacedVersionID = $0 }) { updated in
+                                            onWorkoutReplaced: { replacedVersionID = $0 },
+                                            onDelete: { sectionPendingDelete = section }) { updated in
                     if let index = sections.firstIndex(where: { $0.id == updated.id }) {
                         sections[index] = updated
                     }
                     onSectionsChanged(sections)
+                }
+            }
+            .confirmationDialog(
+                "“\(sectionToDeleteWithContents?.name ?? "")” still has exercises. Delete them too?",
+                isPresented: Binding(
+                    get: { sectionToDeleteWithContents != nil },
+                    set: { if !$0 { sectionToDeleteWithContents = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: sectionToDeleteWithContents
+            ) { section in
+                Button("Delete Section and Exercises", role: .destructive) {
+                    deleteSection(section, deletingContents: true)
                 }
             }
             .alert("Could Not Update Sections", isPresented: Binding(
@@ -222,22 +250,31 @@ struct EditWorkoutView: View {
 
     private func deleteSections(at offsets: IndexSet) {
         guard let index = offsets.first else { return }
-        let section = sections[index]
+        deleteSection(sections[index])
+    }
+
+    /// Deletes an empty section at once. One that still holds exercises is
+    /// refused by the API, and the athlete is asked whether to delete them too.
+    private func deleteSection(_ section: WorkoutSection, deletingContents: Bool = false) {
         Task {
             do {
-                try await APIClient.shared.deleteWorkoutSection(workoutId: workoutId, sectionId: section.id)
+                try await APIClient.shared.deleteWorkoutSection(
+                    workoutId: workoutId, sectionId: section.id, deletingContents: deletingContents)
                 await MainActor.run {
                     sections.removeAll { $0.id == section.id }
                     onSectionsChanged(sections)
+                    if deletingContents { onSectionContentsDeleted() }
                 }
             } catch {
                 if await handledReplacement(error) { return }
                 let notEmpty: Bool
                 if case .conflict? = error as? APIError { notEmpty = true } else { notEmpty = false }
                 await MainActor.run {
-                    sectionAlertMessage = notEmpty
-                        ? "Move or delete this section’s exercises first, then try again."
-                        : "Failed to delete the section. Please try again."
+                    if notEmpty && !deletingContents {
+                        sectionToDeleteWithContents = section
+                    } else {
+                        sectionAlertMessage = "Failed to delete the section. Please try again."
+                    }
                 }
             }
         }
@@ -321,6 +358,8 @@ struct WorkoutSectionSettingsSheet: View {
     let section: WorkoutSection
     var update: WorkoutSectionUpdate
     var onWorkoutReplaced: (String) -> Void
+    /// The athlete chose Delete Section; the sheet closes and the caller deletes it.
+    var onDelete: () -> Void
     var onSaved: (WorkoutSection) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -332,11 +371,13 @@ struct WorkoutSectionSettingsSheet: View {
 
     init(workoutId: String, section: WorkoutSection, update: @escaping WorkoutSectionUpdate,
          onWorkoutReplaced: @escaping (String) -> Void,
+         onDelete: @escaping () -> Void,
          onSaved: @escaping (WorkoutSection) -> Void) {
         self.workoutId = workoutId
         self.section = section
         self.update = update
         self.onWorkoutReplaced = onWorkoutReplaced
+        self.onDelete = onDelete
         self.onSaved = onSaved
         _name = State(initialValue: section.name)
         _isOptional = State(initialValue: section.isOptional)
@@ -367,6 +408,14 @@ struct WorkoutSectionSettingsSheet: View {
                     Text("How it runs")
                 } footer: {
                     Text("Guided sections open step by step when the athlete reaches them. Self-paced sections stay in the list.")
+                }
+                Section {
+                    Button("Delete Section", role: .destructive) {
+                        onDelete()
+                        dismiss()
+                    }
+                    .disabled(isSubmitting)
+                    .accessibilityIdentifier("deleteSectionButton")
                 }
                 if let errorMessage {
                     Section { Text(errorMessage).foregroundStyle(Color.Theme.danger) }

@@ -169,8 +169,9 @@ func TestWorkoutSections_GoldenPathRegression(t *testing.T) {
 	}
 
 	requestJSON("DELETE", workoutPath+"/sections/"+customID, "", http.StatusConflict, nil)
-	requestJSON("DELETE", workoutPath+"/exercises/"+customExercise["id"].(string), "", http.StatusNoContent, nil)
-	requestJSON("DELETE", workoutPath+"/sections/"+customID, "", http.StatusNoContent, nil)
+	requestJSON("DELETE", workoutPath+"/sections/"+customID+"?contents=keep", "", http.StatusBadRequest, nil)
+	requestJSON("DELETE", workoutPath+"/sections/"+customID+"?contents=delete", "", http.StatusNoContent, nil)
+	requestJSON("DELETE", workoutPath+"/exercises/"+customExercise["id"].(string), "", http.StatusNotFound, nil)
 
 	for _, fixture := range []struct{ name, section string }{
 		{"Warmup Squat", "Warmup"},

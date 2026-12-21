@@ -204,6 +204,7 @@ struct WorkoutDetailView: View {
     @State private var completionLog: WorkoutLogSummary?
     @State private var selectedLog: WorkoutLogSummary?
     @State private var isLoading = false
+    @State private var sectionContentsDeleted = false
     @State private var showAddExercise = false
     @State private var showEditWorkout = false
     @State private var showDeleteConfirm = false
@@ -383,7 +384,7 @@ struct WorkoutDetailView: View {
                     combine(with: selected)
                 }
             }
-            .sheet(isPresented: $showEditWorkout, onDismiss: reloadReplacedVersion) { editWorkoutSheet }
+            .sheet(isPresented: $showEditWorkout, onDismiss: editWorkoutDismissed) { editWorkoutSheet }
             .sheet(item: $restEditTarget, onDismiss: reloadReplacedVersion) { target in
                 RestTimerEditSheet(
                     target: target,
@@ -505,8 +506,11 @@ struct WorkoutDetailView: View {
                 onSectionsChanged: { sections in
                     self.detail?.sections = sections
                 },
+                onSectionContentsDeleted: { sectionContentsDeleted = true },
                 onWorkoutReplaced: workoutReplaced
             ) { updated in
+                // The reload below covers a deleted section's exercises too.
+                sectionContentsDeleted = false
                 onUpdated(updated)
                 // The server creates a new workout version (new UUID) on every metadata
                 // edit and copies exercises into it with new exercise IDs.  We must
@@ -1697,6 +1701,15 @@ struct WorkoutDetailView: View {
     /// once the sheet has gone, so the notice isn't lost to its dismissal.
     private func workoutReplaced(_ latest: String) {
         replacedVersionID = latest
+    }
+
+    /// A section deleted with its exercises leaves this screen's exercise
+    /// list out of date; fetch what is left once Edit Workout has closed.
+    private func editWorkoutDismissed() {
+        let reloadExercises = sectionContentsDeleted && replacedVersionID == nil
+        sectionContentsDeleted = false
+        reloadReplacedVersion()
+        if reloadExercises { Task { await load() } }
     }
 
     private func reloadReplacedVersion() {
