@@ -285,6 +285,7 @@ struct AddExerciseToWorkoutView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Add") { submit() }
                         .disabled(selectedExercise == nil || isSubmitting)
+                        .accessibilityIdentifier("addExerciseToWorkoutButton")
                 }
             }
         }
@@ -369,6 +370,13 @@ struct AddExerciseToWorkoutView: View {
                         videoURL: trimmedVideoURL.isEmpty ? nil : trimmedVideoURL)
                     let slot = try await APIClient.shared.addMovementSlot(workoutId: workoutId, body: body)
                     await MainActor.run { onAdded(slot); dismiss() }
+                    return
+                }
+                if OnboardingUITestStub.isEnabled {
+                    let added = OnboardingUITestStub.shared.addExercise(
+                        exercise, to: workoutId, sets: sets, reps: exercise.exerciseType == "set" ? reps : nil,
+                        section: effectiveSection, sectionId: effectiveSectionId)
+                    await MainActor.run { onAdded(added); dismiss() }
                     return
                 }
                 let workoutExercise = try await APIClient.shared.addExerciseToWorkout(

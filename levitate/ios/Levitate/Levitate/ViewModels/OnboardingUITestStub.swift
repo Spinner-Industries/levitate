@@ -15,13 +15,20 @@ import Foundation
 ///   * `UI_TEST_PROFILE_FAILURES` — profile loads that fail before one succeeds
 ///   * `UI_TEST_ACCEPT_TERMS_FAILURE=1` — accepting terms fails
 ///   * `UI_TEST_ONBOARDING_FAILURE=1` — saving onboarding answers fails
+///   * `UI_TEST_KEEP_TOUR=1` — keep the first workout tour as an earlier
+///     launch left it, for a test that relaunches
 ///
 /// What the app saves is kept, so a reload on foreground sees it as the API would.
 ///
 /// The starter step gets two Marketplace progressions — "Starter
 /// Strength" (strength) and "Muscle Builder" (hypertrophy) — and one workout,
 /// "Sprint Session", for the no-match fallback. Week one scheduled and
-/// workouts added here are what Home's plan shows (`weekPlan()`).
+/// workouts added here are what Home's plan shows (`weekPlan()`). Each of
+/// them opens as Push-Up and Plank Hold (`workoutDetail`), and a session
+/// saved from one is answered here (`saveLog`), so the first workout tour
+/// runs from Home to the completion screen. A workout created in Train is
+/// kept here, with the exercises added to it (from a catalog of Squat
+/// alone) and its place on This Week, for the guided first workout.
 @MainActor
 final class OnboardingUITestStub {
     static let launchArgument = "--ui-testing-onboarding"
@@ -38,6 +45,7 @@ final class OnboardingUITestStub {
     private var profile: UserProfile
     private var scheduled: [ScheduledWorkout] = []
     private var queued: [QueuedWorkout] = []
+    private var created: [WorkoutDetail] = []
 
     init(environment: [String: String] = ProcessInfo.processInfo.environment) {
         self.environment = environment
@@ -57,9 +65,15 @@ final class OnboardingUITestStub {
         default:
             profile = Self.profile(termsAcceptedAt: nil)
         }
-        // Answers left pending by an earlier test run would hide onboarding.
+        // Answers left pending by an earlier test run would hide onboarding,
+        // and its tour or unfinished session would show on Home.
         if Self.isEnabled {
             OnboardingCompletion.clearPending(for: Self.userID)
+            WorkoutDraftStore.shared.remove()
+            if environment["UI_TEST_KEEP_TOUR"] != "1" {
+                UserDefaults.standard.removeObject(forKey: FirstWorkoutTour.key(for: Self.userID))
+                UserDefaults.standard.removeObject(forKey: FirstWorkoutGuide.key(for: Self.userID))
+            }
         }
     }
 
@@ -98,6 +112,87 @@ final class OnboardingUITestStub {
         WeekPlan(queued: queued, scheduled: scheduled)
     }
 
+    /// A workout created in Train as it is now; any other on the week, as
+    /// the App Leads fixture's two exercises.
+    func workoutDetail(id: String) -> WorkoutDetail {
+        if let made = created.first(where: { $0.id == id }) { return made }
+        let name = scheduled.first { $0.workoutId == id }?.workoutName
+            ?? queued.first { $0.workoutId == id }?.workoutName
+            ?? id
+        return WorkoutDetail(
+            id: id, name: name, workoutType: "personal",
+            defaultSessionMode: "youLead", defaultRestDuration: 60, editPermission: "full",
+            notes: nil, sportId: nil, sportName: nil, setupDuration: 0, exerciseCount: 2,
+            rootId: id, version: 1, createdBy: nil,
+            sections: [.uiTestMain], exercises: WorkoutExercise.uiTestFixtures, supersets: []
+        )
+    }
+
+    func createWorkout(name: String, defaultSessionMode: String, defaultRestDuration: Int) -> Workout {
+        let id = "stub-created-\(created.count + 1)"
+        created.append(WorkoutDetail(
+            id: id, name: name, workoutType: "personalized",
+            defaultSessionMode: defaultSessionMode, defaultRestDuration: defaultRestDuration, editPermission: "full",
+            notes: nil, sportId: nil, sportName: nil, setupDuration: 0, exerciseCount: 0,
+            rootId: id, version: 1, createdBy: Self.userID.uuidString.lowercased(),
+            sections: [.uiTestMain], exercises: [], supersets: []
+        ))
+        return Workout(
+            id: id, name: name, workoutType: "personalized", defaultSessionMode: defaultSessionMode,
+            defaultRestDuration: defaultRestDuration, setupDuration: 0, editPermission: "full",
+            notes: nil, sportId: nil, sportName: nil, exerciseCount: 0, rootId: id, version: 1,
+            createdAt: Self.timestamp, updatedAt: Self.timestamp
+        )
+    }
+
+    func library() -> MyWorkoutsLibrary {
+        MyWorkoutsLibrary(personalized: created.map { detail in
+            Workout(
+                id: detail.id, name: detail.name, workoutType: detail.workoutType,
+                defaultSessionMode: detail.defaultSessionMode, defaultRestDuration: detail.defaultRestDuration,
+                setupDuration: 0, editPermission: detail.editPermission, notes: nil, sportId: nil, sportName: nil,
+                exerciseCount: detail.exercises.count, rootId: detail.rootId, version: 1,
+                createdAt: Self.timestamp, updatedAt: Self.timestamp
+            )
+        })
+    }
+
+    var exerciseLibrary: ExercisePickerLibrary {
+        ExercisePickerLibrary(catalog: Exercise.uiTestFixtures.filter { $0.name == "Squat" })
+    }
+
+    func addExercise(_ exercise: Exercise, to workoutId: String, sets: Int?, reps: Int?,
+                     section: String, sectionId: String?) -> WorkoutExercise {
+        let index = created.firstIndex { $0.id == workoutId }
+        let added = WorkoutExercise(
+            id: "stub-exercise-\(UUID().uuidString)", workoutId: workoutId, movementId: exercise.movementId,
+            movementName: exercise.movementName, exerciseName: exercise.name, exerciseType: exercise.exerciseType,
+            section: section, sectionId: sectionId, sortOrder: index.map { created[$0].exercises.count } ?? 0,
+            suggestedSets: sets, suggestedReps: reps, resistanceType: exercise.resistanceType,
+            weightType: exercise.weightType, laterality: exercise.laterality, suggestedDuration: nil,
+            suggestedDistance: nil, distanceUnit: nil, restDuration: nil, interSideRestSec: nil, notes: nil,
+            supersetId: nil, movementNotes: nil, videoURL: nil, hasPhoto: false, movementInstructions: nil,
+            exerciseCatalogId: exercise.id, sets: nil, alternatives: nil, interval: nil, cardio: nil
+        )
+        if let index { created[index].exercises.append(added) }
+        return added
+    }
+
+    /// Adds to This Week, as Home's plan then shows it.
+    func queue(workoutId: String?, workoutName: String) -> QueuedWorkout {
+        let item = Self.queuedWorkout(workoutID: workoutId ?? "", name: workoutName)
+        queued.append(item)
+        return item
+    }
+
+    func saveLog(workoutID: String?, scheduledWorkoutID: String?, durationSeconds: Int) -> WorkoutLog {
+        WorkoutLog(
+            id: "stub-log-\(UUID().uuidString)", workoutID: workoutID, scheduledWorkoutID: scheduledWorkoutID,
+            gymId: nil, date: Self.timestamp, durationSeconds: durationSeconds, sessionMode: "appLeads",
+            notes: nil, createdAt: Self.timestamp
+        )
+    }
+
     var starterService: StarterProgramService {
         StarterProgramService(
             fetchProgressions: { Self.progressions },
@@ -122,7 +217,7 @@ final class OnboardingUITestStub {
                 }
             },
             addWorkout: { [self] workout in
-                queued.append(Self.queuedWorkout(workout))
+                queued.append(Self.queuedWorkout(workoutID: workout.id, name: workout.name))
             }
         )
     }
@@ -200,10 +295,10 @@ final class OnboardingUITestStub {
             """.utf8))
     }
 
-    private static func queuedWorkout(_ workout: Workout) -> QueuedWorkout {
+    private static func queuedWorkout(workoutID: String, name: String) -> QueuedWorkout {
         try! JSONDecoder().decode(QueuedWorkout.self, from: Data("""
-            {"id":"stub-queued-\(workout.id)","user_id":"\(userID.uuidString)","workout_id":"\(workout.id)",
-             "workout_name":"\(workout.name)","repeat_weekly":false,"week_start":"\(ScheduleWeek.dayKey(Date()))"}
+            {"id":"stub-queued-\(workoutID)","user_id":"\(userID.uuidString)","workout_id":"\(workoutID)",
+             "workout_name":"\(name)","repeat_weekly":false,"week_start":"\(ScheduleWeek.dayKey(Date()))"}
             """.utf8))
     }
 }

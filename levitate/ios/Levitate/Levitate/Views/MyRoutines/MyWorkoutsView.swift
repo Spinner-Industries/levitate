@@ -49,7 +49,12 @@ struct MyWorkoutsView: View {
     @State private var listVersion = 0
     @State private var removeError: Error?
     @State private var archiveRequest: ArchiveRequest?
+    /// A new workout the first workout guide goes on with, opened once Add
+    /// Workout has closed.
+    @State private var createdForGuide: Workout?
+    @State private var guidedWorkout: Workout?
     @Environment(AppNavigation.self) private var navigation: AppNavigation?
+    @EnvironmentObject private var userSession: UserSession
     private let fetchLibrary: () async throws -> MyWorkoutsLibrary
     private let deleteWorkout: (Workout) async throws -> Void
 
@@ -133,26 +138,21 @@ struct MyWorkoutsView: View {
                 }
             }
             .navigationDestination(for: Workout.self) { workout in
-                WorkoutDetailView(
-                    workout: workout,
-                    onUpdated: { updated in
-                        editLibrary { library in
-                            if let i = library.personalized.firstIndex(where: { $0.rootId == updated.rootId }) {
-                                library.personalized[i] = updated
-                            }
-                        }
-                    },
-                    onDeleted: { deletedRootId in
-                        editLibrary { $0.personalized.removeAll { $0.rootId == deletedRootId } }
-                    },
-                    onArchived: { archivedRootId in
-                        editLibrary { $0 = $0.archiving(rootId: archivedRootId) }
-                    }
-                )
+                detail(workout)
             }
-            .sheet(isPresented: $showAdd) {
+            .navigationDestination(item: $guidedWorkout) { workout in
+                detail(workout)
+            }
+            .sheet(isPresented: $showAdd, onDismiss: {
+                guidedWorkout = createdForGuide
+                createdForGuide = nil
+            }) {
                 AddWorkoutView { newWorkout in
                     editLibrary { $0.personalized.insert(newWorkout, at: 0) }
+                    if FirstWorkoutTour.runs(), let userID = userSession.profile?.id,
+                       FirstWorkoutGuide.shows(forRootID: newWorkout.rootId, for: userID) {
+                        createdForGuide = newWorkout
+                    }
                 }
             }
             .errorAlert("Couldn't Delete Workout", error: $deleteError)
@@ -166,6 +166,25 @@ struct MyWorkoutsView: View {
                 navigation?.createWorkout = false
             }
             .task { await load() }
+    }
+
+    private func detail(_ workout: Workout) -> some View {
+        WorkoutDetailView(
+            workout: workout,
+            onUpdated: { updated in
+                editLibrary { library in
+                    if let i = library.personalized.firstIndex(where: { $0.rootId == updated.rootId }) {
+                        library.personalized[i] = updated
+                    }
+                }
+            },
+            onDeleted: { deletedRootId in
+                editLibrary { $0.personalized.removeAll { $0.rootId == deletedRootId } }
+            },
+            onArchived: { archivedRootId in
+                editLibrary { $0 = $0.archiving(rootId: archivedRootId) }
+            }
+        )
     }
 
     private func workoutRow(_ workout: Workout, showBadge: Bool = false) -> some View {

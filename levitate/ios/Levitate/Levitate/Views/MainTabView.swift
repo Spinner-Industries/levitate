@@ -33,6 +33,23 @@ struct MainTabView: View {
         return emptyWeek
     }
 
+    /// Under the onboarding stub, the week's workouts open from the stub with
+    /// nothing logged yet, so the first workout tour can start one.
+    private static var homeFetchDetail: (String) async throws -> WorkoutDetail {
+        if OnboardingUITestStub.isEnabled {
+            return { OnboardingUITestStub.shared.workoutDetail(id: $0) }
+        }
+        return { try await APIClient.shared.fetchWorkoutDetail(id: $0) }
+    }
+
+    private static var homeFetchLogs: () async throws -> [WorkoutLogSummary] {
+        if OnboardingUITestStub.isEnabled {
+            let noLogs: () async throws -> [WorkoutLogSummary] = { [] }
+            return noLogs
+        }
+        return { try await APIClient.shared.fetchWorkoutLogs() }
+    }
+
     /// The Progress overview from a fixture under --ui-testing-progress, or a
     /// new account's under --ui-testing-empty-progress.
     private static var progressFetch: (String, ReportWeekStart) async throws -> ProgressOverviewData {
@@ -53,7 +70,7 @@ struct MainTabView: View {
     private var tabContent: some View {
         TabView(selection: $navigation.selectedTab) {
             NavigationStack {
-                HomeView(fetchPlan: Self.homeFetchPlan)
+                HomeView(fetchPlan: Self.homeFetchPlan, fetchDetail: Self.homeFetchDetail, fetchLogs: Self.homeFetchLogs)
                     .diagnosticsScreen("Home")
             }
             .tabItem { Label("Home", systemImage: AppIcon.home.systemImage) }

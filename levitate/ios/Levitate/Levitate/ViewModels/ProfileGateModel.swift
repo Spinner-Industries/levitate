@@ -52,12 +52,16 @@ final class ProfileGateModel: ObservableObject {
     }
 
     /// Ends onboarding: records the answers here first, so it stays dismissed
-    /// even when the save fails, then saves them.
+    /// even when the save fails, then saves them. The first workout tour
+    /// begins here, and only here.
     func finishOnboarding(
         _ answers: OnboardingAnswers,
         submit: (OnboardingAnswers, UserProfile) async throws -> UserProfile
     ) async {
         guard case .loaded(let profile) = state else { return }
+        if profile.onboardingCompletedAt == nil {
+            FirstWorkoutTour.begin(for: profile.id, in: defaults)
+        }
         OnboardingCompletion.setPending(answers, for: profile.id, in: defaults)
         do {
             let updated = try await submit(answers, profile)
