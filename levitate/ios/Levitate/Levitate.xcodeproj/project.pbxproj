@@ -499,6 +499,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Levitate uses the camera to let you attach a photo to a movement.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Levitate reads your workouts from Apple Health so rides, runs and other training count in your week.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Levitate only reads your workouts from Apple Health. It does not save anything to Apple Health.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Levitate uses your photo library to let you attach a photo to a movement.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -726,6 +727,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Levitate uses the camera to let you attach a photo to a movement.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Levitate reads your workouts from Apple Health so rides, runs and other training count in your week.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Levitate only reads your workouts from Apple Health. It does not save anything to Apple Health.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Levitate uses your photo library to let you attach a photo to a movement.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -769,6 +771,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Levitate uses the camera to let you attach a photo to a movement.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Levitate reads your workouts from Apple Health so rides, runs and other training count in your week.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Levitate only reads your workouts from Apple Health. It does not save anything to Apple Health.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Levitate uses your photo library to let you attach a photo to a movement.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
