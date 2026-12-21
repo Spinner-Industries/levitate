@@ -65,10 +65,13 @@ struct TrainView: View {
     }
 
     /// UI tests on the social stub read the workouts the share stub keeps, so
-    /// an accepted share shows up in the list.
+    /// an accepted share shows up in the list; on the onboarding stub, the
+    /// workouts created there.
     @ViewBuilder private var workouts: some View {
         if SocialUITestStub.isEnabled {
             MyWorkoutsView(fetchLibrary: { await WorkoutShareUITestStub.shared.library() })
+        } else if OnboardingUITestStub.isEnabled {
+            MyWorkoutsView(fetchLibrary: { OnboardingUITestStub.shared.library() })
         } else {
             MyWorkoutsView()
         }

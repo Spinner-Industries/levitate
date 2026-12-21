@@ -3,6 +3,7 @@ import AuthKit
 
 struct AddWorkoutView: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var userSession: UserSession
 
     var workoutType: String = "personalized"
     var onAdded: (Workout) -> Void
@@ -60,6 +61,11 @@ struct AddWorkoutView: View {
                     Section { Text(errorMessage).foregroundStyle(Color.Theme.danger) }
                 }
             }
+            .safeAreaInset(edge: .top) {
+                if let guideUserID {
+                    FirstWorkoutGuideStrip(userID: guideUserID, workoutRootID: nil)
+                }
+            }
             .navigationTitle("New Workout")
             .bugReportToolbarItem()
             .navigationBarTitleDisplayMode(.inline)
@@ -74,6 +80,11 @@ struct AddWorkoutView: View {
         }
     }
 
+    /// The user whose first workout tour may guide this workout.
+    private var guideUserID: UUID? {
+        FirstWorkoutTour.runs() ? userSession.profile?.id : nil
+    }
+
     private func submit() {
         isSubmitting = true
         errorMessage = nil
@@ -82,16 +93,27 @@ struct AddWorkoutView: View {
 
         Task {
             do {
-                let workout = try await APIClient.shared.createWorkout(
-                    name: trimmedName,
-                    workoutType: workoutType,
-                    defaultSessionMode: defaultSessionMode,
-                    defaultRestDuration: defaultRestDuration,
-                    setupDuration: 0,
-                    notes: trimmedNotes.isEmpty ? nil : trimmedNotes,
-                    sportId: selectedSportId
-                )
-                await MainActor.run { onAdded(workout); dismiss() }
+                let workout: Workout
+                if OnboardingUITestStub.isEnabled {
+                    workout = OnboardingUITestStub.shared.createWorkout(
+                        name: trimmedName, defaultSessionMode: defaultSessionMode,
+                        defaultRestDuration: defaultRestDuration)
+                } else {
+                    workout = try await APIClient.shared.createWorkout(
+                        name: trimmedName,
+                        workoutType: workoutType,
+                        defaultSessionMode: defaultSessionMode,
+                        defaultRestDuration: defaultRestDuration,
+                        setupDuration: 0,
+                        notes: trimmedNotes.isEmpty ? nil : trimmedNotes,
+                        sportId: selectedSportId
+                    )
+                }
+                await MainActor.run {
+                    if let guideUserID { FirstWorkoutGuide.workoutCreated(rootID: workout.rootId, for: guideUserID) }
+                    onAdded(workout)
+                    dismiss()
+                }
             } catch APIError.conflict(let message) {
                 await MainActor.run {
                     errorMessage = message

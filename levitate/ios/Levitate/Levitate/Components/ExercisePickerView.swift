@@ -9,6 +9,7 @@ struct ExercisePickerLibrary {
     var isEmpty: Bool { mine.isEmpty && catalog.isEmpty }
 
     static func fetch() async throws -> ExercisePickerLibrary {
+        if OnboardingUITestStub.isEnabled { return OnboardingUITestStub.shared.exerciseLibrary }
         async let catalog = APIClient.shared.fetchExercises()
         async let mine = APIClient.shared.fetchMyExercises()
         return try await ExercisePickerLibrary(mine: mine, catalog: catalog)

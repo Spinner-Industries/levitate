@@ -548,13 +548,18 @@ struct AddQueuedWorkoutSheet: View {
         errorMessage = nil
         Task {
             do {
-                let saved = try await APIClient.shared.createQueuedWorkout(
-                    workoutId: effectiveWorkout?.id,
-                    workoutName: workoutName,
-                    repeatWeekly: repeatWeekly,
-                    timesPerWeek: QueuedWorkoutEditor.timesPerWeek(weekdays: weekdays, chosen: timesPerWeek),
-                    weekdays: weekdays.sorted()
-                )
+                let saved: QueuedWorkout
+                if OnboardingUITestStub.isEnabled {
+                    saved = OnboardingUITestStub.shared.queue(workoutId: effectiveWorkout?.id, workoutName: workoutName)
+                } else {
+                    saved = try await APIClient.shared.createQueuedWorkout(
+                        workoutId: effectiveWorkout?.id,
+                        workoutName: workoutName,
+                        repeatWeekly: repeatWeekly,
+                        timesPerWeek: QueuedWorkoutEditor.timesPerWeek(weekdays: weekdays, chosen: timesPerWeek),
+                        weekdays: weekdays.sorted()
+                    )
+                }
                 await MainActor.run {
                     onSaved(saved)
                     dismiss()

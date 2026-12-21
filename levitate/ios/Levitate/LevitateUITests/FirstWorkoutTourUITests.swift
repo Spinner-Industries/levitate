@@ -5,7 +5,8 @@ import XCTest
 /// `OnboardingUITestStub`): its "Starter Strength" program schedules
 /// "Starter Strength A" today, its "Sprint Session" workout goes on the
 /// week's queue, and either opens as Push-Up then Plank Hold. The stub
-/// clears the tour at launch unless `UI_TEST_KEEP_TOUR=1`.
+/// clears the tour at launch unless `UI_TEST_KEEP_TOUR=1`. A workout
+/// created in Train is kept by the stub, whose exercise catalog is Squat.
 final class FirstWorkoutTourUITests: XCTestCase {
     var app: XCUIApplication!
 
@@ -129,7 +130,115 @@ final class FirstWorkoutTourUITests: XCTestCase {
         XCTAssertTrue(tourCard.waitForNonExistence(timeout: 5), "the card stayed after the first session")
     }
 
+    // MARK: - The guided first workout
+
+    func testBuildingTheFirstWorkoutWalksThroughThreeStepsBackToHome() throws {
+        forceExactExercisePicks()
+        app.launch()
+        buildMyOwn()
+
+        app.buttons["Create a workout"].tapWhenHittable(timeout: 10)
+
+        // 1. Name it, on Add Workout.
+        let guide = app.descendants(matching: .any)["firstWorkoutGuide"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 10), "no guide on Add Workout")
+        XCTAssertEqual(step("name").value as? String, "Current step")
+        XCTAssertTrue(step("name").label.hasPrefix("Step 1 of 3"), step("name").label)
+        let name = app.textFields["Name"]
+        name.tapWhenHittable()
+        name.typeText("Leg Day")
+        app.navigationBars["New Workout"].buttons["Save"].tap()
+
+        // 2. Add an exercise, on the new workout's own screen.
+        XCTAssertTrue(app.navigationBars["Leg Day"].waitForExistence(timeout: 10), "the new workout did not open")
+        XCTAssertTrue(guide.waitForExistence(timeout: 5))
+        XCTAssertEqual(step("name").value as? String, "Done")
+        XCTAssertEqual(step("exercise").value as? String, "Current step")
+        app.navigationBars["Leg Day"].buttons["Add"].tap()
+        app.buttons["Add Exercise…"].tapWhenHittable()
+        let squat = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Squat'")).firstMatch
+        XCTAssertTrue(squat.waitForExistence(timeout: 10))
+        squat.tap()
+        let addExercise = app.navigationBars["Add Exercise"].buttons["Add"]
+        XCTAssertTrue(addExercise.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.textFields["Sets"].exists)
+        XCTAssertTrue(app.textFields["Reps"].exists)
+        addExercise.tap()
+
+        // 3. Put it on this week.
+        XCTAssertTrue(app.navigationBars["Leg Day"].waitForExistence(timeout: 10))
+        XCTAssertTrue(waitForValue("Done", of: step("exercise")), "adding the exercise did not tick step 2")
+        XCTAssertEqual(step("week").value as? String, "Current step")
+        app.buttons["workoutDetailMenu"].tap()
+        app.buttons["Add to This Week"].tapWhenHittable()
+        app.navigationBars["Add to This Week"].buttons["Add"].tapWhenHittable()
+
+        // Back on Home, the tour card names the new workout.
+        let card = tourCard
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "not back on Home with the tour card")
+        XCTAssertTrue(app.tabBars.firstMatch.buttons["Home"].isSelected)
+        XCTAssertTrue(card.staticTexts["Leg Day"].exists, "the card does not name the new workout")
+        XCTAssertEqual(app.buttons["tourStartButton"].label, "Start your first workout")
+    }
+
+    func testClosingTheGuideKeepsTheWorkoutAndTheTour() throws {
+        app.launch()
+        buildMyOwn()
+        app.buttons["Create a workout"].tapWhenHittable(timeout: 10)
+
+        let guide = app.descendants(matching: .any)["firstWorkoutGuide"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 10))
+        app.buttons["firstWorkoutGuideClose"].tap()
+        XCTAssertTrue(guide.waitForNonExistence(timeout: 5))
+
+        let name = app.textFields["Name"]
+        name.tapWhenHittable()
+        name.typeText("Leg Day")
+        app.navigationBars["New Workout"].buttons["Save"].tap()
+
+        // Saved as ever: into the list, with no guide to follow.
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Leg Day'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the workout is not in the list")
+        XCTAssertFalse(app.navigationBars["Leg Day"].exists)
+        XCTAssertFalse(guide.exists)
+
+        // The tour goes on: Home still offers it.
+        app.tabBars.firstMatch.buttons["Home"].tap()
+        XCTAssertTrue(tourEmptyWeekLine.waitForExistence(timeout: 10))
+    }
+
+    func testWithoutTheTourCreatingAWorkoutShowsNoGuide() throws {
+        app.launchEnvironment["UI_TEST_PROFILE"] = "accepted"
+        app.launch()
+
+        app.buttons["Create a workout"].tapWhenHittable(timeout: 10)
+
+        XCTAssertTrue(app.navigationBars["New Workout"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.descendants(matching: .any)["firstWorkoutGuide"].exists)
+    }
+
     // MARK: - Helpers
+
+    private func step(_ name: String) -> XCUIElement {
+        app.descendants(matching: .any)["firstWorkoutGuideStep-\(name)"]
+    }
+
+    private func waitForValue(_ value: String, of element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    /// The add flow opens on the level used last; the exact level picks one
+    /// exercise straight from the list.
+    private func forceExactExercisePicks() {
+        app.launchArguments += ["-slotDrillDown.lastLevel", "exact"]
+    }
+
+    private func buildMyOwn() {
+        reachStarterStep(focus: "Strength")
+        app.buttons["I'll Build My Own"].tap()
+        XCTAssertTrue(app.tabBars.firstMatch.buttons["Home"].waitForExistence(timeout: 10))
+    }
 
     private var tourCard: XCUIElement {
         app.descendants(matching: .any)["firstWorkoutTourCard"]

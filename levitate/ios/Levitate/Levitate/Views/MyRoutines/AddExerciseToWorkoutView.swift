@@ -371,6 +371,13 @@ struct AddExerciseToWorkoutView: View {
                     await MainActor.run { onAdded(slot); dismiss() }
                     return
                 }
+                if OnboardingUITestStub.isEnabled {
+                    let added = OnboardingUITestStub.shared.addExercise(
+                        exercise, to: workoutId, sets: sets, reps: exercise.exerciseType == "set" ? reps : nil,
+                        section: effectiveSection, sectionId: effectiveSectionId)
+                    await MainActor.run { onAdded(added); dismiss() }
+                    return
+                }
                 let workoutExercise = try await APIClient.shared.addExerciseToWorkout(
                     workoutId: workoutId,
                     movementId: exercise.movementId,

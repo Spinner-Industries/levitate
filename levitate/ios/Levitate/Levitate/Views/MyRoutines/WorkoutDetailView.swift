@@ -38,6 +38,7 @@ struct WorkoutDetailView: View {
     // never spills into its label at accessibility sizes.
     @ScaledMetric(relativeTo: .body) private var scheduledIconWidth: CGFloat = 20
     @EnvironmentObject var userSession: UserSession
+    @Environment(AppNavigation.self) private var navigation: AppNavigation?
 
     /// At accessibility sizes an exercise name squeezed beside its type capsules,
     /// a superset name beside its capsules and buttons, and the Details mode
@@ -304,6 +305,7 @@ struct WorkoutDetailView: View {
                 SlotDrillDownView(workoutId: currentWorkoutId, sections: detail?.sections ?? [],
                                   onWorkoutReplaced: workoutReplaced) { exercise in
                     detail?.exercises.append(exercise)
+                    if let guideUserID { FirstWorkoutGuide.exerciseAdded(rootID: detailRootId, for: guideUserID) }
                     // A slot's options and preselected exercise come only with the detail.
                     if exercise.isSlot { Task { await load(id: currentWorkoutId) } }
                 }
@@ -358,13 +360,15 @@ struct WorkoutDetailView: View {
                 }
             }
             .sheet(isPresented: $showSchedule) {
-                ScheduleWorkoutSheet(workoutId: currentWorkoutId, workoutName: displayName)
+                ScheduleWorkoutSheet(workoutId: currentWorkoutId, workoutName: displayName, onScheduled: { scheduled in
+                    if FirstWorkoutGuide.isThisWeek(scheduled) { guidePutOnThisWeek() }
+                })
             }
             .sheet(item: $selectedLog) { log in
                 WorkoutLogDetailView(logID: log.id, title: log.workoutName)
             }
             .sheet(isPresented: $showAddToQueue) {
-                AddQueuedWorkoutSheet(onSaved: { _ in }, preselectedWorkout: builtWorkout)
+                AddQueuedWorkoutSheet(onSaved: { _ in guidePutOnThisWeek() }, preselectedWorkout: builtWorkout)
             }
             .fullScreenCover(isPresented: $showTogether) {
                 if let detail {
@@ -568,6 +572,11 @@ struct WorkoutDetailView: View {
         .navigationTitle(displayName)
         .bugReportToolbarItem()
         .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .top) {
+            if let guideUserID {
+                FirstWorkoutGuideStrip(userID: guideUserID, workoutRootID: detailRootId)
+            }
+        }
         .task {
             await load()
             if let autoStart, !didAutoStart, detail?.exercises.isEmpty == false {
@@ -1728,6 +1737,18 @@ struct WorkoutDetailView: View {
         }
     }
 
+    /// The user whose first workout guide may be on this workout.
+    private var guideUserID: UUID? {
+        FirstWorkoutTour.runs() ? userSession.profile?.id : nil
+    }
+
+    /// On this week: the guide's last step, which sends the user back to
+    /// Home, where the tour card names this workout.
+    private func guidePutOnThisWeek() {
+        guard let guideUserID, FirstWorkoutGuide.putOnThisWeek(rootID: detailRootId, for: guideUserID) else { return }
+        navigation?.selectedTab = .home
+    }
+
     private func load(id: String? = nil) async {
         isLoading = true
         let fetchId = id ?? currentWorkoutId
@@ -1740,6 +1761,8 @@ struct WorkoutDetailView: View {
             completionLog = sw.completionLog(in: logs)
         } else if SocialUITestStub.isEnabled {
             detail = WorkoutShareUITestStub.shared.detail(id: fetchId)
+        } else if OnboardingUITestStub.isEnabled {
+            detail = OnboardingUITestStub.shared.workoutDetail(id: fetchId)
         } else {
             detail = try? await APIClient.shared.fetchWorkoutDetail(id: fetchId)
         }
