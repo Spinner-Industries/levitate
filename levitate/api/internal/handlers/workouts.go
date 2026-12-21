@@ -1400,7 +1400,14 @@ func (h *WorkoutHandler) DeleteSection(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)
 	workoutID := chi.URLParam(r, "id")
 	sectionID := chi.URLParam(r, "sectionId")
-	err := h.store.DeleteSection(r.Context(), sectionID, workoutID, userID)
+	// contents=delete removes the section's exercises and groups with it;
+	// without it a section that still holds any is refused.
+	contents := r.URL.Query().Get("contents")
+	if contents != "" && contents != "delete" {
+		http.Error(w, "contents must be delete", http.StatusBadRequest)
+		return
+	}
+	err := h.store.DeleteSection(r.Context(), sectionID, workoutID, userID, contents == "delete")
 	if errors.Is(err, db.ErrSectionNotEmpty) {
 		http.Error(w, "section is not empty", http.StatusConflict)
 		return
