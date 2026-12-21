@@ -46,6 +46,8 @@ struct WorkoutCompletionView: View {
     @StateObject private var share = WorkoutShareModel()
     @EnvironmentObject private var userSession: UserSession
     @Environment(\.colorScheme) private var colorScheme
+    /// This session ended the first workout tour, so the closing line shows.
+    @State private var closesTour = false
 
     var body: some View {
         // Scrolls so the badge row and diagram never push Done off a small
@@ -79,6 +81,10 @@ struct WorkoutCompletionView: View {
                     }
                     .padding()
                     .cardStyle()
+
+                    if closesTour {
+                        closingLine
+                    }
 
                     if !savedLogIDs.isEmpty {
                         shareCard
@@ -163,6 +169,10 @@ struct WorkoutCompletionView: View {
         .sheet(item: $shareSheetItems) { ActivityShareSheet(items: $0) }
         .onAppear {
             share.applyDefault(userSession.profile?.shareWorkoutsByDefault ?? false)
+            if FirstWorkoutTour.runs(), let userID = userSession.profile?.id,
+               FirstWorkoutTour.finishSession(for: userID) {
+                closesTour = true
+            }
             // The badges are fixed when the screen appears, so this fires once.
             if !badges.isEmpty { UINotificationFeedbackGenerator().notificationOccurred(.success) }
         }
@@ -176,6 +186,23 @@ struct WorkoutCompletionView: View {
         .onChange(of: colorScheme) { _, _ in renderShareCard() }
         .task(id: togetherSessionID) { await loadGroupSummary() }
         .onChange(of: groupSummary) { _, _ in renderShareCard() }
+    }
+
+    /// The first workout tour's last word: where the session went.
+    private var closingLine: some View {
+        Label {
+            Text("That's your first workout. It's saved in Train → History, and your trends build in Progress.")
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "flag.checkered")
+                .foregroundStyle(Color.Theme.accent)
+        }
+        .font(.subheadline)
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("firstWorkoutClosingLine")
     }
 
     /// Reads the group summary, and again every five seconds while someone

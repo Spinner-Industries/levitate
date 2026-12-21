@@ -15,13 +15,18 @@ import Foundation
 ///   * `UI_TEST_PROFILE_FAILURES` — profile loads that fail before one succeeds
 ///   * `UI_TEST_ACCEPT_TERMS_FAILURE=1` — accepting terms fails
 ///   * `UI_TEST_ONBOARDING_FAILURE=1` — saving onboarding answers fails
+///   * `UI_TEST_KEEP_TOUR=1` — keep the first workout tour as an earlier
+///     launch left it, for a test that relaunches
 ///
 /// What the app saves is kept, so a reload on foreground sees it as the API would.
 ///
 /// The starter step gets two Marketplace progressions — "Starter
 /// Strength" (strength) and "Muscle Builder" (hypertrophy) — and one workout,
 /// "Sprint Session", for the no-match fallback. Week one scheduled and
-/// workouts added here are what Home's plan shows (`weekPlan()`).
+/// workouts added here are what Home's plan shows (`weekPlan()`). Each of
+/// them opens as Push-Up and Plank Hold (`workoutDetail`), and a session
+/// saved from one is answered here (`saveLog`), so the first workout tour
+/// runs from Home to the completion screen.
 @MainActor
 final class OnboardingUITestStub {
     static let launchArgument = "--ui-testing-onboarding"
@@ -57,9 +62,14 @@ final class OnboardingUITestStub {
         default:
             profile = Self.profile(termsAcceptedAt: nil)
         }
-        // Answers left pending by an earlier test run would hide onboarding.
+        // Answers left pending by an earlier test run would hide onboarding,
+        // and its tour or unfinished session would show on Home.
         if Self.isEnabled {
             OnboardingCompletion.clearPending(for: Self.userID)
+            WorkoutDraftStore.shared.remove()
+            if environment["UI_TEST_KEEP_TOUR"] != "1" {
+                UserDefaults.standard.removeObject(forKey: FirstWorkoutTour.key(for: Self.userID))
+            }
         }
     }
 
@@ -96,6 +106,28 @@ final class OnboardingUITestStub {
 
     func weekPlan() -> WeekPlan {
         WeekPlan(queued: queued, scheduled: scheduled)
+    }
+
+    /// Any workout on the week, as the App Leads fixture's two exercises.
+    func workoutDetail(id: String) -> WorkoutDetail {
+        let name = scheduled.first { $0.workoutId == id }?.workoutName
+            ?? queued.first { $0.workoutId == id }?.workoutName
+            ?? id
+        return WorkoutDetail(
+            id: id, name: name, workoutType: "personal",
+            defaultSessionMode: "youLead", defaultRestDuration: 60, editPermission: "full",
+            notes: nil, sportId: nil, sportName: nil, setupDuration: 0, exerciseCount: 2,
+            rootId: id, version: 1, createdBy: nil,
+            sections: [.uiTestMain], exercises: WorkoutExercise.uiTestFixtures, supersets: []
+        )
+    }
+
+    func saveLog(workoutID: String?, scheduledWorkoutID: String?, durationSeconds: Int) -> WorkoutLog {
+        WorkoutLog(
+            id: "stub-log-\(UUID().uuidString)", workoutID: workoutID, scheduledWorkoutID: scheduledWorkoutID,
+            gymId: nil, date: Self.timestamp, durationSeconds: durationSeconds, sessionMode: "appLeads",
+            notes: nil, createdAt: Self.timestamp
+        )
     }
 
     var starterService: StarterProgramService {

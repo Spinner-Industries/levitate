@@ -104,6 +104,11 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 greetingCard
+                if let tourUserID, let week = plan.value, let first = FirstWorkoutTour.firstWorkout(in: week) {
+                    FirstWorkoutTourGate(userID: tourUserID) {
+                        firstWorkoutCard(first, userID: tourUserID)
+                    }
+                }
                 TogetherHomeSection(model: togetherInvites,
                                     onJoin: { togetherTarget = $0 },
                                     onJoinWithCode: { showJoinWorkout = true })
@@ -278,6 +283,77 @@ struct HomeView: View {
             }
         }
         .padding(.top, 8)
+    }
+
+    /// The user whose first workout tour Home shows; nil under UI test
+    /// launches that leave the tour out.
+    private var tourUserID: UUID? {
+        FirstWorkoutTour.runs() ? userSession.profile?.id : nil
+    }
+
+    /// "Your first workout": the workout the tour starts on, above Today.
+    private func firstWorkoutCard(_ first: FirstWorkoutTour.FirstWorkout, userID: UUID) -> some View {
+        let actions = Self.promptCardStacks(at: dynamicTypeSize)
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout())
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: AppIcon.train.systemImage)
+                    .font(.title3)
+                    .foregroundStyle(Color.Theme.accent)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Your first workout")
+                        .font(.subheadline.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    Text(first.name)
+                        .font(.subheadline)
+                    Text(first.laterDay.map { "Planned for \($0)." } ?? "The app leads you through it, set by set.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            actions {
+                Button { startFirstWorkout(first) } label: {
+                    if startingWorkoutID == first.id {
+                        ProgressView()
+                    } else {
+                        Text(first.laterDay == nil ? "Start your first workout" : "View workout")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(startingWorkoutID != nil || selection.isSelecting)
+                .accessibilityIdentifier("tourStartButton")
+                Button("Not now") { FirstWorkoutTour.end(for: userID) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("tourNotNowButton")
+            }
+            .controlSize(.small)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("firstWorkoutTourCard")
+    }
+
+    /// Starts today's workout in App Leads as the Today row's Start does; a
+    /// later day's opens its detail screen.
+    private func startFirstWorkout(_ first: FirstWorkoutTour.FirstWorkout) {
+        switch first.source {
+        case .scheduled(let workout):
+            if first.laterDay == nil {
+                start(workout, choice: .appLeads)
+            } else {
+                selectedScheduledWorkout = workout
+            }
+        case .queued(let item):
+            if first.laterDay == nil {
+                startQueued(item)
+            } else {
+                selectedQueuedWorkout = item
+            }
+        }
     }
 
     private var showBodyweightPrompt: Bool {
@@ -657,6 +733,12 @@ struct HomeView: View {
             Label("Nothing scheduled this week", systemImage: "calendar.badge.plus")
         } description: {
             Text("Start a program from the Library, or build a workout of your own.")
+            if let tourUserID {
+                FirstWorkoutTourGate(userID: tourUserID) {
+                    Text("Pick a program or build a workout, and the app walks you through your first session.")
+                        .accessibilityIdentifier("firstWorkoutTourEmptyWeek")
+                }
+            }
         } actions: {
             Button("Browse programs") { navigation?.browseLibrary(.progressions) }
                 .buttonStyle(.borderedProminent)
@@ -903,6 +985,29 @@ struct HomeView: View {
         }
     }
 
+    /// Opens a queued workout straight into App Leads, for the first workout
+    /// tour; one that won't load or has no exercises opens its detail screen.
+    private func startQueued(_ item: QueuedWorkout) {
+        guard startingWorkoutID == nil else { return }
+        guard let workoutId = item.workoutId else {
+            selectedQueuedWorkout = item
+            return
+        }
+        startingWorkoutID = item.id
+        Task {
+            let detail = try? await fetchDetail(workoutId)
+            startingWorkoutID = nil
+            guard let detail, !detail.exercises.isEmpty else {
+                selectedQueuedWorkout = item
+                return
+            }
+            SessionModeMemory.record(.appLeads, rootId: detail.rootId)
+            let session = HomeSession(launch: .single(detail, mode: WorkoutDetailView.StartChoice.appLeads.rawValue),
+                                      scheduledWorkoutID: nil)
+            pendingStart = PendingSessionStart.gate { homeSession = session }
+        }
+    }
+
     // MARK: - Data
 
     private func loadFriendsPosts() async {
@@ -952,10 +1057,11 @@ private struct ResumedSession: Identifiable {
     let draft: WorkoutDraft
 }
 
-/// A session started from Home, with the scheduled day it completes. Captured
+/// A session started from Home, with the scheduled day it completes, if any. Captured
 /// whole for `fullScreenCover(item:)`, as `WorkoutSessionLaunch` explains.
 private struct HomeSession: Identifiable {
     let launch: WorkoutSessionLaunch
-    let scheduledWorkoutID: String
+    /// Nil for a queued workout, which completes no scheduled day.
+    let scheduledWorkoutID: String?
     var id: UUID { launch.id }
 }

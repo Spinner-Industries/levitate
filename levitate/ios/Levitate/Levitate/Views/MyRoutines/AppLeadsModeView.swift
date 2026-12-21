@@ -27,6 +27,7 @@ struct AppLeadsModeView: View {
     var onFinished: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var userSession: UserSession
 
     private var policy: AppLeadsSessionPolicy { AppLeadsSessionPolicy(embedded: embedded != nil) }
     @State private var handedBack = false
@@ -168,6 +169,10 @@ struct AppLeadsModeView: View {
     @State private var lastWorkingSet: LoggedSetRef? = nil
     /// The logged set open in the inline editor.
     @State private var editingSetID: UUID?
+    /// The first workout tour's user while this session shows its callouts,
+    /// and the callouts still to show.
+    @State private var tourUserID: UUID?
+    @State private var tourCallouts: Set<FirstWorkoutTour.Callout> = []
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -468,6 +473,14 @@ struct AppLeadsModeView: View {
             .onChange(of: liveActivityState) { _, state in WorkoutLiveActivity.shared.update(state) }
             .onChange(of: showCompletion) { _, shown in if shown && policy.startsAndEndsLiveActivity { WorkoutLiveActivity.shared.end() } }
             .onDisappear { if policy.startsAndEndsLiveActivity { WorkoutLiveActivity.shared.end() } }
+            .onAppear(perform: loadTourCallouts)
+            // A rest that ran out took its callout with it.
+            .onChange(of: isResting) { _, resting in
+                if !resting, let tourUserID,
+                   FirstWorkoutTour.state(for: tourUserID)?.seenCallouts.contains(.rest) == true {
+                    dismissTourCallout(.rest)
+                }
+            }
             .onChange(of: totalSetsLogged) { _, _ in returnToListIfSectionDone() }
             .onChange(of: allDone) { _, done in if done { returnToList() } }
             .onChange(of: logs) { _, logs in
@@ -1754,6 +1767,12 @@ struct AppLeadsModeView: View {
         let hasAnythingLogged = !logs.values.allSatisfy(\.isEmpty)
         let atStart = currentSlotIndex == 0 && currentMemberIndex == 0 && !hasAnythingLogged
         return VStack(spacing: 0) {
+            if !isResting && !isInSetup && !allDone {
+                tourCallout(.logSet, "Do the set, then log it here. The app then starts your rest and moves you on.",
+                            arrow: .down)
+                    .padding(.horizontal)
+                    .padding(.top, 8)
+            }
             if focusedInput != nil {
                 HStack {
                     Spacer()
@@ -1984,11 +2003,23 @@ struct AppLeadsModeView: View {
                     .padding(.horizontal)
             }
 
+            if !isInterSideRest && !GroupSetup.isSetupRest(restingFor?.id) {
+                tourCallout(.rest, "Rest before your next set. Shorten or lengthen it by 15 seconds, pause it, or skip it.",
+                            arrow: .down)
+                    .padding(.horizontal)
+            }
+
             HStack(spacing: 16) {
-                Button("−15s") { adjustRest(by: -SessionRestAdjustments.step) }
+                Button("−15s") {
+                    dismissTourCallout(.rest)
+                    adjustRest(by: -SessionRestAdjustments.step)
+                }
                     .accessibilityLabel("Subtract 15 seconds")
                     .accessibilityIdentifier("restMinus15Button")
-                Button("+15s") { adjustRest(by: SessionRestAdjustments.step) }
+                Button("+15s") {
+                    dismissTourCallout(.rest)
+                    adjustRest(by: SessionRestAdjustments.step)
+                }
                     .accessibilityLabel("Add 15 seconds")
                     .accessibilityIdentifier("restPlus15Button")
             }
@@ -1999,6 +2030,7 @@ struct AppLeadsModeView: View {
                 : AnyLayout(HStackLayout(spacing: 16))
             restButtonsLayout {
                 Button {
+                    dismissTourCallout(.rest)
                     togglePause()
                 } label: {
                     Label(isPaused ? "Resume" : "Pause",
@@ -2008,7 +2040,10 @@ struct AppLeadsModeView: View {
                 .controlSize(.large)
                 .tint(isPaused ? Color.Theme.success : .primary)
 
-                Button(isInterSideRest ? "Switch Now" : "Skip Rest") { skipRest() }
+                Button(isInterSideRest ? "Switch Now" : "Skip Rest") {
+                    dismissTourCallout(.rest)
+                    skipRest()
+                }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .disabled(!isInterSideRest && !canUseHostControls)
@@ -2060,6 +2095,9 @@ struct AppLeadsModeView: View {
 
     private var allDoneContent: some View {
         VStack(spacing: 24) {
+            // Under the toolbar's Finish, which it points up at.
+            tourCallout(.finish, "That's every exercise. Tap Finish to save your workout.",
+                        arrow: .up, arrowAlignment: .trailing)
             Spacer()
             Image(systemName: "flag.checkered.2.crossed")
                 .font(.system(size: 60))
@@ -2102,6 +2140,7 @@ struct AppLeadsModeView: View {
                     }
                 }
                 Button(policy.finishTitle) {
+                    dismissTourCallout(.finish)
                     if embedded != nil { returnToList() } else { showFinishConfirm = true }
                 }
                 .fontWeight(.semibold)
@@ -2269,6 +2308,7 @@ struct AppLeadsModeView: View {
     /// A right only fills in a set whose left is waiting for it; with none
     /// (the left was skipped) it is logged as a set of its own.
     private func appendLog(_ set: LoggedSet, for exercise: WorkoutExercise, side: GroupSideOrder.Side = .both) {
+        dismissTourCallout(.logSet)
         if side == .right, var sets = logs[exercise.id], let left = sets.last, awaitingRightSetIDs.contains(left.id) {
             let done = GroupSideOrder.addingRight(set, to: left)
             sets[sets.count - 1] = done
@@ -3355,6 +3395,39 @@ struct AppLeadsModeView: View {
         dismiss()
     }
 
+    // MARK: - First Workout Tour
+
+    private func loadTourCallouts() {
+        guard tourUserID == nil, FirstWorkoutTour.runs(),
+              FirstWorkoutTour.sessionShowsCallouts(isEmbedded: embedded != nil, isTogether: together != nil,
+                                                    isResumed: resuming != nil, isFreeForm: workout.id.isEmpty),
+              let userID = userSession.profile?.id else { return }
+        tourUserID = userID
+        tourCallouts = FirstWorkoutTour.calloutsToShow(for: userID)
+    }
+
+    /// A callout still to show, counted as shown once it appears.
+    @ViewBuilder
+    private func tourCallout(_ callout: FirstWorkoutTour.Callout, _ text: String, arrow: TourCallout.Arrow,
+                             arrowAlignment: HorizontalAlignment = .center) -> some View {
+        if let tourUserID, tourCallouts.contains(callout) {
+            TourCallout(text: text, arrow: arrow, arrowAlignment: arrowAlignment) {
+                dismissTourCallout(callout)
+            }
+            .accessibilityIdentifier("tourCallout-\(callout.rawValue)")
+            .onAppear { FirstWorkoutTour.markSeen(callout, for: tourUserID) }
+        }
+    }
+
+    /// Dismissed by a tap on it or by using the control it points at.
+    private func dismissTourCallout(_ callout: FirstWorkoutTour.Callout) {
+        guard tourCallouts.contains(callout) else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+            _ = tourCallouts.remove(callout)
+        }
+        if let tourUserID { FirstWorkoutTour.markSeen(callout, for: tourUserID) }
+    }
+
     // MARK: - Finish & Save
 
     /// Runs once the finish sheet has gone, so the completion screen doesn't
@@ -3447,8 +3520,12 @@ struct AppLeadsModeView: View {
             }
             do {
                 let notesValue = sessionNotes.trimmingCharacters(in: .whitespacesAndNewlines)
-                let save = { (togetherSessionID: String?) in
-                    try await APIClient.shared.createWorkoutLog(
+                let save: (String?) async throws -> WorkoutLog = { togetherSessionID in
+                    if OnboardingUITestStub.isEnabled {
+                        return OnboardingUITestStub.shared.saveLog(
+                            workoutID: workout.id, scheduledWorkoutID: scheduledWorkoutID, durationSeconds: duration)
+                    }
+                    return try await APIClient.shared.createWorkoutLog(
                         workoutID: workout.id.isEmpty ? nil : workout.id,
                         scheduledWorkoutID: scheduledWorkoutID,
                         gymId: gymId,
