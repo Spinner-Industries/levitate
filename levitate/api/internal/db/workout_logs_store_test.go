@@ -272,6 +272,90 @@ func TestWorkoutLogDetail_NamesAddedExercisesInLogOrder(t *testing.T) {
 	}
 }
 
+// A set logged after switching to one of the exercise's alternatives is
+// titled by the alternative, so History lists it under Incline Bench Press
+// rather than the exercise as written (#141).
+func TestWorkoutLogDetail_NamesASetByTheAlternativeItWasLoggedAs(t *testing.T) {
+	f := newWorkoutLogListFixture(t)
+	workouts := db.NewWorkoutStore(f.pool)
+	w, err := workouts.Create(f.ctx, f.userID, "Alt Switch", "personalized", "youLead", "full", 60, 0, nil, nil)
+	if err != nil {
+		t.Fatalf("Create workout: %v", err)
+	}
+	ex, err := workouts.AddExercise(f.ctx, w.ID, f.userID,
+		nil, "Horizontal Press", "Bench Press", "set", "main",
+		nil, ptr(8), nil, nil, "bilateral",
+		nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("AddExercise: %v", err)
+	}
+	movID := createTestMovementDB(t, f.pool, "Horizontal Press (Incline) Log Detail Test")
+	t.Cleanup(func() { f.pool.Exec(f.ctx, `DELETE FROM movements WHERE id=$1`, movID) })
+	if _, err := workouts.SetExerciseAlternatives(f.ctx, ex.ID, w.ID, f.userID, []db.WorkoutExerciseAlternativeInput{
+		{MovementID: movID, MovementName: "Incline Bench Press"},
+	}); err != nil {
+		t.Fatalf("SetExerciseAlternatives: %v", err)
+	}
+
+	logID := f.log(time.Now(), &w.ID,
+		db.SetLogInput{ExerciseID: ex.ID, MovementName: "Horizontal Press", SetNumber: 1, Weight: ptr(135.0), Reps: ptr(8)},
+		db.SetLogInput{ExerciseID: ex.ID, MovementName: "Incline Bench Press", SetNumber: 2, Weight: ptr(135.0), Reps: ptr(8)},
+	)
+
+	d, err := f.store.GetDetail(f.ctx, logID, f.userID)
+	if err != nil {
+		t.Fatalf("GetDetail: %v", err)
+	}
+	got := map[int]string{}
+	for _, s := range d.Sets {
+		if s.ExerciseName != nil {
+			got[s.SetNumber] = *s.ExerciseName
+		}
+	}
+	if got[1] != "Bench Press" || got[2] != "Incline Bench Press" {
+		t.Errorf("exercise names by set = %v, want 1: Bench Press, 2: Incline Bench Press", got)
+	}
+}
+
+// A set stamped with the alternative it was logged as keeps that name even
+// when the exercise no longer lists it, so History doesn't fold it back under
+// the exercise as written (#144).
+func TestWorkoutLogDetail_NamesASetByTheNameItWasLoggedAs(t *testing.T) {
+	f := newWorkoutLogListFixture(t)
+	workouts := db.NewWorkoutStore(f.pool)
+	w, err := workouts.Create(f.ctx, f.userID, "Alt Switch Stamped", "personalized", "youLead", "full", 60, 0, nil, nil)
+	if err != nil {
+		t.Fatalf("Create workout: %v", err)
+	}
+	ex, err := workouts.AddExercise(f.ctx, w.ID, f.userID,
+		nil, "Bench Press", "Bench Press", "set", "main",
+		nil, ptr(8), nil, nil, "bilateral",
+		nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("AddExercise: %v", err)
+	}
+
+	logID := f.log(time.Now(), &w.ID,
+		db.SetLogInput{ExerciseID: ex.ID, MovementName: "Bench Press", SetNumber: 1, Weight: ptr(135.0), Reps: ptr(8)},
+		db.SetLogInput{ExerciseID: ex.ID, MovementName: "Incline Bench Press", SetNumber: 2, Weight: ptr(135.0), Reps: ptr(8),
+			ExerciseName: ptr("Incline Bench Press")},
+	)
+
+	d, err := f.store.GetDetail(f.ctx, logID, f.userID)
+	if err != nil {
+		t.Fatalf("GetDetail: %v", err)
+	}
+	got := map[int]string{}
+	for _, s := range d.Sets {
+		if s.ExerciseName != nil {
+			got[s.SetNumber] = *s.ExerciseName
+		}
+	}
+	if got[1] != "Bench Press" || got[2] != "Incline Bench Press" {
+		t.Errorf("exercise names by set = %v, want 1: Bench Press, 2: Incline Bench Press", got)
+	}
+}
+
 func TestWorkoutLogStore_Create_RejectsOtherUsersScheduledWorkout(t *testing.T) {
 	f := newWorkoutLogListFixture(t)
 	ownerID := testutil.User(t, f.pool)
