@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { applicableExerciseFields, EXERCISE_LATERALITIES, exerciseLoadError, exerciseUpdateBody, lateralityLabel } from "./admin-exercise-form.mjs";
+import { applicableExerciseFields, EXERCISE_LATERALITIES, exerciseLoadError, exerciseUpdateBody, lateralityLabel, lateralityName } from "./admin-exercise-form.mjs";
 
 test("switching from set to timer hides reps and shows duration", () => {
   const setFields = applicableExerciseFields("set", "weight");
@@ -61,15 +61,31 @@ test("an exercise definition offers only bilateral and unilateral", () => {
 });
 
 test("laterality badge labels name the pinned side", () => {
-  assert.equal(lateralityLabel("bilateral", true), "bilateral");
-  assert.equal(lateralityLabel("unilateral", false), "unilateral");
+  assert.equal(lateralityLabel("bilateral", true), "both sides");
+  assert.equal(lateralityLabel("unilateral", false), "each side separately");
   assert.equal(lateralityLabel("left", false), "left only");
   assert.equal(lateralityLabel("right", false), "right only");
 });
 
 test("laterality badge falls back to is_bilateral when the API omits laterality", () => {
-  assert.equal(lateralityLabel(undefined, true), "bilateral");
-  assert.equal(lateralityLabel(undefined, false), "unilateral");
+  assert.equal(lateralityLabel(undefined, true), "both sides");
+  assert.equal(lateralityLabel(undefined, false), "each side separately");
+});
+
+test("a laterality option shows the app's words, not the stored value", () => {
+  assert.equal(lateralityName("bilateral"), "Both sides");
+  assert.equal(lateralityName("unilateral"), "Each side separately");
+  assert.equal(lateralityName("left"), "Left side only");
+  assert.equal(lateralityName("right"), "Right side only");
+});
+
+test("no laterality a person reads says bilateral or unilateral", () => {
+  for (const value of ["bilateral", "unilateral", "left", "right", undefined]) {
+    for (const flag of [true, false]) {
+      assert.doesNotMatch(lateralityLabel(value, flag), /lateral/i);
+    }
+    if (value) assert.doesNotMatch(lateralityName(value), /lateral/i);
+  }
 });
 
 test("exercise API client sends full updates with PUT", () => {

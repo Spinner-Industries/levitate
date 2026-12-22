@@ -3,7 +3,7 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, AdminExerciseUpdate, ExerciseLaterality, GoBandType, GoEquipment, GoExercise, GoMachineType, GoMovement } from "@/lib/api";
-import { applicableExerciseFields, EXERCISE_LATERALITIES, exerciseLoadError, exerciseUpdateBody } from "@/lib/admin-exercise-form.mjs";
+import { applicableExerciseFields, EXERCISE_LATERALITIES, exerciseLoadError, exerciseUpdateBody, lateralityName } from "@/lib/admin-exercise-form.mjs";
 import MovementTypeahead from "@/app/admin/movement-typeahead";
 import AliasesSection from "./aliases-section";
 import FamilySection from "./family-section";
@@ -87,7 +87,7 @@ export default function AdminExerciseDetailPage({ params }: { params: Promise<{ 
         <Field label="Name" id="name"><input id="name" required value={form.name} onChange={(e) => set("name", e.target.value)} className={inputClass} /></Field>
         <Field label="Exercise type" id="exercise_type"><select id="exercise_type" value={form.exerciseType} onChange={(e) => set("exerciseType", e.target.value)} className={inputClass}>{EXERCISE_TYPES.map((x) => <option key={x}>{x}</option>)}</select></Field>
         <div className="sm:col-span-2"><Field label="Movement match" id="movement_search"><MovementTypeahead id="movement_search" movements={movements} movementId={form.movementId} movementName={form.movementName} onChange={(movementId, movementName) => setForm({ ...form, movementId, movementName })} /></Field></div>
-        <Field label="Laterality" id="laterality"><select id="laterality" value={form.laterality} onChange={(e) => set("laterality", e.target.value as ExerciseLaterality)} className={inputClass}>{EXERCISE_LATERALITIES.map((x) => <option key={x}>{x}</option>)}</select></Field>
+        <Field label="Laterality" id="laterality"><select id="laterality" value={form.laterality} onChange={(e) => set("laterality", e.target.value as ExerciseLaterality)} className={inputClass}>{EXERCISE_LATERALITIES.map((x) => <option key={x} value={x}>{lateralityName(x)}</option>)}</select></Field>
       </Section>
       <Section title="Sets & reps">
         <Field label="Suggested sets" id="suggested_sets"><input id="suggested_sets" type="number" min="0" value={form.suggestedSets} onChange={(e) => set("suggestedSets", e.target.value)} className={inputClass} /></Field>
