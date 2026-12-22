@@ -355,17 +355,19 @@ struct PersonalRecordTracker {
     /// it beat anything. `recentSets` (latest-sets history) stands in for the
     /// equipment the records were set on: a family's versions share a name, so
     /// a slot whose last session wasn't all on the picked equipment is skipped.
+    /// A set of an alternative is judged against its own records only (#153).
     mutating func commit(
         _ set: LoggedSet,
         for exercise: WorkoutExercise,
         loggedMovementName: String,
         exerciseName: String,
         isFreeForm: Bool,
+        isAlternative: Bool = false,
         records: [String: ExerciseRecords],
         recentSets: [String: [SetLog]]
     ) -> PersonalRecordEvent? {
         guard let match = RecentSetsMapper.bestMatch(
-            for: exercise, loggedMovementName: loggedMovementName, in: records
+            for: exercise, loggedMovementName: loggedMovementName, isAlternative: isAlternative, in: records
         ) else { return nil }
         if exercise.isSlot, exercise.chosenExerciseId != nil {
             let recent = recentSets[match.identity] ?? []
