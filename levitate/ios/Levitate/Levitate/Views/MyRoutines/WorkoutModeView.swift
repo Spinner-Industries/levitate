@@ -359,6 +359,23 @@ struct WorkoutModeView: View {
                 .scrollDismissesKeyboard(.interactively)
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            let planned = max(1, sessionExercises.reduce(0) {
+                $0 + (ExerciseExpansion.plannedSetCount($1, superset: supersetGroup(for: $1)) ?? 0)
+            })
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("\(totalSetsLogged) of \(planned) sets").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text("\(sessionExercises.count) exercises").font(.subheadline).foregroundStyle(.secondary)
+                }
+                ProgressView(value: Double(min(totalSetsLogged, planned)), total: Double(planned))
+                    .tint(Color.Theme.accent)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .background(.bar)
+        }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(workout.name)
         .bugReportToolbarItem()

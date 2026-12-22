@@ -135,38 +135,31 @@ struct ExerciseCard: View {
         VStack(alignment: .leading, spacing: 12) {
             // Header
             HStack(alignment: .top) {
-                PoseFigureCardButton(pose: exercise.pose, name: exercise.displayName) { showPosePreview = true }
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(exercise.displayName)
-                        .font(.headline)
-                    if let side = exercise.laterality.sideName {
-                        Text(side)
-                            .font(.caption.bold())
-                            .foregroundStyle(Color.Theme.accent)
-                    }
-                    if !exercise.summaryLine.isEmpty {
-                        Text(exercise.summaryLine)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let alts = exercise.alternatives, !alts.isEmpty {
-                        alternativePicker(primaryName: exercise.movementName, alternatives: alts)
-                    }
+                        .font(.title3.bold())
+                    Text(setProgressText)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.Theme.accent)
                 }
                 Spacer()
-                if !injuries.isEmpty {
-                    Button { onLogPain() } label: {
-                        Image(systemName: "bolt.heart")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-                // Tap to correct a wrong laterality guess, or pin one side.
-                LateralityButton(
-                    laterality: Binding(get: { exercise.laterality }, set: { onSetLaterality($0) }),
-                    allowsSingleSide: true
-                )
                 Menu {
+                    Button { withAnimation { showsDetails.toggle() } } label: {
+                        Label(showsDetails ? "Hide Form Cues" : "Form Cues & Video", systemImage: "info.circle")
+                    }
+                    Button { showPosePreview = true } label: {
+                        Label("Show Pose", systemImage: "figure.strengthtraining.traditional")
+                    }
+                    Picker(selection: Binding(get: { exercise.laterality }, set: { onSetLaterality($0) })) {
+                        ForEach(Laterality.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                    } label: { Label("Sides", systemImage: "arrow.left.and.right") }
+                    .pickerStyle(.menu)
+                    if !injuries.isEmpty {
+                        Button { onLogPain() } label: { Label("Log Pain", systemImage: "bolt.heart") }
+                    }
+                    if let onCollapse {
+                        Button { onCollapse() } label: { Label("Collapse", systemImage: "chevron.up") }
+                    }
                     Button { showNote = true } label: {
                         Label(noteText.isEmpty ? "Add Note" : "Edit Note", systemImage: "note.text")
                     }
@@ -187,17 +180,11 @@ struct ExerciseCard: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
+                        .font(.title3)
                         .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Exercise actions")
-                if let onCollapse {
-                    Button { onCollapse() } label: {
-                        Image(systemName: "chevron.up")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Collapse exercise")
-                }
             }
 
             // Loading / coaching note (sets, RIR ramp, progression cues). Shown
@@ -214,9 +201,7 @@ struct ExerciseCard: View {
             }
 
             // Suggested / Last Session swipeable info block
-            if hasSuggestions || !recentSets.isEmpty {
-                infoBlock
-            }
+            targetBlock
 
             // Logged sets: tap one to edit it in place, swipe it away to delete.
             if !logs.isEmpty {
@@ -270,10 +255,12 @@ struct ExerciseCard: View {
                         .tint(Color.Theme.warning)
                     } else {
                         Button(action: onAddSet) {
-                            Label("Log Set", systemImage: "plus.circle.fill")
-                                .frame(maxWidth: .infinity)
+                            Text("Log Set \(logs.count + 1)")
+                                .font(.title3.bold())
+                                .frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
                     }
                 }
             }
@@ -295,7 +282,7 @@ struct ExerciseCard: View {
             details
         }
         .padding()
-        .cardStyle()
+        .cardStyle(.emphasised())
         .sheet(isPresented: $showPosePreview) {
             if let pose = exercise.pose {
                 PoseFigurePreviewSheet(pose: pose, name: exercise.displayName)
@@ -322,9 +309,7 @@ struct ExerciseCard: View {
     /// notes — folded under one disclosure below the inputs.
     @ViewBuilder
     private var details: some View {
-        Divider()
-        Button {
-            withAnimation(.easeInOut(duration: 0.15)) { showsDetails.toggle() }
+        if false { Button {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "info.circle")
@@ -338,8 +323,7 @@ struct ExerciseCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("exerciseDetailsToggle")
-        .accessibilityValue(showsDetails ? "Expanded" : "Collapsed")
+        }
 
         if showsDetails {
             // "Watch Video" when a curated video is attached, else a YouTube search by name.
@@ -711,6 +695,70 @@ struct ExerciseCard: View {
             }
             rirControls
         }
+    }
+
+    private var plannedSets: Int? {
+        if let s = exercise.sets, !s.isEmpty { return s.count }
+        return exercise.suggestedSets
+    }
+
+    private var setProgressText: String {
+        let n = logs.count + 1
+        if let planned = plannedSets {
+            return n > planned ? "Extra set · \(planned) planned" : "Set \(n) of \(planned)"
+        }
+        return "Set \(n)"
+    }
+
+    private var targetText: String {
+        let index = logs.count
+        if let s = exercise.sets, index < s.count {
+            let p = s[index]
+            var parts: [String] = []
+            if p.repsLabel != "—" { parts.append("\(p.repsLabel) reps") }
+            if let w = p.targetWeight { parts.append("\(SetSummary.formatWeight(w)) \(p.targetWeightUnit ?? weightUnit)") }
+            return parts.joined(separator: " @ ")
+        }
+        switch exercise.exerciseType {
+        case "set":
+            var t = exercise.suggestedReps.map { "\($0) reps" } ?? "—"
+            if exercise.logsWeight, let last = lastTimeSet, let w = last.weight {
+                t += " @ \(SetSummary.formatWeight(w)) \(last.weightUnit)"
+            }
+            return t
+        default: return simpleSuggestionDescription()
+        }
+    }
+
+    /// Last session's set at this position, else its last.
+    private var lastTimeSet: SetLog? {
+        recentSets.indices.contains(logs.count) ? recentSets[logs.count] : recentSets.last
+    }
+
+    private var lastTimeSummary: String {
+        let weights = Set(recentSets.map { $0.weight })
+        if exercise.exerciseType == "set", weights.count == 1, let w = recentSets.first?.weight,
+           recentSets.allSatisfy({ $0.reps != nil }) {
+            let reps = recentSets.map { String($0.reps!) }.joined(separator: ", ")
+            return "\(reps) reps @ \(SetSummary.formatWeight(w)) \(recentSets[0].weightUnit)"
+        }
+        return recentSets.map { recentSetDescription($0).components(separatedBy: " · ").first ?? "" }.joined(separator: ", ")
+    }
+
+    @ViewBuilder
+    private var targetBlock: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Target").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text(targetText).font(.title2.bold().monospacedDigit())
+            }
+            if !recentSets.isEmpty {
+                Text("Last time: " + lastTimeSummary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
