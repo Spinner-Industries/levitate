@@ -64,6 +64,9 @@ struct ExerciseCard: View {
 
     private var isBand: Bool { exercise.resistanceType == "band" }
 
+    /// Last time's set fills reps and weight, so only set exercises offer it.
+    private var quickFills: Bool { ["set", "interval"].contains(exercise.exerciseType) }
+
     private var repsPlaceholder: String {
         exercise.suggestedReps.map { String($0) } ?? "Reps"
     }
@@ -128,6 +131,11 @@ struct ExerciseCard: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.Theme.accent)
                         .accessibilityIdentifier("setProgress")
+                    if let side = exercise.laterality.sideName {
+                        Text(side)
+                            .font(.caption.bold())
+                            .foregroundStyle(Color.Theme.accent)
+                    }
                 }
                 Spacer()
                 Menu {
@@ -140,7 +148,7 @@ struct ExerciseCard: View {
                         }
                     }
                     Picker(selection: Binding(get: { exercise.laterality }, set: { onSetLaterality($0) })) {
-                        ForEach(Laterality.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                        ForEach(Laterality.allCases, id: \.self) { Text($0.accessibilityLabel).tag($0) }
                     } label: { Label("Sides", systemImage: "arrow.left.and.right") }
                     .pickerStyle(.menu)
                     if !injuries.isEmpty {
@@ -758,10 +766,32 @@ struct ExerciseCard: View {
                     .accessibilityIdentifier("setTarget")
             }
             if !recentSets.isEmpty {
-                Text("Last time: " + lastTimeSummary)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("lastTime")
+                let line = HStack(spacing: 6) {
+                    Text("Last time: " + lastTimeSummary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                    if isBand, let set = lastTimeSet, let color = set.bandColor, !color.isEmpty {
+                        Circle()
+                            .fill(bandSwatchColor(brand: set.bandBrand ?? "Theraband", color: color))
+                            .frame(width: 10, height: 10)
+                    }
+                }
+                if quickFills, let set = lastTimeSet {
+                    // Tapping it copies last session's set at this position into the inputs.
+                    Button { input = SetQuickFill.copying(set, into: input) } label: {
+                        line
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Copies last time's set into the inputs")
+                    .accessibilityIdentifier("lastSessionSet")
+                } else {
+                    line
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("lastTime")
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
