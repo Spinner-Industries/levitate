@@ -26359,7 +26359,7 @@ components:
           type:
           - string
           - 'null'
-          description: The exercise picked, for a set with no workout exercise to name it.
+          description: The exercise picked, for a set with no workout exercise to name it or one logged as an alternative of its workout exercise.
     SlotExerciseRef:
       type: object
       properties:

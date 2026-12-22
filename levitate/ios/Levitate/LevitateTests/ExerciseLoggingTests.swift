@@ -231,6 +231,15 @@ final class ExerciseLoggingTests: XCTestCase {
         XCTAssertNil(loggedExerciseName(chosen: "Goblet Squat", exerciseName: "Squat", isPersisted: false))
     }
 
+    // A persisted exercise's set logged as an alternative carries the
+    // alternative's name, so History titles it by that name (#147).
+    func testLoggedExerciseNameNamesAPersistedExercisesAlternative() {
+        XCTAssertEqual(
+            loggedExerciseName(chosen: "Incline Bench Press", exerciseName: "Bench Press", isPersisted: true),
+            "Incline Bench Press"
+        )
+    }
+
     func testLoggedExerciseNameOmitsABlankTitle() {
         XCTAssertNil(loggedExerciseName(chosen: nil, exerciseName: "  ", isPersisted: false))
     }

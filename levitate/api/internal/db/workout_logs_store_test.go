@@ -317,6 +317,45 @@ func TestWorkoutLogDetail_NamesASetByTheAlternativeItWasLoggedAs(t *testing.T) {
 	}
 }
 
+// A set the app stamps with the alternative it was logged as is titled by
+// that name even when the exercise lists no matching alternative, so History
+// doesn't depend on the workout's alternatives still naming it (#147).
+func TestWorkoutLogDetail_NamesASetByTheAlternativeItWasStampedWith(t *testing.T) {
+	f := newWorkoutLogListFixture(t)
+	workouts := db.NewWorkoutStore(f.pool)
+	w, err := workouts.Create(f.ctx, f.userID, "Alt Stamp", "personalized", "youLead", "full", 60, 0, nil, nil)
+	if err != nil {
+		t.Fatalf("Create workout: %v", err)
+	}
+	ex, err := workouts.AddExercise(f.ctx, w.ID, f.userID,
+		nil, "Horizontal Press", "Bench Press", "set", "main",
+		nil, ptr(8), nil, nil, "bilateral",
+		nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatalf("AddExercise: %v", err)
+	}
+
+	logID := f.log(time.Now(), &w.ID,
+		db.SetLogInput{ExerciseID: ex.ID, MovementName: "Horizontal Press", SetNumber: 1, Weight: ptr(135.0), Reps: ptr(8)},
+		db.SetLogInput{ExerciseID: ex.ID, MovementName: "Incline Bench Press", SetNumber: 2, Weight: ptr(135.0), Reps: ptr(8),
+			ExerciseName: ptr("Incline Bench Press")},
+	)
+
+	d, err := f.store.GetDetail(f.ctx, logID, f.userID)
+	if err != nil {
+		t.Fatalf("GetDetail: %v", err)
+	}
+	got := map[int]string{}
+	for _, s := range d.Sets {
+		if s.ExerciseName != nil {
+			got[s.SetNumber] = *s.ExerciseName
+		}
+	}
+	if got[1] != "Bench Press" || got[2] != "Incline Bench Press" {
+		t.Errorf("exercise names by set = %v, want 1: Bench Press, 2: Incline Bench Press", got)
+	}
+}
+
 func TestWorkoutLogStore_Create_RejectsOtherUsersScheduledWorkout(t *testing.T) {
 	f := newWorkoutLogListFixture(t)
 	ownerID := testutil.User(t, f.pool)
