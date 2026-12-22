@@ -70,7 +70,7 @@ final class AppLeadsModeUITests: XCTestCase {
 
     /// #2345: the keyboard's Done button puts it away, leaving Log Set tappable.
     func testKeyboardDoneDismissesKeyboardAndLeavesLogSetTappable() throws {
-        assertKeyboardDoneDismisses(in: app)
+        assertKeyboardDoneDismisses(in: app, logSet: "Log Set")
     }
 
     /// #2381: the action bar sits wholly above the keyboard whenever it rises from
