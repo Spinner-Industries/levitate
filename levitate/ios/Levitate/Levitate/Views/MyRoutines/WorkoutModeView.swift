@@ -2294,6 +2294,7 @@ struct WorkoutModeView: View {
             loggedMovementName: loggedName,
             exerciseName: exerciseName,
             isFreeForm: workout.id.isEmpty,
+            isAlternative: selectedMovements[exercise.id] != nil,
             records: recordsMap,
             recentSets: recentSetsMap
         ), personalBestAwardLimiter.shouldSurface(isPersonalBest: true) else { return }
