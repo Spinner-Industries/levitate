@@ -115,10 +115,13 @@ final class WorkoutModeUITests: XCTestCase {
         // As with the Why-short menu: a tap on Add Note while the menu is still
         // animating open only dismisses it, so reopen the menu and pick again
         // until the sheet shows.
-        for _ in 0..<3 {
-            actions.tap()
+        for _ in 0..<3 where !noteSheet.exists {
+            // On a retry the menu the last tap dismissed can still be closing
+            // over the button, which then has no hit point; tap its centre, and
+            // if that only finished closing the menu, go round again.
+            actions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let addNote = app.buttons["Add Note"]
-            XCTAssertTrue(addNote.waitForExistence(timeout: 3))
+            guard addNote.waitForExistence(timeout: 3) else { continue }
             // As with Form broke down, asking isHittable before the menu lays the
             // item out fails the test; and once laid out, the iOS 26 simulator
             // can still find no hit point on it, so tap its centre.
