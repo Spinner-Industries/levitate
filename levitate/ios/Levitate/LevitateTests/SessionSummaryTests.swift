@@ -72,6 +72,37 @@ final class SessionSummaryTests: XCTestCase {
         XCTAssertEqual(summary.exercises.map(\.volume), [1000, 500])
     }
 
+    // Sets logged after switching to an alternative are listed under it, not
+    // the exercise as written (#141).
+    func testPerExerciseVolumeListsAnAlternativesSetsUnderItsOwnName() {
+        let bench = exercise("bench", name: "Bench Press")
+        var incline = set(135, reps: 8)
+        incline.chosenName = "Incline Bench Press"
+        let logs = ["bench": [set(135, reps: 8), incline, set(100, reps: 5)]]
+
+        let summary = SessionSummary.make(exercises: [bench], planned: [bench], supersets: [], logs: logs, weightUnit: "lb")
+        XCTAssertEqual(summary.exercises.map(\.name), ["Bench Press", "Incline Bench Press"])
+        XCTAssertEqual(summary.exercises.map(\.volume), [1580, 1080])
+        XCTAssertEqual(Set(summary.exercises.map(\.id)).count, 2)
+        XCTAssertEqual(summary.volume, 2660, accuracy: 0.001)
+    }
+
+    // A movement slot stamps its pick on every set; those stay one row under
+    // the slot's title.
+    func testPerExerciseVolumeKeepsASlotsPickedSetsTogether() {
+        var slot = exercise("slot", name: "Goblet Squat")
+        slot.chosenExerciseId = "goblet"
+        var first = set(50, reps: 10)
+        first.chosenName = slot.slotLoggedName
+        var second = set(50, reps: 10)
+        second.chosenName = slot.slotLoggedName
+
+        let summary = SessionSummary.make(exercises: [slot], planned: [slot], supersets: [], logs: ["slot": [first, second]],
+                                          weightUnit: "lb")
+        XCTAssertEqual(summary.exercises.map(\.name), [slot.displayName])
+        XCTAssertEqual(summary.exercises.map(\.volume), [1000])
+    }
+
     func testVolumeLabelRoundsAndGroups() {
         XCTAssertEqual(SessionSummary.volumeLabel(12_345.6, unit: "lb", locale: Locale(identifier: "en_US")), "12,346 lb")
         XCTAssertEqual(SessionSummary.volumeLabel(0, unit: "kg", locale: Locale(identifier: "en_US")), "0 kg")
