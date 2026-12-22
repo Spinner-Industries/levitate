@@ -34,7 +34,13 @@ enum RecentSetsMapper {
         return result
     }
 
-    static func lookupKeys(for exercise: WorkoutExercise, loggedMovementName: String) -> [String] {
+    static func lookupKeys(for exercise: WorkoutExercise, loggedMovementName: String,
+                           isAlternative: Bool = false) -> [String] {
+        // An alternative's history is under its own name: the exercise's
+        // movement, name and id are the original's.
+        if isAlternative {
+            return [nameKey(loggedMovementName), nonBlank(loggedMovementName)].compactMap { $0 }
+        }
         // A movement slot's history is the picked exercise's alone: the slot's id
         // and movement would match whatever was last done in it, on any equipment.
         if exercise.chosenExerciseId != nil {
@@ -72,9 +78,11 @@ enum RecentSetsMapper {
     static func bestMatch(
         for exercise: WorkoutExercise,
         loggedMovementName: String,
+        isAlternative: Bool = false,
         in records: [String: ExerciseRecords]
     ) -> (records: ExerciseRecords, identity: String)? {
-        bestMatch(for: exercise, loggedMovementName: loggedMovementName, in: records) { $0.historyKey }
+        bestMatch(for: exercise, loggedMovementName: loggedMovementName, isAlternative: isAlternative,
+                  in: records) { $0.historyKey }
             .map { (records: $0.value, identity: $0.identity) }
     }
 
@@ -85,10 +93,11 @@ enum RecentSetsMapper {
     private static func bestMatch<Value>(
         for exercise: WorkoutExercise,
         loggedMovementName: String,
+        isAlternative: Bool = false,
         in map: [String: Value],
         historyKey: (Value) -> String?
     ) -> (value: Value, identity: String)? {
-        for key in lookupKeys(for: exercise, loggedMovementName: loggedMovementName) {
+        for key in lookupKeys(for: exercise, loggedMovementName: loggedMovementName, isAlternative: isAlternative) {
             if let value = map[key] {
                 return (value, historyKey(value) ?? key)
             }
