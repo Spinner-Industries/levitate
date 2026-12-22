@@ -96,43 +96,49 @@ final class WorkoutModeUITests: XCTestCase {
     /// Form Cues & Video in the ellipsis menu shows the video link; Hide Form Cues hides it.
     func testFormCuesShowAndHideFromTheEllipsisMenu() throws {
         pickExerciseAction("Form Cues & Video", until: youTubeLink)
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: youTubeLink)
-        pickExerciseAction("Hide Form Cues", until: gone)
+        pickExerciseAction("Hide Form Cues", until: { !youTubeLink.exists })
     }
 
     /// The ellipsis menu opens the exercise's note.
     func testSessionNoteOpensFromTheEllipsisMenu() throws {
-        pickExerciseAction("Add Note", until: app.navigationBars["Push-Up"])
+        let noteSheet = app.navigationBars["Push-Up"]
+        pickExerciseAction("Add Note", until: { noteSheet.exists })
     }
 
     /// Picks `name` from the card's ellipsis menu until `element` shows.
     private func pickExerciseAction(_ name: String, until element: XCUIElement,
                                     file: StaticString = #filePath, line: UInt = #line) {
-        pickExerciseAction(name, until: XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == true"), object: element), file: file, line: line)
+        pickExerciseAction(name, until: { element.exists }, file: file, line: line)
     }
 
-    private func pickExerciseAction(_ name: String, until done: XCTNSPredicateExpectation,
+    private func pickExerciseAction(_ name: String, until done: @escaping () -> Bool,
                                     file: StaticString = #filePath, line: UInt = #line) {
         let actions = app.buttons["Exercise actions"].firstMatch
-        XCTAssertTrue(actions.waitForExistence(timeout: 5), file: file, line: line)
         // As with the Why-short menu: a tap on an item while the menu is still
         // animating open only dismisses it, so reopen the menu and pick again
         // until the item's effect shows.
         for _ in 0..<3 {
+            XCTAssertTrue(actions.waitForExistence(timeout: 5), "the card lost its ellipsis menu",
+                          file: file, line: line)
             actions.tap()
             let item = app.buttons[name]
-            XCTAssertTrue(item.waitForExistence(timeout: 3), "no \(name) in the menu", file: file, line: line)
+            guard item.waitForExistence(timeout: 3) else { continue }
             // As with Form broke down, asking isHittable before the menu lays the
-            // item out fails the test; and once laid out, the iOS 26 simulator
-            // can still find no hit point on it, so tap its centre.
-            let laidOut = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                !item.frame.isInfinite && !item.frame.isEmpty
+            // item out fails the test, and the iOS 26 simulator can find no hit
+            // point on it. Wait until its frame holds still between two reads, so
+            // a tap can't land on the item that was there a moment before, then
+            // tap that frame, offset from the app's origin.
+            var frame = CGRect.infinite
+            let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let now = item.frame
+                defer { frame = now }
+                return !now.isInfinite && !now.isEmpty && now == frame
             }, object: nil)
-            XCTAssertEqual(XCTWaiter().wait(for: [laidOut], timeout: 5), .completed, "\(name) never laid out",
-                           file: file, line: line)
-            item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            if XCTWaiter().wait(for: [done], timeout: 5) == .completed { return }
+            guard XCTWaiter().wait(for: [settled], timeout: 5) == .completed else { continue }
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
+            let tookEffect = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in done() }, object: nil)
+            if XCTWaiter().wait(for: [tookEffect], timeout: 5) == .completed { return }
         }
         XCTFail("picking \(name) from the ellipsis menu never took effect", file: file, line: line)
     }

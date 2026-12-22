@@ -139,6 +139,9 @@ struct ExerciseCard: View {
                 }
                 Spacer()
                 Menu {
+                    Button { showNote = true } label: {
+                        Label(noteText.isEmpty ? "Add Note" : "Edit Note", systemImage: "note.text")
+                    }
                     Button { withAnimation { showsDetails.toggle() } } label: {
                         Label(showsDetails ? "Hide Form Cues" : "Form Cues & Video", systemImage: "info.circle")
                     }
@@ -154,12 +157,6 @@ struct ExerciseCard: View {
                     if !injuries.isEmpty {
                         Button { onLogPain() } label: { Label("Log Pain", systemImage: "bolt.heart") }
                     }
-                    if let onCollapse {
-                        Button { onCollapse() } label: { Label("Collapse", systemImage: "chevron.up") }
-                    }
-                    Button { showNote = true } label: {
-                        Label(noteText.isEmpty ? "Add Note" : "Edit Note", systemImage: "note.text")
-                    }
                     if let onFlag {
                         Button { onFlag() } label: {
                             Label("Flag exercise", systemImage: "flag")
@@ -169,6 +166,10 @@ struct ExerciseCard: View {
                         Button { onRemoveFromGroup() } label: {
                             Label(WorkoutGroupAuthoring.removeFromGroupTitle, systemImage: "rectangle.stack.badge.minus")
                         }
+                    }
+                    // Away from Add Note: a tap meant for one mustn't fold the card.
+                    if let onCollapse {
+                        Button { onCollapse() } label: { Label("Collapse", systemImage: "chevron.up") }
                     }
                     if canRemove {
                         Button(role: .destructive) { onRemoveExercise() } label: {
