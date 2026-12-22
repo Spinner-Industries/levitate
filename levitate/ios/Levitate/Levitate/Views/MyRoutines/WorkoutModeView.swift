@@ -775,7 +775,8 @@ struct WorkoutModeView: View {
             guidedSectionsOffered: offeredGuidedSectionIDs.isEmpty ? nil : offeredGuidedSectionIDs.sorted(),
             savedLogs: savedLogsByWorkoutID.isEmpty ? nil : savedLogsByWorkoutID,
             startedGroupSetups: startedGroupSetups.isEmpty ? nil : startedGroupSetups.sorted(),
-            awaitingRightSetIDs: awaitingRightSetIDs.isEmpty ? nil : awaitingRightSetIDs.map(\.uuidString).sorted()
+            awaitingRightSetIDs: awaitingRightSetIDs.isEmpty ? nil : awaitingRightSetIDs.map(\.uuidString).sorted(),
+            selectedMovements: selectedMovements.isEmpty ? nil : selectedMovements
         )
     }
 
@@ -798,6 +799,7 @@ struct WorkoutModeView: View {
         awaitingRightSetIDs = Set((draft.awaitingRightSetIDs ?? []).compactMap(UUID.init(uuidString:)))
         offeredGuidedSectionIDs = Set(draft.guidedSectionsOffered ?? [])
         savedLogsByWorkoutID = draft.savedLogs ?? [:]
+        selectedMovements = draft.selectedMovements ?? [:]
         if let rest = draft.rest, let remaining = draft.remainingRest(now: now) {
             isResting = true
             restTimeRemaining = remaining

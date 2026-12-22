@@ -85,6 +85,10 @@ struct WorkoutDraft: Codable {
     /// whose right is still to come (#3288). Optional so a draft saved
     /// before it still loads.
     var awaitingRightSetIDs: [String]? = nil
+    /// You Lead only: the alternative picked under each exercise's name, by
+    /// exercise id, so a resumed session logs under it (#152). Optional so a
+    /// draft saved before it still loads.
+    var selectedMovements: [String: String]? = nil
 
     var setsLogged: Int {
         logs.values.reduce(0) { $0 + $1.count }
