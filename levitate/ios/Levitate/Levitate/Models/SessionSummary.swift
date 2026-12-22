@@ -23,10 +23,23 @@ struct SessionSummary {
     /// from the workout, which the plan is counted over.
     static func make(exercises: [WorkoutExercise], planned: [WorkoutExercise], supersets: [Superset],
                      logs: [String: [LoggedSet]], weightUnit: String) -> SessionSummary {
-        let perExercise = exercises.compactMap { exercise -> ExerciseVolume? in
-            let volume = (logs[exercise.id] ?? []).reduce(0) { $0 + Self.volume(of: $1, in: weightUnit) }
-            guard volume > 0 else { return nil }
-            return ExerciseVolume(id: exercise.id, name: exercise.displayName, volume: volume)
+        let perExercise = exercises.flatMap { exercise -> [ExerciseVolume] in
+            // Sets logged as an alternative get a row of their own, in the
+            // order each name was first logged.
+            var alternatives: [String?] = []
+            var volumes: [String?: Double] = [:]
+            for set in logs[exercise.id] ?? [] {
+                let alternative = set.chosenName == exercise.slotLoggedName ? nil : set.chosenName
+                if volumes[alternative] == nil { alternatives.append(alternative) }
+                volumes[alternative, default: 0] += Self.volume(of: set, in: weightUnit)
+            }
+            return alternatives.compactMap { alternative -> ExerciseVolume? in
+                guard let volume = volumes[alternative], volume > 0 else { return nil }
+                guard let alternative else {
+                    return ExerciseVolume(id: exercise.id, name: exercise.displayName, volume: volume)
+                }
+                return ExerciseVolume(id: "\(exercise.id)/\(alternative)", name: alternative, volume: volume)
+            }
         }
         return SessionSummary(
             volume: perExercise.reduce(0) { $0 + $1.volume },

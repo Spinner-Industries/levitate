@@ -739,8 +739,13 @@ func (s *WorkoutLogStore) GetDetail(ctx context.Context, id, userID string) (Wor
 		        sl.chosen_exercise_id::text, sl.equipment_type,
 		        -- A slot is titled after its movement or family; the set's own
 		        -- name is the exercise picked for it.
+		        -- A set logged as one of the exercise's alternatives is named
+		        -- after it.
 		        -- A set with no workout exercise names its own.
 		        CASE WHEN we.slot_kind IN ('movement', 'family', 'body_area') THEN NULLIF(BTRIM(sl.movement_name), '')
+		             WHEN EXISTS (SELECT 1 FROM workout_exercise_alternatives wea
+		                          WHERE wea.workout_exercise_id = we.id
+		                            AND LOWER(BTRIM(wea.movement_name)) = LOWER(BTRIM(sl.movement_name))) THEN BTRIM(sl.movement_name)
 		             ELSE COALESCE(NULLIF(BTRIM(we.exercise_name), ''), sl.exercise_name) END,
 		        we.laterality
 		 FROM set_logs sl
