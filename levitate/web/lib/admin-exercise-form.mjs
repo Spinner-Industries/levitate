@@ -16,11 +16,20 @@ export function applicableExerciseFields(exerciseType, resistanceType) {
 // An exercise definition is either; only a workout exercise pins a side.
 export const EXERCISE_LATERALITIES = ["bilateral", "unilateral"];
 
-const LATERALITY_LABELS = { bilateral: "bilateral", unilateral: "unilateral", left: "left only", right: "right only" };
+// What a person reads for a laterality. The stored values stay `bilateral` and
+// `unilateral`; a screen shows the words the iOS app uses for them.
+const LATERALITY_NAMES = { bilateral: "Both sides", unilateral: "Each side separately", left: "Left side only", right: "Right side only" };
+
+/** The name a select option shows for a laterality value. */
+export function lateralityName(laterality) {
+  return LATERALITY_NAMES[laterality] ?? laterality;
+}
+
+const LATERALITY_LABELS = { bilateral: "both sides", unilateral: "each side separately", left: "left only", right: "right only" };
 
 /** The badge label for a laterality, falling back to is_bilateral from an older API. */
 export function lateralityLabel(laterality, isBilateral) {
-  return LATERALITY_LABELS[laterality] ?? (isBilateral ? "bilateral" : "unilateral");
+  return LATERALITY_LABELS[laterality] ?? (isBilateral ? LATERALITY_LABELS.bilateral : LATERALITY_LABELS.unilateral);
 }
 
 const integerOrNull = (value) => value === "" ? null : Number.parseInt(value, 10);

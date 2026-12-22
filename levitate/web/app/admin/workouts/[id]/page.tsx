@@ -133,7 +133,7 @@ function ExerciseRow({
   const isBodyArea = isBodyAreaSlot(exercise);
   const isSlot = isMovementSlot(exercise) || isFamily || isBodyArea;
   const bilateralLabel = lateralityLabel(exercise.laterality, exercise.is_bilateral);
-  const bilateralCls = bilateralLabel === "bilateral"
+  const bilateralCls = bilateralLabel === lateralityLabel("bilateral", true)
     ? "text-blue-700 bg-blue-50"
     : "text-gray-500 bg-gray-50";
 
@@ -177,7 +177,7 @@ function ExerciseRow({
               href={`/admin/exercises/${exercise.catalog_exercise_id}`}
               className="text-xs text-indigo-600 hover:text-indigo-800 hover:underline"
             >
-              correct bilateral →
+              correct sides →
             </Link>
           )}
         </div>

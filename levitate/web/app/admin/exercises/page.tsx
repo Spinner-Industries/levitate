@@ -8,7 +8,7 @@ import BulkPermanentDelete from "@/app/admin/bulk-permanent-delete";
 import { InlineConfirm, selectionKey, useInlineConfirm } from "@/app/admin/inline-confirm";
 import { removeSuccessfulRows } from "@/lib/bulk-lifecycle.mjs";
 import { exerciseDisplayName } from "@/lib/exercise-naming.mjs";
-import { EXERCISE_LATERALITIES } from "@/lib/admin-exercise-form.mjs";
+import { EXERCISE_LATERALITIES, lateralityName } from "@/lib/admin-exercise-form.mjs";
 import { aliasesMatch } from "@/lib/exercise-aliases.mjs";
 
 const COLUMN_KEY = "levitate_admin_exercise_columns";
@@ -403,7 +403,7 @@ export default function AdminExercisesPage() {
       {selectedFiltered.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
           <span className="text-sm font-semibold text-blue-900">{selectedFiltered.length} selected</span>
-				{scope === "active" ? <><select value={bulkField} onChange={(event) => { const field = event.target.value as "bilateral" | "status"; setBulkField(field); setBulkValue(field === "bilateral" ? "bilateral" : "approved"); }} className="h-9 rounded border border-blue-300 bg-white px-2 text-sm"><option value="bilateral">Laterality</option><option value="status">Status</option></select><select value={bulkValue} onChange={(event) => setBulkValue(event.target.value)} className="h-9 rounded border border-blue-300 bg-white px-2 text-sm">{bulkField === "bilateral" ? EXERCISE_LATERALITIES.map((x) => <option key={x} value={x}>{x}</option>) : <><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="private">Private</option></>}</select><button type="button" disabled={bulkBusy} onClick={applyBulk} className="h-9 rounded bg-blue-700 px-3 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50">{bulkBusy ? "Applying…" : "Apply"}</button><button type="button" disabled={bulkBusy} onClick={() => confirmLifecycle("delete")} className="h-9 rounded border border-red-700 px-3 text-sm text-red-700">Soft-delete</button></> : <><button type="button" disabled={bulkBusy} onClick={() => confirmLifecycle("restore")} className="h-9 rounded border px-3 text-sm">Restore</button><BulkPermanentDelete entity="exercises" rows={selectedFiltered} disabled={bulkBusy} onResult={(deleted, failures) => { setExercises((current) => current.filter((row) => !deleted.includes(row.id))); setBulkMessage(`${deleted.length} of ${selectedFiltered.length} deleted.${Object.keys(failures).length ? ` Failed: ${Object.entries(failures).map(([id, failure]) => `${id}: ${failure.error}`).join(", ")}. Preview and confirm again to retry.` : ""}`); if (!Object.keys(failures).length) setSelectedIds(new Set()); }} /></>}
+				{scope === "active" ? <><select value={bulkField} onChange={(event) => { const field = event.target.value as "bilateral" | "status"; setBulkField(field); setBulkValue(field === "bilateral" ? "bilateral" : "approved"); }} className="h-9 rounded border border-blue-300 bg-white px-2 text-sm"><option value="bilateral">Laterality</option><option value="status">Status</option></select><select value={bulkValue} onChange={(event) => setBulkValue(event.target.value)} className="h-9 rounded border border-blue-300 bg-white px-2 text-sm">{bulkField === "bilateral" ? EXERCISE_LATERALITIES.map((x) => <option key={x} value={x}>{lateralityName(x)}</option>) : <><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="private">Private</option></>}</select><button type="button" disabled={bulkBusy} onClick={applyBulk} className="h-9 rounded bg-blue-700 px-3 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50">{bulkBusy ? "Applying…" : "Apply"}</button><button type="button" disabled={bulkBusy} onClick={() => confirmLifecycle("delete")} className="h-9 rounded border border-red-700 px-3 text-sm text-red-700">Soft-delete</button></> : <><button type="button" disabled={bulkBusy} onClick={() => confirmLifecycle("restore")} className="h-9 rounded border px-3 text-sm">Restore</button><BulkPermanentDelete entity="exercises" rows={selectedFiltered} disabled={bulkBusy} onResult={(deleted, failures) => { setExercises((current) => current.filter((row) => !deleted.includes(row.id))); setBulkMessage(`${deleted.length} of ${selectedFiltered.length} deleted.${Object.keys(failures).length ? ` Failed: ${Object.entries(failures).map(([id, failure]) => `${id}: ${failure.error}`).join(", ")}. Preview and confirm again to retry.` : ""}`); if (!Object.keys(failures).length) setSelectedIds(new Set()); }} /></>}
           <button type="button" onClick={() => setSelectedIds(new Set())} className="ml-auto text-sm text-blue-700 hover:text-blue-900">Clear selection</button>
           <InlineConfirm state={confirmAction} id={selectionKey(selectedFiltered.map((exercise) => exercise.id))} />
         </div>
@@ -420,8 +420,8 @@ export default function AdminExercisesPage() {
         />
         <select value={bilateralFilter} onChange={(event) => setBilateralFilter(event.target.value as BilateralFilter)} aria-label="Filter by laterality" className={controlClass}>
           <option value="all">All sides</option>
-          <option value="bilateral">Bilateral</option>
-          <option value="unilateral">Unilateral</option>
+          <option value="bilateral">{lateralityName("bilateral")}</option>
+          <option value="unilateral">{lateralityName("unilateral")}</option>
         </select>
         <select value={completenessFilter} onChange={(event) => setCompletenessFilter(event.target.value as CompletenessFilter)} aria-label="Filter by parameter completeness" className={controlClass}>
           <option value="all">All exercises</option>
@@ -525,7 +525,7 @@ export default function AdminExercisesPage() {
                         ) : column.key === "laterality" ? (
                           <span className="inline-flex items-center gap-2" onClick={(event) => event.stopPropagation()}>
                             <select value={exercise.laterality} disabled={savingIds.has(exercise.id)} onChange={(event) => updateLaterality(exercise, event.target.value as ExerciseLaterality)} aria-label={`Laterality of ${exerciseDisplayName(exercise.name, exercise.resistance_type, exercise.weight_type)}`} className="h-7 rounded border border-gray-300 bg-white px-1 text-sm normal-case">
-                              {EXERCISE_LATERALITIES.map((x) => <option key={x} value={x}>{x}</option>)}
+                              {EXERCISE_LATERALITIES.map((x) => <option key={x} value={x}>{lateralityName(x)}</option>)}
                             </select>
                             {savingIds.has(exercise.id) && <span className="normal-case">Saving…</span>}
                           </span>
