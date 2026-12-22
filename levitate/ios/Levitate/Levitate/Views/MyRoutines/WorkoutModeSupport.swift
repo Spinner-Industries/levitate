@@ -28,7 +28,8 @@ struct LoggedSet: Identifiable, Codable, Equatable {
     /// Snapshotted at log time, like `target` (see WorkoutExercise.loggedSetType).
     var setType: String? = nil
     /// The exercise picked for a movement slot when the set was logged, and its
-    /// name, so switching later doesn't relabel sets already done.
+    /// name (or the alternative picked from the menu), so switching later
+    /// doesn't relabel sets already done.
     var chosenExerciseID: String? = nil
     var chosenName: String? = nil
 
@@ -325,6 +326,13 @@ func loggedMovementName(
         return exerciseName
     }
     return movementName
+}
+
+/// The name a set is stamped with when it is logged: the alternative picked
+/// from the menu under the exercise's name, else the movement slot's pick.
+/// Nil for the exercise as written, which `loggedMovementName` names.
+func stampedChosenName(selectedAlternative: String?, slotLoggedName: String?) -> String? {
+    selectedAlternative ?? slotLoggedName
 }
 
 /// The `exercise_name` a logged set carries: the exercise picked, for a set

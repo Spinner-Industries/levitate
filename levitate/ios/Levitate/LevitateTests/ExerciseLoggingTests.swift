@@ -235,6 +235,50 @@ final class ExerciseLoggingTests: XCTestCase {
         XCTAssertNil(loggedExerciseName(chosen: nil, exerciseName: "  ", isPersisted: false))
     }
 
+    func testStampedChosenNameIsTheAlternativePicked() {
+        XCTAssertEqual(
+            stampedChosenName(selectedAlternative: "Incline Bench Press", slotLoggedName: nil),
+            "Incline Bench Press"
+        )
+    }
+
+    func testStampedChosenNameFallsBackToTheSlotsPick() {
+        XCTAssertEqual(stampedChosenName(selectedAlternative: nil, slotLoggedName: "Goblet Squat"), "Goblet Squat")
+    }
+
+    func testStampedChosenNameIsNilForTheExerciseAsWritten() {
+        XCTAssertNil(stampedChosenName(selectedAlternative: nil, slotLoggedName: nil))
+    }
+
+    // A set of Bench Press logged before a switch to Incline Bench Press keeps
+    // its name; only the set logged after the switch is saved as the
+    // alternative, whatever is selected when the workout finishes (#138).
+    func testSwitchingToAnAlternativeDoesNotRelabelSetsAlreadyLogged() {
+        var selected: String? = nil
+        let before = stampedChosenName(selectedAlternative: selected, slotLoggedName: nil)
+        selected = "Incline Bench Press"
+        let after = stampedChosenName(selectedAlternative: selected, slotLoggedName: nil)
+
+        let names = [before, after].map {
+            loggedMovementName(selected: $0, movementName: "Bench Press", exerciseName: "Bench Press", isPersisted: true)
+        }
+
+        XCTAssertEqual(names, ["Bench Press", "Incline Bench Press"])
+    }
+
+    func testSwitchingBackToTheOriginalDoesNotRelabelTheAlternativesSets() {
+        var selected: String? = "Incline Bench Press"
+        let during = stampedChosenName(selectedAlternative: selected, slotLoggedName: nil)
+        selected = nil
+        let after = stampedChosenName(selectedAlternative: selected, slotLoggedName: nil)
+
+        let names = [during, after].map {
+            loggedMovementName(selected: $0, movementName: "Bench Press", exerciseName: "Bench Press", isPersisted: true)
+        }
+
+        XCTAssertEqual(names, ["Incline Bench Press", "Bench Press"])
+    }
+
     func testSetLogInputEncodesTheExerciseNameOnlyWhenSet() throws {
         var input = SetLogInput(
             exerciseID: "", movementName: "Lunge", setNumber: 1,

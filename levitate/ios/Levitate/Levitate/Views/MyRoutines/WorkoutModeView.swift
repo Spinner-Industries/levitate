@@ -2261,7 +2261,9 @@ struct WorkoutModeView: View {
         set.isWorking = exercise.isWorkingSet(at: setIndex, sections: sessionSections)
         set.setType = exercise.loggedSetType(at: setIndex, sections: sessionSections)
         set.chosenExerciseID = exercise.chosenExerciseId
-        set.chosenName = exercise.slotLoggedName
+        set.chosenName = stampedChosenName(
+            selectedAlternative: selectedMovements[exercise.id], slotLoggedName: exercise.slotLoggedName
+        )
         if set.isWorking {
             set.terminationReason = set.repOutcome.automaticReason
         }
@@ -2607,18 +2609,17 @@ struct WorkoutModeView: View {
             // exist in workout_exercises. Pass empty string so the backend converts them
             // to NULL via NULLIF($2,'')::uuid, avoiding an FK constraint violation.
             let exerciseID = persistedExerciseIDs.contains(exercise.id) ? exercise.id : ""
-            let loggedName = loggedMovementName(
-                selected: selectedMovements[exercise.id] ?? exercise.slotLoggedName,
-                movementName: exercise.movementName,
-                exerciseName: exercise.exerciseName,
-                isPersisted: !exerciseID.isEmpty
-            )
             for logged in logs[exercise.id] ?? [] {
                 let sourceWorkoutID = exercise.workoutId.isEmpty ? workout.id : exercise.workoutId
                 let setNumber = nextSetNumberByWorkoutID[sourceWorkoutID, default: 1]
                 setsByExerciseID[exercise.id, default: []].append(SetLogInput(
                     exerciseID: exerciseID,
-                    movementName: logged.chosenName ?? loggedName,
+                    movementName: loggedMovementName(
+                        selected: logged.chosenName,
+                        movementName: exercise.movementName,
+                        exerciseName: exercise.exerciseName,
+                        isPersisted: !exerciseID.isEmpty
+                    ),
                     setNumber: setNumber,
                     weight: logged.weight,
                     weightUnit: logged.weightUnit,
@@ -2643,7 +2644,7 @@ struct WorkoutModeView: View {
                     setType: logged.setType,
                     chosenExerciseID: logged.chosenExerciseID,
                     exerciseName: loggedExerciseName(
-                        chosen: logged.chosenName ?? selectedMovements[exercise.id] ?? exercise.slotLoggedName,
+                        chosen: logged.chosenName,
                         exerciseName: exercise.exerciseName,
                         isPersisted: !exerciseID.isEmpty
                     )
