@@ -338,10 +338,13 @@ func stampedChosenName(selectedAlternative: String?, slotLoggedName: String?) ->
 /// The `exercise_name` a logged set carries: the exercise picked, for a set
 /// whose `workout_exercises` row doesn't exist (added mid-session and not
 /// kept), so History can title it "Bulgarian Split Squat" rather than its
-/// movement, "Lunge". Nil for a persisted exercise, which the server
-/// names itself, and when a choice already names the set.
+/// movement, "Lunge". A persisted exercise's set carries the alternative or
+/// pick it was logged as, so History titles it by that even if the workout
+/// changes later; nil for the exercise as written, which the server names
+/// itself, and when a choice already names an added exercise's set.
 func loggedExerciseName(chosen: String?, exerciseName: String, isPersisted: Bool) -> String? {
-    guard !isPersisted, chosen == nil else { return nil }
+    if isPersisted { return chosen }
+    guard chosen == nil else { return nil }
     let name = exerciseName.trimmingCharacters(in: .whitespacesAndNewlines)
     return name.isEmpty ? nil : name
 }

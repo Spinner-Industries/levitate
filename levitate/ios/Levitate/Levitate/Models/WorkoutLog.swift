@@ -306,8 +306,8 @@ struct SetLogInput: Encodable {
     var setType: String? = nil
     /// The exercise picked for a movement slot; nil for any other set.
     var chosenExerciseID: String? = nil
-    /// The exercise's name when it has no workout exercise row to carry it
-    /// (see loggedExerciseName); nil otherwise.
+    /// The exercise's name when it has no workout exercise row to carry it,
+    /// or the alternative a set was logged as (see loggedExerciseName).
     var exerciseName: String? = nil
 
     enum CodingKeys: String, CodingKey {

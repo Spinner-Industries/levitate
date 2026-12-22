@@ -226,7 +226,16 @@ final class ExerciseLoggingTests: XCTestCase {
         XCTAssertNil(loggedExerciseName(chosen: nil, exerciseName: "Back Squat", isPersisted: true))
     }
 
-    // A slot's pick or a swapped alternative already names the set.
+    // A set logged as an alternative carries its name, so History titles it
+    // "Incline Bench Press" rather than the exercise as written (#144).
+    func testLoggedExerciseNameNamesAPersistedSetByTheAlternativePicked() {
+        XCTAssertEqual(
+            loggedExerciseName(chosen: "Incline Bench Press", exerciseName: "Bench Press", isPersisted: true),
+            "Incline Bench Press"
+        )
+    }
+
+    // An added exercise's slot pick already names the set.
     func testLoggedExerciseNameDefersToAChoice() {
         XCTAssertNil(loggedExerciseName(chosen: "Goblet Squat", exerciseName: "Squat", isPersisted: false))
     }
