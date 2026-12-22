@@ -95,8 +95,9 @@ final class WorkoutModeUITests: XCTestCase {
 
     /// Form Cues & Video in the ellipsis menu shows the video link; Hide Form Cues hides it.
     func testFormCuesShowAndHideFromTheEllipsisMenu() throws {
-        pickExerciseAction("Form Cues & Video", until: youTubeLink)
-        pickExerciseAction("Hide Form Cues", until: { !youTubeLink.exists })
+        let link = youTubeLink
+        pickExerciseAction("Form Cues & Video", until: link)
+        pickExerciseAction("Hide Form Cues", until: { !link.exists })
     }
 
     /// The ellipsis menu opens the exercise's note.
