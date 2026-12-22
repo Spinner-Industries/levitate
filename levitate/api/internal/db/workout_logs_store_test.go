@@ -317,18 +317,18 @@ func TestWorkoutLogDetail_NamesASetByTheAlternativeItWasLoggedAs(t *testing.T) {
 	}
 }
 
-// A set the app stamps with the alternative it was logged as is titled by
-// that name even when the exercise lists no matching alternative, so History
-// doesn't depend on the workout's alternatives still naming it (#147).
-func TestWorkoutLogDetail_NamesASetByTheAlternativeItWasStampedWith(t *testing.T) {
+// A set stamped with the alternative it was logged as keeps that name even
+// when the exercise no longer lists it, so History doesn't fold it back under
+// the exercise as written (#144).
+func TestWorkoutLogDetail_NamesASetByTheNameItWasLoggedAs(t *testing.T) {
 	f := newWorkoutLogListFixture(t)
 	workouts := db.NewWorkoutStore(f.pool)
-	w, err := workouts.Create(f.ctx, f.userID, "Alt Stamp", "personalized", "youLead", "full", 60, 0, nil, nil)
+	w, err := workouts.Create(f.ctx, f.userID, "Alt Switch Stamped", "personalized", "youLead", "full", 60, 0, nil, nil)
 	if err != nil {
 		t.Fatalf("Create workout: %v", err)
 	}
 	ex, err := workouts.AddExercise(f.ctx, w.ID, f.userID,
-		nil, "Horizontal Press", "Bench Press", "set", "main",
+		nil, "Bench Press", "Bench Press", "set", "main",
 		nil, ptr(8), nil, nil, "bilateral",
 		nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	if err != nil {
@@ -336,7 +336,7 @@ func TestWorkoutLogDetail_NamesASetByTheAlternativeItWasStampedWith(t *testing.T
 	}
 
 	logID := f.log(time.Now(), &w.ID,
-		db.SetLogInput{ExerciseID: ex.ID, MovementName: "Horizontal Press", SetNumber: 1, Weight: ptr(135.0), Reps: ptr(8)},
+		db.SetLogInput{ExerciseID: ex.ID, MovementName: "Bench Press", SetNumber: 1, Weight: ptr(135.0), Reps: ptr(8)},
 		db.SetLogInput{ExerciseID: ex.ID, MovementName: "Incline Bench Press", SetNumber: 2, Weight: ptr(135.0), Reps: ptr(8),
 			ExerciseName: ptr("Incline Bench Press")},
 	)
