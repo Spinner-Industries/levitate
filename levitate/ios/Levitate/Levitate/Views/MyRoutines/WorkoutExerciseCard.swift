@@ -187,6 +187,11 @@ struct ExerciseCard: View {
                 .accessibilityLabel("Exercise actions")
             }
 
+            // Above the target, so the lift is chosen before its numbers are read.
+            if let alts = exercise.alternatives, !alts.isEmpty {
+                alternativePicker(primaryName: exercise.movementName, alternatives: alts)
+            }
+
             // Loading / coaching note (sets, RIR ramp, progression cues). Shown
             // here in You-Lead mode too, matching App-Leads — it's the key
             // prescription detail while training, not just when editing.
@@ -363,16 +368,28 @@ struct ExerciseCard: View {
                 }
             }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.left.arrow.right")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.Theme.accent)
                 Text(displayMovementName)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2)
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Switch exercise")
+        .accessibilityValue(displayMovementName)
+        .accessibilityIdentifier("alternativePicker")
     }
 
     // Compact reps-in-reserve selector, sized to sit inline with the reps/weight/duration fields.
