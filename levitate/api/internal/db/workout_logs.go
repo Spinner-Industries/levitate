@@ -167,7 +167,8 @@ type SetLogInput struct {
 	ChosenExerciseID *string `json:"chosen_exercise_id"`
 	EquipmentType    *string `json:"-"`
 	// The exercise picked, for a set with no workout exercise to name it (one
-	// added mid-session and not kept); MovementName stays its history key.
+	// added mid-session and not kept), or the alternative a set was logged as;
+	// MovementName stays its history key.
 	ExerciseName *string `json:"exercise_name"`
 }
 
@@ -741,12 +742,13 @@ func (s *WorkoutLogStore) GetDetail(ctx context.Context, id, userID string) (Wor
 		        -- name is the exercise picked for it.
 		        -- A set logged as one of the exercise's alternatives is named
 		        -- after it.
-		        -- A set with no workout exercise names its own.
+		        -- A set that carries its own name (an alternative it was
+		        -- logged as, or an exercise with no workout exercise) keeps it.
 		        CASE WHEN we.slot_kind IN ('movement', 'family', 'body_area') THEN NULLIF(BTRIM(sl.movement_name), '')
 		             WHEN EXISTS (SELECT 1 FROM workout_exercise_alternatives wea
 		                          WHERE wea.workout_exercise_id = we.id
 		                            AND LOWER(BTRIM(wea.movement_name)) = LOWER(BTRIM(sl.movement_name))) THEN BTRIM(sl.movement_name)
-		             ELSE COALESCE(NULLIF(BTRIM(we.exercise_name), ''), sl.exercise_name) END,
+		             ELSE COALESCE(sl.exercise_name, NULLIF(BTRIM(we.exercise_name), '')) END,
 		        we.laterality
 		 FROM set_logs sl
 		 LEFT JOIN workout_exercises we ON we.id = sl.exercise_id
