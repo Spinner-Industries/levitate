@@ -272,7 +272,65 @@ final class PersonalRecordsTests: XCTestCase {
                        "movement:movement-id")
     }
 
+    func testAlternativeWithoutRecordsIsNotJudgedAgainstTheOriginal() {
+        let records = RecentSetsMapper.recordsMap([
+            ExerciseRecords(historyKey: "name:bench press", movementName: "Bench Press",
+                            weight: PersonalRecordValue(value: 100, unit: "kg"))
+        ])
+        var tracker = PersonalRecordTracker()
+
+        let event = tracker.commit(set(80, 5), for: benchPress, loggedMovementName: "Incline Bench Press",
+                                   exerciseName: "Incline Bench Press", isFreeForm: false, isAlternative: true,
+                                   records: records, recentSets: [:])
+
+        XCTAssertNil(event)
+        XCTAssertEqual(tracker.recordExerciseNames, [])
+    }
+
+    func testAlternativeWithRecordsIsJudgedAgainstItsOwn() {
+        let records = RecentSetsMapper.recordsMap([
+            ExerciseRecords(historyKey: "name:bench press", movementName: "Bench Press",
+                            weight: PersonalRecordValue(value: 100, unit: "kg")),
+            ExerciseRecords(historyKey: "name:incline bench press", movementName: "Incline Bench Press",
+                            weight: PersonalRecordValue(value: 70, unit: "kg"))
+        ])
+        var tracker = PersonalRecordTracker()
+
+        let event = tracker.commit(set(80, 5), for: benchPress, loggedMovementName: "Incline Bench Press",
+                                   exerciseName: "Incline Bench Press", isFreeForm: false, isAlternative: true,
+                                   records: records, recentSets: [:])
+
+        XCTAssertEqual(event?.identity, "name:incline bench press")
+        XCTAssertEqual(event?.headline, .weight)
+        XCTAssertEqual(event?.valueText, "80 kg")
+    }
+
+    func testExerciseAsWrittenKeepsItsFallbackKeys() {
+        let records = RecentSetsMapper.recordsMap([
+            ExerciseRecords(historyKey: "movement:movement-id", movementName: "Bench Press",
+                            weight: PersonalRecordValue(value: 70, unit: "kg"))
+        ])
+        var tracker = PersonalRecordTracker()
+
+        let event = tracker.commit(set(80, 5), for: benchPress, loggedMovementName: "Bench Press",
+                                   exerciseName: "Bench Press", isFreeForm: false,
+                                   records: records, recentSets: [:])
+
+        XCTAssertEqual(event?.identity, "movement:movement-id")
+    }
+
     // MARK: - Helpers
+
+    private let benchPress = WorkoutExercise(
+        id: "exercise-id", workoutId: "workout-id", movementId: "movement-id",
+        movementName: "Bench Press", exerciseName: "Bench Press", exerciseType: "set",
+        section: "main", sectionId: nil, sortOrder: 0, suggestedSets: nil, suggestedReps: nil,
+        resistanceType: "weight", weightType: nil, laterality: .bilateral,
+        suggestedDuration: nil, suggestedDistance: nil, distanceUnit: nil,
+        restDuration: nil, interSideRestSec: nil, notes: nil, supersetId: nil,
+        movementNotes: nil, videoURL: nil, hasPhoto: false, movementInstructions: nil,
+        exerciseCatalogId: nil, sets: nil, alternatives: nil, interval: nil, cardio: nil
+    )
 
     private func snapshot(weight: Double? = nil, e1rm: Double? = nil, volume: Double? = nil,
                           ladder: [(Double, Int)]) -> ExerciseRecords {
