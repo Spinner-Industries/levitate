@@ -136,7 +136,7 @@ struct ExerciseCard: View {
             // Header
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(exercise.displayName)
+                    Text(selectedMovementName ?? exercise.displayName)
                         .font(.title3.bold())
                     Text(setProgressText)
                         .font(.subheadline.weight(.semibold))
@@ -294,7 +294,7 @@ struct ExerciseCard: View {
             }
         }
         .sheet(isPresented: $showNote) {
-            SessionNotesSheet(notes: $noteText, title: exercise.displayName)
+            SessionNotesSheet(notes: $noteText, title: selectedMovementName ?? exercise.displayName)
         }
         .sheet(isPresented: $showBandPicker) {
             BandPickerSheet(brand: $input.bandBrand, color: $input.bandColor)
@@ -733,7 +733,15 @@ struct ExerciseCard: View {
             let p = s[index]
             var parts: [String] = []
             if p.repsLabel != "—" { parts.append("\(p.repsLabel) reps") }
-            if let w = p.targetWeight { parts.append("\(SetSummary.formatWeight(w)) \(p.targetWeightUnit ?? weightUnit)") }
+            if selectedMovementName != nil {
+                // An alternative has no target of its own: the planned reps
+                // stand, the weight is what was last lifted on it.
+                if exercise.logsWeight, let last = lastTimeSet, let w = last.weight {
+                    parts.append("\(SetSummary.formatWeight(w)) \(last.weightUnit)")
+                }
+            } else if let w = p.targetWeight {
+                parts.append("\(SetSummary.formatWeight(w)) \(p.targetWeightUnit ?? weightUnit)")
+            }
             return parts.joined(separator: " @ ")
         }
         switch exercise.exerciseType {

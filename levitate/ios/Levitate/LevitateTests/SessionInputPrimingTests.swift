@@ -139,6 +139,35 @@ final class SessionInputPrimingTests: XCTestCase {
         XCTAssertEqual(next.repsText, "10")
     }
 
+    // MARK: - Switching to an alternative
+
+    func testSwitchingTakesTheAlternativesWeightAndThePlannedReps() throws {
+        let exercise = try exercise(type: "set", sets: [(8, 10), (6, nil)])
+        let history = [lastSet(weight: 95, reps: 12), lastSet(weight: 105, reps: 11)]
+
+        let first = SessionInputPriming.switched(to: history, for: exercise, loggedCount: 0, weightUnit: "lb")
+        XCTAssertEqual(first.weightText, "95")
+        XCTAssertEqual(first.repsText, "8")
+        XCTAssertNil(first.rir)
+
+        let second = SessionInputPriming.switched(to: history, for: exercise, loggedCount: 1, weightUnit: "lb")
+        XCTAssertEqual(second.weightText, "105")
+        XCTAssertEqual(second.repsText, "6")
+    }
+
+    func testSwitchingToAnUnloggedAlternativeLeavesTheWeightBlank() throws {
+        let exercise = try exercise(type: "set", sets: [(8, nil)])
+        let input = SessionInputPriming.switched(to: [], for: exercise, loggedCount: 0, weightUnit: "lb")
+        XCTAssertEqual(input.weightText, "")
+        XCTAssertEqual(input.repsText, "8")
+    }
+
+    func testAnAlternativesHistoryNeverFallsBackToTheOriginal() {
+        let map = RecentSetsMapper.map([lastSet(weight: 185, reps: 5)])
+        XCTAssertEqual(RecentSetsMapper.sets(forAlternative: "back squat ", in: map).count, 1)
+        XCTAssertTrue(RecentSetsMapper.sets(forAlternative: "Front Squat", in: map).isEmpty)
+    }
+
     // MARK: - Fixtures
 
     private func exercise(type: String, duration: Int? = nil, sets: [(Int?, Int?)]? = nil,

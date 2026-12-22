@@ -58,6 +58,13 @@ enum RecentSetsMapper {
         return candidates.filter { seen.insert($0).inserted }
     }
 
+    /// The last session of an alternative switched to, found by its name alone.
+    /// The keys in `lookupKeys` fall back to the planned exercise, whose sets
+    /// say nothing about the alternative.
+    static func sets(forAlternative name: String, in map: [String: [SetLog]]) -> [SetLog] {
+        [nameKey(name), nonBlank(name)].compactMap { $0 }.lazy.compactMap { map[$0] }.first ?? []
+    }
+
     static func bestMatch(
         for exercise: WorkoutExercise,
         loggedMovementName: String,

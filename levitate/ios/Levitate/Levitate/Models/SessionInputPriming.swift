@@ -26,6 +26,34 @@ enum SessionInputPriming {
             suggestedDuration: exercise.suggestedDuration)
     }
 
+    /// The input after switching `exercise` to one of its alternatives, whose
+    /// last sets are `history`. Reps follow the plan. Weight comes only from
+    /// the alternative's own history, else it is blank: the planned exercise's
+    /// load is for a different lift.
+    static func switched(to history: [SetLog], for exercise: WorkoutExercise,
+                         loggedCount: Int, weightUnit: String) -> ExerciseInput {
+        let last = history.indices.contains(loggedCount) ? history[loggedCount] : history.last
+        var input = last.map(ExerciseInput.init(from:)) ?? ExerciseInput()
+        input.weightText = weightText(last?.weight, from: last?.weightUnit, to: weightUnit)
+        input.weightRightText = weightText(last?.weightRight, from: last?.weightUnit, to: weightUnit)
+        input.weightUnit = weightUnit
+        var reps = exercise.suggestedReps.map(String.init)
+        if let rows = exercise.sets, rows.indices.contains(loggedCount) {
+            reps = isOpenEnded(rows[loggedCount]) ? "" : rows[loggedCount].repsLo.map(String.init)
+        }
+        if let reps {
+            input.repsText = reps
+            input.repsRightText = exercise.laterality.logsEachSide ? reps : ""
+        }
+        return input.normalized(
+            for: exercise.exerciseType, laterality: exercise.laterality,
+            suggestedDuration: exercise.suggestedDuration)
+    }
+
+    private static func weightText(_ weight: Double?, from: String?, to: String) -> String {
+        weight.map { MovementSlotDraft.format(PrescribedTarget.convert($0, from: from ?? "lb", to: to)) } ?? ""
+    }
+
     /// The input for the set after the one just logged (`loggedCount` sets are
     /// logged now, so the next one is at that index). What the user entered
     /// carries forward — weight, reps, duration, distance, band, both sides —
