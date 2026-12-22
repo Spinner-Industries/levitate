@@ -506,7 +506,7 @@ export default function AdminExercisesPage() {
                   <tr key={exercise.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3"><input type="checkbox" aria-label={`Select ${exerciseDisplayName(exercise.name, exercise.resistance_type, exercise.weight_type)}`} checked={selectedIds.has(exercise.id)} onChange={() => setSelectedIds((current) => { const next = new Set(current); if (next.has(exercise.id)) next.delete(exercise.id); else next.add(exercise.id); return next; })} /></td>
                     {shownColumns.map((column) => (
-                      <td key={column.key} title={String(exercise[column.key] ?? "")} className={`overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 ${column.key === "name" ? "font-medium text-gray-900" : RAW_TEXT_COLUMNS.has(column.key) ? "text-gray-600" : "capitalize text-gray-600"}`}>
+                      <td key={column.key} title={column.key === "laterality" ? lateralityName(exercise.laterality) : String(exercise[column.key] ?? "")} className={`overflow-hidden text-ellipsis whitespace-nowrap px-4 py-3 ${column.key === "name" ? "font-medium text-gray-900" : RAW_TEXT_COLUMNS.has(column.key) ? "text-gray-600" : "capitalize text-gray-600"}`}>
                         {column.key === "name" ? (
                           <>
                             <a href={`/admin/exercises/${exercise.id}`} className="font-medium text-blue-700 hover:text-blue-900 hover:underline">{exerciseDisplayName(exercise.name, exercise.resistance_type, exercise.weight_type)}</a>
