@@ -14,6 +14,9 @@ struct WeightedSetInput: View {
     var repsPlaceholder: String = "Reps"
     /// Bar weight types get a plate calculator behind the unit label (#2359).
     var weightType: String? = nil
+    /// The one field holds a two-dumbbell pair's total
+    /// (`WorkoutExercise.showsDumbbellTotal`), drawn as two dumbbells at half each.
+    var pairTotal: Bool = false
     let exerciseID: String
     var focus: FocusState<SetInputFocus?>.Binding
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -74,8 +77,9 @@ struct WeightedSetInput: View {
         let loads = sides.compactMap { side in
             Double(side.text).flatMap { $0 > 0 ? TypedLoad(label: side.label, weight: $0, field: side.field) : nil }
         }
+        let kind: LoadVisualKind? = pairTotal ? .dumbbells : LoadVisualKind(weightType: weightType)
         if !loads.isEmpty {
-            switch LoadVisualKind(weightType: weightType) {
+            switch kind {
             case .bar:
                 // Both sides at one weight need one bar.
                 let bars = Set(loads.map(\.weight)).count == 1 ? Array(loads.prefix(1)) : loads
@@ -96,9 +100,7 @@ struct WeightedSetInput: View {
                 }
                 .padding(.top, 4)
             case .dumbbells:
-                // One dumbbell per weight field: each side's own when they're
-                // logged apart, else a single one carrying the whole weight.
-                DumbbellLoadVisual(hands: loads.enumerated().map { .init(id: $0.offset, label: $0.element.label, weight: $0.element.weight) },
+                DumbbellLoadVisual(hands: DumbbellLoadVisual.hands(loads.map { (label: $0.label, weight: $0.weight) }, splitsTotal: pairTotal),
                                    unit: weightUnit)
                     .padding(.top, 4)
             case nil:

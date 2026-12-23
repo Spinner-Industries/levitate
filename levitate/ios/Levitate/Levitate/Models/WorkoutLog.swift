@@ -80,7 +80,7 @@ struct SetLog: Identifiable, Codable {
     let historyKey: String?
     let movementName: String
     let setNumber: Int
-    let weight: Double?
+    var weight: Double?
     let weightUnit: String
     let reps: Int?
     let durationSeconds: Int?
@@ -88,10 +88,10 @@ struct SetLog: Identifiable, Codable {
     let distanceUnit: String?
     let bandBrand: String?
     let bandColor: String?
-    let rir: Int?
-    let rirRight: Int?
-    let weightRight: Double?
-    let repsRight: Int?
+    var rir: Int?
+    var rirRight: Int?
+    var weightRight: Double?
+    var repsRight: Int?
     let durationRight: Int?
     let distanceRight: Double?
     /// The name picked for the workout ("Air Squat"); the detail endpoint sends it,

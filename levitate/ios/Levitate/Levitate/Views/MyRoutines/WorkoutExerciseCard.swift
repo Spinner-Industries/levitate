@@ -681,9 +681,11 @@ struct ExerciseCard: View {
                 } else {
                     WeightedSetInput(input: $input, isUnilateral: isUnilateral,
                                      weightUnit: weightUnit,
-                                     weightStep: SetQuickFill.weightStep(unit: weightUnit, weightType: exercise.weightType),
+                                     weightStep: SetQuickFill.weightStep(unit: weightUnit, weightType: exercise.weightType,
+                                                                         pairTotal: exercise.showsDumbbellTotal),
                                      repsPlaceholder: repsPlaceholder,
                                      weightType: exercise.weightType,
+                                     pairTotal: exercise.showsDumbbellTotal,
                                      exerciseID: exercise.id, focus: focus)
                 }
             }

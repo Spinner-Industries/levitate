@@ -212,3 +212,63 @@ func TestSetLogInputValidateSetType(t *testing.T) {
 		t.Errorf("unknown set_type: err = %v, want ErrInvalidSetType", err)
 	}
 }
+
+// #155: a two-dumbbell set logged each side at the same reps is one set at the
+// two weights added, so 40 and 40 estimates as 80 does.
+func TestE1RMSet_TwoDumbbellsJoinSidesAtSameReps(t *testing.T) {
+	total := db.E1RMSet{TwoDumbbells: true, Weight: f64(80), Reps: intPtr(8), RIR: intPtr(1)}.Estimates()
+	perSide := db.E1RMSet{TwoDumbbells: true, Weight: f64(40), Reps: intPtr(8), RIR: intPtr(1),
+		WeightRight: f64(40), RepsRight: intPtr(8), RIRRight: intPtr(1)}.Estimates()
+	if len(total) != 1 || len(perSide) != 1 || perSide[0] != total[0] || total[0].Side != db.SideBoth {
+		t.Errorf("40 and 40 = %+v, 80 = %+v; want one equal %q estimate", perSide, total, db.SideBoth)
+	}
+
+	uneven := db.E1RMSet{TwoDumbbells: true, Weight: f64(40), Reps: intPtr(8), RIR: intPtr(1),
+		WeightRight: f64(45), RepsRight: intPtr(8), RIRRight: intPtr(1)}.Estimates()
+	if len(uneven) != 1 || uneven[0].Side != db.SideBoth || !approx(uneven[0].E1RM, 85*(1+9.0/30)) {
+		t.Errorf("40 and 45 at the same reps = %+v, want one estimate at 85", uneven)
+	}
+
+	// The side nearer failure sets the effort, and one side's RIR is enough.
+	effort := db.E1RMSet{TwoDumbbells: true, Weight: f64(40), Reps: intPtr(8), RIR: intPtr(3),
+		WeightRight: f64(40), RepsRight: intPtr(8), RIRRight: intPtr(1)}.Estimates()
+	if len(effort) != 1 || !approx(effort[0].E1RM, 80*(1+9.0/30)) {
+		t.Errorf("RIR 3 and 1 = %+v, want 80 at RIR 1", effort)
+	}
+	oneRIR := db.E1RMSet{TwoDumbbells: true, Weight: f64(40), Reps: intPtr(8),
+		WeightRight: f64(40), RepsRight: intPtr(8), RIRRight: intPtr(2)}.Estimates()
+	if len(oneRIR) != 1 || !approx(oneRIR[0].E1RM, 80*(1+10.0/30)) {
+		t.Errorf("RIR only on the right = %+v, want 80 at RIR 2", oneRIR)
+	}
+}
+
+func TestE1RMSet_TwoDumbbellsKeepSidesAtDifferentReps(t *testing.T) {
+	got := db.E1RMSet{TwoDumbbells: true, Weight: f64(40), Reps: intPtr(8), RIR: intPtr(1),
+		WeightRight: f64(40), RepsRight: intPtr(6), RIRRight: intPtr(1)}.Estimates()
+	if len(got) != 2 || got[0].Side != db.SideLeft || got[1].Side != db.SideRight ||
+		!approx(got[0].E1RM, 40*(1+9.0/30)) || !approx(got[1].E1RM, 40*(1+7.0/30)) {
+		t.Errorf("Estimates() = %+v, want left and right at 40", got)
+	}
+}
+
+// One dumbbell, or no pose, keeps its per-side estimates.
+func TestE1RMSet_NotTwoDumbbellsKeepsSides(t *testing.T) {
+	got := db.E1RMSet{Weight: f64(40), Reps: intPtr(8), RIR: intPtr(1),
+		WeightRight: f64(40), RepsRight: intPtr(8), RIRRight: intPtr(1)}.Estimates()
+	if len(got) != 2 || got[0].Side != db.SideLeft || got[1].Side != db.SideRight || !approx(got[0].E1RM, 40*(1+9.0/30)) {
+		t.Errorf("Estimates() = %+v, want left and right at 40", got)
+	}
+}
+
+func TestE1RMSet_Joined(t *testing.T) {
+	set := db.E1RMSet{TwoDumbbells: true, Weight: f64(40), Reps: intPtr(8), WeightRight: f64(45), RepsRight: intPtr(8)}
+	got := set.Joined()
+	if got.Weight == nil || *got.Weight != 85 || got.WeightRight != nil || got.RepsRight != nil || got.RIRRight != nil {
+		t.Errorf("Joined() = %+v, want one set at 85", got)
+	}
+	// A side without a weight has nothing to add.
+	set.WeightRight = nil
+	if got := set.Joined(); got.Weight == nil || *got.Weight != 40 || got.RepsRight == nil {
+		t.Errorf("Joined() with no right weight = %+v, want the set unchanged", got)
+	}
+}
