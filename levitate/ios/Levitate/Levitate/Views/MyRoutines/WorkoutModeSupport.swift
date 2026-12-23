@@ -28,7 +28,8 @@ struct LoggedSet: Identifiable, Codable, Equatable {
     /// Snapshotted at log time, like `target` (see WorkoutExercise.loggedSetType).
     var setType: String? = nil
     /// The exercise picked for a movement slot when the set was logged, and its
-    /// name, so switching later doesn't relabel sets already done.
+    /// name (or the alternative picked from the menu), so switching later
+    /// doesn't relabel sets already done.
     var chosenExerciseID: String? = nil
     var chosenName: String? = nil
 
@@ -323,13 +324,24 @@ func loggedMovementName(
     return movementName
 }
 
+/// The name a set is stamped with when it is logged: the alternative picked
+/// from the menu under the exercise's name, else the movement slot's pick.
+/// Nil for the exercise as written, which `loggedMovementName` names.
+func stampedChosenName(selectedAlternative: String?, slotLoggedName: String?) -> String? {
+    selectedAlternative ?? slotLoggedName
+}
+
 /// The `exercise_name` a logged set carries: the exercise picked, for a set
 /// whose `workout_exercises` row doesn't exist (added mid-session and not
 /// kept), so History can title it "Bulgarian Split Squat" rather than its
-/// movement, "Lunge" (#3359). Nil for a persisted exercise, which the server
-/// names itself, and when a choice already names the set.
+/// movement, "Lunge" (#3359). A persisted exercise's set carries the
+/// alternative or pick it was logged as, so History titles it by that even if
+/// the workout changes later; nil for the exercise as written, which the
+/// server names itself, and when a choice already names an added exercise's
+/// set.
 func loggedExerciseName(chosen: String?, exerciseName: String, isPersisted: Bool) -> String? {
-    guard !isPersisted, chosen == nil else { return nil }
+    if isPersisted { return chosen }
+    guard chosen == nil else { return nil }
     let name = exerciseName.trimmingCharacters(in: .whitespacesAndNewlines)
     return name.isEmpty ? nil : name
 }
