@@ -165,6 +165,23 @@ final class WorkoutDraftTests: XCTestCase {
         XCTAssertNil(try XCTUnwrap(store.load()).savedLogs)
     }
 
+    /// #152: the alternative picked under an exercise's name survives a
+    /// relaunch, so the next set logs under it; an older draft loads with none.
+    func testSelectedMovementsSurviveAndOlderDraftsStillLoad() throws {
+        let store = makeStore()
+        var saved = draft()
+        saved.selectedMovements = ["planned-1": "Incline Bench Press"]
+        store.save(saved)
+        let loaded = try XCTUnwrap(store.load())
+        XCTAssertEqual(loaded.selectedMovements, ["planned-1": "Incline Bench Press"])
+        XCTAssertEqual(loaded.logs, saved.logs)
+
+        var older = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(WorkoutDraftStore.encode(draft()))) as? [String: Any])
+        older.removeValue(forKey: "selectedMovements")
+        store.write(try JSONSerialization.data(withJSONObject: older))
+        XCTAssertNil(try XCTUnwrap(store.load()).selectedMovements)
+    }
+
     func testSavingAgainReplacesTheDraft() throws {
         let store = makeStore()
         store.save(draft())

@@ -90,15 +90,21 @@ final class TogetherUITests: XCTestCase {
         XCTAssertTrue(element("togetherStartRestNow").exists, "the host has the controls")
         let logSet = app.buttons["Log Set"]
         XCTAssertTrue(logSet.waitForExistence(timeout: 5))
+        let tapped = Date()
         logSet.tap()
 
         XCTAssertTrue(element("restOverlay").waitForExistence(timeout: 10), "the rest starts once Pat has logged too")
         let remaining = element("restSecondsRemaining")
         XCTAssertTrue(remaining.waitForExistence(timeout: 5))
-        let parts = remaining.label.split(separator: ":").compactMap { Int($0) }
-        XCTAssertEqual(parts.count, 2, "a m:ss countdown, got \(remaining.label)")
+        let label = remaining.label
+        // The stub starts the rest after the tap, so it ends no sooner than 90 s
+        // from it; a slow runner can spend several of those reaching the overlay.
+        let waited = Int(Date().timeIntervalSince(tapped).rounded(.up))
+        let parts = label.split(separator: ":").compactMap { Int($0) }
+        XCTAssertEqual(parts.count, 2, "a m:ss countdown, got \(label)")
         let seconds = parts[0] * 60 + parts[1]
-        XCTAssertTrue((86...90).contains(seconds), "the countdown runs to the stub's end: \(remaining.label)")
+        XCTAssertTrue((max(0, 90 - waited - 1)...90).contains(seconds),
+                      "the countdown runs to the stub's end: \(label) after \(waited) s")
     }
 
     /// Tapping a partner's set line fist-bumps it: the tap is

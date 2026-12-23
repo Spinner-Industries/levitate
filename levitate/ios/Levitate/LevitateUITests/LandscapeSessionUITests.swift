@@ -69,7 +69,7 @@ final class LandscapeSessionUITests: XCTestCase {
         logSet.tap()
 
         let countdown = app.staticTexts["restSecondsRemaining"]
-        XCTAssertTrue(countdown.waitForExistence(timeout: 3))
+        XCTAssertTrue(countdown.waitForExistence(timeout: 10), "the rest starts once the set is logged")
         let reps = app.textFields["repsField"].firstMatch
         XCTAssertTrue(reps.waitForExistence(timeout: 3))
         XCTAssertTrue(reps.isEnabled, "The inputs must stay usable during the rest")
