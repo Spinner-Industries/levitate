@@ -8,10 +8,12 @@ enum SetQuickFill {
     /// Plate-loaded bars move by a pair of the smallest common plates.
     static let barbellWeightTypes: Set<String> = ["barbell", "ezBar", "ez_bar"]
 
-    static func weightStep(unit: String, weightType: String?) -> Double {
+    /// A field holding a two-dumbbell pair's total (#155) steps each dumbbell
+    /// by one step, so the total by two.
+    static func weightStep(unit: String, weightType: String?, pairTotal: Bool = false) -> Double {
         let isBar = weightType.map(barbellWeightTypes.contains) ?? false
-        if unit == "kg" { return isBar ? 2.5 : 1.25 }
-        return isBar ? 5 : 2.5
+        let step: Double = unit == "kg" ? (isBar ? 2.5 : 1.25) : (isBar ? 5 : 2.5)
+        return pairTotal ? step * 2 : step
     }
 
     /// `text` moved by `step`, floored at zero. Text that isn't a number counts as zero.

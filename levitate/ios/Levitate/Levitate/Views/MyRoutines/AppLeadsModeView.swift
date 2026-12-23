@@ -1458,7 +1458,7 @@ struct AppLeadsModeView: View {
         var input = inputState[picked.id] ?? ExerciseInput(weightUnit: weightUnit)
         input.weightText = MovementSlotPrefill.weightText(
             for: picked, setIndex: logs[picked.id]?.count ?? 0, weightUnit: weightUnit,
-            lastLogged: SlotSuggestionPrefill.lastLogged(for: picked, in: recentSetsMap)
+            lastLogged: SlotSuggestionPrefill.lastLogged(for: picked, in: recentSetsMap).map(picked.shown)
         )
         input.weightUnit = weightUnit
         if input.repsText.isEmpty, let reps = picked.sets?.first?.repsLo {
@@ -1688,9 +1688,11 @@ struct AppLeadsModeView: View {
                 } else {
                     WeightedSetInput(input: input, isUnilateral: isUnilateral,
                                      weightUnit: weightUnit,
-                                     weightStep: SetQuickFill.weightStep(unit: weightUnit, weightType: ex.weightType),
+                                     weightStep: SetQuickFill.weightStep(unit: weightUnit, weightType: ex.weightType,
+                                                                         pairTotal: ex.showsDumbbellTotal),
                                      repsPlaceholder: ex.suggestedReps.map(String.init) ?? "Reps",
                                      weightType: ex.weightType,
+                                     pairTotal: ex.showsDumbbellTotal,
                                      exerciseID: ex.id, focus: $focusedInput)
                 }
             }

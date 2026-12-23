@@ -2111,12 +2111,14 @@ struct WorkoutModeView: View {
         selectedMovements[exercise.id] ?? exercise.displayName
     }
 
+    /// As the card reads them: a two-dumbbell pair's total when it shows one.
     private func recentSets(for exercise: WorkoutExercise) -> [SetLog] {
         if let alternative = selectedMovements[exercise.id] {
-            return RecentSetsMapper.sets(forAlternative: alternative, in: recentSetsMap)
+            return RecentSetsMapper.sets(forAlternative: alternative, in: recentSetsMap).map(exercise.shown)
         }
         let keys = exerciseLookupKeys(for: exercise)
         return FamilySlotHistory.sets(keys.lazy.compactMap { recentSetsMap[$0] }.first ?? [], for: exercise)
+            .map(exercise.shown)
     }
 
     private func exerciseLookupKeys(for exercise: WorkoutExercise) -> [String] {

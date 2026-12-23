@@ -177,15 +177,19 @@ enum PersonalRecordDetector {
     /// The records `set` beats, each with its value: kg for weight, e1RM and
     /// volume (the session's running total), reps for a rep record, seconds
     /// and metres. A kind fires only when the snapshot has history for it.
-    /// The session state advances whether or not anything fires.
+    /// The session state advances whether or not anything fires. A
+    /// two-dumbbell set logged each side at the same reps is judged as its
+    /// total, as the server counts it (`DumbbellTotal`).
     static func detect(
-        _ set: LoggedSet,
+        _ logged: LoggedSet,
         exerciseType: String,
         resistanceType: String?,
         isFreeForm: Bool,
+        twoDumbbells: Bool = false,
         records: ExerciseRecords,
         state: inout PersonalRecordSessionState
     ) -> [PersonalRecordKind: Double] {
+        let set = twoDumbbells ? logged.joiningDumbbells() : logged
         let key = records.historyKey
         var hits: [PersonalRecordKind: Double] = [:]
         var maximums = state.maximums[key] ?? [:]
@@ -345,6 +349,7 @@ struct PersonalRecordTracker {
         let exerciseType: String
         let resistanceType: String?
         let isFreeForm: Bool
+        let twoDumbbells: Bool
         let records: ExerciseRecords
     }
 
@@ -375,7 +380,7 @@ struct PersonalRecordTracker {
         }
         let entry = Entry(set: set, identity: match.identity, exerciseName: exerciseName,
                           exerciseType: exercise.exerciseType, resistanceType: exercise.resistanceType,
-                          isFreeForm: isFreeForm, records: match.records)
+                          isFreeForm: isFreeForm, twoDumbbells: exercise.usesTwoDumbbells, records: match.records)
         entries.append(entry)
         return PersonalRecordEvent(
             hits: Self.detect(entry, &state),
@@ -434,6 +439,7 @@ struct PersonalRecordTracker {
 
     private static func detect(_ entry: Entry, _ state: inout PersonalRecordSessionState) -> [PersonalRecordKind: Double] {
         PersonalRecordDetector.detect(entry.set, exerciseType: entry.exerciseType, resistanceType: entry.resistanceType,
-                                      isFreeForm: entry.isFreeForm, records: entry.records, state: &state)
+                                      isFreeForm: entry.isFreeForm, twoDumbbells: entry.twoDumbbells,
+                                      records: entry.records, state: &state)
     }
 }

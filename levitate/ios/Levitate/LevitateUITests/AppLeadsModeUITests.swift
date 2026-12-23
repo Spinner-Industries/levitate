@@ -107,8 +107,9 @@ final class AppLeadsModeUITests: XCTestCase {
         app.buttons["keyboardDone"].firstMatch.tapWhenHittable()
         app.buttons["Log Set"].tap()
 
-        // Rest starts at once: no shortfall sheet in the way.
-        XCTAssertTrue(app.buttons["Skip Rest"].waitForExistence(timeout: 3))
+        // Rest starts at once: no shortfall sheet in the way. Generous: the
+        // hosted macOS runner can starve the app for seconds at a time.
+        XCTAssertTrue(app.buttons["Skip Rest"].waitForExistence(timeout: 10))
         app.buttons["Skip Rest"].tap()
         XCTAssertEqual(app.navigationBars.count, 1, "a sheet opened over the workout")
         // The set's row and the "Last set" line under the rest can both carry

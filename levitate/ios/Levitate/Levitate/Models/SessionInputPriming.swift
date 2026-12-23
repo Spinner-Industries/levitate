@@ -10,10 +10,11 @@ enum SessionInputPriming {
     /// has already had a set logged, the user has typed into it, or there is
     /// no history. The weight follows the prescription's target when it has
     /// one, else the last set's, in the trainee's unit; reps fall back to the
-    /// first prescribed set's.
-    static func primed(_ input: ExerciseInput, from lastLogged: SetLog?, for exercise: WorkoutExercise,
+    /// first prescribed set's. A two-dumbbell pair's sides seed its total when
+    /// the card shows one.
+    static func primed(_ input: ExerciseInput, from last: SetLog?, for exercise: WorkoutExercise,
                        loggedCount: Int, weightUnit: String) -> ExerciseInput? {
-        guard loggedCount == 0, let lastLogged, isUntouched(input, for: exercise) else { return nil }
+        guard loggedCount == 0, let lastLogged = last.map(exercise.shown), isUntouched(input, for: exercise) else { return nil }
         var seeded = ExerciseInput(from: lastLogged)
         seeded.weightText = MovementSlotPrefill.weightText(
             for: exercise, setIndex: 0, weightUnit: weightUnit, lastLogged: lastLogged)
