@@ -88,11 +88,16 @@ struct ExerciseCard: View {
         selectedMovementName ?? exercise.movementName
     }
 
+    private var reference: ExerciseReference {
+        ExerciseReference(exercise: exercise, selectedAlternative: selectedMovementName)
+    }
+
     /// Numbered instructions, then movement notes. Styled to match App-Leads
     /// mode's cue block.
     @ViewBuilder
     private var formCues: some View {
-        if let steps = exercise.movementInstructions, !steps.isEmpty {
+        let steps = reference.instructions
+        if !steps.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
                     HStack(alignment: .top, spacing: 8) {
@@ -110,7 +115,7 @@ struct ExerciseCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .cardStyle(.tinted(Color.Theme.accent), radius: Theme.Radius.small)
         }
-        if let notes = exercise.movementNotes, !notes.isEmpty {
+        if let notes = reference.movementNotes {
             Text(notes)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -145,7 +150,7 @@ struct ExerciseCard: View {
                     Button { withAnimation { showsDetails.toggle() } } label: {
                         Label(showsDetails ? "Hide Form Cues" : "Form Cues & Video", systemImage: "info.circle")
                     }
-                    if exercise.pose != nil {
+                    if reference.pose != nil {
                         Button { showPosePreview = true } label: {
                             Label("Show Pose", systemImage: "figure.strengthtraining.traditional")
                         }
@@ -188,6 +193,15 @@ struct ExerciseCard: View {
             // Above the target, so the lift is chosen before its numbers are read.
             if let alts = exercise.alternatives, !alts.isEmpty {
                 alternativePicker(primaryName: exercise.movementName, alternatives: alts)
+            }
+            if let notes = reference.alternativeNotes {
+                Text(notes)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.tertiarySystemFill))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
             }
 
             // Loading / coaching note (sets, RIR ramp, progression cues). Shown
@@ -287,7 +301,7 @@ struct ExerciseCard: View {
         .padding()
         .cardStyle(.emphasised())
         .sheet(isPresented: $showPosePreview) {
-            if let pose = exercise.pose {
+            if let pose = reference.pose {
                 PoseFigurePreviewSheet(pose: pose, name: exercise.displayName)
             }
         }
@@ -309,14 +323,14 @@ struct ExerciseCard: View {
     private var details: some View {
         if showsDetails {
             // "Watch Video" when a curated video is attached, else a YouTube search by name.
-            if let videoURL = exercise.videoURL, !videoURL.isEmpty, let url = URL(string: videoURL) {
+            if let url = reference.videoURL {
                 Link(destination: url) {
                     Label("Watch Video", systemImage: "play.circle.fill")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-            } else if let url = exercise.youtubeSearchURL {
+            } else if let url = reference.youtubeSearchURL {
                 Link(destination: url) {
                     Label("Search on YouTube", systemImage: "play.rectangle")
                         .frame(maxWidth: .infinity)
