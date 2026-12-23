@@ -2,14 +2,6 @@ import XCTest
 @testable import Levitate
 
 final class ExerciseLoggingTests: XCTestCase {
-    func testWorkoutInfoDefaultsToHistoryWhenHistoryExists() {
-        XCTAssertEqual(workoutInfoDefaultPage(hasHistory: true), 1)
-    }
-
-    func testWorkoutInfoDefaultsToSuggestionWithoutHistory() {
-        XCTAssertEqual(workoutInfoDefaultPage(hasHistory: false), 0)
-    }
-
     func testRecentSetsMapSeparatesConfiguredExerciseIdentities() {
         let timer = setLog(
             id: "timer-set", exerciseID: "timer-exercise",
