@@ -108,7 +108,8 @@ struct BarLoadVisual: View {
 }
 
 /// One dumbbell per weight logged: an L and an R for a unilateral exercise, a
-/// single one with the full weight otherwise.
+/// pair at half each for a two-dumbbell total (#155), a single one with the
+/// full weight otherwise.
 struct DumbbellLoadVisual: View {
     struct Hand: Identifiable {
         let id: Int
@@ -119,6 +120,16 @@ struct DumbbellLoadVisual: View {
 
     let hands: [Hand]
     let unit: String
+
+    /// The dumbbells for each weight field's `loads`: each side's own when
+    /// they're logged apart, two at half the one field when it holds a pair's
+    /// total, else one carrying the whole weight.
+    static func hands(_ loads: [(label: String?, weight: Double)], splitsTotal: Bool) -> [Hand] {
+        if splitsTotal, loads.count == 1, loads[0].label == nil {
+            return [0, 1].map { Hand(id: $0, label: nil, weight: loads[0].weight / 2) }
+        }
+        return loads.enumerated().map { Hand(id: $0.offset, label: $0.element.label, weight: $0.element.weight) }
+    }
 
     private var caption: String { Self.caption(hands, unit: unit) }
 

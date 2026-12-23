@@ -53,6 +53,24 @@ type E1RMSet struct {
 	WeightRight *float64
 	RepsRight   *int
 	RIRRight    *int
+	// TwoDumbbells is a lift whose pose holds two dumbbells (#155).
+	TwoDumbbells bool
+}
+
+// Joined is a two-dumbbell set logged each side at the same reps as the one
+// set it is, at the two weights added: 40 and 40 counts as 80. Its RIR is the
+// side nearer failure. Any other set is returned as it is, so different reps
+// keep their per-side figures.
+func (s E1RMSet) Joined() E1RMSet {
+	if !s.TwoDumbbells || s.Weight == nil || s.WeightRight == nil || s.Reps == nil || s.RepsRight == nil || *s.Reps != *s.RepsRight {
+		return s
+	}
+	total := *s.Weight + *s.WeightRight
+	rir := s.RIR
+	if rir == nil || (s.RIRRight != nil && *s.RIRRight < *rir) {
+		rir = s.RIRRight
+	}
+	return E1RMSet{SetType: s.SetType, Weight: &total, Reps: s.Reps, RIR: rir, TwoDumbbells: true}
 }
 
 type SideE1RM struct {
@@ -60,9 +78,11 @@ type SideE1RM struct {
 	E1RM float64
 }
 
-// Estimates returns the qualifying estimates of a set: one for a bilateral set,
-// up to one per side for a unilateral set, none for anything but a working set.
+// Estimates returns the qualifying estimates of a set: one for a bilateral set
+// or a joined two-dumbbell set, up to one per side for a unilateral set, none
+// for anything but a working set.
 func (s E1RMSet) Estimates() []SideE1RM {
+	s = s.Joined()
 	if s.SetType != nil && *s.SetType != "working" {
 		return nil
 	}
@@ -160,7 +180,8 @@ func (s *E1RMStore) ByMovement(ctx context.Context, userID, unit string) ([]Move
 		`SELECT `+historyKeySQL+` AS history_key,
 		        `+movementNameSQL+`,
 		        wl.id, wl.date, sl.set_type, COALESCE(sl.weight_unit, 'lb'),
-		        sl.weight, sl.reps, sl.rir, sl.weight_right, sl.reps_right, sl.rir_right
+		        sl.weight, sl.reps, sl.rir, sl.weight_right, sl.reps_right, sl.rir_right,
+		        `+setPoseLoadSQL+` IS NOT DISTINCT FROM 'dumbbells'
 		 FROM set_logs sl
 		 JOIN workout_logs wl ON wl.id = sl.workout_log_id
 		 LEFT JOIN workout_exercises we ON we.id = sl.exercise_id
@@ -190,7 +211,7 @@ func (s *E1RMStore) ByMovement(ctx context.Context, userID, unit string) ([]Move
 		var date time.Time
 		var set E1RMSet
 		if err := rows.Scan(&key, &name, &logID, &date, &set.SetType, &weightUnit,
-			&set.Weight, &set.Reps, &set.RIR, &set.WeightRight, &set.RepsRight, &set.RIRRight); err != nil {
+			&set.Weight, &set.Reps, &set.RIR, &set.WeightRight, &set.RepsRight, &set.RIRRight, &set.TwoDumbbells); err != nil {
 			return nil, err
 		}
 		if key == nil {
