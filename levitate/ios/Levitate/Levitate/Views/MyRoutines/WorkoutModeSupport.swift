@@ -344,3 +344,38 @@ func loggedExerciseName(chosen: String?, exerciseName: String, isPersisted: Bool
     let name = exerciseName.trimmingCharacters(in: .whitespacesAndNewlines)
     return name.isEmpty ? nil : name
 }
+
+/// What a workout card offers to show how the lift is done (#154). An
+/// alternative carries only a name and notes, so while one is picked none of
+/// the original's instructions, movement notes, video or figure are offered:
+/// the YouTube search looks up the alternative, and its notes are shown.
+struct ExerciseReference: Equatable {
+    var videoURL: URL?
+    var youtubeSearchURL: URL?
+    var instructions: [String]
+    var movementNotes: String?
+    var pose: Pose?
+    var alternativeNotes: String?
+
+    init(exercise: WorkoutExercise, selectedAlternative: String?) {
+        guard let selectedAlternative else {
+            videoURL = exercise.videoURL.flatMap { $0.isEmpty ? nil : URL(string: $0) }
+            youtubeSearchURL = exercise.youtubeSearchURL
+            instructions = exercise.movementInstructions ?? []
+            movementNotes = exercise.movementNotes.flatMap { $0.isEmpty ? nil : $0 }
+            pose = exercise.pose
+            alternativeNotes = nil
+            return
+        }
+        var components = URLComponents(string: "https://www.youtube.com/results")
+        components?.queryItems = [URLQueryItem(name: "search_query", value: selectedAlternative)]
+        videoURL = nil
+        youtubeSearchURL = components?.url
+        instructions = []
+        movementNotes = nil
+        pose = nil
+        alternativeNotes = exercise.alternatives?
+            .first { $0.movementName == selectedAlternative }?.notes
+            .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+    }
+}
