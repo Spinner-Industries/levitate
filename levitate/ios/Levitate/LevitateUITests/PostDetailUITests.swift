@@ -97,7 +97,9 @@ final class PostDetailUITests: XCTestCase {
         // The feed's card can sit behind the detail with the same identifier.
         let count = app.buttons.matching(identifier: "commentCount-\(patPost)").firstMatch
         let counted = NSPredicate(format: "label == '2 comments'")
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: counted, object: count)], timeout: 10), .completed,
+        // Generous: the hosted macOS runner can starve the app for seconds at
+        // a time while the sheet dismisses.
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: counted, object: count)], timeout: 15), .completed,
                        "the card counts the new comment")
     }
 

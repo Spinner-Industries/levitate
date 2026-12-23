@@ -118,17 +118,12 @@ final class WorkoutModeUITests: XCTestCase {
         // As with the Why-short menu: a tap on an item while the menu is still
         // animating open only dismisses it, so reopen the menu and pick again
         // until the item's effect shows.
+        // The ellipsis is tapped at its centre: the iOS 26 simulator reports its
+        // Menu as not hittable, as it does the Why-short chip's, so tap() fails.
         for _ in 0..<3 where !done() {
             XCTAssertTrue(actions.waitForExistence(timeout: 5), "the card lost its ellipsis menu",
                           file: file, line: line)
-            // On a retry the menu the last tap dismissed can still be closing
-            // over the button, which then has no hit point; tap its centre then,
-            // and if that only finished closing the menu, go round again.
-            if actions.isHittable {
-                actions.tap()
-            } else {
-                actions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            }
+            actions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let item = app.buttons[name]
             guard item.waitForExistence(timeout: 3) else { continue }
             // As with Form broke down, asking isHittable before the menu lays the
