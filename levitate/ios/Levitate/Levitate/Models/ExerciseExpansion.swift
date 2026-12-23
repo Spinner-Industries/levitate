@@ -81,7 +81,9 @@ enum ExerciseExpansion {
     /// A collapsed row's target at a glance, e.g. "4×8 @ 135 lb", from the first
     /// working set of a per-set prescription or else the suggested reps/duration.
     /// Parts that aren't prescribed are left out; nil when nothing is.
-    static func targetLabel(_ exercise: WorkoutExercise, plannedCount: Int?) -> String? {
+    /// `includesWeight` is false for an alternative switched to: the planned
+    /// weight is for the original exercise.
+    static func targetLabel(_ exercise: WorkoutExercise, plannedCount: Int?, includesWeight: Bool = true) -> String? {
         let rows = exercise.sets ?? []
         let first = rows.first { $0.setType != "warmup" } ?? rows.first
         let amount: String?
@@ -92,7 +94,7 @@ enum ExerciseExpansion {
         } else {
             amount = exercise.suggestedDuration.map { "\($0)s" }
         }
-        let weight = first?.targetWeightLabel
+        let weight = includesWeight ? first?.targetWeightLabel : nil
 
         let volume: String?
         switch (plannedCount, amount) {

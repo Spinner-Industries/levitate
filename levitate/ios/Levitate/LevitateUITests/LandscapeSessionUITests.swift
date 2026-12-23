@@ -37,7 +37,7 @@ final class LandscapeSessionUITests: XCTestCase {
         XCTAssertTrue(pushUpRow.waitForExistence(timeout: 5))
         XCTAssertTrue(pushUpRow.label.hasSuffix("0 of 3 sets"), pushUpRow.label)
 
-        let logSet = app.buttons["Log Set"].firstMatch
+        let logSet = app.buttons["logSetButton"].firstMatch
         XCTAssertTrue(logSet.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(logSet.frame.minX, pushUpRow.frame.maxX,
                              "The active exercise belongs in the right column")

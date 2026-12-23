@@ -55,10 +55,8 @@ struct ExerciseCard: View {
     @State private var showPosePreview = false
     @State private var showNote = false
     @State private var cardioModality = "any"
-    @State private var infoPage = 0
     /// The logged set open in the inline editor.
     @State private var editingSetID: UUID?
-    @ScaledMetric(relativeTo: .caption) private var setLabelWidth: CGFloat = 40
     @ScaledMetric(relativeTo: .subheadline) private var loggedSetLabelWidth: CGFloat = 52
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage("weightUnit") private var weightUnit = "lb"
@@ -66,14 +64,8 @@ struct ExerciseCard: View {
 
     private var isBand: Bool { exercise.resistanceType == "band" }
 
-    private var hasSuggestions: Bool {
-        switch exercise.exerciseType {
-        case "set":      return exercise.suggestedReps != nil || !(exercise.sets ?? []).isEmpty
-        case "timer":    return exercise.suggestedDuration != nil
-        case "distance": return exercise.suggestedDistance != nil
-        default:         return false
-        }
-    }
+    /// Last time's set fills reps and weight, so only set exercises offer it.
+    private var quickFills: Bool { ["set", "interval"].contains(exercise.exerciseType) }
 
     private var repsPlaceholder: String {
         exercise.suggestedReps.map { String($0) } ?? "Reps"
@@ -82,9 +74,6 @@ struct ExerciseCard: View {
     private func focusKey(_ field: SetInputFocus.Field) -> SetInputFocus {
         SetInputFocus(exerciseID: exercise.id, field: field)
     }
-
-    /// The Last Session rows fill reps and weight, so only set exercises offer them.
-    private var quickFills: Bool { ["set", "interval"].contains(exercise.exerciseType) }
 
     private var durationPlaceholder: String {
         exercise.suggestedDuration.map { String($0) } ?? "Duration (s)"
@@ -135,40 +124,38 @@ struct ExerciseCard: View {
         VStack(alignment: .leading, spacing: 12) {
             // Header
             HStack(alignment: .top) {
-                PoseFigureCardButton(pose: exercise.pose, name: exercise.displayName) { showPosePreview = true }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(exercise.displayName)
-                        .font(.headline)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(selectedMovementName ?? exercise.displayName)
+                        .font(.title3.bold())
+                    Text(setProgressText)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.Theme.accent)
+                        .accessibilityIdentifier("setProgress")
                     if let side = exercise.laterality.sideName {
                         Text(side)
                             .font(.caption.bold())
                             .foregroundStyle(Color.Theme.accent)
                     }
-                    if !exercise.summaryLine.isEmpty {
-                        Text(exercise.summaryLine)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let alts = exercise.alternatives, !alts.isEmpty {
-                        alternativePicker(primaryName: exercise.movementName, alternatives: alts)
-                    }
                 }
                 Spacer()
-                if !injuries.isEmpty {
-                    Button { onLogPain() } label: {
-                        Image(systemName: "bolt.heart")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-                // Tap to correct a wrong laterality guess, or pin one side.
-                LateralityButton(
-                    laterality: Binding(get: { exercise.laterality }, set: { onSetLaterality($0) }),
-                    allowsSingleSide: true
-                )
                 Menu {
                     Button { showNote = true } label: {
                         Label(noteText.isEmpty ? "Add Note" : "Edit Note", systemImage: "note.text")
+                    }
+                    Button { withAnimation { showsDetails.toggle() } } label: {
+                        Label(showsDetails ? "Hide Form Cues" : "Form Cues & Video", systemImage: "info.circle")
+                    }
+                    if exercise.pose != nil {
+                        Button { showPosePreview = true } label: {
+                            Label("Show Pose", systemImage: "figure.strengthtraining.traditional")
+                        }
+                    }
+                    Picker(selection: Binding(get: { exercise.laterality }, set: { onSetLaterality($0) })) {
+                        ForEach(Laterality.allCases, id: \.self) { Text($0.accessibilityLabel).tag($0) }
+                    } label: { Label("Sides", systemImage: "arrow.left.and.right") }
+                    .pickerStyle(.menu)
+                    if !injuries.isEmpty {
+                        Button { onLogPain() } label: { Label("Log Pain", systemImage: "bolt.heart") }
                     }
                     if let onFlag {
                         Button { onFlag() } label: {
@@ -180,6 +167,10 @@ struct ExerciseCard: View {
                             Label(WorkoutGroupAuthoring.removeFromGroupTitle, systemImage: "rectangle.stack.badge.minus")
                         }
                     }
+                    // Away from Add Note: a tap meant for one mustn't fold the card.
+                    if let onCollapse {
+                        Button { onCollapse() } label: { Label("Collapse", systemImage: "chevron.up") }
+                    }
                     if canRemove {
                         Button(role: .destructive) { onRemoveExercise() } label: {
                             Label("Remove Exercise", systemImage: "trash")
@@ -187,17 +178,16 @@ struct ExerciseCard: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
+                        .font(.title3)
                         .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Exercise actions")
-                if let onCollapse {
-                    Button { onCollapse() } label: {
-                        Image(systemName: "chevron.up")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Collapse exercise")
-                }
+            }
+
+            // Above the target, so the lift is chosen before its numbers are read.
+            if let alts = exercise.alternatives, !alts.isEmpty {
+                alternativePicker(primaryName: exercise.movementName, alternatives: alts)
             }
 
             // Loading / coaching note (sets, RIR ramp, progression cues). Shown
@@ -213,10 +203,7 @@ struct ExerciseCard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             }
 
-            // Suggested / Last Session swipeable info block
-            if hasSuggestions || !recentSets.isEmpty {
-                infoBlock
-            }
+            targetBlock
 
             // Logged sets: tap one to edit it in place, swipe it away to delete (#2347).
             if !logs.isEmpty {
@@ -270,10 +257,13 @@ struct ExerciseCard: View {
                         .tint(Color.Theme.warning)
                     } else {
                         Button(action: onAddSet) {
-                            Label("Log Set", systemImage: "plus.circle.fill")
-                                .frame(maxWidth: .infinity)
+                            Text("Log Set \(logs.count + 1)")
+                                .font(.title3.bold())
+                                .frame(maxWidth: .infinity, minHeight: 44)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .accessibilityIdentifier("logSetButton")
                     }
                 }
             }
@@ -295,52 +285,28 @@ struct ExerciseCard: View {
             details
         }
         .padding()
-        .cardStyle()
+        .cardStyle(.emphasised())
         .sheet(isPresented: $showPosePreview) {
             if let pose = exercise.pose {
                 PoseFigurePreviewSheet(pose: pose, name: exercise.displayName)
             }
         }
         .sheet(isPresented: $showNote) {
-            SessionNotesSheet(notes: $noteText, title: exercise.displayName)
+            SessionNotesSheet(notes: $noteText, title: selectedMovementName ?? exercise.displayName)
         }
         .sheet(isPresented: $showBandPicker) {
             BandPickerSheet(brand: $input.bandBrand, color: $input.bandColor)
         }
         .task(id: exercise.id) {
             cardioModality = exercise.cardio?.modality ?? "any"
-            infoPage = workoutInfoDefaultPage(hasHistory: !recentSets.isEmpty)
-        }
-        .onChange(of: recentSets.isEmpty) { isEmpty in
-            if !isEmpty {
-                infoPage = workoutInfoDefaultPage(hasHistory: true)
-            }
         }
     }
 
     /// Reference content — the video or YouTube link, instructions and movement
-    /// notes — folded under one disclosure below the inputs (#2358).
+    /// notes — under the inputs once Form Cues & Video is picked from the
+    /// ellipsis menu (#2358).
     @ViewBuilder
     private var details: some View {
-        Divider()
-        Button {
-            withAnimation(.easeInOut(duration: 0.15)) { showsDetails.toggle() }
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "info.circle")
-                Text("Details")
-                Spacer()
-                Image(systemName: showsDetails ? "chevron.up" : "chevron.down")
-                    .font(.caption2)
-            }
-            .font(.caption.bold())
-            .foregroundStyle(Color.Theme.accent)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("exerciseDetailsToggle")
-        .accessibilityValue(showsDetails ? "Expanded" : "Collapsed")
-
         if showsDetails {
             // "Watch Video" when a curated video is attached, else a YouTube search by name (#440).
             if let videoURL = exercise.videoURL, !videoURL.isEmpty, let url = URL(string: videoURL) {
@@ -379,16 +345,28 @@ struct ExerciseCard: View {
                 }
             }
         } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.left.arrow.right")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.Theme.accent)
                 Text(displayMovementName)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2)
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Switch exercise")
+        .accessibilityValue(displayMovementName)
+        .accessibilityIdentifier("alternativePicker")
     }
 
     // Compact reps-in-reserve selector, sized to sit inline with the reps/weight/duration fields.
@@ -713,77 +691,111 @@ struct ExerciseCard: View {
         }
     }
 
-    @ViewBuilder
-    private var infoBlock: some View {
-        if hasSuggestions && !recentSets.isEmpty {
-            VStack(spacing: 6) {
-                // A paged TabView doesn't size to its content, so lay both pages out
-                // invisibly and pin the pager to the taller one — that height tracks
-                // Dynamic Type, wrapping and the per-set header row on its own.
-                ZStack {
-                    suggestedSetsSection
-                    recentSetsSection
-                }
-                .hidden()
-                .accessibilityHidden(true)
-                .overlay {
-                    TabView(selection: $infoPage) {
-                        suggestedSetsSection
-                            .frame(maxHeight: .infinity, alignment: .top)
-                            .tag(0)
-                        recentSetsSection
-                            .frame(maxHeight: .infinity, alignment: .top)
-                            .tag(1)
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
-                }
+    private var setProgressText: String {
+        Self.setProgress(loggedCount: logs.count, exercise: exercise)
+    }
 
-                HStack(spacing: 4) {
-                    Circle()
-                        .fill(infoPage == 0 ? Color.primary : Color.secondary.opacity(0.35))
-                        .frame(width: 5, height: 5)
-                    Circle()
-                        .fill(infoPage == 1 ? Color.primary : Color.secondary.opacity(0.35))
-                        .frame(width: 5, height: 5)
-                }
+    /// "Set 2 of 3" for the set about to be logged, "Extra set · 3 planned" past
+    /// the plan, or "Set 2" when nothing is planned.
+    static func setProgress(loggedCount: Int, exercise: WorkoutExercise) -> String {
+        let n = loggedCount + 1
+        let rows = exercise.sets ?? []
+        guard let planned = rows.isEmpty ? exercise.suggestedSets : rows.count else { return "Set \(n)" }
+        return n > planned ? "Extra set · \(planned) planned" : "Set \(n) of \(planned)"
+    }
+
+    private var targetText: String {
+        Self.target(for: exercise, loggedCount: logs.count, isAlternative: selectedMovementName != nil,
+                    lastTime: lastTimeSet, weightUnit: weightUnit)
+            ?? simpleSuggestionDescription()
+    }
+
+    /// The set about to be logged's target, e.g. "8 reps @ 135 lb"; nil for an
+    /// exercise that isn't counted in reps and has no per-set rows. An
+    /// alternative has no target of its own: the planned reps stand, and the
+    /// weight is what was last lifted on it (`lastTime`), else left out.
+    static func target(for exercise: WorkoutExercise, loggedCount: Int, isAlternative: Bool,
+                       lastTime: SetLog?, weightUnit: String) -> String? {
+        let lastWeight = exercise.logsWeight ? lastTime.flatMap { last in
+            last.weight.map { "\(SetSummary.formatWeight($0)) \(last.weightUnit)" }
+        } : nil
+        if let rows = exercise.sets, rows.indices.contains(loggedCount) {
+            let row = rows[loggedCount]
+            var parts: [String] = []
+            if row.repsLabel != "—" {
+                parts.append("\(row.repsLabel) reps")
+            } else if let seconds = row.durationSec {
+                parts.append("\(seconds)s")
             }
-        } else if hasSuggestions {
-            suggestedSetsSection
-        } else {
-            recentSetsSection
+            if isAlternative {
+                if let lastWeight { parts.append(lastWeight) }
+            } else if let w = row.targetWeight {
+                parts.append("\(SetSummary.formatWeight(w)) \(row.targetWeightUnit ?? weightUnit)")
+            }
+            return parts.isEmpty ? "—" : parts.joined(separator: " @ ")
         }
+        guard exercise.exerciseType == "set" else { return nil }
+        let reps = exercise.suggestedReps.map { "\($0) reps" } ?? "—"
+        return lastWeight.map { "\(reps) @ \($0)" } ?? reps
+    }
+
+    /// Last session's set at this position, else its last.
+    private var lastTimeSet: SetLog? {
+        recentSets.indices.contains(logs.count) ? recentSets[logs.count] : recentSets.last
+    }
+
+    private var lastTimeSummary: String {
+        let weights = Set(recentSets.map { $0.weight })
+        if exercise.exerciseType == "set", exercise.logsWeight, weights.count == 1, let w = recentSets.first?.weight,
+           recentSets.allSatisfy({ $0.reps != nil && !$0.isUnilateral }) {
+            let reps = recentSets.map { String($0.reps!) }.joined(separator: ", ")
+            return "\(reps) reps @ \(SetSummary.formatWeight(w)) \(recentSets[0].weightUnit)"
+        }
+        return recentSets.map { recentSetDescription($0).components(separatedBy: " · ").first ?? "" }.joined(separator: ", ")
     }
 
     @ViewBuilder
-    private var suggestedSetsSection: some View {
-        if let perSets = exercise.sets, !perSets.isEmpty {
-            // Shared per-set prescription block (see SuggestedSetsView).
-            SuggestedSetsView(sets: perSets)
-        } else {
-            VStack(alignment: .leading, spacing: 4) {
-                Label("Suggested", systemImage: "sparkles")
-                    .font(.caption.bold())
-                    .foregroundStyle(.secondary)
-                ForEach(Array(0..<max(1, exercise.suggestedSets ?? 1)), id: \.self) { i in
-                    HStack(spacing: 4) {
-                        Text("Set \(i + 1)")
-                            .font(.caption.bold())
-                            .foregroundStyle(.tertiary)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .frame(minWidth: setLabelWidth, alignment: .leading)
-                        Text(simpleSuggestionDescription())
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+    private var targetBlock: some View {
+        // At accessibility sizes the target gets the card's width under its label.
+        let line = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        VStack(alignment: .leading, spacing: 6) {
+            line {
+                Text("Target").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text(targetText)
+                    .font(.title2.bold().monospacedDigit())
+                    .accessibilityIdentifier("setTarget")
+            }
+            if !recentSets.isEmpty {
+                let line = HStack(spacing: 6) {
+                    Text("Last time: " + lastTimeSummary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                    if isBand, let set = lastTimeSet, let color = set.bandColor, !color.isEmpty {
+                        Circle()
+                            .fill(bandSwatchColor(brand: set.bandBrand ?? "Theraband", color: color))
+                            .frame(width: 10, height: 10)
                     }
                 }
+                if quickFills, let set = lastTimeSet {
+                    // Tapping it copies last session's set at this position into the inputs.
+                    Button { input = SetQuickFill.copying(set, into: input) } label: {
+                        line
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Copies last time's set into the inputs")
+                    .accessibilityIdentifier("lastSessionSet")
+                } else {
+                    line
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("lastTime")
+                }
             }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.tertiarySystemFill))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func simpleSuggestionDescription() -> String {
@@ -797,51 +809,6 @@ struct ExerciseCard: View {
         default:
             return exercise.suggestedReps.map { "\($0) reps" } ?? "—"
         }
-    }
-
-    @ViewBuilder
-    private var recentSetsSection: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label("Last Session", systemImage: "clock.arrow.circlepath")
-                .font(.caption.bold())
-                .foregroundStyle(.secondary)
-            ForEach(Array(recentSets.enumerated()), id: \.offset) { index, set in
-                let row = HStack(spacing: 4) {
-                    Text("Set \(index + 1)")
-                        .font(.caption.bold())
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .frame(minWidth: setLabelWidth, alignment: .leading)
-                    Text(recentSetDescription(set))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    if isBand, let color = set.bandColor, !color.isEmpty {
-                        Circle()
-                            .fill(bandSwatchColor(brand: set.bandBrand ?? "Theraband", color: color))
-                            .frame(width: 10, height: 10)
-                    }
-                }
-                if quickFills {
-                    // Tapping a row copies it into the inputs, as the Suggested page primes them.
-                    Button { input = SetQuickFill.copying(set, into: input) } label: {
-                        row
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Copies this set into the inputs")
-                    .accessibilityIdentifier("lastSessionSet")
-                } else {
-                    row
-                }
-            }
-        }
-        .padding(.vertical, 6)
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemFill))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     private func recentSetDescription(_ set: SetLog) -> String {

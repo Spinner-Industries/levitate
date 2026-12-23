@@ -70,7 +70,7 @@ final class AppLeadsModeUITests: XCTestCase {
 
     /// #2345: the keyboard's Done button puts it away, leaving Log Set tappable.
     func testKeyboardDoneDismissesKeyboardAndLeavesLogSetTappable() throws {
-        assertKeyboardDoneDismisses(in: app)
+        assertKeyboardDoneDismisses(in: app, logSet: "Log Set")
     }
 
     /// #2381: the action bar sits wholly above the keyboard whenever it rises from
@@ -150,9 +150,19 @@ final class AppLeadsModeUITests: XCTestCase {
             // attempt lands.
             guard reason.waitForExistence(timeout: 3) else { continue }
             menuOpened = true
-            let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: reason)
-            XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 5), .completed, "Out of time never became tappable")
-            reason.tap()
+            // While the menu is still opening its items move, and a tap at where
+            // the item was lands on its neighbour or on nothing. Wait until its
+            // frame holds still between two reads, then tap that frame, offset
+            // from the app's origin, as WorkoutModeUITests picks its menu items.
+            var frame = CGRect.infinite
+            let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let now = reason.frame
+                defer { frame = now }
+                return !now.isInfinite && !now.isEmpty && now == frame
+            }, object: nil)
+            guard XCTWaiter().wait(for: [settled], timeout: 5) == .completed else { continue }
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
             // The chip relabels once the menu has closed, not on the tap itself.
             // The menu's dismiss animation alone has run past 3 s on a loaded
             // runner, so give it the same headroom as a launch wait.

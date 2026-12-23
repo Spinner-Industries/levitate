@@ -81,9 +81,9 @@ final class AppStoreScreenshotTests: XCTestCase {
             app.buttons["Start Workout"].firstMatch.tap()
             tapIfPresent(app.buttons["You Lead (Default)"], timeout: 5)
             tapIfPresent(app.buttons["Skip"], timeout: 5) // Quick Check-In
-            let logSet = app.buttons["Log Set"].firstMatch
+            let logSet = app.buttons["logSetButton"].firstMatch
             try require(logSet, "Workout Mode didn't open")
-            let weight = app.textFields.matching(NSPredicate(format: "placeholderValue == 'Weight'")).firstMatch
+            let weight = app.textFields["weightField"].firstMatch
             try require(weight, "no weight field")
             weight.tap()
             weight.typeText("20")
@@ -95,8 +95,11 @@ final class AppStoreScreenshotTests: XCTestCase {
             capture("05-workout-logging")
         }
         step("07-exercise-figure") {
-            let figure = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Show how '")).firstMatch
-            try require(figure, "no exercise figure on the workout card")
+            let actions = app.buttons["Exercise actions"].firstMatch
+            try require(actions, "no ellipsis menu on the workout card")
+            actions.tap()
+            let figure = app.buttons["Show Pose"].firstMatch
+            try require(figure, "no exercise figure in the workout card's menu")
             figure.tap()
             let done = app.buttons["Done"].firstMatch
             try require(done, "the figure sheet didn't open")
@@ -107,7 +110,7 @@ final class AppStoreScreenshotTests: XCTestCase {
             // Leave the workout without saving the made-up set, and wait for
             // Workout Mode to be gone: a tab tapped while it is still
             // closing lands on the cover, not the tab bar.
-            let logSet = app.buttons["Log Set"].firstMatch
+            let logSet = app.buttons["logSetButton"].firstMatch
             app.buttons["Cancel"].firstMatch.tap()
             let end = app.buttons["End Without Saving"].firstMatch
             try require(end, "no End Without Saving")
