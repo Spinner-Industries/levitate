@@ -106,6 +106,7 @@ func TestWorkoutStore_LinkedAlternativeMustBeVisible(t *testing.T) {
 		"another user's custom exercise": {{ExerciseID: &private}},
 		"not an id":                      {{ExerciseID: &notAnID}},
 		"the same exercise twice":        {{ExerciseID: &f.dumbbellID}, {ExerciseID: &f.dumbbellID}},
+		"no movement or exercise":        {{MovementName: "Floor Press"}},
 	} {
 		_, err := f.store.SetExerciseAlternatives(f.ctx, rowID, f.workoutID, f.userID, alts)
 		var rule *db.SlotRuleError

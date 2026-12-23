@@ -208,7 +208,9 @@ func (s *WorkoutStore) CheckAlternatives(ctx context.Context, userID string, alt
 
 // resolveAlternatives returns alternatives with each linked one's movement
 // and name taken from its exercise. A link must name an exercise userID can
-// see that has a movement, and an exercise lists an alternative once.
+// see that has a movement, an unlinked one a movement, and an exercise lists
+// an alternative once. Unlinked rows have no unique key in the database, so
+// this is what keeps them from repeating a movement.
 func resolveAlternatives(ctx context.Context, q interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }, userID string, alternatives []WorkoutExerciseAlternativeInput) ([]WorkoutExerciseAlternativeInput, error) {
@@ -217,6 +219,9 @@ func resolveAlternatives(ctx context.Context, q interface {
 	for i := range resolved {
 		alt := &resolved[i]
 		if alt.ExerciseID == nil {
+			if uuid.Validate(alt.MovementID) != nil {
+				return nil, slotRule("an alternative needs a movement_id or an exercise_id")
+			}
 			if slices.Contains(unlinked, alt.MovementID) {
 				return nil, slotRule("an exercise cannot list the same alternative twice")
 			}

@@ -977,6 +977,12 @@ func (h *WorkoutHandler) UpdateExercise(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	if req.Alternatives != nil {
+		if err := h.store.CheckAlternatives(r.Context(), userID, convertAlternativeRequests(*req.Alternatives)); writeSlotRuleError(w, err) {
+			return
+		}
+	}
+
 	exercise, err := h.store.UpdateExerciseWithSlot(r.Context(), exerciseID, workoutID, userID,
 		req.MovementID, req.MovementName, req.ExerciseName, req.ExerciseType, req.Section, req.SectionID,
 		req.SuggestedSets, req.SuggestedReps, req.ResistanceType, req.WeightType, req.Laterality, req.IsBilateral,

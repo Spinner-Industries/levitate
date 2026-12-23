@@ -808,6 +808,14 @@ func (s *MovementStore) deleteOnce(ctx context.Context, id, deletedBy string, ex
 		for _, familyID := range movedFamilies {
 			if err := resetFamilyFigure(ctx, tx, familyID); err != nil { return err }
 		}
+		// An unlinked alternative already on the replacement makes the moved
+		// one a duplicate, which nothing in the schema would refuse.
+		if _, err := tx.Exec(ctx, `
+			DELETE FROM workout_exercise_alternatives a
+			WHERE a.movement_id=$1 AND a.exercise_id IS NULL
+			  AND EXISTS (SELECT 1 FROM workout_exercise_alternatives b
+			              WHERE b.workout_exercise_id=a.workout_exercise_id AND b.movement_id=$2 AND b.exercise_id IS NULL)`,
+			id, *resolution.ReassignTo); err != nil { return err }
 		for _, query := range []string{
 			`UPDATE exercises SET movement_id=$2, movement_name=$3 WHERE movement_id=$1`,
 			`UPDATE workout_exercises SET movement_id=$2, movement_name=$3 WHERE movement_id=$1`,

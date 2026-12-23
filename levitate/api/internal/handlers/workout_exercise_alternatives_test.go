@@ -381,3 +381,41 @@ func TestWorkouts_LinkedAlternative_RejectsAnExerciseTheUserCannotSee(t *testing
 		t.Errorf("workout has %d exercises, want the refused one not created", count)
 	}
 }
+
+func TestWorkouts_UpdateExercise_RejectsAnAlternativeBeforeSavingTheEdit(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool,
+		"workout_exercise_alternatives", "workout_exercise_sets",
+		"workout_exercises", "workout_supersets", "workouts", "exercises", "movements", "users")
+
+	userID := testutil.User(t, pool)
+	otherID := testutil.User(t, pool)
+	token := testutil.SignedToken(t, userID, testSecret)
+
+	workoutID := createTestWorkout(t, pool, userID, "Update Hidden Alternative WRKT")
+	exerciseID := createTestWorkoutExercise(t, pool, workoutID, "Bench Press")
+	movementID := createTestMovement(t, pool, "Bench Press Update Hidden")
+	privateID := createTestExercise(t, pool, movementID, "Someone Else's Update Press", "dumbbell", &otherID)
+
+	for name, alternatives := range map[string]string{
+		"another user's exercise": fmt.Sprintf(`[{"exercise_id":%q,"sort_order":0}]`, privateID),
+		"no movement or exercise": `[{"movement_name":"Floor Press","sort_order":0}]`,
+	} {
+		resp := doRequest(t, "PUT",
+			fmt.Sprintf("%s/levitate/v1/my-workouts/%s/exercises/%s", srv.URL, workoutID, exerciseID),
+			token, fmt.Sprintf(`{"exercise_name":"Renamed Press","exercise_type":"set","section":"main","alternatives":%s}`, alternatives))
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("%s: PUT exercise got %d, want 422", name, resp.StatusCode)
+		}
+		var exerciseName string
+		if err := pool.QueryRow(context.Background(),
+			`SELECT exercise_name FROM workout_exercises WHERE id=$1`, exerciseID).Scan(&exerciseName); err != nil {
+			t.Fatal(err)
+		}
+		if exerciseName != "Bench Press" {
+			t.Errorf("%s: exercise_name = %q, want the refused edit not saved", name, exerciseName)
+		}
+	}
+}

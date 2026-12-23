@@ -13163,7 +13163,8 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           description: A movement, family or body-area slot cannot have alternatives; an exercise_id is
-            not an exercise the owner can see; or an alternative is listed twice.
+            not an exercise the owner can see; an unlinked alternative has no movement_id; or an
+            alternative is listed twice.
           content:
             text/plain:
               schema:
@@ -28836,7 +28837,7 @@ components:
       type: object
       description: An alternative to store. With exercise_id, which must be an exercise the workout's
         owner can see, the movement and name are taken from that exercise and movement_id and
-        movement_name may be omitted.
+        movement_name may be omitted. Without it, movement_id is required.
       properties:
         movement_id:
           type: string
