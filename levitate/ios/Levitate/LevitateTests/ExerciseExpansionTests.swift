@@ -182,6 +182,11 @@ final class ExerciseExpansionTests: XCTestCase {
         XCTAssertEqual(ExerciseExpansion.targetLabel(ex, plannedCount: 3), "3×8 @ 135 lb")
     }
 
+    func testTargetLabelForAnAlternativeLeavesOutThePlannedWeight() throws {
+        let ex = try exercise(suggestedSets: nil, rows: ["working", "working"], reps: [8, 8], weight: 135)
+        XCTAssertEqual(ExerciseExpansion.targetLabel(ex, plannedCount: 2, includesWeight: false), "2×8")
+    }
+
     func testTargetLabelFromSuggestedSetsAndReps() throws {
         let ex = try exercise(suggestedSets: 4)
         XCTAssertEqual(ExerciseExpansion.targetLabel(ex, plannedCount: 4), "4×8")

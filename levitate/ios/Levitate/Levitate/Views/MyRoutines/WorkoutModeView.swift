@@ -359,6 +359,24 @@ struct WorkoutModeView: View {
                 .scrollDismissesKeyboard(.interactively)
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            let planned = max(1, sessionExercises.reduce(0) {
+                $0 + (ExerciseExpansion.plannedSetCount($1, superset: supersetGroup(for: $1)) ?? 0)
+            })
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("\(totalSetsLogged) of \(planned) sets").font(.subheadline.weight(.semibold))
+                        .accessibilityIdentifier("sessionSetsProgress")
+                    Spacer()
+                    Text("^[\(sessionExercises.count) exercise](inflect: true)").font(.subheadline).foregroundStyle(.secondary)
+                }
+                ProgressView(value: Double(min(totalSetsLogged, planned)), total: Double(planned))
+                    .tint(Color.Theme.accent)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .background(.bar)
+        }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(workout.name)
         .bugReportToolbarItem()
@@ -918,7 +936,7 @@ struct WorkoutModeView: View {
         let members: [ExerciseExpansion.Candidate.Member]
         switch row {
         case .exerciseCard(let exercise):
-            title = exercise.displayName
+            title = shownName(of: exercise)
             members = [expansionMember(exercise, superset: nil)]
         case .supersetGroup(let superset, let groupMembers):
             title = superset.displayName
@@ -1048,7 +1066,7 @@ struct WorkoutModeView: View {
     private var liveActivityState: WorkoutActivityAttributes.ContentState {
         let exercise = liveActivityExercise
         return .session(
-            exerciseName: exercise?.displayName ?? workout.name,
+            exerciseName: exercise.map(shownName(of:)) ?? workout.name,
             setsLogged: exercise.map { logs[$0.id]?.count ?? 0 } ?? 0,
             plannedSets: exercise.flatMap { ExerciseExpansion.plannedSetCount($0, superset: supersetGroup(for: $0)) },
             restEndsAt: isResting ? restTimerEndDate : nil
@@ -1118,7 +1136,8 @@ struct WorkoutModeView: View {
     private func collapsedSummaryRow(for exercise: WorkoutExercise) -> some View {
         let loggedCount = logs[exercise.id]?.count ?? 0
         let plannedCount = ExerciseExpansion.plannedSetCount(exercise, superset: nil)
-        let target = ExerciseExpansion.targetLabel(exercise, plannedCount: plannedCount)
+        let target = ExerciseExpansion.targetLabel(exercise, plannedCount: plannedCount,
+                                                   includesWeight: selectedMovements[exercise.id] == nil)
         let isFinished = plannedCount.map { loggedCount >= $0 } ?? false
         let progress = ExerciseExpansion.progressDescription(loggedCount: loggedCount, plannedCount: plannedCount)
 
@@ -1127,7 +1146,7 @@ struct WorkoutModeView: View {
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(exercise.displayName)
+                    Text(shownName(of: exercise))
                         .font(.headline)
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1163,7 +1182,7 @@ struct WorkoutModeView: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([exercise.displayName, target, progress].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([shownName(of: exercise), target, progress].compactMap { $0 }.joined(separator: ", "))
         .accessibilityHint("Expands exercise")
         .accessibilityAddTraits(.isButton)
     }
@@ -2089,7 +2108,15 @@ struct WorkoutModeView: View {
 
     // MARK: - Recent Sets
 
+    /// The alternative switched to, else the exercise's own title.
+    private func shownName(of exercise: WorkoutExercise) -> String {
+        selectedMovements[exercise.id] ?? exercise.displayName
+    }
+
     private func recentSets(for exercise: WorkoutExercise) -> [SetLog] {
+        if let alternative = selectedMovements[exercise.id] {
+            return RecentSetsMapper.sets(forAlternative: alternative, in: recentSetsMap)
+        }
         let keys = exerciseLookupKeys(for: exercise)
         return FamilySlotHistory.sets(keys.lazy.compactMap { recentSetsMap[$0] }.first ?? [], for: exercise)
     }
@@ -2207,8 +2234,24 @@ struct WorkoutModeView: View {
     private func selectedMovementBinding(for exerciseID: String) -> Binding<String?> {
         Binding(
             get: { selectedMovements[exerciseID] },
-            set: { selectedMovements[exerciseID] = $0 }
+            set: { switchMovement(of: exerciseID, to: $0) }
         )
+    }
+
+    /// Switches an exercise to one of its alternatives, or back to itself when
+    /// `name` is nil, and re-seeds the inputs so no weight carries over.
+    private func switchMovement(of exerciseID: String, to name: String?) {
+        guard name != selectedMovements[exerciseID] else { return }
+        selectedMovements[exerciseID] = name
+        guard let exercise = sessionExercises.first(where: { $0.id == exerciseID }) else { return }
+        if name == nil {
+            inputState[exerciseID] = nil
+            primeInput(for: exercise)
+        } else {
+            inputState[exerciseID] = SessionInputPriming.switched(
+                to: recentSets(for: exercise), for: exercise,
+                loggedCount: logs[exerciseID]?.count ?? 0, weightUnit: weightUnit)
+        }
     }
 
     private func addSet(for exercise: WorkoutExercise) {
@@ -2260,6 +2303,8 @@ struct WorkoutModeView: View {
         if side == .left { awaitingRightSetIDs.insert(set.id) }
         let setIndex = logs[exercise.id]?.count ?? 0
         set.target = PrescribedTarget.resolve(for: exercise, setIndex: setIndex, weightUnit: set.weightUnit)
+        // The planned weight is for the original exercise, not an alternative.
+        if selectedMovements[exercise.id] != nil { set.target?.weight = nil }
         set.isWorking = exercise.isWorkingSet(at: setIndex, sections: sessionSections)
         set.setType = exercise.loggedSetType(at: setIndex, sections: sessionSections)
         set.chosenExerciseID = exercise.chosenExerciseId
