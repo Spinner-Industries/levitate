@@ -12,10 +12,12 @@ struct QuickStepper: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            QuickStepButton(systemImage: "minus", label: label("Decrease"), identifier: identifier("Minus")) {
+            QuickStepButton(systemImage: "minus", label: Self.label("Decrease", noun: noun, side: side),
+                            identifier: Self.identifier("Minus", noun: noun, side: side)) {
                 text = SetQuickFill.stepped(text, by: -step)
             }
-            QuickStepButton(systemImage: "plus", label: label("Increase"), identifier: identifier("Plus")) {
+            QuickStepButton(systemImage: "plus", label: Self.label("Increase", noun: noun, side: side),
+                            identifier: Self.identifier("Plus", noun: noun, side: side)) {
                 text = SetQuickFill.stepped(text, by: step)
             }
         }
@@ -24,7 +26,7 @@ struct QuickStepper: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    private func label(_ verb: String) -> String {
+    static func label(_ verb: String, noun: String, side: String?) -> String {
         switch side {
         case "L": return "\(verb) left \(noun)"
         case "R": return "\(verb) right \(noun)"
@@ -32,15 +34,18 @@ struct QuickStepper: View {
         }
     }
 
-    private func identifier(_ suffix: String) -> String {
+    static func identifier(_ suffix: String, noun: String, side: String?) -> String {
         "\(noun)\(side ?? "")\(suffix)"
     }
 }
 
-private struct QuickStepButton: View {
+/// One − or + that steps on touch-down and repeats while held. `isLarge` is
+/// the set logging card's size, beside its big reps and weight fields.
+struct QuickStepButton: View {
     let systemImage: String
     let label: String
     let identifier: String
+    var isLarge = false
     let action: () -> Void
 
     @State private var holdTask: Task<Void, Never>?
@@ -48,11 +53,11 @@ private struct QuickStepButton: View {
 
     var body: some View {
         Image(systemName: systemImage)
-            .font(.body.weight(.semibold))
+            .font(isLarge ? .title3.weight(.bold) : .body.weight(.semibold))
             .foregroundStyle(Color.Theme.accent)
-            .frame(width: size, height: size)
+            .frame(width: isLarge ? 44 : size, height: isLarge ? 52 : size)
             .background(Color(.tertiarySystemFill))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .clipShape(RoundedRectangle(cornerRadius: isLarge ? 10 : 8))
             .contentShape(Rectangle())
             // A Button only fires on release, so it can't repeat while held.
             .onLongPressGesture(minimumDuration: .infinity, perform: {}, onPressingChanged: pressingChanged)

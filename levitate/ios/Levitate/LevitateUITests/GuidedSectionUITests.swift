@@ -31,7 +31,7 @@ final class GuidedSectionUITests: XCTestCase {
 
     /// Logs Main's only set, which reaches the Guided Finisher.
     private func finishMain() {
-        let logSet = app.buttons["Log Set"].firstMatch
+        let logSet = app.buttons["logSetButton"].firstMatch
         XCTAssertTrue(logSet.waitForExistence(timeout: 5))
         XCTAssertFalse(card.exists, "Finisher isn't reached while Main has a set left")
         XCTAssertTrue(app.buttons["sectionPlay-fixture-section-finisher"].exists)

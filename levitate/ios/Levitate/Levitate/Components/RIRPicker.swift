@@ -83,7 +83,7 @@ struct RIRSegmentedControl: View {
     var side: String? = nil
     @AppStorage("hasSeenRIRExplainer") private var hasSeenExplainer = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .subheadline) private var segmentHeight: CGFloat = 32
+    @ScaledMetric(relativeTo: .subheadline) private var segmentHeight: CGFloat = 44
 
     var body: some View {
         // At accessibility sizes the label takes its own line, so the six segments keep the width.

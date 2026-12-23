@@ -272,10 +272,6 @@ enum WorkoutLogGrouping {
     }
 }
 
-func workoutInfoDefaultPage(hasHistory: Bool) -> Int {
-    hasHistory ? 1 : 0
-}
-
 /// At accessibility sizes a logged set's description gets its own line below
 /// "Set n" and the row's buttons; squeezed between them it wraps a character
 /// or two per line.

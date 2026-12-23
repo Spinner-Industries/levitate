@@ -70,7 +70,7 @@ final class AppLeadsModeUITests: XCTestCase {
 
     /// The keyboard's Done button puts it away, leaving Log Set tappable.
     func testKeyboardDoneDismissesKeyboardAndLeavesLogSetTappable() throws {
-        assertKeyboardDoneDismisses(in: app)
+        assertKeyboardDoneDismisses(in: app, logSet: "Log Set")
     }
 
     /// The action bar sits wholly above the keyboard whenever it rises from
@@ -149,18 +149,17 @@ final class AppLeadsModeUITests: XCTestCase {
             // attempt lands.
             guard reason.waitForExistence(timeout: 3) else { continue }
             menuOpened = true
-            // As in WorkoutModeUITests: the iOS 26 simulator can report a laid-out
-            // menu item as never hittable, so wait for its frame instead, and
-            // retry like a dropped tap if the menu never lays it out.
+            // While the menu is still opening its items move, and a tap at where
+            // the item was lands on its neighbour or on nothing. Wait until its
+            // frame holds still between two reads, then tap that frame, offset
+            // from the app's origin, as WorkoutModeUITests picks its menu items.
             var frame = CGRect.infinite
-            let laidOut = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                frame = reason.frame
-                return !frame.isInfinite && !frame.isEmpty
+            let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let now = reason.frame
+                defer { frame = now }
+                return !now.isInfinite && !now.isEmpty && now == frame
             }, object: nil)
-            guard XCTWaiter().wait(for: [laidOut], timeout: 5) == .completed else { continue }
-            // Tap the frame just seen, offset from the app's origin: a coordinate
-            // relative to the item re-reads its frame at tap time, and a menu
-            // still settling can report it infinite again, which raises.
+            guard XCTWaiter().wait(for: [settled], timeout: 5) == .completed else { continue }
             app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
             // The chip relabels once the menu has closed, not on the tap itself.

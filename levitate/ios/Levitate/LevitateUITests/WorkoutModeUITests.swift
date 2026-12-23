@@ -58,18 +58,15 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertTrue(elapsed.waitForExistence(timeout: 5))
     }
 
-    /// Tapping the figure beside the name opens its preview in a
+    /// Show Pose in the ellipsis menu opens the figure's preview in a
     /// sheet, and the workout clock keeps running underneath.
     func testFigureOpensPreviewSheetAndTimerKeepsRunning() throws {
         let elapsed = app.staticTexts.matching(identifier: "elapsedTime").firstMatch
         XCTAssertTrue(elapsed.waitForExistence(timeout: 5))
         let before = elapsed.label
 
-        let figure = app.buttons["Show how Push-Up moves"]
-        XCTAssertTrue(figure.waitForExistence(timeout: 5))
-        figure.tap()
         let preview = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Push-Up figure")).firstMatch
-        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        pickExerciseAction("Show Pose", until: preview)
         app.buttons["posePreviewDone"].tap()
         XCTAssertTrue(preview.waitForNonExistence(timeout: 5))
 
@@ -79,77 +76,85 @@ final class WorkoutModeUITests: XCTestCase {
         wait(for: [advanced], timeout: 15)
     }
 
-    // MARK: - Details disclosure
+    // MARK: - Form cues
 
     private var youTubeLink: XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search on YouTube'")).firstMatch
     }
 
     /// The card's inputs sit at the top, on screen without scrolling, and the
-    /// reference content starts folded away under Details.
+    /// reference content starts hidden.
     func testCardInputsAreVisibleWithoutScrolling() throws {
         let reps = app.textFields["repsField"].firstMatch
         XCTAssertTrue(reps.waitForExistence(timeout: 5))
         XCTAssertTrue(reps.isHittable, "The reps field must be visible without scrolling")
-        XCTAssertTrue(app.buttons["Log Set"].firstMatch.isHittable,
+        XCTAssertTrue(app.buttons["logSetButton"].firstMatch.isHittable,
                       "Log Set must be visible without scrolling")
-        XCTAssertTrue(app.buttons["exerciseDetailsToggle"].exists)
         XCTAssertFalse(youTubeLink.exists)
         XCTAssertFalse(app.textFields["Pain, feedback, anything…"].exists,
                        "The session note lives in the ellipsis menu, not on the card")
     }
 
-    /// Tapping Details shows the video link; tapping again hides it.
-    func testDetailsExpandsOnTap() throws {
-        let details = app.buttons["exerciseDetailsToggle"]
-        XCTAssertTrue(details.waitForExistence(timeout: 5))
-        details.tap()
-        XCTAssertTrue(youTubeLink.waitForExistence(timeout: 3))
-        details.tap()
-        XCTAssertTrue(youTubeLink.waitForNonExistence(timeout: 3))
+    /// Form Cues & Video in the ellipsis menu shows the video link; Hide Form Cues hides it.
+    func testFormCuesShowAndHideFromTheEllipsisMenu() throws {
+        let link = youTubeLink
+        pickExerciseAction("Form Cues & Video", until: link)
+        pickExerciseAction("Hide Form Cues", until: { !link.exists })
     }
 
     /// The ellipsis menu opens the exercise's note.
     func testSessionNoteOpensFromTheEllipsisMenu() throws {
-        let actions = app.buttons["Exercise actions"].firstMatch
-        XCTAssertTrue(actions.waitForExistence(timeout: 5))
         let noteSheet = app.navigationBars["Push-Up"]
-        // As with the Why-short menu: a tap on Add Note while the menu is still
+        pickExerciseAction("Add Note", until: { noteSheet.exists })
+    }
+
+    /// Picks `name` from the card's ellipsis menu until `element` shows.
+    private func pickExerciseAction(_ name: String, until element: XCUIElement,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        pickExerciseAction(name, until: { element.exists }, file: file, line: line)
+    }
+
+    private func pickExerciseAction(_ name: String, until done: @escaping () -> Bool,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let actions = app.buttons["Exercise actions"].firstMatch
+        // As with the Why-short menu: a tap on an item while the menu is still
         // animating open only dismisses it, so reopen the menu and pick again
-        // until the sheet shows.
+        // until the item's effect shows.
         // The ellipsis is tapped at its centre: the iOS 26 simulator reports its
         // Menu as not hittable, as it does the Why-short chip's, so tap() fails.
         for _ in 0..<3 {
+            XCTAssertTrue(actions.waitForExistence(timeout: 5), "the card lost its ellipsis menu",
+                          file: file, line: line)
             actions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            let addNote = app.buttons["Add Note"]
-            // A dropped tap opens no menu; open it again. The assertion after
-            // the loop fails the test if no attempt lands.
-            guard addNote.waitForExistence(timeout: 3) else { continue }
+            let item = app.buttons[name]
+            // A dropped tap opens no menu; open it again.
+            guard item.waitForExistence(timeout: 3) else { continue }
             // As with Form broke down, asking isHittable before the menu lays the
-            // item out fails the test; and once laid out, the iOS 26 simulator
-            // can still find no hit point on it, so tap its centre.
-            let laidOut = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                !addNote.frame.isInfinite && !addNote.frame.isEmpty
+            // item out fails the test, and the iOS 26 simulator can find no hit
+            // point on it. Wait until its frame holds still between two reads, so
+            // a tap can't land on the item that was there a moment before, then
+            // tap that frame, offset from the app's origin.
+            var frame = CGRect.infinite
+            let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                let now = item.frame
+                defer { frame = now }
+                return !now.isInfinite && !now.isEmpty && now == frame
             }, object: nil)
-            guard XCTWaiter().wait(for: [laidOut], timeout: 5) == .completed else { continue }
-            // Tap the centre it was laid out at, not the item: an item coordinate
-            // resolves the item again at tap time, and if the menu is animating
-            // by then its frame is infinite and XCTest raises instead of tapping.
-            let frame = addNote.frame
-            guard !frame.isInfinite, !frame.isEmpty else { continue }
+            guard XCTWaiter().wait(for: [settled], timeout: 5) == .completed else { continue }
             app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
-            if noteSheet.waitForExistence(timeout: 5) { break }
+            let tookEffect = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in done() }, object: nil)
+            if XCTWaiter().wait(for: [tookEffect], timeout: 5) == .completed { return }
         }
-        XCTAssertTrue(noteSheet.exists, "the note sheet never opened from the ellipsis menu")
+        XCTFail("picking \(name) from the ellipsis menu never took effect", file: file, line: line)
     }
 
     // MARK: - Rest Timer
 
-    /// Tapping "Log Set" on any exercise shows the rest timer in the header.
+    /// Logging a set on any exercise shows the rest timer in the header.
     func testLogSetShowsRestTimer() throws {
-        XCTAssertTrue(app.buttons["Log Set"].firstMatch.waitForExistence(timeout: 5))
-        app.buttons["Log Set"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["logSetButton"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["logSetButton"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Rest"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["Skip Rest"].exists)
     }
@@ -190,8 +195,8 @@ final class WorkoutModeUITests: XCTestCase {
 
     /// Tapping "Skip Rest" dismisses the rest timer.
     func testSkipRestDismissesRestTimer() throws {
-        XCTAssertTrue(app.buttons["Log Set"].firstMatch.waitForExistence(timeout: 5))
-        app.buttons["Log Set"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["logSetButton"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["logSetButton"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Skip Rest"].waitForExistence(timeout: 3))
         app.buttons["Skip Rest"].tap()
         XCTAssertFalse(app.staticTexts["Rest"].waitForExistence(timeout: 2))
@@ -199,8 +204,8 @@ final class WorkoutModeUITests: XCTestCase {
 
     /// Tapping +15 s during a rest grows the countdown.
     func testPlusFifteenGrowsTheRestCountdown() throws {
-        XCTAssertTrue(app.buttons["Log Set"].firstMatch.waitForExistence(timeout: 5))
-        app.buttons["Log Set"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["logSetButton"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["logSetButton"].firstMatch.tap()
         let countdown = app.staticTexts["restSecondsRemaining"]
         XCTAssertTrue(countdown.waitForExistence(timeout: 3))
         let before = Int(countdown.label.dropLast()) ?? 0
@@ -219,7 +224,7 @@ final class WorkoutModeUITests: XCTestCase {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
 
-        let logSet = app.buttons["Log Set"].firstMatch
+        let logSet = app.buttons["logSetButton"].firstMatch
         XCTAssertTrue(logSet.waitForExistence(timeout: 5))
         logSet.tap()
 
@@ -238,11 +243,11 @@ final class WorkoutModeUITests: XCTestCase {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
 
-        let logSet = app.buttons["Log Set"].firstMatch
+        let logSet = app.buttons["logSetButton"].firstMatch
         XCTAssertTrue(logSet.waitForExistence(timeout: 5))
         logSet.tap()
 
-        // By identifier: the Suggested block above also shows a "Set 1", inset by its padding.
+        // By identifier: "Set 1 of 3" heads the card above it.
         let setLabel = app.staticTexts["loggedSetLabel"].firstMatch
         let description = app.staticTexts["loggedSetDescription"].firstMatch
         XCTAssertTrue(setLabel.waitForExistence(timeout: 3))
@@ -324,7 +329,7 @@ final class WorkoutModeUITests: XCTestCase {
         app.buttons["Start Left Timer"].tap()
         XCTAssertTrue(app.buttons["Stop Early"].waitForExistence(timeout: 3))
         // Log a set on Push-Up (the set-type exercise), which starts rest and should cancel the exercise timer
-        let logSet = app.buttons["Log Set"].firstMatch
+        let logSet = app.buttons["logSetButton"].firstMatch
         XCTAssertTrue(logSet.waitForExistence(timeout: 3))
         logSet.tap()
         // Push-Up's Log Set sits above the expanded Plank card, so reaching it scrolls
@@ -334,17 +339,33 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Rest"].waitForExistence(timeout: 3))
     }
 
-    // MARK: - Suggested block
+    // MARK: - Current set
 
-    /// The suggested block shows "Suggested" label for exercises with prescribed reps.
-    func testSuggestedBlockAppearsForExercisesWithPrescription() throws {
-        XCTAssertTrue(app.staticTexts["Push-Up"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Suggested'")).firstMatch.waitForExistence(timeout: 3))
+    /// The card leads with the set being logged and its target, and the Log Set
+    /// button names the set; both move on once it is logged.
+    func testCardShowsTheCurrentSetAndItsTarget() throws {
+        let progress = app.staticTexts["setProgress"].firstMatch
+        XCTAssertTrue(progress.waitForExistence(timeout: 5))
+        XCTAssertEqual(progress.label, "Set 1 of 3")
+        XCTAssertEqual(app.staticTexts["setTarget"].firstMatch.label, "10 reps")
+        XCTAssertEqual(app.buttons["logSetButton"].firstMatch.label, "Log Set 1")
+
+        logSetAndSkipRest()
+
+        XCTAssertEqual(progress.label, "Set 2 of 3")
+        XCTAssertEqual(app.buttons["logSetButton"].firstMatch.label, "Log Set 2")
     }
 
-    /// The suggested reps from the fixture (10 reps) appear in the suggested block.
-    func testSuggestedRepsShownInSuggestedBlock() throws {
-        XCTAssertTrue(app.staticTexts["10 reps"].waitForExistence(timeout: 5))
+    /// The bar above the list counts the session's logged sets and its exercises.
+    func testSessionProgressCountsLoggedSets() throws {
+        let sets = app.staticTexts["sessionSetsProgress"]
+        XCTAssertTrue(sets.waitForExistence(timeout: 5))
+        XCTAssertTrue(sets.label.hasPrefix("0 of "), sets.label)
+        XCTAssertTrue(app.staticTexts["2 exercises"].exists)
+
+        logSetAndSkipRest()
+
+        XCTAssertTrue(sets.label.hasPrefix("1 of "), sets.label)
     }
 
     // MARK: - Edit Rest Duration
@@ -503,7 +524,7 @@ final class WorkoutModeUITests: XCTestCase {
     func testFinalWorkingSetWithBlankRIRLogsWithoutASheet() throws {
         // Push-Up is 3 × 10; the third set is the final working set.
         for _ in 0..<2 { logSetAndSkipRest() }
-        let logSet = app.buttons["Log Set"].firstMatch
+        let logSet = app.buttons["logSetButton"].firstMatch
         XCTAssertTrue(logSet.waitForExistence(timeout: 3))
         logSet.tap()
         // Rest only starts once the set is logged; the old sheet held it back.
@@ -592,7 +613,7 @@ final class WorkoutModeUITests: XCTestCase {
     }
 
     private func logSetAndSkipRest() {
-        let logSet = app.buttons["Log Set"].firstMatch
+        let logSet = app.buttons["logSetButton"].firstMatch
         XCTAssertTrue(logSet.waitForExistence(timeout: 3))
         logSet.tap()
         let skip = app.buttons["Skip Rest"]
@@ -609,7 +630,9 @@ final class WorkoutModeUITests: XCTestCase {
 }
 
 /// Focuses the first reps field, then dismisses the keyboard with its Done button.
-func assertKeyboardDoneDismisses(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+/// `logSet` is the Log Set button's identifier or label: You Lead's names the set.
+func assertKeyboardDoneDismisses(in app: XCUIApplication, logSet logSetName: String = "logSetButton",
+                                 file: StaticString = #filePath, line: UInt = #line) {
     let reps = app.textFields["repsField"].firstMatch
     XCTAssertTrue(reps.waitForExistence(timeout: 5), file: file, line: line)
     reps.tap()
@@ -617,7 +640,7 @@ func assertKeyboardDoneDismisses(in app: XCUIApplication, file: StaticString = #
     XCTAssertTrue(done.waitForExistence(timeout: 5), "No Done button over the keyboard", file: file, line: line)
     // Focusing the field brings Log Set up above the keyboard; at the largest
     // text sizes it starts below the fold, so wait for that before putting it away.
-    let logSet = app.buttons["Log Set"].firstMatch
+    let logSet = app.buttons[logSetName].firstMatch
     let inView = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: logSet)
     XCTAssertEqual(XCTWaiter().wait(for: [inView], timeout: 15), .completed,
                    "Log Set not brought above the keyboard", file: file, line: line)
