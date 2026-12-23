@@ -17,9 +17,13 @@ enum DumbbellTotal {
 }
 
 extension WorkoutExercise {
-    /// Done with two dumbbells, by its pose. A lift with no pose, or one
-    /// holding a single dumbbell, isn't.
-    var usesTwoDumbbells: Bool { pose?.load == .dumbbells }
+    /// Done with two dumbbells, by its pose: a slot's chosen exercise's when
+    /// one is picked, as the server reads a set's `chosen_exercise_id` first,
+    /// else its own. A lift with no pose, or one holding a single dumbbell, isn't.
+    var usesTwoDumbbells: Bool {
+        let chosen = chosenExerciseId.flatMap { id in options?.first { $0.exerciseId == id } }
+        return (chosen.map(\.pose) ?? pose)?.load == .dumbbells
+    }
 
     /// The card shows one weight, the pair's total: two dumbbells with both
     /// sides logged together.

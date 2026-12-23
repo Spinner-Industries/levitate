@@ -35,6 +35,30 @@ final class DumbbellTotalTests: XCTestCase {
         XCTAssertFalse(exercise(load: .barbell).usesTwoDumbbells)
     }
 
+    func testASlotsChosenExerciseDecidesByItsOwnPose() {
+        let pair = Pose(a: Pose.Frame(points: [:]), b: Pose.Frame(points: [:]), load: .dumbbells, trace: [])
+        let barbell = Pose(a: Pose.Frame(points: [:]), b: Pose.Frame(points: [:]), load: .barbell, trace: [])
+        var slot = exercise(load: .barbell)
+        slot.options = [
+            MovementSlotOption(exerciseId: "ex-dumbbell", name: "Dumbbell Press", equipmentType: "dumbbell",
+                               resistanceType: "weight", weightType: "dumbbell", laterality: .bilateral,
+                               isCustom: false, pose: pair),
+            MovementSlotOption(exerciseId: "ex-barbell", name: "Bench Press", equipmentType: "barbell",
+                               resistanceType: "weight", weightType: "barbell", laterality: .bilateral,
+                               isCustom: false, pose: barbell),
+            MovementSlotOption(exerciseId: "ex-no-pose", name: "Machine Press", equipmentType: "machine",
+                               resistanceType: "machine", weightType: nil, laterality: .bilateral, isCustom: false)
+        ]
+        XCTAssertFalse(slot.usesTwoDumbbells, "nothing picked reads the slot's own pose")
+        slot.chosenExerciseId = "ex-dumbbell"
+        XCTAssertTrue(slot.usesTwoDumbbells, "a dumbbell pick on a barbell slot is two dumbbells")
+        slot.pose = pair
+        slot.chosenExerciseId = "ex-barbell"
+        XCTAssertFalse(slot.usesTwoDumbbells, "a barbell pick on a dumbbell slot isn't")
+        slot.chosenExerciseId = "ex-no-pose"
+        XCTAssertFalse(slot.usesTwoDumbbells, "a pick with no pose keeps today's behaviour, as on the server")
+    }
+
     func testTheCardShowsATotalOnlyWithBothSidesTogether() {
         XCTAssertTrue(exercise(load: .dumbbells).showsDumbbellTotal)
         XCTAssertFalse(exercise(load: .dumbbells, laterality: .unilateral).showsDumbbellTotal)
