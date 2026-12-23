@@ -259,3 +259,125 @@ func TestWorkouts_MyGet_AlternativesEmptyArrayWhenNone(t *testing.T) {
 		t.Errorf("expected empty alternatives array, got %d entries", len(alts))
 	}
 }
+
+// ─── Linked alternatives (#156) ──────────────────────────────────────────────
+
+// createTestExercise inserts an exercise of movementID and returns its ID.
+func createTestExercise(t *testing.T, db testutil.DBTX, movementID, name, weightType string, createdBy *string) string {
+	t.Helper()
+	var id string
+	if err := db.QueryRow(context.Background(),
+		`INSERT INTO exercises (name, movement_id, resistance_type, weight_type, is_custom, catalog_status, created_by)
+		 VALUES ($1, $2, 'weight', $3, $4::uuid IS NOT NULL, CASE WHEN $4::uuid IS NULL THEN 'approved' ELSE 'private' END, $4::uuid)
+		 RETURNING id`,
+		name, movementID, weightType, createdBy,
+	).Scan(&id); err != nil {
+		t.Fatalf("createTestExercise(%q): %v", name, err)
+	}
+	return id
+}
+
+func TestWorkouts_SetAlternatives_LinkedExercises(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool,
+		"workout_exercise_alternatives", "workout_exercise_sets",
+		"workout_exercises", "workout_supersets", "workouts", "exercises", "movements", "users")
+
+	userID := testutil.User(t, pool)
+	token := testutil.SignedToken(t, userID, testSecret)
+
+	workoutID := createTestWorkout(t, pool, userID, "Linked Alternatives WRKT")
+	exerciseID := createTestWorkoutExercise(t, pool, workoutID, "Barbell Bench Press")
+	movementID := createTestMovement(t, pool, "Bench Press Linked")
+	barbellID := createTestExercise(t, pool, movementID, "Close-Grip Bench Press", "barbell", nil)
+	dumbbellID := createTestExercise(t, pool, movementID, "Dumbbell Bench Press", "dumbbell", nil)
+
+	// Two alternatives share the movement; each takes its exercise's name.
+	resp := doRequest(t, "PUT",
+		fmt.Sprintf("%s/levitate/v1/my-workouts/%s/exercises/%s/alternatives", srv.URL, workoutID, exerciseID),
+		token, fmt.Sprintf(`{"alternatives":[{"exercise_id":%q,"sort_order":0},{"exercise_id":%q,"sort_order":1}]}`, barbellID, dumbbellID))
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("PUT linked alternatives: got %d, want 200", resp.StatusCode)
+	}
+
+	resp = doRequest(t, "GET", srv.URL+"/levitate/v1/my-workouts/"+workoutID, token, "")
+	defer resp.Body.Close()
+	var detail struct {
+		Exercises []struct {
+			Alternatives []struct {
+				MovementID   string  `json:"movement_id"`
+				MovementName string  `json:"movement_name"`
+				ExerciseID   *string `json:"exercise_id"`
+				Exercise     *struct {
+					ExerciseID    string `json:"exercise_id"`
+					EquipmentType string `json:"equipment_type"`
+					Laterality    string `json:"laterality"`
+				} `json:"exercise"`
+			} `json:"alternatives"`
+		} `json:"exercises"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&detail); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(detail.Exercises) != 1 || len(detail.Exercises[0].Alternatives) != 2 {
+		t.Fatalf("got %+v, want one exercise with two alternatives", detail.Exercises)
+	}
+	for i, want := range []struct{ id, name, equipment string }{
+		{barbellID, "Close-Grip Bench Press", "barbell"},
+		{dumbbellID, "Dumbbell Bench Press", "dumbbell"},
+	} {
+		alt := detail.Exercises[0].Alternatives[i]
+		if alt.MovementID != movementID || alt.MovementName != want.name || alt.ExerciseID == nil || *alt.ExerciseID != want.id {
+			t.Errorf("alternatives[%d] = %s %q %v, want %s %q %s", i, alt.MovementID, alt.MovementName, alt.ExerciseID, movementID, want.name, want.id)
+		}
+		if alt.Exercise == nil || alt.Exercise.ExerciseID != want.id || alt.Exercise.EquipmentType != want.equipment || alt.Exercise.Laterality != "bilateral" {
+			t.Errorf("alternatives[%d].exercise = %+v, want %s on %s", i, alt.Exercise, want.id, want.equipment)
+		}
+	}
+}
+
+func TestWorkouts_LinkedAlternative_RejectsAnExerciseTheUserCannotSee(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool,
+		"workout_exercise_alternatives", "workout_exercise_sets",
+		"workout_exercises", "workout_supersets", "workouts", "exercises", "movements", "users")
+
+	userID := testutil.User(t, pool)
+	otherID := testutil.User(t, pool)
+	token := testutil.SignedToken(t, userID, testSecret)
+
+	workoutID := createTestWorkout(t, pool, userID, "Hidden Alternative WRKT")
+	exerciseID := createTestWorkoutExercise(t, pool, workoutID, "Bench Press")
+	movementID := createTestMovement(t, pool, "Bench Press Hidden")
+	privateID := createTestExercise(t, pool, movementID, "Someone Else's Press", "dumbbell", &otherID)
+	body := fmt.Sprintf(`{"alternatives":[{"exercise_id":%q,"sort_order":0}]}`, privateID)
+
+	resp := doRequest(t, "PUT",
+		fmt.Sprintf("%s/levitate/v1/my-workouts/%s/exercises/%s/alternatives", srv.URL, workoutID, exerciseID),
+		token, body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Errorf("PUT another user's exercise: got %d, want 422", resp.StatusCode)
+	}
+
+	// Adding an exercise with it is refused before the exercise is created.
+	resp = doRequest(t, "POST",
+		fmt.Sprintf("%s/levitate/v1/my-workouts/%s/exercises", srv.URL, workoutID),
+		token, fmt.Sprintf(`{"exercise_name":"Incline Press","exercise_type":"set","section":"main",
+			"alternatives":[{"exercise_id":%q,"sort_order":0}]}`, privateID))
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Errorf("POST exercise with another user's exercise: got %d, want 422", resp.StatusCode)
+	}
+	var count int
+	if err := pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM workout_exercises WHERE workout_id=$1`, workoutID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Errorf("workout has %d exercises, want the refused one not created", count)
+	}
+}

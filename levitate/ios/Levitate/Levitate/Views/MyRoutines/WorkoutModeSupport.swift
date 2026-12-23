@@ -346,9 +346,10 @@ func loggedExerciseName(chosen: String?, exerciseName: String, isPersisted: Bool
 }
 
 /// What a workout card offers to show how the lift is done (#154). An
-/// alternative carries only a name and notes, so while one is picked none of
-/// the original's instructions, movement notes, video or figure are offered:
-/// the YouTube search looks up the alternative, and its notes are shown.
+/// unlinked alternative carries only a name and notes, so while one is picked
+/// none of the original's instructions, movement notes, video or figure are
+/// offered: the YouTube search looks up the alternative, and its notes are
+/// shown. A linked one (#156) offers its own exercise's, and its notes.
 struct ExerciseReference: Equatable {
     var videoURL: URL?
     var youtubeSearchURL: URL?
@@ -358,13 +359,17 @@ struct ExerciseReference: Equatable {
     var alternativeNotes: String?
 
     init(exercise: WorkoutExercise, selectedAlternative: String?) {
-        guard let selectedAlternative else {
-            videoURL = exercise.videoURL.flatMap { $0.isEmpty ? nil : URL(string: $0) }
-            youtubeSearchURL = exercise.youtubeSearchURL
-            instructions = exercise.movementInstructions ?? []
-            movementNotes = exercise.movementNotes.flatMap { $0.isEmpty ? nil : $0 }
-            pose = exercise.pose
-            alternativeNotes = nil
+        alternativeNotes = selectedAlternative.flatMap { name in exercise.alternatives?.first { $0.movementName == name } }?
+            .notes
+            .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        let linked = exercise.linkedAlternative(named: selectedAlternative)
+        guard let selectedAlternative, linked == nil else {
+            let shown = linked.map(exercise.resolvingAlternative) ?? exercise
+            videoURL = shown.videoURL.flatMap { $0.isEmpty ? nil : URL(string: $0) }
+            youtubeSearchURL = shown.youtubeSearchURL
+            instructions = shown.movementInstructions ?? []
+            movementNotes = shown.movementNotes.flatMap { $0.isEmpty ? nil : $0 }
+            pose = shown.pose
             return
         }
         var components = URLComponents(string: "https://www.youtube.com/results")
@@ -374,8 +379,5 @@ struct ExerciseReference: Equatable {
         instructions = []
         movementNotes = nil
         pose = nil
-        alternativeNotes = exercise.alternatives?
-            .first { $0.movementName == selectedAlternative }?.notes
-            .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
     }
 }

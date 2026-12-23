@@ -670,6 +670,9 @@ type workoutExerciseAlternativeRequest struct {
 	MovementName string  `json:"movement_name"`
 	SortOrder    int     `json:"sort_order"`
 	Notes        *string `json:"notes"`
+	// ExerciseID links the alternative to an exercise, whose movement and
+	// name it then takes.
+	ExerciseID *string `json:"exercise_id"`
 }
 
 type workoutExerciseIntervalRequest struct {
@@ -876,6 +879,12 @@ func (h *WorkoutHandler) AddExercise(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, "invalid photo encoding", http.StatusBadRequest)
 		return
+	}
+
+	if req.Alternatives != nil {
+		if err := h.store.CheckAlternatives(r.Context(), userID, convertAlternativeRequests(*req.Alternatives)); writeSlotRuleError(w, err) {
+			return
+		}
 	}
 
 	exercise, err := h.store.AddExerciseWithSlot(r.Context(), workoutID, userID,
@@ -1488,6 +1497,7 @@ func convertAlternativeRequests(reqs []workoutExerciseAlternativeRequest) []db.W
 			MovementName: r.MovementName,
 			SortOrder:    r.SortOrder,
 			Notes:        r.Notes,
+			ExerciseID:   r.ExerciseID,
 		}
 	}
 	return out

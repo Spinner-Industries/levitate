@@ -250,22 +250,84 @@ struct WorkoutExerciseAlternative: Codable {
     let movementName: String
     let sortOrder: Int
     let notes: String?
+    /// The exercise this alternative is (#156), whose equipment, sides, form
+    /// cues, video and pose a switch to it brings. Nil for one saved before
+    /// links, whose exercise was deleted, or from an older server.
+    var exerciseId: String? = nil
+    var exercise: AlternativeExercise? = nil
 
     enum CodingKeys: String, CodingKey {
-        case notes
+        case notes, exercise
         case workoutExerciseId = "workout_exercise_id"
         case movementId        = "movement_id"
         case movementName      = "movement_name"
         case sortOrder         = "sort_order"
+        case exerciseId        = "exercise_id"
     }
 }
 
-/// Write-side model for a single alternative movement.
+extension WorkoutExerciseAlternative {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        workoutExerciseId = try c.decode(String.self, forKey: .workoutExerciseId)
+        movementId = try c.decode(String.self, forKey: .movementId)
+        movementName = try c.decode(String.self, forKey: .movementName)
+        sortOrder = try c.decode(Int.self, forKey: .sortOrder)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        exerciseId = try c.decodeIfPresent(String.self, forKey: .exerciseId)
+        // Lenient: an exercise this build can't read leaves the alternative
+        // as an unlinked one.
+        exercise = try? c.decodeIfPresent(AlternativeExercise.self, forKey: .exercise)
+    }
+}
+
+/// A linked alternative's exercise: a slot option's equipment, sides and
+/// pose, with its movement's form cues and video.
+struct AlternativeExercise: Codable, Hashable {
+    let option: MovementSlotOption
+    let movementNotes: String?
+    let videoURL: String?
+    let movementInstructions: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case movementNotes        = "movement_notes"
+        case videoURL             = "video_url"
+        case movementInstructions = "movement_instructions"
+    }
+
+    init(option: MovementSlotOption, movementNotes: String? = nil, videoURL: String? = nil,
+         movementInstructions: [String]? = nil) {
+        self.option = option
+        self.movementNotes = movementNotes
+        self.videoURL = videoURL
+        self.movementInstructions = movementInstructions
+    }
+
+    init(from decoder: Decoder) throws {
+        option = try MovementSlotOption(from: decoder)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        movementNotes = try c.decodeIfPresent(String.self, forKey: .movementNotes)
+        videoURL = try c.decodeIfPresent(String.self, forKey: .videoURL)
+        movementInstructions = try? c.decodeIfPresent([String].self, forKey: .movementInstructions)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try option.encode(to: encoder)
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(movementNotes, forKey: .movementNotes)
+        try c.encodeIfPresent(videoURL, forKey: .videoURL)
+        try c.encodeIfPresent(movementInstructions, forKey: .movementInstructions)
+    }
+}
+
+/// Write-side model for a single alternative movement. With `exercise_id`
+/// the server takes the movement and name from that exercise.
 struct WorkoutExerciseAlternativeBody: Encodable {
     let movement_id: String
     let movement_name: String
     let sort_order: Int
     let notes: String?
+    var exercise_id: String? = nil
 }
 
 // MARK: - Interval block

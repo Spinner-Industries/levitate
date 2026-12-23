@@ -615,8 +615,9 @@ func (s *WorkoutStore) populateSlotOptions(ctx context.Context, exercises []Work
 // resolveSlotChoices validates every logged set that belongs to a movement or
 // family slot: a chosen exercise must be one of the slot's options for userID, and
 // the set takes that exercise's name and equipment. A slot set without a
-// choice (an old client) logs as-is with no equipment. Sets of plain
-// exercises never carry a choice.
+// choice (an old client) logs as-is with no equipment. A set of a plain
+// exercise keeps a choice only when it is one of the exercise's linked
+// alternatives, and takes that exercise's equipment; any other is dropped.
 func resolveSlotChoices(ctx context.Context, tx pgx.Tx, userID string, sets []SetLogInput) error {
 	var ids []string
 	for _, s := range sets {
@@ -635,6 +636,31 @@ func resolveSlotChoices(ctx context.Context, tx pgx.Tx, userID string, sets []Se
 	if err != nil {
 		return err
 	}
+	// Each plain exercise's linked alternatives' equipment, by exercise.
+	linked := map[[2]string]string{}
+	if len(ids) > len(slotIDs) {
+		rows, err := tx.Query(ctx, `
+			SELECT wea.workout_exercise_id::text, x.id::text, x.resistance_type, x.weight_type
+			FROM workout_exercise_alternatives wea
+			JOIN exercises x ON x.id = wea.exercise_id
+			WHERE wea.workout_exercise_id = ANY($1::uuid[])`, ids)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var exerciseID, alternativeID string
+			var resistanceType, weightType *string
+			if err := rows.Scan(&exerciseID, &alternativeID, &resistanceType, &weightType); err != nil {
+				rows.Close()
+				return err
+			}
+			linked[[2]string{exerciseID, alternativeID}] = EquipmentType(resistanceType, weightType)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
 	for i := range sets {
 		s := &sets[i]
 		s.EquipmentType = nil
@@ -642,7 +668,12 @@ func resolveSlotChoices(ctx context.Context, tx pgx.Tx, userID string, sets []Se
 			continue
 		}
 		if !slices.Contains(slotIDs, s.ExerciseID) {
-			s.ChosenExerciseID = nil
+			equipment, ok := linked[[2]string{s.ExerciseID, *s.ChosenExerciseID}]
+			if !ok {
+				s.ChosenExerciseID = nil
+			} else if equipment != "" {
+				s.EquipmentType = &equipment
+			}
 			continue
 		}
 		idx := slices.IndexFunc(options[s.ExerciseID], func(o SlotOption) bool { return o.ExerciseID == *s.ChosenExerciseID })

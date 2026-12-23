@@ -811,7 +811,8 @@ func (s *MovementStore) deleteOnce(ctx context.Context, id, deletedBy string, ex
 		for _, query := range []string{
 			`UPDATE exercises SET movement_id=$2, movement_name=$3 WHERE movement_id=$1`,
 			`UPDATE workout_exercises SET movement_id=$2, movement_name=$3 WHERE movement_id=$1`,
-			`UPDATE workout_exercise_alternatives SET movement_id=$2, movement_name=$3 WHERE movement_id=$1`,
+			// A linked alternative keeps its exercise's name.
+			`UPDATE workout_exercise_alternatives SET movement_id=$2, movement_name=CASE WHEN exercise_id IS NULL THEN $3 ELSE movement_name END WHERE movement_id=$1`,
 		} {
 			if _, err := tx.Exec(ctx, query, id, *resolution.ReassignTo, replacementName); err != nil { return err }
 		}

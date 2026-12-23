@@ -299,14 +299,30 @@ type WorkoutExerciseAlternative struct {
 	MovementName      string  `json:"movement_name"`
 	SortOrder         int     `json:"sort_order"`
 	Notes             *string `json:"notes"`
+	// ExerciseID links the alternative to the exercise it is; nil for one
+	// saved before links, or whose exercise was deleted.
+	ExerciseID *string `json:"exercise_id"`
+	// Exercise is the linked exercise, while it exists.
+	Exercise *AlternativeExercise `json:"exercise,omitempty"`
+}
+
+// AlternativeExercise is a linked alternative's exercise: a slot option's
+// equipment, laterality and pose, with its movement's form cues and video.
+type AlternativeExercise struct {
+	SlotOption
+	MovementNotes        *string         `json:"movement_notes"`
+	VideoURL             *string         `json:"video_url"`
+	MovementInstructions json.RawMessage `json:"movement_instructions"`
 }
 
 // WorkoutExerciseAlternativeInput is the write-side shape for an alternative row.
+// With ExerciseID set, the movement and name are taken from that exercise.
 type WorkoutExerciseAlternativeInput struct {
 	MovementID   string  `json:"movement_id"`
 	MovementName string  `json:"movement_name"`
 	SortOrder    int     `json:"sort_order"`
 	Notes        *string `json:"notes"`
+	ExerciseID   *string `json:"exercise_id"`
 }
 
 // WorkoutExerciseInterval is the interval-block prescription for an interval-type exercise.
