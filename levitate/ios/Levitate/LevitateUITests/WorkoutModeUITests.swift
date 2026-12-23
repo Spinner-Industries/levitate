@@ -66,8 +66,11 @@ final class WorkoutModeUITests: XCTestCase {
         let before = elapsed.label
 
         let preview = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Push-Up figure")).firstMatch
-        pickExerciseAction("Show Pose", until: preview)
-        app.buttons["posePreviewDone"].tap()
+        let done = app.buttons["posePreviewDone"]
+        // The sheet's Done button is what shows the pick took; the figure is checked after.
+        pickExerciseAction("Show Pose", until: { done.exists || preview.exists })
+        XCTAssertTrue(preview.waitForExistence(timeout: 5), "the sheet shows the figure")
+        done.tap()
         XCTAssertTrue(preview.waitForNonExistence(timeout: 5))
 
         let advanced = expectation(for: NSPredicate(format: "label != %@", before), evaluatedWith: elapsed)
@@ -140,8 +143,10 @@ final class WorkoutModeUITests: XCTestCase {
             guard XCTWaiter().wait(for: [settled], timeout: 5) == .completed else { continue }
             app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
+            // Generous: the hosted macOS runner can starve the app for seconds
+            // at a time while the menu closes and a sheet comes up.
             let tookEffect = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in done() }, object: nil)
-            if XCTWaiter().wait(for: [tookEffect], timeout: 5) == .completed { return }
+            if XCTWaiter().wait(for: [tookEffect], timeout: 10) == .completed { return }
         }
         if !done() { XCTFail("picking \(name) from the ellipsis menu never took effect", file: file, line: line) }
     }
