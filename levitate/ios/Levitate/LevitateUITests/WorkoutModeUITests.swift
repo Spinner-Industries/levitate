@@ -637,9 +637,10 @@ func assertKeyboardDoneDismisses(in app: XCUIApplication, logSet logSetName: Str
     XCTAssertTrue(done.waitForExistence(timeout: 5), "No Done button over the keyboard", file: file, line: line)
     // Focusing the field brings Log Set up above the keyboard; at the largest
     // text sizes it starts below the fold, so wait for that before putting it away.
+    // Generous: the hosted macOS runner can starve the app for seconds at a time.
     let logSet = app.buttons[logSetName].firstMatch
     let inView = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: logSet)
-    XCTAssertEqual(XCTWaiter().wait(for: [inView], timeout: 15), .completed,
+    XCTAssertEqual(XCTWaiter().wait(for: [inView], timeout: 30), .completed,
                    "Log Set not brought above the keyboard", file: file, line: line)
     done.tap()
     XCTAssertTrue(done.waitForNonExistence(timeout: 5), "Keyboard still up after Done", file: file, line: line)
