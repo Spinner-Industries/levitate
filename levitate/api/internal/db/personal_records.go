@@ -60,7 +60,9 @@ func NewPersonalRecordStore(pool *pgxpool.Pool) *PersonalRecordStore {
 // BestSetsPerExercise. Weights are in kg and distances in metres; a distance in
 // an unknown unit is excluded. Intensity records (weight, e1RM, duration,
 // distance) take the better side of a unilateral set; volume sums both sides
-// per workout log. The earliest set to reach a record holds it.
+// per workout log. A two-dumbbell set logged each side at the same reps counts
+// as one set at its total (E1RMSet.Joined). The earliest set to reach a record
+// holds it.
 func (s *PersonalRecordStore) ByExercise(ctx context.Context, userID string) ([]ExerciseRecords, error) {
 	return s.byExercise(ctx, userID, "", false)
 }
@@ -131,7 +133,8 @@ func (s *PersonalRecordStore) byExercise(ctx context.Context, userID, throughLog
 		        CASE WHEN sl.weight_unit = 'lb' THEN sl.weight_right * 0.45359237 ELSE sl.weight_right END,
 		        sl.reps, sl.reps_right, sl.rir, sl.rir_right,
 		        sl.duration_seconds, sl.duration_seconds_right,
-		        sl.distance * m.metres, sl.distance_right * m.metres
+		        sl.distance * m.metres, sl.distance_right * m.metres,
+		        `+setPoseLoadSQL+` IS NOT DISTINCT FROM 'dumbbells'
 		 FROM set_logs sl
 		 JOIN workout_logs wl ON wl.id = sl.workout_log_id
 		 LEFT JOIN workout_exercises we ON we.id = sl.exercise_id
@@ -186,7 +189,7 @@ func (s *PersonalRecordStore) byExercise(ctx context.Context, userID, throughLog
 		if err := rows.Scan(&key, &name, &setID, &logID, &date, &set.SetType,
 			&weightEligible, &timerEligible,
 			&set.Weight, &set.WeightRight, &set.Reps, &set.RepsRight, &set.RIR, &set.RIRRight,
-			&duration, &durationRight, &distance, &distanceRight); err != nil {
+			&duration, &durationRight, &distance, &distanceRight, &set.TwoDumbbells); err != nil {
 			return nil, err
 		}
 		if key == nil {
@@ -210,14 +213,16 @@ func (s *PersonalRecordStore) byExercise(ctx context.Context, userID, throughLog
 		}
 
 		if weightEligible != nil && *weightEligible {
-			better(&cur.Weight, max(deref(set.Weight), deref(set.WeightRight)), RecordUnitKg)
-			for _, e := range set.Estimates() {
+			// Volume is the same either way; the rest count a pair as its total.
+			joined := set.Joined()
+			better(&cur.Weight, max(deref(joined.Weight), deref(joined.WeightRight)), RecordUnitKg)
+			for _, e := range joined.Estimates() {
 				better(&cur.E1RM, e.E1RM, RecordUnitKg)
 			}
 			for _, side := range []struct {
 				weight *float64
 				reps   *int
-			}{{set.Weight, set.Reps}, {set.WeightRight, set.RepsRight}} {
+			}{{joined.Weight, joined.Reps}, {joined.WeightRight, joined.RepsRight}} {
 				if side.weight != nil && *side.weight >= 0 && side.reps != nil && *side.reps >= 1 {
 					// Rounded so an lb weight converts to one rung, not float noise.
 					k := math.Round(*side.weight*100) / 100

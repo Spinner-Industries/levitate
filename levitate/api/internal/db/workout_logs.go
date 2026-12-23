@@ -586,6 +586,27 @@ const movementNameSQL = `COALESCE(
 		    sl.exercise_id::text
 		)`
 
+// setPoseLoadSQL is the load of the pose a set log (aliased sl, its workout
+// exercise we, its workout log wl) was done in: its slot's chosen exercise's,
+// else its workout exercise's, each resolved as the workout's pose is (family,
+// else movement). NULL for a set with no pose.
+const setPoseLoadSQL = `(SELECT (CASE WHEN f.id IS NULL OR (NOT f.is_custom AND f.pose_status = 'reviewed')
+		              THEN COALESCE(f.pose, mv.pose) ELSE f.pose END) ->> 'load'
+		  FROM (SELECT x.family_id, x.movement_id FROM exercises x WHERE x.id = sl.chosen_exercise_id
+		        UNION ALL
+		        SELECT COALESCE(we.family_id, (SELECT x.family_id FROM exercises x
+		          WHERE we.slot_kind = 'exercise'
+		            AND LOWER(x.name) = LOWER(we.exercise_name) AND x.deleted_at IS NULL
+		            AND (NOT x.is_custom OR x.created_by = wl.created_by)
+		          ORDER BY (x.resistance_type IS NOT DISTINCT FROM we.resistance_type
+		                AND x.weight_type IS NOT DISTINCT FROM we.weight_type) DESC,
+		                x.is_custom, x.created_at
+		          LIMIT 1)), we.movement_id
+		        WHERE sl.chosen_exercise_id IS NULL AND we.id IS NOT NULL) r
+		  LEFT JOIN exercise_families f ON f.id = r.family_id
+		  LEFT JOIN movements mv ON mv.id = r.movement_id
+		  LIMIT 1)`
+
 // LatestSetsPerExercise returns the most recent logged sets for every movement
 // the user has ever performed, keyed by stable movement identity when available.
 //
