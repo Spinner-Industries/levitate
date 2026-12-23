@@ -6,7 +6,13 @@ import XCTest
 /// unlinked one behaves as it did after #154.
 @MainActor
 final class LinkedAlternativeTests: XCTestCase {
-    private let dumbbells = Pose(a: Pose.Frame(points: [:]), b: Pose.Frame(points: [:]), load: .dumbbells, trace: [])
+    /// A two-dumbbell figure that survives the server's JSON: every frame
+    /// carries the body's joints and both dumbbells, as `Pose` requires.
+    private let dumbbells: Pose = {
+        let frame = Pose.Frame(points: Dictionary(
+            uniqueKeysWithValues: (Pose.Joint.body + Pose.Load.dumbbells.joints).map { ($0, SIMD3<Double>(0, 0, 0)) }))
+        return Pose(a: frame, b: frame, load: .dumbbells, trace: [])
+    }()
 
     // MARK: - Decoding
 
