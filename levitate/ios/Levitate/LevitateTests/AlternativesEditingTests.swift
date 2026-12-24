@@ -37,6 +37,39 @@ final class AlternativesEditingTests: XCTestCase {
                        ["Bench Press (Dumbbell)", "Floor Press"])
     }
 
+    /// #196: the workout page's tag, from the exercise as GET /my-workouts/{id}
+    /// serves it: the linked exercise carries its pose and form cues too.
+    func testTheWorkoutPageTagNamesALinkedAlternativeWithItsEquipment() throws {
+        let exercise = try benchPress(alternatives: #"""
+        [{"workout_exercise_id": "we-1", "movement_id": "push", "movement_name": "Bench Press",
+          "sort_order": 0, "notes": null, "exercise_id": "db-bench",
+          "exercise": {"exercise_id": "db-bench", "name": "Bench Press", "equipment_type": "dumbbell",
+                       "resistance_type": "weight", "weight_type": "dumbbell", "is_bilateral": true,
+                       "laterality": "bilateral", "is_custom": false,
+                       "pose": {"frames": [{}, {}], "load": true, "trace": []},
+                       "movement_notes": "Elbows tucked", "video_url": null,
+                       "movement_instructions": ["Lie back", "Press up"]}}]
+        """#)
+        XCTAssertEqual(exercise.alternativesTag, "or Bench Press (Dumbbell)")
+    }
+
+    func testTheWorkoutPageTagListsTheAlternativesInOrder() throws {
+        XCTAssertEqual(try benchPress().alternativesTag, "or Bench Press (Dumbbell) or Floor Press")
+    }
+
+    /// An alternative saved without its link is named as it was saved.
+    func testTheWorkoutPageTagNamesAnUnlinkedAlternativeAsSaved() throws {
+        let exercise = try benchPress(alternatives: #"""
+        [{"workout_exercise_id": "we-1", "movement_id": "push", "movement_name": "Bench Press",
+          "sort_order": 0, "notes": null}]
+        """#)
+        XCTAssertEqual(exercise.alternativesTag, "or Bench Press")
+    }
+
+    func testTheWorkoutPageShowsNoTagWithoutAlternatives() throws {
+        XCTAssertNil(try benchPress(alternatives: "[]").alternativesTag)
+    }
+
     // MARK: - Adding
 
     func testAddingAPickLinksItAtTheEnd() throws {
