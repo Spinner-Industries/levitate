@@ -50,4 +50,29 @@ extension WorkoutExercise {
     func switched(to name: String?) -> WorkoutExercise {
         linkedAlternative(named: name).map(resolvingAlternative) ?? self
     }
+
+    /// The card's title when switched to `name` (#197): a linked alternative's
+    /// exercise with its equipment, e.g. "Bench Press (Dumbbell)"; an unlinked
+    /// one as it was saved; none, this exercise's own.
+    func title(switchedTo name: String?) -> String {
+        guard let name else { return displayName }
+        return linkedAlternative(named: name)?.displayName ?? name
+    }
+
+    /// One entry of the card's Switch exercise menu.
+    struct SwitchOption: Hashable {
+        let title: String
+        /// What the card switches to; nil for the exercise as planned.
+        let name: String?
+    }
+
+    /// The Switch exercise menu: the exercise as planned, then each
+    /// alternative by its title. Barbell and dumbbell versions share a name,
+    /// so an entry is told from the planned one by `name`, not its title.
+    func switchOptions(plannedTitle: String) -> [SwitchOption] {
+        [SwitchOption(title: plannedTitle, name: nil)]
+            + (alternatives ?? []).sorted { $0.sortOrder < $1.sortOrder }.map {
+                SwitchOption(title: title(switchedTo: $0.movementName), name: $0.movementName)
+            }
+    }
 }

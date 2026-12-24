@@ -2113,7 +2113,7 @@ struct WorkoutModeView: View {
 
     /// The alternative switched to, else the exercise's own title.
     private func shownName(of exercise: WorkoutExercise) -> String {
-        selectedMovements[exercise.id] ?? exercise.displayName
+        exercise.title(switchedTo: selectedMovements[exercise.id])
     }
 
     /// The exercise as its card runs it: switched to a linked alternative,
