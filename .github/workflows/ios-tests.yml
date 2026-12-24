@@ -234,7 +234,6 @@ jobs:
 
       # One simulator booted at a time, to spare the runner's memory.
       - name: Switch to the iPhone 13
-        if: github.event_name != 'pull_request'
         timeout-minutes: 7
         run: |
           xcrun simctl shutdown "$SIM_UDID" || true
@@ -269,6 +268,50 @@ jobs:
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
 
+      # On pull requests, the UI tests that a smaller screen is likeliest to
+      # break, on the iPhone 13: controls that must be reachable, the sub-tabs,
+      # Home's plan, the largest text sizes, landscape, supersets and cancelling
+      # a set's edit. About 14 minutes, before the long iPhone 17 pass so that a
+      # failure shows early; the whole smoke pass would add over an hour. The rest
+      # runs on the iPhone 13 on release-branch pushes and nightly ("Run tests
+      # (iPhone 13)"). A failed test is retried once, as in the Staging step.
+      #
+      # The class names are checked against the sources first, so that a renamed
+      # class fails here instead of quietly no longer running.
+      - name: Run layout tests (iPhone 13)
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 35
+        env:
+          RUN_FULL_SUITE: '0'
+          LAYOUT_TESTS: >-
+            AccessibilityReachabilityUITests
+            AppLeadsModeLargeTextUITests
+            HomePlanUITests
+            LandscapeSessionUITests
+            SubTabBarUITests
+            WorkoutModeLargeTextUITests
+            WorkoutModeSupersetUITests
+            WorkoutModeUITests/testCancellingAnEditKeepsTheSet
+        run: |
+          only=()
+          for test in $LAYOUT_TESTS; do
+            class=${test%%/*}
+            if ! grep -rqE "class $class\b" levitate/ios/Levitate/LevitateUITests; then
+              echo "::error::No UI test class named $class. Update LAYOUT_TESTS."
+              exit 1
+            fi
+            only+=(-only-testing "LevitateUITests/$test")
+          done
+          exec bash levitate/ios/scripts/ci-xcodebuild.sh test \
+            -project levitate/ios/Levitate/Levitate.xcodeproj \
+            -scheme "Levitate (Staging)" \
+            -destination "platform=iOS Simulator,id=$SIM_UDID_IPHONE13" \
+            -resultBundlePath TestResults-iPhone13.xcresult \
+            "${only[@]}" \
+            -retry-tests-on-failure -test-iterations 2 \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO
+
       # Two consecutive test suite runs leave significant memory pressure on the
       # runner and can cause it to lose its GitHub connection (OOM-kill). The
       # previous test step's process tree is already gone (ci-xcodebuild.sh's
@@ -279,11 +322,9 @@ jobs:
       # shared Mac that would kill the developer's booted simulator, and the
       # per-process-group reaping above already reclaims the real memory.
       #
-      # Skipped on pull requests, where only the light unit-test run precedes the
-      # Staging step: it then uses the simulator "Prepare CI simulator" created,
-      # so SIM_UDID is still valid.
+      # On pull requests it is what puts the iPhone 17 back after the layout tests.
       - name: Reclaim memory between test runs
-        if: always() && github.event_name != 'pull_request'
+        if: always()
         timeout-minutes: 12
         run: |
           set -eo pipefail
@@ -357,55 +398,6 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             -resultBundlePath TestResults-Staging.xcresult \
             -skip-testing "LevitateUITests/LevitatePerformanceTests" \
-            -retry-tests-on-failure -test-iterations 2 \
-            -skipPackagePluginValidation \
-            CODE_SIGNING_ALLOWED=NO
-
-      # On pull requests, the UI tests that a smaller screen is likeliest to
-      # break, on the iPhone 13: controls that must be reachable, the sub-tabs,
-      # Home's plan, the largest text sizes, landscape and supersets. About 9
-      # minutes of tests; the whole smoke pass would add an hour. The rest runs on
-      # the iPhone 13 on release-branch pushes and nightly ("Run tests (iPhone
-      # 13)"). A failed test is retried once, as above.
-      #
-      # The class names are checked against the sources first, so that a renamed
-      # class fails here instead of quietly no longer running.
-      - name: Switch to the iPhone 13 for layout tests
-        if: github.event_name == 'pull_request'
-        timeout-minutes: 7
-        run: |
-          bash levitate/ios/scripts/ci-xcodebuild.sh --reap
-          xcrun simctl shutdown "$SIM_UDID" || true
-          xcrun simctl bootstatus "$SIM_UDID_IPHONE13" -b
-
-      - name: Run layout tests (iPhone 13)
-        if: github.event_name == 'pull_request'
-        timeout-minutes: 35
-        env:
-          RUN_FULL_SUITE: '0'
-          LAYOUT_TESTS: >-
-            AccessibilityReachabilityUITests
-            AppLeadsModeLargeTextUITests
-            HomePlanUITests
-            LandscapeSessionUITests
-            SubTabBarUITests
-            WorkoutModeLargeTextUITests
-            WorkoutModeSupersetUITests
-        run: |
-          only=()
-          for class in $LAYOUT_TESTS; do
-            if ! grep -rqE "class $class\b" levitate/ios/Levitate/LevitateUITests; then
-              echo "::error::No UI test class named $class. Update LAYOUT_TESTS."
-              exit 1
-            fi
-            only+=(-only-testing "LevitateUITests/$class")
-          done
-          exec bash levitate/ios/scripts/ci-xcodebuild.sh test \
-            -project levitate/ios/Levitate/Levitate.xcodeproj \
-            -scheme "Levitate (Staging)" \
-            -destination "platform=iOS Simulator,id=$SIM_UDID_IPHONE13" \
-            -resultBundlePath TestResults-iPhone13.xcresult \
-            "${only[@]}" \
             -retry-tests-on-failure -test-iterations 2 \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO

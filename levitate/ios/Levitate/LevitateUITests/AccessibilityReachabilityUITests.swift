@@ -57,7 +57,7 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         // scrolled well off screen, so the toggle may be gone by the footer.
         let removeToggle = app.switches["bugReportRemoveScreenshot"]
         scrollUntilHittable(removeToggle)
-        XCTAssertTrue(removeToggle.exists)
+        XCTAssertTrue(removeToggle.exists, "no Remove screenshot toggle. On screen:\n\(app.debugDescription)")
         XCTAssertTrue(removeToggle.isHittable)
 
         let privacyLink = app.descendants(matching: .any)["bugReportPrivacyPolicy"]
