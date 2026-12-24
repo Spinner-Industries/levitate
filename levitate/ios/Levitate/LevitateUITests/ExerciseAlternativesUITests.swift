@@ -19,8 +19,8 @@ final class ExerciseAlternativesUITests: XCTestCase {
 
     func testAlternativesAreListedInOrderByNameWithEquipment() throws {
         app.launch()
+        scrollToAlternatives()
         let names = app.staticTexts.matching(identifier: "alternative-name")
-        XCTAssertTrue(names.firstMatch.waitForExistence(timeout: 10))
         XCTAssertEqual(names.count, 2)
         XCTAssertEqual(names.element(boundBy: 0).label, "Bench Press (Dumbbell)")
         XCTAssertEqual(names.element(boundBy: 1).label, "Floor Press")
@@ -28,16 +28,18 @@ final class ExerciseAlternativesUITests: XCTestCase {
 
     func testEachNoteIsLabelledByItsAlternative() throws {
         app.launch()
+        scrollToAlternatives()
         // A vertical-axis field can surface as a text view, so by label alone.
         let note = labelled("Note for Bench Press (Dumbbell)")
-        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        XCTAssertTrue(note.exists)
         XCTAssertEqual(note.value as? String, "Neutral grip")
         XCTAssertTrue(labelled("Note for Floor Press").exists)
     }
 
     func testAnUnlinkedAlternativeSaysSoAndOffersAReplacement() throws {
         app.launch()
-        XCTAssertTrue(app.staticTexts["Not linked to an exercise"].waitForExistence(timeout: 10))
+        scrollToAlternatives()
+        XCTAssertTrue(app.staticTexts["Not linked to an exercise"].exists)
         let replace = app.buttons["alternative-replace"]
         XCTAssertTrue(replace.exists)
         XCTAssertEqual(replace.label, "Replace Floor Press with an exercise")
@@ -47,9 +49,8 @@ final class ExerciseAlternativesUITests: XCTestCase {
     func testAddAlternativeIsReachableAtTheLargestTextSize() throws {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
-        XCTAssertTrue(app.staticTexts.matching(identifier: "alternative-name").firstMatch.waitForExistence(timeout: 10))
+        scrollToAlternatives()
         let add = app.buttons["add-alternative"]
-        scrollUntilHittable(add)
         XCTAssertTrue(add.isHittable)
         XCTAssertEqual(add.label, "Add Alternative")
     }
@@ -60,9 +61,15 @@ final class ExerciseAlternativesUITests: XCTestCase {
             label, NSNumber(value: XCUIElement.ElementType.cell.rawValue))).firstMatch
     }
 
-    private func scrollUntilHittable(_ element: XCUIElement) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) {
+    /// The section sits below the exercise's own settings, and a Form lists
+    /// only the rows on screen: scrolls until Add Alternative, the section's
+    /// last row, is hittable, with the rows above it on screen.
+    private func scrollToAlternatives() {
+        XCTAssertTrue(app.navigationBars["Edit Exercise"].waitForExistence(timeout: 10))
+        let add = app.buttons["add-alternative"]
+        for _ in 0..<20 where !(add.exists && add.isHittable) {
             app.swipeUp()
         }
+        XCTAssertTrue(add.isHittable, "Add Alternative never scrolled into view")
     }
 }
