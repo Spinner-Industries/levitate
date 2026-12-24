@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 // The workout exercise editor's Alternatives section (#158): the exercise's
 // alternatives as edited, saved with the editor's Save button. A pick is
