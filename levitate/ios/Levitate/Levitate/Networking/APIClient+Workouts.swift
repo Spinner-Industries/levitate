@@ -280,7 +280,8 @@ extension APIClient {
         photoData: Data? = nil,
         clearPhoto: Bool = false,
         videoURL: String? = nil,
-        isOptional: Bool = false
+        isOptional: Bool = false,
+        alternatives: [WorkoutExerciseAlternativeBody]? = nil
     ) async throws -> WorkoutExercise {
         struct Body: Encodable {
             let movement_id: String?
@@ -305,6 +306,8 @@ extension APIClient {
             let photo: String?
             let video_url: String?
             let is_optional: Bool
+            /// Replaces the whole list; nil (omitted) leaves it as it is.
+            let alternatives: [WorkoutExerciseAlternativeBody]?
         }
         // photo field: nil = no change, "" = clear, base64 = new photo
         // New photo data takes priority over the clear flag (replace = delete + upload).
@@ -335,7 +338,8 @@ extension APIClient {
             superset_id: supersetId,
             photo: photoField,
             video_url: videoURL,
-            is_optional: isOptional
+            is_optional: isOptional,
+            alternatives: alternatives
         ))
     }
 

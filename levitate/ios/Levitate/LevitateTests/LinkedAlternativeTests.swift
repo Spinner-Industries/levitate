@@ -146,6 +146,70 @@ final class LinkedAlternativeTests: XCTestCase {
         XCTAssertNil(reference.pose)
     }
 
+    // MARK: - The card's title and Switch menu (#197)
+
+    /// A barbell Back Squat whose alternative is the catalog's dumbbell
+    /// "Bench Press", named without its implement, as the API serves it.
+    private func backSquat() throws -> WorkoutExercise {
+        try JSONDecoder().decode(WorkoutExercise.self, from: Data(#"""
+        {"id": "we-2", "workout_id": "w-1", "movement_id": null, "movement_name": "Back Squat",
+         "exercise_name": "Back Squat", "exercise_type": "set", "section": "main", "section_id": null,
+         "sort_order": 0, "is_bilateral": true, "laterality": "bilateral", "has_photo": false,
+         "resistance_type": "weight", "weight_type": "barbell", "movement_notes": null, "video_url": null,
+         "movement_instructions": null, "catalog_exercise_id": null, "pose": null, "slot_kind": "exercise",
+         "sets": [],
+         "alternatives": [
+           {"workout_exercise_id": "we-2", "movement_id": "press", "movement_name": "Bench Press",
+            "sort_order": 0, "notes": null, "exercise_id": "db-bench",
+            "exercise": {"exercise_id": "db-bench", "name": "Bench Press", "equipment_type": "dumbbell",
+                         "resistance_type": "weight", "weight_type": "dumbbell", "is_bilateral": true,
+                         "laterality": "bilateral", "is_custom": false, "movement_notes": null,
+                         "video_url": null, "movement_instructions": null}},
+           {"workout_exercise_id": "we-2", "movement_id": "floor", "movement_name": "Floor Press",
+            "sort_order": 1, "notes": null}
+         ]}
+        """#.utf8))
+    }
+
+    func testSwitchingToALinkedDumbbellAlternativeTitlesTheCardWithItsEquipment() throws {
+        let squat = try backSquat()
+        XCTAssertEqual(squat.title(switchedTo: "Bench Press"), "Bench Press (Dumbbell)")
+        // The workout screen hands the card the switched exercise.
+        XCTAssertEqual(squat.switched(to: "Bench Press").title(switchedTo: "Bench Press"), "Bench Press (Dumbbell)")
+    }
+
+    func testSwitchingToALinkedDumbbellAlternativeLoadsDumbbells() throws {
+        let switched = try backSquat().switched(to: "Bench Press")
+        XCTAssertEqual(switched.weightType, "dumbbell")
+        XCTAssertEqual(LoadVisualKind(weightType: switched.weightType), .dumbbells)
+    }
+
+    func testTheCardTitleUnswitchedOrOnAnUnlinkedAlternative() throws {
+        let squat = try backSquat()
+        XCTAssertEqual(squat.title(switchedTo: nil), "Back Squat (Barbell)")
+        XCTAssertEqual(squat.title(switchedTo: "Floor Press"), "Floor Press")
+    }
+
+    func testTheSwitchMenuNamesEachAlternativeWithItsEquipment() throws {
+        XCTAssertEqual(try backSquat().switchOptions(plannedTitle: "Back Squat"), [
+            WorkoutExercise.SwitchOption(title: "Back Squat", name: nil),
+            WorkoutExercise.SwitchOption(title: "Bench Press (Dumbbell)", name: "Bench Press"),
+            WorkoutExercise.SwitchOption(title: "Floor Press", name: "Floor Press"),
+        ])
+    }
+
+    /// Barbell and dumbbell versions share a name, so a dumbbell alternative
+    /// of a barbell lift is told apart by its equipment, and picking it
+    /// switches rather than reading as the planned lift.
+    func testTheSwitchMenuTellsADumbbellAlternativeFromTheBarbellLiftItReplaces() throws {
+        let lift = try backSquat()
+        let options = lift.switchOptions(plannedTitle: "Bench Press")
+        XCTAssertEqual(options.first, WorkoutExercise.SwitchOption(title: "Bench Press", name: nil))
+        let dumbbell = try XCTUnwrap(options.first { $0.title == "Bench Press (Dumbbell)" })
+        XCTAssertEqual(dumbbell.name, "Bench Press")
+        XCTAssertEqual(lift.switched(to: dumbbell.name).weightType, "dumbbell")
+    }
+
     // MARK: - Fixtures
 
     private func benchPress() throws -> WorkoutExercise {

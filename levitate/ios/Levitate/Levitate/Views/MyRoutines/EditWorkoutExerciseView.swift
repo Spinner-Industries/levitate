@@ -18,8 +18,10 @@ struct EditWorkoutExerciseView: View {
     /// screen points to.
     var onRemoveFromGroup: (() -> Void)?
 
-    private enum ActiveSheet: Identifiable {
+    private enum ActiveSheet: Identifiable, Hashable {
         case movementPicker, camera
+        /// Adds an alternative, or links the unlinked one `replacing`.
+        case alternativePicker(replacing: AlternativesEditing.Row.ID?)
         var id: Self { self }
     }
     @State private var activeSheet: ActiveSheet?
@@ -41,6 +43,9 @@ struct EditWorkoutExerciseView: View {
     @State private var interSideRestSecText: String
     @State private var notes: String
     @State private var videoURLText: String
+    @State private var alternatives: AlternativesEditing
+    /// Why the last pick wasn't added as an alternative.
+    @State private var alternativeRefusal: String?
     @State private var newPhotoData: Data?
     @State private var removeExistingPhoto = false
     @State private var isSubmitting = false
@@ -96,6 +101,7 @@ struct EditWorkoutExerciseView: View {
         _interSideRestSecText = State(initialValue: exercise.interSideRestSec.map(String.init) ?? "")
         _notes = State(initialValue: exercise.notes ?? "")
         _videoURLText = State(initialValue: exercise.videoURL ?? "")
+        _alternatives = State(initialValue: AlternativesEditing(exercise: exercise))
         _modality = State(initialValue: exercise.cardio?.modality ?? "any")
     }
 
@@ -202,6 +208,10 @@ struct EditWorkoutExerciseView: View {
                     }
                 }
 
+                if AlternativesEditing.isOffered(for: exercise) {
+                    alternativesSection
+                }
+
                 Section {
                     TextField("Rest (seconds)", text: $restDurationText)
                         .keyboardType(.numberPad)
@@ -303,8 +313,73 @@ struct EditWorkoutExerciseView: View {
                     movementId = movement.id
                     movementName = movement.name
                 }
+            case .alternativePicker(let replacing):
+                ExercisePickerView { pick in
+                    alternativeRefusal = alternatives.add(pick, exerciseType: exerciseType, replacing: replacing)
+                }
             }
         }
+    }
+
+    private var alternativesSection: some View {
+        Section {
+            ForEach($alternatives.rows) { $row in
+                alternativeRow($row)
+            }
+            .onMove { alternatives.move(fromOffsets: $0, toOffset: $1) }
+            .onDelete { alternatives.remove(atOffsets: $0) }
+            if let alternativeRefusal {
+                Text(alternativeRefusal)
+                    .foregroundStyle(Color.Theme.danger)
+                    .accessibilityIdentifier("alternative-refusal")
+            }
+            Button {
+                activeSheet = .alternativePicker(replacing: nil)
+            } label: {
+                Label("Add Alternative", systemImage: "plus.circle")
+            }
+            .accessibilityIdentifier("add-alternative")
+        } header: {
+            Text("Alternatives")
+        } footer: {
+            Text("Switch to one during a workout. It is logged the same way as this exercise and shares its planned sets.")
+        }
+    }
+
+    private func alternativeRow(_ row: Binding<AlternativesEditing.Row>) -> some View {
+        let id = row.wrappedValue.id
+        let name = row.wrappedValue.name
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(name)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("alternative-name")
+                .accessibilityActions {
+                    if alternatives.canMove(id, by: -1) {
+                        Button("Move Up") { alternatives.move(id, by: -1) }
+                    }
+                    if alternatives.canMove(id, by: 1) {
+                        Button("Move Down") { alternatives.move(id, by: 1) }
+                    }
+                }
+            if !row.wrappedValue.isLinked {
+                Text("Not linked to an exercise")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Replace with an Exercise") {
+                    activeSheet = .alternativePicker(replacing: id)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Replace \(name) with an exercise")
+                .accessibilityIdentifier("alternative-replace")
+            }
+            TextField("Note (optional)", text: row.notes, axis: .vertical)
+                .lineLimit(1...4)
+                .font(.subheadline)
+                .accessibilityLabel("Note for \(name)")
+                .accessibilityIdentifier("alternative-note")
+        }
+        .padding(.vertical, 2)
     }
 
     private var movementValue: some View {
@@ -318,6 +393,11 @@ struct EditWorkoutExerciseView: View {
     }
 
     private func submit() {
+        if let mismatch = alternatives.mismatch(exerciseType: exerciseType) {
+            errorMessage = mismatch
+            showError = true
+            return
+        }
         isSubmitting = true
         errorMessage = nil
 
@@ -329,6 +409,7 @@ struct EditWorkoutExerciseView: View {
         let interSideRestOverride = Int(interSideRestSecText)
         let trimmedNotes = notes.trimmingCharacters(in: .whitespaces)
         let selectedSection = sections.first { $0.id == sectionId }
+        let alternativesBody = alternatives.body
 
         Task {
             do {
@@ -357,8 +438,12 @@ struct EditWorkoutExerciseView: View {
                     photoData: newPhotoData,
                     clearPhoto: removeExistingPhoto,
                     videoURL: trimmedVideoURL.isEmpty ? nil : trimmedVideoURL,
-                    isOptional: groupKind == .choice ? false : isOptional
+                    isOptional: groupKind == .choice ? false : isOptional,
+                    alternatives: alternativesBody
                 )
+                // The response lists none when they weren't sent; they are
+                // still the ones this screen opened with.
+                if alternativesBody == nil { updated.alternatives = exercise.alternatives }
                 if exerciseType == "cardio" {
                     if let cardioResult = try? await APIClient.shared.setExerciseCardio(
                         workoutId: workoutId,

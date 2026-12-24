@@ -97,6 +97,12 @@ struct RootView: View {
         ProcessInfo.processInfo.arguments.contains("--ui-testing-movement-catalog")
     }
 
+    /// The exercise editor for an exercise with a linked and an unlinked
+    /// alternative (#158).
+    private var isUITestingExerciseAlternatives: Bool {
+        ProcessInfo.processInfo.arguments.contains("--ui-testing-exercise-alternatives")
+    }
+
     var body: some View {
         Group {
             // Replace the app rather than overlay it: drawn on top, the TabView
@@ -168,6 +174,9 @@ struct RootView: View {
                         onClose: {}
                     )
                 }
+            } else if isUITestingExerciseAlternatives {
+                EditWorkoutExerciseView(workoutId: "fixture-workout", exercise: .uiTestWithAlternatives,
+                                        sections: [.uiTestMain], onSaved: { _ in })
             } else if isUITestingMovementCatalog {
                 Color.clear.sheet(isPresented: .constant(true)) {
                     CatalogBrowserSheet(title: "Movement Catalog") {
@@ -736,6 +745,26 @@ extension WorkoutExercise {
             cardio: nil
         ),
     ]
+
+    /// The push-up with a linked dumbbell bench press alternative and one
+    /// saved before links.
+    static var uiTestWithAlternatives: WorkoutExercise {
+        var exercise = uiTestFixtures[0]
+        exercise.alternatives = [
+            WorkoutExerciseAlternative(
+                workoutExerciseId: exercise.id, movementId: "fixture-push", movementName: "Bench Press",
+                sortOrder: 0, notes: "Neutral grip", exerciseId: "fixture-db-bench",
+                exercise: AlternativeExercise(option: MovementSlotOption(
+                    exerciseId: "fixture-db-bench", name: "Bench Press", equipmentType: "dumbbell",
+                    resistanceType: "weight", weightType: "dumbbell", laterality: .bilateral, isCustom: false))
+            ),
+            WorkoutExerciseAlternative(
+                workoutExerciseId: exercise.id, movementId: "fixture-floor", movementName: "Floor Press",
+                sortOrder: 1, notes: nil
+            ),
+        ]
+        return exercise
+    }
 
     static let uiTestFixtures: [WorkoutExercise] = [
         WorkoutExercise(
