@@ -53,6 +53,17 @@ final class AccessibilityReachabilityUITests: XCTestCase {
 
         XCTAssertTrue(app.descendants(matching: .any)["bugReportDescription"].waitForExistence(timeout: 10))
 
+        // The first drag starts on the form itself. A plain swipeUp() on the app can
+        // start on the keyboard, which scrolls nothing: on an iPhone 13, with the
+        // system's slide-to-type introduction over the keys, it never moved the form.
+        let keyboard = app.keyboards.firstMatch
+        _ = keyboard.waitForExistence(timeout: 10)
+        let middle = CGVector(dx: 0.5, dy: 0.5)
+        app.staticTexts["What did you expect?"].firstMatch.coordinate(withNormalizedOffset: middle)
+            .press(forDuration: 0.05, thenDragTo: app.navigationBars["Report a Problem"].coordinate(withNormalizedOffset: middle))
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5),
+                      "scrolling the form left the keyboard up. On screen:\n\(app.debugDescription)")
+
         // Each is checked as the scroll reaches it: a List drops cells that are
         // scrolled well off screen, so the toggle may be gone by the footer.
         let removeToggle = app.switches["bugReportRemoveScreenshot"]
