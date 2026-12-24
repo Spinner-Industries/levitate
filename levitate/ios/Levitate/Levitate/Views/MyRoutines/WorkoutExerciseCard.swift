@@ -143,9 +143,25 @@ struct ExerciseCard: View {
                     }
                 }
                 Spacer()
+                // A curated video is one tap away beside the name.
+                if let link = reference.watchLink, link.isVideo {
+                    Link(destination: link.url) {
+                        Image(systemName: link.systemImage)
+                            .font(.title3)
+                            .foregroundStyle(Color.Theme.accent)
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel(link.title)
+                    .accessibilityIdentifier("watchVideoButton")
+                }
                 Menu {
                     Button { showNote = true } label: {
                         Label(noteText.isEmpty ? "Add Note" : "Edit Note", systemImage: "note.text")
+                    }
+                    if let link = reference.watchLink {
+                        Link(destination: link.url) {
+                            Label(link.title, systemImage: link.systemImage)
+                        }
                     }
                     Button { withAnimation { showsDetails.toggle() } } label: {
                         Label(showsDetails ? "Hide Form Cues" : "Form Cues & Video", systemImage: "info.circle")
@@ -322,21 +338,14 @@ struct ExerciseCard: View {
     @ViewBuilder
     private var details: some View {
         if showsDetails {
-            // "Watch Video" when a curated video is attached, else a YouTube search by name.
-            if let url = reference.videoURL {
-                Link(destination: url) {
-                    Label("Watch Video", systemImage: "play.circle.fill")
+            if let link = reference.watchLink {
+                Link(destination: link.url) {
+                    Label(link.title, systemImage: link.systemImage)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-            } else if let url = reference.youtubeSearchURL {
-                Link(destination: url) {
-                    Label("Search on YouTube", systemImage: "play.rectangle")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .accessibilityIdentifier("formCuesWatchLink")
             }
             formCues
         }

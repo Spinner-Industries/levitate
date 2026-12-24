@@ -46,14 +46,46 @@ final class AlternativeReferenceTests: XCTestCase {
         XCTAssertEqual(searchQuery(original), "Bench Press (Barbell)")
     }
 
+    // #187: the card's play button and menu item open the video, else a
+    // YouTube search; an alternative only ever searches.
+    func testTheWatchLinkOpensTheCuratedVideo() throws {
+        let link = ExerciseReference(exercise: try benchPress(), selectedAlternative: nil).watchLink
+        XCTAssertEqual(link?.title, "Watch Video")
+        XCTAssertEqual(link?.url, URL(string: "https://example.com/bench.mp4"))
+        XCTAssertTrue(link?.isVideo ?? false)
+    }
+
+    func testTheWatchLinkSearchesYouTubeWithoutAVideo() throws {
+        let link = ExerciseReference(exercise: try benchPress(videoURL: nil), selectedAlternative: nil).watchLink
+        XCTAssertEqual(link?.title, "Search on YouTube")
+        XCTAssertEqual(link.map { searchQuery($0.url) }, "Bench Press (Barbell)")
+        XCTAssertFalse(link?.isVideo ?? true)
+    }
+
+    func testABlankVideoURLIsNoVideo() throws {
+        let link = ExerciseReference(exercise: try benchPress(videoURL: ""), selectedAlternative: nil).watchLink
+        XCTAssertEqual(link?.title, "Search on YouTube")
+    }
+
+    func testAnAlternativesWatchLinkSearchesForIt() throws {
+        let link = ExerciseReference(exercise: try benchPress(), selectedAlternative: "Incline Bench Press").watchLink
+        XCTAssertEqual(link?.title, "Search on YouTube")
+        XCTAssertEqual(link.map { searchQuery($0.url) }, "Incline Bench Press")
+    }
+
     // MARK: - Fixtures
 
     private func searchQuery(_ reference: ExerciseReference) -> String? {
-        reference.youtubeSearchURL.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+        reference.youtubeSearchURL.flatMap(searchQuery)
+    }
+
+    private func searchQuery(_ url: URL) -> String? {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?
             .queryItems?.first { $0.name == "search_query" }?.value
     }
 
-    private func benchPress() throws -> WorkoutExercise {
+    private func benchPress(videoURL: String? = "https://example.com/bench.mp4") throws -> WorkoutExercise {
+        let video = videoURL.map { #""\#($0)""# } ?? "null"
         let pose = String(decoding: try JSONEncoder().encode(squat), as: UTF8.self)
         return try JSONDecoder().decode(WorkoutExercise.self, from: Data(#"""
         {"id": "we-1", "workout_id": "w-1", "movement_id": "push", "movement_name": "Bench Press",
@@ -61,7 +93,7 @@ final class AlternativeReferenceTests: XCTestCase {
          "sort_order": 0, "is_bilateral": true, "has_photo": false,
          "resistance_type": "weight", "weight_type": "barbell",
          "movement_notes": "Keep the shoulder blades pinned.",
-         "video_url": "https://example.com/bench.mp4",
+         "video_url": \#(video),
          "movement_instructions": ["Feet flat", "Lower to the chest"],
          "pose": \#(pose),
          "alternatives": [
