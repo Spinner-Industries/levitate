@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -586,15 +587,42 @@ const movementNameSQL = `COALESCE(
 		    sl.exercise_id::text
 		)`
 
-// setPoseLoadSQL is the load of the pose a set log (aliased sl, its workout
-// exercise we, its workout log wl) was done in: its slot's chosen exercise's,
-// else its workout exercise's, each resolved as the workout's pose is (family,
-// else movement). NULL for a set with no pose.
-const setPoseLoadSQL = `(SELECT (CASE WHEN f.id IS NULL OR (NOT f.is_custom AND f.pose_status = 'reviewed')
-		              THEN COALESCE(f.pose, mv.pose) ELSE f.pose END) ->> 'load'
-		  FROM (SELECT x.family_id, x.movement_id FROM exercises x WHERE x.id = sl.chosen_exercise_id
+// singleDumbbellNames and legByLegNames start a word of an exercise's name, as
+// dumbbellNameSQL writes it. The app keeps the same lists (`DumbbellTotal`);
+// TestDumbbellNames_MatchTheApp compares them.
+//
+// A dumbbell exercise uses two dumbbells unless its name has one of
+// singleDumbbellNames, or its pose's load is `single`.
+var singleDumbbellNames = []string{
+	"single arm", "one arm", "single dumbbell", "one dumbbell", "goblet", "suitcase", "waiter",
+	"concentration curl", "wrist curl", "pronation", "supination", "side lying", "side bend",
+	"windmill", "chainsaw row", "bird dog", "overhead tricep", "overhead extension", "pullover",
+	"pull over", "sumo", "hip thrust", "single leg glute bridge", "pull up", "pullup", "chin up",
+	"chinup", "dip", "russian twist", "turkish get up",
+}
+
+// legByLegNames are lifts whose two logged sides are two legs, each its own
+// set, rather than the two dumbbells of one set. They never join.
+var legByLegNames = []string{
+	"lunge", "split squat", "step up", "single leg", "one leg", "kickstand",
+}
+
+// dumbbellNameSQL is r.name lowercased with a space before every word and
+// nothing else between them, so "Single-Arm Row" is " single arm row".
+const dumbbellNameSQL = `(' ' || LTRIM(REGEXP_REPLACE(LOWER(r.name), '[^a-z0-9]+', ' ', 'g')))`
+
+// twoDumbbellsSQL is whether a set log (aliased sl, its workout exercise we,
+// its workout log wl) was done with a dumbbell in each hand, so its two sides
+// are one set (E1RMSet.Joined). It reads the exercise the set chose, else its
+// workout exercise, with the pose resolved as the workout's is (family, else
+// movement). False for a set with neither.
+var twoDumbbellsSQL = `COALESCE((SELECT r.weight_type = 'dumbbell'
+		         AND ` + dumbbellNameSQL + ` !~ ' (` + strings.Join(slices.Concat(singleDumbbellNames, legByLegNames), "|") + `)'
+		         AND (CASE WHEN f.id IS NULL OR (NOT f.is_custom AND f.pose_status = 'reviewed')
+		              THEN COALESCE(f.pose, mv.pose) ELSE f.pose END) ->> 'load' IS DISTINCT FROM 'single'
+		  FROM (SELECT x.name, x.weight_type, x.family_id, x.movement_id FROM exercises x WHERE x.id = sl.chosen_exercise_id
 		        UNION ALL
-		        SELECT COALESCE(we.family_id, (SELECT x.family_id FROM exercises x
+		        SELECT we.exercise_name, we.weight_type, COALESCE(we.family_id, (SELECT x.family_id FROM exercises x
 		          WHERE we.slot_kind = 'exercise'
 		            AND LOWER(x.name) = LOWER(we.exercise_name) AND x.deleted_at IS NULL
 		            AND (NOT x.is_custom OR x.created_by = wl.created_by)
@@ -605,7 +633,7 @@ const setPoseLoadSQL = `(SELECT (CASE WHEN f.id IS NULL OR (NOT f.is_custom AND 
 		        WHERE sl.chosen_exercise_id IS NULL AND we.id IS NOT NULL) r
 		  LEFT JOIN exercise_families f ON f.id = r.family_id
 		  LEFT JOIN movements mv ON mv.id = r.movement_id
-		  LIMIT 1)`
+		  LIMIT 1), false)`
 
 // LatestSetsPerExercise returns the most recent logged sets for every movement
 // the user has ever performed, keyed by stable movement identity when available.

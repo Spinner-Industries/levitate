@@ -53,7 +53,8 @@ type E1RMSet struct {
 	WeightRight *float64
 	RepsRight   *int
 	RIRRight    *int
-	// TwoDumbbells is a lift whose pose holds two dumbbells (#155).
+	// TwoDumbbells is a lift done with a dumbbell in each hand, whose two
+	// logged sides are one set (twoDumbbellsSQL).
 	TwoDumbbells bool
 }
 
@@ -181,7 +182,7 @@ func (s *E1RMStore) ByMovement(ctx context.Context, userID, unit string) ([]Move
 		        `+movementNameSQL+`,
 		        wl.id, wl.date, sl.set_type, COALESCE(sl.weight_unit, 'lb'),
 		        sl.weight, sl.reps, sl.rir, sl.weight_right, sl.reps_right, sl.rir_right,
-		        `+setPoseLoadSQL+` IS NOT DISTINCT FROM 'dumbbells'
+		        `+twoDumbbellsSQL+`
 		 FROM set_logs sl
 		 JOIN workout_logs wl ON wl.id = sl.workout_log_id
 		 LEFT JOIN workout_exercises we ON we.id = sl.exercise_id
