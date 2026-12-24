@@ -85,7 +85,7 @@ struct ExerciseCard: View {
     }
 
     private var displayMovementName: String {
-        selectedMovementName ?? exercise.movementName
+        selectedMovementName.map { exercise.title(switchedTo: $0) } ?? exercise.movementName
     }
 
     private var reference: ExerciseReference {
@@ -130,7 +130,7 @@ struct ExerciseCard: View {
             // Header
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(selectedMovementName ?? exercise.displayName)
+                    Text(exercise.title(switchedTo: selectedMovementName))
                         .font(.title3.bold())
                     Text(setProgressText)
                         .font(.subheadline.weight(.semibold))
@@ -208,7 +208,7 @@ struct ExerciseCard: View {
 
             // Above the target, so the lift is chosen before its numbers are read.
             if let alts = exercise.alternatives, !alts.isEmpty {
-                alternativePicker(primaryName: exercise.movementName, alternatives: alts)
+                alternativePicker(primaryName: exercise.movementName)
             }
             if let notes = reference.alternativeNotes {
                 Text(notes)
@@ -352,16 +352,15 @@ struct ExerciseCard: View {
     }
 
     @ViewBuilder
-    private func alternativePicker(primaryName: String, alternatives: [WorkoutExerciseAlternative]) -> some View {
-        let allOptions = [primaryName] + alternatives.sorted { $0.sortOrder < $1.sortOrder }.map(\.movementName)
+    private func alternativePicker(primaryName: String) -> some View {
         Menu {
-            ForEach(allOptions, id: \.self) { name in
+            ForEach(Array(exercise.switchOptions(plannedTitle: primaryName).enumerated()), id: \.offset) { _, option in
                 Button {
-                    selectedMovementName = name == primaryName ? nil : name
+                    selectedMovementName = option.name
                 } label: {
                     HStack {
-                        Text(name)
-                        if displayMovementName == name {
+                        Text(option.title)
+                        if selectedMovementName == option.name {
                             Image(systemName: "checkmark")
                         }
                     }
