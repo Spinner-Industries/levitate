@@ -14,6 +14,15 @@ extension WorkoutExerciseAlternative {
     }
 }
 
+extension WorkoutExercise {
+    /// The workout page's tag for the alternatives, e.g. "or Bench Press
+    /// (Dumbbell) or Floor Press"; nil when there are none.
+    var alternativesTag: String? {
+        guard let alternatives, !alternatives.isEmpty else { return nil }
+        return "or " + alternatives.sorted { $0.sortOrder < $1.sortOrder }.map(\.displayName).joined(separator: " or ")
+    }
+}
+
 struct AlternativesEditing {
     struct Row: Identifiable, Equatable {
         let id = UUID()

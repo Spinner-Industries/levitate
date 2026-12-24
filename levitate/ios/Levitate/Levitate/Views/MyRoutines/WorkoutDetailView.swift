@@ -1481,10 +1481,8 @@ struct WorkoutDetailView: View {
             .background(Color.Theme.accent.opacity(0.12))
             .foregroundStyle(Color.Theme.accent)
             .clipShape(Self.tagShape(at: dynamicTypeSize))
-        if let alts = exercise.alternatives, !alts.isEmpty {
-            let altNames = alts.sorted { $0.sortOrder < $1.sortOrder }
-                .map(\.displayName).joined(separator: " or ")
-            Text("or \(altNames)")
+        if let alternativesTag = exercise.alternativesTag {
+            Text(alternativesTag)
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 8).padding(.vertical, 3)
