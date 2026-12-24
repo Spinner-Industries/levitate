@@ -2,35 +2,72 @@ package db
 
 import (
 	"context"
+	"errors"
+	"slices"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
+
+// alternativeCols selects an alternative row (aliased wea) with its linked
+// exercise, read as a slot option is, and that exercise's movement's form
+// cues and video. A deleted exercise leaves the link without details.
+const alternativeCols = `
+		SELECT wea.workout_exercise_id, wea.movement_id, wea.movement_name, wea.sort_order, wea.notes, wea.exercise_id::text,
+		       x.id::text, x.name, x.resistance_type, x.weight_type, x.is_bilateral, x.laterality, x.is_custom,
+		       COALESCE(f.pose, CASE WHEN f.id IS NULL OR (NOT f.is_custom AND f.pose_status = 'reviewed') THEN m.pose END),
+		       m.notes,
+		       CASE WHEN media_verified('movement', m.id, 'video', convert_to(m.video_url, 'UTF8')) THEN m.video_url END,
+		       m.instructions
+		FROM workout_exercise_alternatives wea
+		LEFT JOIN exercises x ON x.id = wea.exercise_id AND x.deleted_at IS NULL
+		LEFT JOIN movements m ON m.id = x.movement_id
+		LEFT JOIN exercise_families f ON f.id = x.family_id`
+
+func scanAlternatives(ctx context.Context, rows pgx.Rows) ([]WorkoutExerciseAlternative, error) {
+	defer rows.Close()
+	result := []WorkoutExerciseAlternative{}
+	for rows.Next() {
+		var a WorkoutExerciseAlternative
+		var x AlternativeExercise
+		var id, name, laterality *string
+		var isBilateral, isCustom *bool
+		if err := rows.Scan(&a.WorkoutExerciseID, &a.MovementID, &a.MovementName, &a.SortOrder, &a.Notes, &a.ExerciseID,
+			&id, &name, &x.ResistanceType, &x.WeightType, &isBilateral, &laterality, &isCustom,
+			&x.Pose, &x.MovementNotes, &x.VideoURL, &x.MovementInstructions); err != nil {
+			return nil, err
+		}
+		if id != nil {
+			x.ExerciseID, x.Name, x.IsBilateral, x.Laterality, x.IsCustom = *id, *name, *isBilateral, *laterality, *isCustom
+			x.EquipmentType = EquipmentType(x.ResistanceType, x.WeightType)
+			servePose(ctx, x.Pose)
+			a.Exercise = &x
+		}
+		result = append(result, a)
+	}
+	return result, rows.Err()
+}
 
 // fetchAlternativesForWorkout retrieves all alternative rows for every exercise in the
 // given workouts, keyed by exercise ID. One query for all exercises avoids N+1.
 func (s *WorkoutStore) fetchAlternativesForWorkout(ctx context.Context, workoutIDs ...string) (map[string][]WorkoutExerciseAlternative, error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT wea.workout_exercise_id, wea.movement_id, wea.movement_name, wea.sort_order, wea.notes
-		FROM workout_exercise_alternatives wea
-		JOIN workout_exercises we ON we.id = wea.workout_exercise_id
-		WHERE we.workout_id = ANY($1::uuid[])
-		ORDER BY wea.workout_exercise_id, wea.sort_order`,
+	rows, err := s.pool.Query(ctx, alternativeCols+`
+		WHERE wea.workout_exercise_id IN (SELECT id FROM workout_exercises WHERE workout_id = ANY($1::uuid[]))
+		ORDER BY wea.workout_exercise_id, wea.sort_order, wea.id`,
 		workoutIDs,
 	)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
+	alts, err := scanAlternatives(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
 	result := map[string][]WorkoutExerciseAlternative{}
-	for rows.Next() {
-		var a WorkoutExerciseAlternative
-		if err := rows.Scan(&a.WorkoutExerciseID, &a.MovementID, &a.MovementName, &a.SortOrder, &a.Notes); err != nil {
-			return nil, err
-		}
+	for _, a := range alts {
 		result[a.WorkoutExerciseID] = append(result[a.WorkoutExerciseID], a)
 	}
-	return result, rows.Err()
+	return result, nil
 }
 
 // populateAlternatives attaches alternative rows to a slice of exercises in-place.
@@ -131,12 +168,16 @@ func (s *WorkoutStore) SetExerciseAlternatives(ctx context.Context, exerciseID, 
 		return nil, err
 	}
 
+	alternatives, err = resolveAlternatives(ctx, tx, userID, alternatives)
+	if err != nil {
+		return nil, err
+	}
 	for _, alt := range alternatives {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO workout_exercise_alternatives
-			  (workout_exercise_id, movement_id, movement_name, sort_order, notes)
-			VALUES ($1,$2,$3,$4,$5)`,
-			exerciseID, alt.MovementID, alt.MovementName, alt.SortOrder, alt.Notes,
+			  (workout_exercise_id, movement_id, movement_name, sort_order, notes, exercise_id)
+			VALUES ($1,$2,$3,$4,$5,$6)`,
+			exerciseID, alt.MovementID, alt.MovementName, alt.SortOrder, alt.Notes, alt.ExerciseID,
 		); err != nil {
 			return nil, err
 		}
@@ -146,30 +187,67 @@ func (s *WorkoutStore) SetExerciseAlternatives(ctx context.Context, exerciseID, 
 		return nil, err
 	}
 
-	rows, err := s.pool.Query(ctx, `
-		SELECT workout_exercise_id, movement_id, movement_name, sort_order, notes
-		FROM workout_exercise_alternatives
-		WHERE workout_exercise_id = $1
-		ORDER BY sort_order`,
+	rows, err := s.pool.Query(ctx, alternativeCols+`
+		WHERE wea.workout_exercise_id = $1
+		ORDER BY wea.sort_order, wea.id`,
 		exerciseID,
 	)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	return scanAlternatives(ctx, rows)
+}
 
-	var result []WorkoutExerciseAlternative
-	for rows.Next() {
-		var a WorkoutExerciseAlternative
-		if err := rows.Scan(&a.WorkoutExerciseID, &a.MovementID, &a.MovementName, &a.SortOrder, &a.Notes); err != nil {
+// CheckAlternatives checks alternatives userID is about to save, as
+// SetExerciseAlternatives would, so a write can be refused before anything
+// else of it is stored.
+func (s *WorkoutStore) CheckAlternatives(ctx context.Context, userID string, alternatives []WorkoutExerciseAlternativeInput) error {
+	_, err := resolveAlternatives(ctx, s.pool, userID, alternatives)
+	return err
+}
+
+// resolveAlternatives returns alternatives with each linked one's movement
+// and name taken from its exercise. A link must name an exercise userID can
+// see that has a movement, an unlinked one a movement, and an exercise lists
+// an alternative once. Unlinked rows have no unique key in the database, so
+// this is what keeps them from repeating a movement.
+func resolveAlternatives(ctx context.Context, q interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}, userID string, alternatives []WorkoutExerciseAlternativeInput) ([]WorkoutExerciseAlternativeInput, error) {
+	resolved := slices.Clone(alternatives)
+	var linked, unlinked []string
+	for i := range resolved {
+		alt := &resolved[i]
+		if alt.ExerciseID == nil {
+			if uuid.Validate(alt.MovementID) != nil {
+				return nil, slotRule("an alternative needs a movement_id or an exercise_id")
+			}
+			if slices.Contains(unlinked, alt.MovementID) {
+				return nil, slotRule("an exercise cannot list the same alternative twice")
+			}
+			unlinked = append(unlinked, alt.MovementID)
+			continue
+		}
+		if uuid.Validate(*alt.ExerciseID) != nil {
+			return nil, slotRule("exercise_id must be an exercise you can see")
+		}
+		if slices.Contains(linked, *alt.ExerciseID) {
+			return nil, slotRule("an exercise cannot list the same alternative twice")
+		}
+		linked = append(linked, *alt.ExerciseID)
+		if err := q.QueryRow(ctx, `
+			SELECT movement_id::text, name FROM exercises
+			WHERE id = $1 AND movement_id IS NOT NULL AND deleted_at IS NULL
+			  AND (catalog_status = 'approved' OR (is_custom AND created_by = $2::uuid))`,
+			*alt.ExerciseID, userID,
+		).Scan(&alt.MovementID, &alt.MovementName); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil, slotRule("exercise_id must be an exercise you can see")
+			}
 			return nil, err
 		}
-		result = append(result, a)
 	}
-	if result == nil {
-		result = []WorkoutExerciseAlternative{}
-	}
-	return result, rows.Err()
+	return resolved, nil
 }
 
 // fetchIntervalsForWorkout retrieves all interval rows for every exercise in the

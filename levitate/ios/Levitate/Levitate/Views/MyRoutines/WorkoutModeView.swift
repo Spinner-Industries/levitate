@@ -105,6 +105,7 @@ struct WorkoutModeView: View {
     @State private var slotNotice: String? = nil
     @State private var showPainLoggedToast = false
     @State private var selectedMovements: [String: String] = [:]  // exerciseID -> chosen movement name
+    @State private var alternativeSides: [String: Laterality] = [:]  // exerciseID -> sides set on its linked alternative
 
     // Superset state
     @State private var sessionSupersets: [Superset] = []
@@ -1231,11 +1232,12 @@ struct WorkoutModeView: View {
                     }
                     .padding(.bottom, 8)
                 }
+                let shown = running(exercise)
                 ExerciseCard(
-                    exercise: exercise,
+                    exercise: shown,
                     logs: logs[exercise.id] ?? [],
                     latestLoggedSetID: latestLoggedSetID,
-                    recentSets: recentSets(for: exercise),
+                    recentSets: recentSets(for: shown),
                     input: inputBinding(for: exercise.id),
                     focus: $focusedInput,
                     noteText: noteBinding(for: exercise.id),
@@ -1246,12 +1248,12 @@ struct WorkoutModeView: View {
                     activeTimerSeconds: activeTimerExerciseID == exercise.id
                         ? (exerciseTimerStartDate == nil ? timerSecondsRemaining : timerSecondsCounted)
                         : nil,
-                    onAddSet: { addSet(for: exercise) },
+                    onAddSet: { addSet(for: shown) },
                     onDeleteSet: { id in deleteSet(for: exercise.id, setID: id) },
-                    onEditSet: { id, input in editSet(id, input: input, for: exercise) },
+                    onEditSet: { id, input in editSet(id, input: input, for: shown) },
                     onRemoveExercise: { removeExercise(exercise) },
                     onRemoveFromGroup: isGroupMember && groupKind != .choice ? { removeFromGroup(exercise) } : nil,
-                    onSetLaterality: { setLaterality($0, for: exercise) },
+                    onSetLaterality: { setLaterality($0, for: shown) },
                     onLogPain: { painLogExercise = exercise },
                     onFlag: ExerciseFlagging.exerciseId(toFlag: exercise) == nil ? nil : { flaggingExercise = exercise },
                     onToggleTermination: { setID, reason in
@@ -1259,9 +1261,9 @@ struct WorkoutModeView: View {
                         setTerminationReason(set.toggling(reason), exerciseID: exercise.id, setID: setID)
                     },
                     activeTimerSide: activeTimerExerciseID == exercise.id ? activeTimerSide : nil,
-                    onStartTimer: { startExerciseTimer(for: exercise) },
-                    onStartSideTimer: { startExerciseTimer(for: exercise, side: $0) },
-                    onStopTimerEarly: { stopExerciseTimerEarly(for: exercise) },
+                    onStartTimer: { startExerciseTimer(for: shown) },
+                    onStartSideTimer: { startExerciseTimer(for: shown, side: $0) },
+                    onStopTimerEarly: { stopExerciseTimerEarly(for: shown) },
                     onCollapse: isFreeFormSession || isGroupMember || isSideBySide ? nil : { setExpanded(false, rowID: "card-\(exercise.id)") },
                     onSelectCardioModality: exercise.exerciseType == "cardio" ? { modality in
                         Task {
@@ -2104,6 +2106,7 @@ struct WorkoutModeView: View {
         inputState.removeValue(forKey: exercise.id)
         exerciseNotes.removeValue(forKey: exercise.id)
         selectedMovements.removeValue(forKey: exercise.id)
+        alternativeSides.removeValue(forKey: exercise.id)
     }
 
     // MARK: - Recent Sets
@@ -2111,6 +2114,21 @@ struct WorkoutModeView: View {
     /// The alternative switched to, else the exercise's own title.
     private func shownName(of exercise: WorkoutExercise) -> String {
         selectedMovements[exercise.id] ?? exercise.displayName
+    }
+
+    /// The exercise as its card runs it: switched to a linked alternative,
+    /// that exercise, on any sides set for it this session (#156). A side a
+    /// group card is pinned to stays pinned.
+    private func running(_ exercise: WorkoutExercise) -> WorkoutExercise {
+        guard let alternative = exercise.linkedAlternative(named: selectedMovements[exercise.id]) else { return exercise }
+        var linked = exercise.resolvingAlternative(alternative)
+        let planned = sessionExercises.first { $0.id == exercise.id }?.laterality ?? exercise.laterality
+        if exercise.laterality != planned {
+            linked.laterality = exercise.laterality
+        } else if let sides = alternativeSides[exercise.id] {
+            linked.laterality = sides
+        }
+        return linked
     }
 
     /// As the card reads them: a two-dumbbell pair's total when it shows one.
@@ -2190,7 +2208,7 @@ struct WorkoutModeView: View {
             await MainActor.run {
                 recentSetsMap = map
                 for exercise in sessionExercises {
-                    primeInput(for: exercise)
+                    primeInput(for: running(exercise))
                 }
             }
         } catch {
@@ -2245,7 +2263,10 @@ struct WorkoutModeView: View {
     private func switchMovement(of exerciseID: String, to name: String?) {
         guard name != selectedMovements[exerciseID] else { return }
         selectedMovements[exerciseID] = name
-        guard let exercise = sessionExercises.first(where: { $0.id == exerciseID }) else { return }
+        alternativeSides[exerciseID] = nil
+        guard let planned = sessionExercises.first(where: { $0.id == exerciseID }) else { return }
+        // A linked alternative's own sides shape its inputs.
+        let exercise = running(planned)
         if name == nil {
             inputState[exerciseID] = nil
             primeInput(for: exercise)
@@ -2310,6 +2331,7 @@ struct WorkoutModeView: View {
         set.isWorking = exercise.isWorkingSet(at: setIndex, sections: sessionSections)
         set.setType = exercise.loggedSetType(at: setIndex, sections: sessionSections)
         set.chosenExerciseID = exercise.chosenExerciseId
+            ?? exercise.linkedAlternative(named: selectedMovements[exercise.id])?.exerciseId
         set.chosenName = stampedChosenName(
             selectedAlternative: selectedMovements[exercise.id], slotLoggedName: exercise.slotLoggedName
         )
@@ -2404,7 +2426,7 @@ struct WorkoutModeView: View {
         guard let sets = logs[exercise.id], let original = sets.first(where: { $0.id == setID }) else { return }
         // The member's own laterality, not a side its card is pinned to,
         // so an edit keeps both sides of the set.
-        let laterality = (sessionExercises.first { $0.id == exercise.id } ?? exercise).laterality
+        let laterality = (sessionExercises.first { $0.id == exercise.id }.map { running($0) } ?? exercise).laterality
         let edited = LoggedSetEditing.applying(input, to: original, exerciseType: exercise.exerciseType,
                                                laterality: laterality)
         logs[exercise.id] = LoggedSetEditing.replacing(edited, in: sets)
@@ -2968,6 +2990,11 @@ struct WorkoutModeView: View {
     }
 
     private func setLaterality(_ laterality: Laterality, for exercise: WorkoutExercise) {
+        // A linked alternative's sides are its own, never the plan's.
+        if exercise.linkedAlternative(named: selectedMovements[exercise.id]) != nil {
+            alternativeSides[exercise.id] = laterality
+            return
+        }
         guard let i = sessionExercises.firstIndex(where: { $0.id == exercise.id }) else { return }
         sessionExercises[i].laterality = laterality
     }

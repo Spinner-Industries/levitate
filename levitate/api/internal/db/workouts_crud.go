@@ -329,8 +329,8 @@ func copyWorkoutExercise(ctx context.Context, tx pgx.Tx, fromID, toID, section s
 		FROM workout_exercise_exclusions
 		WHERE workout_exercise_id = $2`, `
 		INSERT INTO workout_exercise_alternatives
-		  (workout_exercise_id, movement_id, movement_name, sort_order, notes)
-		SELECT $1, movement_id, movement_name, sort_order, notes
+		  (workout_exercise_id, movement_id, movement_name, sort_order, notes, exercise_id)
+		SELECT $1, movement_id, movement_name, sort_order, notes, exercise_id
 		FROM workout_exercise_alternatives
 		WHERE workout_exercise_id = $2`, `
 		INSERT INTO workout_exercise_intervals

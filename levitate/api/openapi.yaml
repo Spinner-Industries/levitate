@@ -13162,7 +13162,9 @@ paths:
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
-          description: A movement, family or body-area slot cannot have alternatives.
+          description: A movement, family or body-area slot cannot have alternatives; an exercise_id is
+            not an exercise the owner can see; an unlinked alternative has no movement_id; or an
+            alternative is listed twice.
           content:
             text/plain:
               schema:
@@ -26235,7 +26237,9 @@ components:
       type: object
       description: 'One set to log. RPE and RIR are both stored: send either and the other is derived;
         when both are sent they must agree. RIR and target RIR are 0 to 5. An empty termination_reason
-        or set_type counts as absent. chosen_exercise_id must be one of the slot''s options.'
+        or set_type counts as absent. chosen_exercise_id must be one of the slot''s options; on a set
+        of a plain exercise it names the linked alternative the set was logged as, and is dropped when
+        it is not one.'
       properties:
         exercise_id:
           type: string
@@ -28771,7 +28775,8 @@ components:
       - cardio
     WorkoutExerciseAlternative:
       type: object
-      description: A substitute movement for a workout exercise.
+      description: A substitute movement for a workout exercise. Several may share a movement when
+        each links a different exercise (a barbell and a dumbbell version).
       properties:
         workout_exercise_id:
           type: string
@@ -28787,14 +28792,52 @@ components:
           type:
           - string
           - 'null'
+        exercise_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: The exercise this alternative is; null for one saved before links, or whose
+            exercise was deleted.
+        exercise:
+          $ref: '#/components/schemas/AlternativeExercise'
       required:
       - workout_exercise_id
       - movement_id
       - movement_name
       - sort_order
       - notes
+      - exercise_id
+    AlternativeExercise:
+      description: A linked alternative's exercise, present while it exists. A slot option's fields,
+        with its movement's form cues and video.
+      allOf:
+      - $ref: '#/components/schemas/SlotOption'
+      - type: object
+        properties:
+          movement_notes:
+            type:
+            - string
+            - 'null'
+          video_url:
+            type:
+            - string
+            - 'null'
+          movement_instructions:
+            type:
+            - array
+            - 'null'
+            items:
+              type: string
+        required:
+        - movement_notes
+        - video_url
+        - movement_instructions
     WorkoutExerciseAlternativeRequest:
       type: object
+      description: An alternative to store. With exercise_id, which must be an exercise the workout's
+        owner can see, the movement and name are taken from that exercise and movement_id and
+        movement_name may be omitted. Without it, movement_id is required.
       properties:
         movement_id:
           type: string
@@ -28807,8 +28850,11 @@ components:
           type:
           - string
           - 'null'
-      required:
-      - movement_id
+        exercise_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
     WorkoutExerciseCardio:
       type: object
       description: The cardio-of-choice prescription of a cardio exercise.
