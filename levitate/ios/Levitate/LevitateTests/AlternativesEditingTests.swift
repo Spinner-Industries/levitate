@@ -195,6 +195,38 @@ final class AlternativesEditingTests: XCTestCase {
         XCTAssertEqual(first["notes"] as? String, "Neutral grip")
     }
 
+    /// #195: the exercise as the API returns it from the editor's save, field
+    /// for field. Reopened, the editor lists the pick by its exercise, linked,
+    /// and saving again leaves the link alone.
+    func testASavedPickReopensLinked() throws {
+        let saved = try JSONDecoder().decode(WorkoutExercise.self, from: Data(#"""
+        {"id":"33da47cc-7b72-4f42-a9f0-d96352c8addd","workout_id":"5fceb4e9-aa45-458d-8a01-4e563d91aa41",
+         "movement_id":null,"movement_name":"Back Squat","exercise_name":"Back Squat","exercise_type":"set",
+         "section":"main","section_id":"b5b947af-087e-4b8e-add4-075997f4571f","sort_order":0,
+         "suggested_sets":3,"suggested_reps":5,"resistance_type":"weight","weight_type":"barbell",
+         "is_bilateral":true,"laterality":"bilateral","suggested_duration":null,"suggested_distance":null,
+         "distance_unit":null,"rest_duration":null,"inter_side_rest_sec":null,"notes":null,"superset_id":null,
+         "is_optional":false,"created_at":"2026-12-24T08:22:22.382856Z","movement_notes":null,"video_url":null,
+         "has_photo":false,"movement_instructions":null,"catalog_exercise_id":null,"pose":null,
+         "slot_kind":"exercise","family_id":null,"muscle_groups":null,"default_exercise_id":null,
+         "excluded_exercise_ids":[],"sets":[],
+         "alternatives":[{"workout_exercise_id":"33da47cc-7b72-4f42-a9f0-d96352c8addd",
+           "movement_id":"4cfe943b-5a27-4fab-99e0-79a39091a498","movement_name":"Bench Press","sort_order":0,
+           "notes":null,"exercise_id":"e043d861-321a-404d-aaab-b0e14032ff6e",
+           "exercise":{"exercise_id":"e043d861-321a-404d-aaab-b0e14032ff6e","name":"Bench Press",
+             "equipment_type":"dumbbell","resistance_type":"weight","weight_type":"dumbbell","is_bilateral":true,
+             "laterality":"bilateral","is_custom":false,"movement_notes":"n","video_url":null,
+             "movement_instructions":["a","b"]}}],
+         "interval":null,"cardio":null}
+        """#.utf8))
+        let editing = AlternativesEditing(exercise: saved)
+        let row = try XCTUnwrap(editing.rows.first)
+        XCTAssertEqual(row.name, "Bench Press (Dumbbell)")
+        XCTAssertEqual(row.exerciseId, "e043d861-321a-404d-aaab-b0e14032ff6e")
+        XCTAssertTrue(row.isLinked)
+        XCTAssertNil(editing.body, "saving again leaves the link as it is")
+    }
+
     func testAnAlternativeAddedForAnotherLoggingTypeBlocksTheSave() throws {
         var editing = AlternativesEditing(exercise: try benchPress())
         XCTAssertNil(editing.add(try pick(id: "kb-press", name: "Floor Press", weightType: "kettlebell"), exerciseType: "set"))
