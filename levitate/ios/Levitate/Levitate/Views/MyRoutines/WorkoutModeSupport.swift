@@ -378,4 +378,22 @@ struct ExerciseReference: Equatable {
             .first { $0.movementName == selectedAlternative }?.notes
             .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
     }
+
+    /// What the card's play button and menu open (#187): the curated video,
+    /// else a YouTube search by name.
+    struct WatchLink: Equatable {
+        var title: String
+        var systemImage: String
+        var url: URL
+        var isVideo: Bool
+    }
+
+    var watchLink: WatchLink? {
+        if let videoURL {
+            return WatchLink(title: "Watch Video", systemImage: "play.circle.fill", url: videoURL, isVideo: true)
+        }
+        return youtubeSearchURL.map {
+            WatchLink(title: "Search on YouTube", systemImage: "play.rectangle", url: $0, isVideo: false)
+        }
+    }
 }

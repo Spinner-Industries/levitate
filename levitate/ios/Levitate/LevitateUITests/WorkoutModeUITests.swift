@@ -81,8 +81,9 @@ final class WorkoutModeUITests: XCTestCase {
 
     // MARK: - Form cues
 
+    /// The link under the inputs, not the ellipsis menu's item of the same name.
     private var youTubeLink: XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search on YouTube'")).firstMatch
+        app.descendants(matching: .any).matching(identifier: "formCuesWatchLink").firstMatch
     }
 
     /// The card's inputs sit at the top, on screen without scrolling, and the
@@ -103,6 +104,21 @@ final class WorkoutModeUITests: XCTestCase {
         let link = youTubeLink
         pickExerciseAction("Form Cues & Video", until: link)
         pickExerciseAction("Hide Form Cues", until: { !link.exists })
+    }
+
+    /// #187: the ellipsis menu offers the video link itself, without
+    /// opening the form cues first. The fixture has no curated video, so it
+    /// searches YouTube, and the header shows no play button.
+    func testEllipsisMenuOffersTheYouTubeLink() throws {
+        XCTAssertFalse(app.buttons["watchVideoButton"].exists)
+        let actions = app.buttons["Exercise actions"].firstMatch
+        let item = app.buttons["Search on YouTube"]
+        for _ in 0..<3 where !item.exists {
+            XCTAssertTrue(actions.waitForExistence(timeout: 5))
+            actions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = item.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(item.exists, "the ellipsis menu offers Search on YouTube")
     }
 
     /// The ellipsis menu opens the exercise's note.
