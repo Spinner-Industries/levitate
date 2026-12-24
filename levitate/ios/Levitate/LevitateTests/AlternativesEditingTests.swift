@@ -33,7 +33,8 @@ final class AlternativesEditingTests: XCTestCase {
 
     func testTheWorkoutPageNamesALinkedAlternativeByItsExercise() throws {
         let alternatives = try XCTUnwrap(try benchPress().alternatives)
-        XCTAssertEqual(alternatives.map(\.displayName), ["Bench Press (Dumbbell)", "Floor Press"])
+        XCTAssertEqual(alternatives.sorted { $0.sortOrder < $1.sortOrder }.map(\.displayName),
+                       ["Bench Press (Dumbbell)", "Floor Press"])
     }
 
     // MARK: - Adding
@@ -55,9 +56,9 @@ final class AlternativesEditingTests: XCTestCase {
 
     func testAPersonsOwnExerciseCanBeAdded() throws {
         var editing = AlternativesEditing(exercise: try benchPress())
-        XCTAssertNil(editing.add(try pick(id: "mine", name: "Band Press", resistanceType: "band", isCustom: true),
+        XCTAssertNil(editing.add(try pick(id: "mine", name: "Resisted Press", resistanceType: "band", isCustom: true),
                                  exerciseType: "set"))
-        XCTAssertEqual(editing.rows.last?.name, "Band Press (Band)")
+        XCTAssertEqual(editing.rows.last?.name, "Resisted Press (Band)")
     }
 
     func testTheExerciseItselfCannotBeAdded() throws {
@@ -92,7 +93,7 @@ final class AlternativesEditingTests: XCTestCase {
     func testAnExerciseWithoutAMovementCannotBeAdded() throws {
         var editing = AlternativesEditing(exercise: try benchPress())
         let rejection = editing.add(try pick(id: "loose", name: "Loose Press", movementId: nil), exerciseType: "set")
-        XCTAssertEqual(rejection, "Loose Press has no movement, so it can't be an alternative.")
+        XCTAssertEqual(rejection, "Loose Press (Barbell) has no movement, so it can't be an alternative.")
     }
 
     // MARK: - Replacing an unlinked alternative
