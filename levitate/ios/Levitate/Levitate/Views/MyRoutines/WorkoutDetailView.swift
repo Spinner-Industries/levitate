@@ -1483,7 +1483,7 @@ struct WorkoutDetailView: View {
             .clipShape(Self.tagShape(at: dynamicTypeSize))
         if let alts = exercise.alternatives, !alts.isEmpty {
             let altNames = alts.sorted { $0.sortOrder < $1.sortOrder }
-                .map(\.movementName).joined(separator: " or ")
+                .map(\.displayName).joined(separator: " or ")
             Text("or \(altNames)")
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
