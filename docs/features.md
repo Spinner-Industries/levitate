@@ -31,6 +31,9 @@ grouped by the same areas as its tags.
   separate left and right values for one-sided sets. The last session's sets
   prefill the inputs. A plate calculator, a gym picker, per-exercise notes and
   an optional readiness check-in (sleep, soreness, energy) are on hand.
+- Change whether an exercise is done on both sides together, each side
+  separately or one side only. The choice is remembered per exercise, and
+  later sessions of any workout start with it.
 - **Free-form sessions** log without a workout.
 - **Pain logging** against an injury, from any exercise.
 - On finishing, new **personal records** and **badges** are shown.

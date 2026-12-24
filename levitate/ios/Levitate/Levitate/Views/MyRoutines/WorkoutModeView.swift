@@ -643,8 +643,13 @@ struct WorkoutModeView: View {
         let sectionOrder = Dictionary(uniqueKeysWithValues:
             WorkoutSection.ordered(sections).enumerated().map { ($0.element.id, $0.offset) })
         sessionSections = sections
-        // A movement slot starts on the server's preselected exercise.
-        sessionExercises = initialExercises.map { $0.resolvingSlotSelection() }.sorted {
+        // A movement slot starts on the server's preselected exercise, and each
+        // exercise on the sides the user last chose for it. A resumed session
+        // already has its sides, except a slot's, which resolving it resets.
+        sessionExercises = initialExercises.map {
+            let resolved = $0.resolvingSlotSelection()
+            return resuming == nil || $0.isSlot ? ExerciseSidesStore.shared.applied(to: resolved) : resolved
+        }.sorted {
             let si = $0.sectionId.flatMap { sectionOrder[$0] } ?? Int.max
             let sj = $1.sectionId.flatMap { sectionOrder[$0] } ?? Int.max
             if si != sj { return si < sj }
@@ -679,7 +684,7 @@ struct WorkoutModeView: View {
             sortOrder: (sessionExercises.map(\.sortOrder).max() ?? 0) + 1
         )) { added in
             // A slot opens on its first option; Change and Shuffle work as on a planned one.
-            let we = added.resolvingSlotSelection()
+            let we = ExerciseSidesStore.shared.applied(to: added.resolvingSlotSelection())
             sessionExercises.append(we)
             // Seed it from history too, so an exercise added mid-session opens
             // on the weights/reps it was last logged at rather than blank.
@@ -745,18 +750,25 @@ struct WorkoutModeView: View {
                 )
                 let mergedSections = mergedWorkoutSections([current, added])
                 let mergedExercises = mergeWorkouts([current, added])
+                let addedIDs = Set(added.exercises.map(\.id))
                 await MainActor.run {
                     sessionSections = mergedSections
-                    sessionExercises = mergedExercises.map { $0.resolvingSlotSelection() }
+                    // The sides chosen before, for what joins the session and
+                    // for a slot, which resolving it resets.
+                    sessionExercises = mergedExercises.map {
+                        let resolved = $0.resolvingSlotSelection()
+                        return $0.isSlot || addedIDs.contains($0.id)
+                            ? ExerciseSidesStore.shared.applied(to: resolved) : resolved
+                    }
                     sessionSupersets.append(contentsOf: added.supersets)
                     sourceWorkoutIDs.append(added.id)
-                    knownPersistedExerciseIDs.formUnion(added.exercises.map(\.id))
-                    correctionBaseline.register(added.exercises.map { $0.resolvingSlotSelection() })
+                    knownPersistedExerciseIDs.formUnion(addedIDs)
+                    correctionBaseline.register(sessionExercises.filter { addedIDs.contains($0.id) })
                 }
                 let load = recentSetsLoad
                 await load?.value
                 await MainActor.run {
-                    for exercise in added.exercises { primeInput(for: exercise) }
+                    for exercise in sessionExercises where addedIDs.contains(exercise.id) { primeInput(for: exercise) }
                 }
             } catch {
                 await MainActor.run {
@@ -807,7 +819,9 @@ struct WorkoutModeView: View {
         startedAt = draft.startedAt
         elapsedSeconds = draft.elapsedSeconds(now: now)
         readiness = draft.readiness
-        sessionExercises += draft.restoredAddedExercises.map { $0.resolvingSlotSelection() }
+        sessionExercises += draft.restoredAddedExercises.map {
+            $0.isSlot ? ExerciseSidesStore.shared.applied(to: $0.resolvingSlotSelection()) : $0
+        }
         correctionBaseline = draft.correctionBaseline
         selectedChoiceExerciseIDs = draft.selectedChoices
         logs = draft.logs
@@ -2007,7 +2021,7 @@ struct WorkoutModeView: View {
     /// that equipment's load, else the last weight logged for the exercise.
     private func chooseSlotOption(_ option: MovementSlotOption, for exercise: WorkoutExercise) {
         guard let i = sessionExercises.firstIndex(where: { $0.id == exercise.id }) else { return }
-        let picked = sessionExercises[i].resolvingSlot(choosing: option)
+        let picked = ExerciseSidesStore.shared.applied(to: sessionExercises[i].resolvingSlot(choosing: option))
         sessionExercises[i] = picked
         correctionBaseline.register([picked])
         var input = inputState[picked.id] ?? ExerciseInput(weightUnit: weightUnit)
@@ -2117,8 +2131,8 @@ struct WorkoutModeView: View {
     }
 
     /// The exercise as its card runs it: switched to a linked alternative,
-    /// that exercise, on any sides set for it this session (#156). A side a
-    /// group card is pinned to stays pinned.
+    /// that exercise, on the sides set for it this session (#156) or chosen in
+    /// an earlier one. A side a group card is pinned to stays pinned.
     private func running(_ exercise: WorkoutExercise) -> WorkoutExercise {
         guard let alternative = exercise.linkedAlternative(named: selectedMovements[exercise.id]) else { return exercise }
         var linked = exercise.resolvingAlternative(alternative)
@@ -2127,6 +2141,8 @@ struct WorkoutModeView: View {
             linked.laterality = exercise.laterality
         } else if let sides = alternativeSides[exercise.id] {
             linked.laterality = sides
+        } else {
+            linked = ExerciseSidesStore.shared.applied(to: linked)
         }
         return linked
     }
@@ -2989,9 +3005,16 @@ struct WorkoutModeView: View {
         }
     }
 
+    /// Sets the sides of an exercise as its card runs it, and keeps them for
+    /// the user's later sessions.
     private func setLaterality(_ laterality: Laterality, for exercise: WorkoutExercise) {
+        let isLinked = exercise.linkedAlternative(named: selectedMovements[exercise.id]) != nil
+        // An unlinked alternative is only a name, so there is no exercise to keep them for.
+        if isLinked || selectedMovements[exercise.id] == nil {
+            ExerciseSidesStore.shared.choose(laterality, for: exercise)
+        }
         // A linked alternative's sides are its own, never the plan's.
-        if exercise.linkedAlternative(named: selectedMovements[exercise.id]) != nil {
+        if isLinked {
             alternativeSides[exercise.id] = laterality
             return
         }
