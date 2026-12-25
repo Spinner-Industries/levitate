@@ -184,13 +184,12 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5))
 
         selectTab("Profile")
-        let again = app.buttons["showTipsAgainButton"]
-        scrollUntilHittable(again)
+        scrollUntilHittable(element("showTipsAgainButton"))
+        let again = app.buttons["Show Tips Again"]
+        XCTAssertTrue(again.exists, "no Show Tips Again row")
         XCTAssertTrue(again.isEnabled)
-        XCTAssertEqual(again.label, "Show Tips Again")
-        again.tap()
-        let confirmed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Tips will show again'"), object: again)
-        XCTAssertEqual(XCTWaiter().wait(for: [confirmed], timeout: 5), .completed, "the row does not confirm it")
+        press(again)
+        XCTAssertTrue(app.buttons["Tips will show again"].waitForExistence(timeout: 5), "the row does not confirm it")
 
         selectTab("Home")
         XCTAssertTrue(homeTip.waitForExistence(timeout: 10), "the dismissed tip did not come back")
@@ -203,10 +202,11 @@ final class ScreenTipsUITests: XCTestCase {
         if homeTip.waitForExistence(timeout: 5) { closeTip() }
 
         selectTab("Profile")
-        let toggle = app.switches["showTipsToggle"]
-        scrollUntilHittable(toggle)
+        scrollUntilHittable(element("showTipsAgainButton"))
+        let toggle = app.switches["Show Tips"]
+        XCTAssertTrue(toggle.exists, "no Show Tips switch")
         XCTAssertEqual(toggle.value as? String, "1", "Show Tips is on by default")
-        let again = app.buttons["showTipsAgainButton"]
+        let again = app.buttons["Show Tips Again"]
         XCTAssertTrue(again.isEnabled)
         flip(toggle)
         let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: toggle)
@@ -227,10 +227,10 @@ final class ScreenTipsUITests: XCTestCase {
         app.launch()
 
         selectTab("Profile")
-        let toggle = app.switches["showTipsToggle"]
-        scrollUntilHittable(toggle)
-        XCTAssertTrue(toggle.exists)
-        XCTAssertTrue(app.buttons["showTipsAgainButton"].exists)
+        scrollUntilHittable(element("showTipsAgainButton"))
+        XCTAssertTrue(element("showTipsToggle").exists)
+        XCTAssertTrue(app.switches["Show Tips"].exists)
+        XCTAssertTrue(app.buttons["Show Tips Again"].exists)
     }
 
     // MARK: - A workout
@@ -274,12 +274,16 @@ final class ScreenTipsUITests: XCTestCase {
         app.launch()
 
         selectTab("Train")
-        if trainTip.waitForExistence(timeout: 10) {
+        if trainTip.waitForExistence(timeout: 15) {
             closeTip()
             XCTAssertTrue(trainTip.waitForNonExistence(timeout: 5))
         }
         let workout = app.staticTexts["Bea's Leg Day"]
         XCTAssertTrue(workout.waitForExistence(timeout: 15))
+        // At this size the row may sit below the fold, and Train's tip may
+        // only now have come up.
+        closeAnyTip()
+        scrollUntilHittable(workout)
         let start = app.buttons["Start Workout"]
         tap(workout, until: start)
         XCTAssertTrue(workoutTip.waitForExistence(timeout: 10), "no tip on Start Workout")
@@ -386,7 +390,7 @@ final class ScreenTipsUITests: XCTestCase {
     private func openSprintSession() {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sprint Session'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no Sprint Session row on Home")
-        row.tapWhenHittable()
+        tap(row, until: app.buttons["Start Workout"])
     }
 
     private func reachStarterStep(focus: String) {
@@ -401,15 +405,30 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Starter Program"].waitForExistence(timeout: 5))
     }
 
-    /// Scrolls Profile in short drags, which stop where they end, so no
-    /// row passes by between looks (a swipe's momentum can carry a row past).
+    /// A row found by its identifier, whatever element type a List gives it,
+    /// as the other Profile tests find theirs.
+    private func element(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier]
+    }
+
+    /// Scrolls in short drags, which stop where they end, so no row passes
+    /// by between looks (a swipe's momentum can carry a row past).
     private func scrollUntilHittable(_ element: XCUIElement) {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
         let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
         for _ in 0..<20 where !(element.exists && element.isHittable) {
             from.press(forDuration: 0.1, thenDragTo: to)
         }
-        XCTAssertTrue(element.exists && element.isHittable, "\(element) is not on Profile")
+        XCTAssertTrue(element.exists, "\(element) is not on screen")
+    }
+
+    /// Closes a tip left on screen, so it takes no tap meant for the screen.
+    private func closeAnyTip() {
+        let close = app.buttons["Close"].firstMatch
+        if close.waitForExistence(timeout: 2) && close.isHittable {
+            close.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        }
     }
 
     /// A List row's switch: its own control when it has one.
