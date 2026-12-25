@@ -1,5 +1,6 @@
 import SwiftUI
 import AuthKit
+import TipKit
 
 struct HomeView: View {
     @EnvironmentObject var userSession: UserSession
