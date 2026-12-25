@@ -396,9 +396,14 @@ final class ScreenTipsUITests: XCTestCase {
         tap(row, until: app.buttons["Start Workout"])
     }
 
+    /// Next on the first two welcome cards, Get Started on the last, then the steps.
     private func reachStarterStep(focus: String) {
+        XCTAssertTrue(app.buttons["Next"].waitForExistence(timeout: 5))
+        app.buttons["Next"].tap()
+        app.buttons["Next"].tap()
         XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 5))
         app.buttons["Get Started"].tap()
+        XCTAssertTrue(app.staticTexts["Units"].waitForExistence(timeout: 5))
         app.buttons["Continue"].tap()
         XCTAssertTrue(app.staticTexts["Experience"].waitForExistence(timeout: 5))
         app.buttons["Continue"].tap()
@@ -496,15 +501,7 @@ final class ScreenTipsUITests: XCTestCase {
     }
 
     private func startStarterStrength() {
-        XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 5))
-        app.buttons["Get Started"].tap()
-        app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["Experience"].waitForExistence(timeout: 5))
-        app.buttons["Continue"].tap()
-        XCTAssertTrue(app.buttons["Strength"].waitForExistence(timeout: 5))
-        app.buttons["Strength"].tap()
-        app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["Starter Program"].waitForExistence(timeout: 5))
+        reachStarterStep(focus: "Strength")
         let strength = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Starter Strength'")).firstMatch
         XCTAssertTrue(strength.waitForExistence(timeout: 5))
         strength.tap()
