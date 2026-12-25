@@ -255,9 +255,10 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertTrue(message.exists, "the tip does not name both leads")
         XCTAssertFalse(workoutTip.frame.intersects(start.frame), "the tip covers Start Workout")
 
-        tap(start, until: app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'You Lead'")).firstMatch)
+        let youLead = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'You Lead'")).firstMatch
+        tap(start, until: youLead)
         XCTAssertFalse(workoutTip.exists, "the tip shows over the choice")
-        app.buttons["Cancel"].firstMatch.tapWhenHittable()
+        dismissDialog(showing: youLead)
 
         app.navigationBars.buttons["Home"].firstMatch.tapWhenHittable()
         openSprintSession()
@@ -279,10 +280,8 @@ final class ScreenTipsUITests: XCTestCase {
         }
         let workout = app.staticTexts["Bea's Leg Day"]
         XCTAssertTrue(workout.waitForExistence(timeout: 15))
-        workout.tap()
-
         let start = app.buttons["Start Workout"]
-        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        tap(workout, until: start)
         XCTAssertTrue(workoutTip.waitForExistence(timeout: 10), "no tip on Start Workout")
         closeTip()
         XCTAssertTrue(workoutTip.waitForNonExistence(timeout: 5), "Close left the tip")
@@ -343,9 +342,7 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertFalse(progressTip.frame.intersects(strength.frame), "the tip covers Strength")
 
         let friends = app.segmentedControls["progressSegment"].buttons["Friends"]
-        friends.tapWhenHittable()
-        if !isSelected(friends, within: 2) { friends.tap() }
-        XCTAssertTrue(isSelected(friends, within: 5))
+        select(friends)
         XCTAssertFalse(progressTip.waitForExistence(timeout: 3), "a tip shows on Friends")
     }
 
@@ -363,9 +360,7 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertTrue(libraryTip.waitForExistence(timeout: 10), "no tip on Library")
         XCTAssertFalse(libraryTip.frame.intersects(progressions.frame), "the tip covers Progressions")
 
-        progressions.tapWhenHittable()
-        if !isSelected(progressions, within: 2) { progressions.tap() }
-        XCTAssertTrue(isSelected(progressions, within: 5))
+        select(progressions)
         XCTAssertTrue(libraryTip.waitForNonExistence(timeout: 5), "choosing Progressions left the tip")
 
         // Back on Workouts, then a new visit to Library.
@@ -406,11 +401,15 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Starter Program"].waitForExistence(timeout: 5))
     }
 
+    /// Scrolls Profile in short drags, which stop where they end, so no
+    /// row passes by between looks (a swipe's momentum can carry a row past).
     private func scrollUntilHittable(_ element: XCUIElement) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) {
-            app.swipeUp()
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+        for _ in 0..<20 where !(element.exists && element.isHittable) {
+            from.press(forDuration: 0.1, thenDragTo: to)
         }
-        XCTAssertTrue(element.exists, "\(element) is not on Profile")
+        XCTAssertTrue(element.exists && element.isHittable, "\(element) is not on Profile")
     }
 
     /// A List row's switch: its own control when it has one.
@@ -442,9 +441,7 @@ final class ScreenTipsUITests: XCTestCase {
     private func selectTab(_ name: String) {
         let tab = app.tabBars.firstMatch.buttons[name]
         XCTAssertTrue(tab.waitForExistence(timeout: 5))
-        tab.tap()
-        if !isSelected(tab, within: 2) { tab.tap() }
-        XCTAssertTrue(isSelected(tab, within: 5), "\(name) was not selected")
+        select(tab)
     }
 
     private func isSelected(_ element: XCUIElement, within timeout: TimeInterval) -> Bool {
@@ -452,14 +449,47 @@ final class ScreenTipsUITests: XCTestCase {
         return XCTWaiter().wait(for: [selected], timeout: timeout) == .completed
     }
 
-    /// Taps `control`, again if the first tap only put a tip's popover away,
-    /// until `result` shows.
+    /// Taps `control`. While a tip's popover is up the rest of the screen
+    /// is not hittable, so the tap goes to its place on screen, which puts
+    /// the popover away (or reaches the control).
+    private func press(_ control: XCUIElement) {
+        XCTAssertTrue(control.waitForExistence(timeout: 10), "\(control) is missing")
+        if control.isHittable {
+            control.tap()
+        } else {
+            control.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+    }
+
+    /// Presses `control` until `result` shows: the first press may only put
+    /// a tip's popover away.
     private func tap(_ control: XCUIElement, until result: XCUIElement) {
-        control.tapWhenHittable(timeout: 10)
-        if !result.waitForExistence(timeout: 3) {
-            control.tapWhenHittable()
+        for _ in 0..<3 where !result.exists {
+            press(control)
+            _ = result.waitForExistence(timeout: 3)
         }
         XCTAssertTrue(result.waitForExistence(timeout: 10), "\(result) did not show")
+    }
+
+    /// Presses `control` until it is selected.
+    private func select(_ control: XCUIElement) {
+        for _ in 0..<3 where !control.isSelected {
+            press(control)
+            _ = isSelected(control, within: 2)
+        }
+        XCTAssertTrue(isSelected(control, within: 5), "\(control) was not selected")
+    }
+
+    /// Puts away a dialog that has no Cancel button (shown as a popover)
+    /// with a tap away from it.
+    private func dismissDialog(showing choice: XCUIElement) {
+        let cancel = app.buttons["Cancel"].firstMatch
+        if cancel.exists && cancel.isHittable {
+            cancel.tap()
+        } else {
+            app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        XCTAssertTrue(choice.waitForNonExistence(timeout: 5), "the dialog stayed")
     }
 
     private func startStarterStrength() {
