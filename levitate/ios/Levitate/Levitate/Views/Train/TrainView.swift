@@ -55,6 +55,9 @@ struct TrainView: View {
             )
         }
         .task { await inbox.load() }
+        .onChange(of: selectedTab) { _, tab in
+            if tab == .history { TrainAddWorkoutTip.used() }
+        }
         .onChange(of: navigation?.trainTab, initial: true) { _, tab in
             guard let tab else { return }
             selectedTab = tab

@@ -1,6 +1,7 @@
 import SwiftUI
 import AuthKit
 import Security
+import TipKit
 
 @main
 struct LevitateApp: App {
@@ -58,6 +59,13 @@ struct LevitateApp: App {
 
         // UI tests start from a known draft, or none.
         WorkoutDraftUITestStub.prepare()
+
+        // Tips in place: TipKit keeps each dismissal on this device. UI tests
+        // under --ui-testing-tips start with every tip unseen.
+        if ScreenTips.clearsStoreAtLaunch() {
+            try? Tips.resetDatastore()
+        }
+        try? Tips.configure([.displayFrequency(.immediate)])
 
         // Staging automated QA: start signed in with a token passed at launch.
         // Always nil outside the Staging build (see QALaunchToken).

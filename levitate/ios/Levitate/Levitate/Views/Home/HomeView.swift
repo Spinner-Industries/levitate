@@ -59,6 +59,8 @@ struct HomeView: View {
     @State private var latestStudies: [Study] = []
     /// The newest feed posts for the Friends card; for everyone.
     @State private var friendsPosts: [ActivityPost] = []
+    /// This visit's tip, decided as Home appears; nil when it may not show.
+    @State private var thisWeekTip: HomeThisWeekTip?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(AppNavigation.self) private var navigation: AppNavigation?
     private let fetchPlan: () async throws -> WeekPlan
@@ -158,6 +160,10 @@ struct HomeView: View {
             WorkoutDetailView(workoutId: q.workoutId ?? "", workoutName: q.workoutName)
         }
         .onAppear(perform: loadUnfinished)
+        .onAppear(perform: beginTipVisit)
+        .onChange(of: isPresenting) { _, presenting in
+            if presenting { thisWeekTip = nil }
+        }
         .task { await load() }
         .task { await loadBodyweight() }
         .task { await loadCheckpoints() }
@@ -266,7 +272,10 @@ struct HomeView: View {
         .errorAlert("Couldn't Remove Workout", error: $removeError)
         .errorAlert("Couldn't Change Repeat", error: $repeatError)
         .errorAlert("Couldn't Skip Workout", error: $skipError)
-        .onDisappear { selection.cancel() }
+        .onDisappear {
+            selection.cancel()
+            thisWeekTip = nil
+        }
     }
 
     // MARK: - Sections
@@ -289,6 +298,23 @@ struct HomeView: View {
     /// launches that leave the tour out.
     private var tourUserID: UUID? {
         FirstWorkoutTour.runs() ? userSession.profile?.id : nil
+    }
+
+    /// Home's tip may show for this visit, never beside the tour or over a
+    /// sheet; held back, it waits for the next visit.
+    private func beginTipVisit() {
+        let tourActive = tourUserID.map { FirstWorkoutTour.isActive(for: $0) } ?? false
+        thisWeekTip = ScreenTips.mayShow(tourOnScreen: tourActive) && !isPresenting ? HomeThisWeekTip() : nil
+    }
+
+    /// A sheet, dialog or full-screen cover of Home's own is up.
+    private var isPresenting: Bool {
+        let sessions: [Bool] = [showFreeForm, homeSession != nil, combinedSession != nil,
+                                resumedSession != nil, pendingStart != nil]
+        let sheets: [Bool] = [togetherTarget != nil, showJoinWorkout, showLogBodyweight, showAddSheet,
+                              itemToAssign != nil, itemToEdit != nil, showDiscardUnfinished]
+        let alerts: [Bool] = [combineError != nil, removeError != nil, repeatError != nil, skipError != nil]
+        return (sessions + sheets + alerts).contains(true)
     }
 
     /// "Your first workout": the workout the tour starts on, above Today.
@@ -765,11 +791,15 @@ struct HomeView: View {
                 }
                 .font(.subheadline)
                 .disabled(!ScheduleWeek.hasToDos(scheduled: plan.scheduled, queuedCount: plan.queued.count))
-                Button { showAddSheet = true } label: {
+                Button {
+                    HomeThisWeekTip.used()
+                    showAddSheet = true
+                } label: {
                     Image(systemName: "plus")
                 }
                 .accessibilityLabel("Add to This Week")
                 .disabled(selection.isSelecting)
+                .screenTip(thisWeekTip)
             }
 
             if scheduled.isEmpty && queuedWorkouts.isEmpty {
@@ -816,7 +846,10 @@ struct HomeView: View {
                             onToggleRepeat: { toggleRepeat(item) },
                             onAssign: { itemToAssign = item },
                             onOpen: item.workoutId == nil ? nil : { selectedQueuedWorkout = item },
-                            onEdit: { itemToEdit = item }
+                            onEdit: {
+                                HomeThisWeekTip.used()
+                                itemToEdit = item
+                            }
                         )
                     }
                     if item.id != queuedWorkouts.last?.id {

@@ -53,6 +53,8 @@ struct MyWorkoutsView: View {
     /// Workout has closed.
     @State private var createdForGuide: Workout?
     @State private var guidedWorkout: Workout?
+    /// This visit's tip, decided as the list appears; nil when it may not show.
+    @State private var addTip: TrainAddWorkoutTip?
     @Environment(AppNavigation.self) private var navigation: AppNavigation?
     @EnvironmentObject private var userSession: UserSession
     private let fetchLibrary: () async throws -> MyWorkoutsLibrary
@@ -125,6 +127,8 @@ struct MyWorkoutsView: View {
                     Button { showAdd = true } label: {
                         Image(systemName: "plus")
                     }
+                    .accessibilityIdentifier("addWorkoutButton")
+                    .screenTip(addTip)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
@@ -166,6 +170,26 @@ struct MyWorkoutsView: View {
                 navigation?.createWorkout = false
             }
             .task { await load() }
+            .onAppear(perform: beginTipVisit)
+            .onDisappear { addTip = nil }
+            .onChange(of: showAdd) { _, adding in
+                if adding { TrainAddWorkoutTip.used() }
+            }
+            .onChange(of: isPresenting) { _, presenting in
+                if presenting { addTip = nil }
+            }
+    }
+
+    /// Train's tip may show for this visit, never under Add Workout, even
+    /// when Train opens straight into it.
+    private func beginTipVisit() {
+        let opensAdd = navigation?.createWorkout == true
+        addTip = ScreenTips.mayShow(tourOnScreen: false) && !isPresenting && !opensAdd ? TrainAddWorkoutTip() : nil
+    }
+
+    /// A sheet, dialog or alert of this list's own is up.
+    private var isPresenting: Bool {
+        showAdd || archiveRequest != nil || deleteError != nil || removeError != nil
     }
 
     private func detail(_ workout: Workout) -> some View {
