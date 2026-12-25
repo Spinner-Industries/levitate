@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// What each welcome card says, and how its picture is described to VoiceOver.
 extension OnboardingModel.WelcomeCard {
@@ -42,28 +43,50 @@ extension OnboardingModel.WelcomeCard {
 }
 
 /// A welcome card's picture: a few of the app's own rows drawn with fixed
-/// sample content. It shows and does nothing: it takes no taps, and VoiceOver
-/// reads it as one described image, so none of the rows inside is reachable.
+/// sample content. It shows and does nothing: it is drawn into an image, so
+/// it takes no taps and none of the rows inside is an element VoiceOver or a
+/// UI test can reach (hiding or merging them still leaves rows in the tree UI
+/// tests query). VoiceOver reads it as one described image.
 struct WelcomeCardPicture: View {
     let card: OnboardingModel.WelcomeCard
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.displayScale) private var displayScale
+    @State private var width: CGFloat = 0
+
     var body: some View {
-        picture
-            .frame(maxWidth: .infinity, alignment: .leading)
+        Group {
+            if let image = drawing(width: width) {
+                Image(uiImage: image)
+            } else {
+                Color.clear
+                    .frame(height: 1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(card.pictureLabel)
+        .accessibilityAddTraits(.isImage)
+        .accessibilityIdentifier("\(card.identifier)-picture")
+    }
+
+    private func drawing(width: CGFloat) -> UIImage? {
+        guard width > 0 else { return nil }
+        let view = picture
+            .frame(width: width, alignment: .leading)
             // The label describes the picture, so its text need not grow
             // past what fits.
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            // Hidden rather than merged: a merged element's rows stay in the
-            // tree UI tests query, so a sample row could match a real one.
-            .accessibilityHidden(true)
-            .overlay {
-                Color.clear
-                    .accessibilityElement()
-                    .accessibilityLabel(card.pictureLabel)
-                    .accessibilityAddTraits(.isImage)
-                    .accessibilityIdentifier("\(card.identifier)-picture")
-            }
-            .allowsHitTesting(false)
+            .environment(\.dynamicTypeSize, min(dynamicTypeSize, .xxxLarge))
+            // The renderer has no environment of its own: without this the
+            // theme colours resolve light in dark mode.
+            .environment(\.colorScheme, colorScheme)
+        let renderer = ImageRenderer(content: view)
+        renderer.proposedSize = ProposedViewSize(width: width, height: nil)
+        renderer.scale = displayScale
+        return renderer.uiImage
     }
 
     @ViewBuilder
