@@ -15,6 +15,14 @@ struct HomeThisWeekTip: Tip {
         Text("A This Week entry takes how many times a week to do a workout and, if you like, the weekdays to do it on.")
     }
 
+    /// The tip, nil once it has been closed or used. A tip TipKit has yet to
+    /// make available counts: its popover comes up once it is.
+    static func unlessUsed(defaults: UserDefaults = .standard) -> HomeThisWeekTip? {
+        let tip = HomeThisWeekTip(defaults: defaults)
+        if case .invalidated = tip.status { return nil }
+        return tip
+    }
+
     /// The user tapped + or an entry's Edit days: they don't need it.
     static func used() {
         HomeThisWeekTip().invalidate(reason: .actionPerformed)

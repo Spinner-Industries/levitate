@@ -1,6 +1,5 @@
 import SwiftUI
 import AuthKit
-import TipKit
 
 struct HomeView: View {
     @EnvironmentObject var userSession: UserSession
@@ -63,7 +62,7 @@ struct HomeView: View {
     /// This visit may show its tip, decided as Home appears; the tip itself
     /// waits for the cards above Today, which move the button it points at.
     @State private var tipVisit = false
-    /// The cards are in and the tip is due: it is finding room under its button.
+    /// The cards are in: the tip is finding room under its button.
     @State private var placesTip = false
     @State private var tipSpace = TipSpace()
     /// Blank space under Home's last section, so a short Home can scroll far enough.
@@ -204,7 +203,7 @@ struct HomeView: View {
         }
         .task {
             await loadThroughThisWeek()
-            await offerTip()
+            offerTip()
         }
         .task { latestStudies = await HomeScienceSection.load() }
         .task { await loadFriendsPosts() }
@@ -354,26 +353,28 @@ struct HomeView: View {
         thisWeekTip = nil
     }
 
-    /// Looks for the tip's place once TipKit would show it: Home never
-    /// scrolls for a tip already dismissed or used.
-    private func offerTip() async {
-        guard tipVisit, !Task.isCancelled else { return }
-        for await shows in HomeThisWeekTip().shouldDisplayUpdates where shows {
-            placesTip = tipVisit
-            return
-        }
+    /// Looks for the tip's place, once the cards are in.
+    private func offerTip() {
+        guard !Task.isCancelled else { return }
+        placesTip = tipVisit
     }
 
     /// Runs again whenever the header moves, so the tip waits for the cards to
-    /// settle and for the user to stop scrolling.
+    /// settle and for the user to stop scrolling. Home never scrolls for a tip
+    /// already dismissed or used, but doesn't wait for TipKit to call it
+    /// displayable: on a fresh install's first launch that may never come.
     private func placeTip(_ proxy: ScrollViewProxy) async {
         guard placesTip, let placement = tipSpace.placement(room: tipRoom) else { return }
         try? await Task.sleep(for: .milliseconds(400))
         guard placesTip, !Task.isCancelled else { return }
+        guard let tip = HomeThisWeekTip.unlessUsed() else {
+            placesTip = false
+            return
+        }
         switch placement {
         case .show:
             placesTip = false
-            thisWeekTip = HomeThisWeekTip()
+            thisWeekTip = tip
         case .scroll(let anchor):
             tipScrollRoom = tipRoom
             // The added space has to be laid out before Home can scroll into it.

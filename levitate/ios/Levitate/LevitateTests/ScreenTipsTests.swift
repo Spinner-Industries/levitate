@@ -212,6 +212,24 @@ final class ScreenTipsTests: XCTestCase {
         }
     }
 
+    /// A tip TipKit has never seen may still be pending: Home offers it anyway.
+    func testHomesTipIsOfferedUntilUsedAndAgainAfterShowAgain() async {
+        // Ids TipKit's store on this simulator has never seen.
+        defaults.set(Int.random(in: 1_000_000..<1_000_000_000), forKey: ScreenTips.generationKey)
+        let tip = HomeThisWeekTip.unlessUsed(defaults: defaults)
+        XCTAssertNotNil(tip)
+
+        tip?.invalidate(reason: .actionPerformed)
+        // TipKit may take a moment to record it.
+        for _ in 0..<50 where HomeThisWeekTip.unlessUsed(defaults: defaults) != nil {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertNil(HomeThisWeekTip.unlessUsed(defaults: defaults), "a used tip is offered")
+
+        ScreenTips.showAgain(in: defaults)
+        XCTAssertNotNil(HomeThisWeekTip.unlessUsed(defaults: defaults), "Show Tips Again does not bring it back")
+    }
+
     func testTrainsTipIsOfferedUntilUsedAndAgainAfterShowAgain() async {
         // Ids TipKit's store on this simulator has never seen.
         defaults.set(Int.random(in: 1_000_000..<1_000_000_000), forKey: ScreenTips.generationKey)
