@@ -125,7 +125,7 @@ jobs:
         if: always()
         timeout-minutes: 5
         run: |
-          for udid in $(xcrun simctl list devices | grep "CI-iPhone17 (" | grep -oE "[0-9A-F-]{36}"); do
+          for udid in $(xcrun simctl list devices | grep -E "CI-iPhone(17|13) \(" | grep -oE "[0-9A-F-]{36}"); do
             xcrun simctl shutdown "$udid" 2>/dev/null || true
             xcrun simctl delete "$udid" || true
           done
@@ -143,9 +143,22 @@ jobs:
       - name: Show toolchain
         run: xcodebuild -version
 
-      # CI uses its own dedicated simulator so it never touches the devices you
-      # use for personal testing. Recreate it fresh each run (clearing any
-      # duplicates) and target it by UDID so the destination is unambiguous.
+      # CI uses its own dedicated simulators so it never touches the devices you
+      # use for personal testing. Recreate them fresh each run (clearing any
+      # duplicates) and target them by UDID so the destination is unambiguous.
+      #
+      # Two phones: the iPhone 17, and the iPhone 13, whose smaller screen
+      # (390 x 844 points against 402 x 874) and notch show layout bugs the 17
+      # hides. Both run in this one job, one booted at a time: a second macOS job
+      # would build the app again and wait for another hosted runner. Which tests
+      # run where:
+      #
+      #                     iPhone 17                     iPhone 13
+      #   pull request      unit tests, UI smoke tests    layout tests
+      #   push, nightly,    unit tests, UI tests          UI tests
+      #   manual            (Staging scheme)              (Levitate scheme)
+      #
+      # Both are created here so that an Xcode without one of them fails at once.
       #
       # The runtime is resolved to the newest installed one rather than pinned —
       # see levitate/ios/scripts/newest-sim-runtime.sh for why a runtime older
@@ -153,8 +166,8 @@ jobs:
       - name: Prepare CI simulator
         run: |
           set -eo pipefail
-          for udid in $(xcrun simctl list devices | grep "CI-iPhone17 (" | grep -oE "[0-9A-F-]{36}"); do
-            echo "Removing stale CI-iPhone17 $udid"
+          for udid in $(xcrun simctl list devices | grep -E "CI-iPhone(17|13) \(" | grep -oE "[0-9A-F-]{36}"); do
+            echo "Removing stale CI simulator $udid"
             xcrun simctl delete "$udid"
           done
           RUNTIME=$(bash levitate/ios/scripts/newest-sim-runtime.sh)
@@ -162,6 +175,9 @@ jobs:
           UDID=$(xcrun simctl create "CI-iPhone17" "iPhone 17" "$RUNTIME")
           echo "Created CI-iPhone17 $UDID"
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          UDID=$(xcrun simctl create "CI-iPhone13" "iPhone 13" "$RUNTIME")
+          echo "Created CI-iPhone13 $UDID"
+          echo "SIM_UDID_IPHONE13=$UDID" >> "$GITHUB_ENV"
 
       # Boot the simulator and wait until SpringBoard is up before xcodebuild
       # installs the app and test runner. Left to xcodebuild, a cold boot on this
@@ -197,7 +213,7 @@ jobs:
       # So pull requests run the unit tests here (seconds) and the UI smoke pass
       # once, under the Staging scheme below. Pushes to the release branch, the
       # nightly schedule and manual dispatches also run the UI tests under the
-      # `Levitate` scheme ("Run tests"), so a Release-only UI regression is
+      # `Levitate` scheme ("Run tests (iPhone 13)"), so a Release-only UI regression is
       # caught on merge.
       #
       # Every event runs the unit tests in this step of their own, so that the
@@ -216,10 +232,18 @@ jobs:
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
 
-      # The UI tests under the `Levitate` scheme; the unit tests ran in "Run
-      # unit tests" above. A failed UI test is retried once, as in the Staging
-      # step below, which says why.
-      - name: Run tests
+      # One simulator booted at a time, to spare the runner's memory.
+      - name: Switch to the iPhone 13
+        timeout-minutes: 7
+        run: |
+          xcrun simctl shutdown "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID_IPHONE13" -b
+
+      # The UI tests under the `Levitate` scheme, on the iPhone 13; the Staging
+      # step below runs the same tests on the iPhone 17, so each phone gets a
+      # full pass. The unit tests ran in "Run unit tests" above. A failed UI test
+      # is retried once, as in the Staging step below, which says why.
+      - name: Run tests (iPhone 13)
         if: github.event_name != 'pull_request'
         # Not yet seen on the hosted runner (pull requests skip it). On release
         # branch pushes it runs the same UI smoke pass as the Staging step
@@ -236,10 +260,54 @@ jobs:
           exec bash levitate/ios/scripts/ci-xcodebuild.sh test \
             -project levitate/ios/Levitate/Levitate.xcodeproj \
             -scheme Levitate \
-            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -destination "platform=iOS Simulator,id=$SIM_UDID_IPHONE13" \
             -resultBundlePath TestResults.xcresult \
             -only-testing "LevitateUITests" \
             -skip-testing "LevitateUITests/LevitatePerformanceTests" \
+            -retry-tests-on-failure -test-iterations 2 \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO
+
+      # On pull requests, the UI tests that a smaller screen is likeliest to
+      # break, on the iPhone 13: controls that must be reachable, the sub-tabs,
+      # Home's plan, the largest text sizes, landscape, supersets and cancelling
+      # a set's edit. About 14 minutes, before the long iPhone 17 pass so that a
+      # failure shows early; the whole smoke pass would add over an hour. The rest
+      # runs on the iPhone 13 on release-branch pushes and nightly ("Run tests
+      # (iPhone 13)"). A failed test is retried once, as in the Staging step.
+      #
+      # The class names are checked against the sources first, so that a renamed
+      # class fails here instead of quietly no longer running.
+      - name: Run layout tests (iPhone 13)
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 35
+        env:
+          RUN_FULL_SUITE: '0'
+          LAYOUT_TESTS: >-
+            AccessibilityReachabilityUITests
+            AppLeadsModeLargeTextUITests
+            HomePlanUITests
+            LandscapeSessionUITests
+            SubTabBarUITests
+            WorkoutModeLargeTextUITests
+            WorkoutModeSupersetUITests
+            WorkoutModeUITests/testCancellingAnEditKeepsTheSet
+        run: |
+          only=()
+          for test in $LAYOUT_TESTS; do
+            class=${test%%/*}
+            if ! grep -rqE "class $class\b" levitate/ios/Levitate/LevitateUITests; then
+              echo "::error::No UI test class named $class. Update LAYOUT_TESTS."
+              exit 1
+            fi
+            only+=(-only-testing "LevitateUITests/$test")
+          done
+          exec bash levitate/ios/scripts/ci-xcodebuild.sh test \
+            -project levitate/ios/Levitate/Levitate.xcodeproj \
+            -scheme "Levitate (Staging)" \
+            -destination "platform=iOS Simulator,id=$SIM_UDID_IPHONE13" \
+            -resultBundlePath TestResults-iPhone13.xcresult \
+            "${only[@]}" \
             -retry-tests-on-failure -test-iterations 2 \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
@@ -249,21 +317,19 @@ jobs:
       # previous test step's process tree is already gone (ci-xcodebuild.sh's
       # trap tree-kills it on step exit); --reap is a safety net for a step that
       # was SIGKILLed before its trap ran. Then shut down and delete only CI's own
-      # simulator and create a fresh one so the Staging run starts clean. We do
-      # NOT `simctl shutdown all` or `killall CoreSimulatorService` here: on this
+      # simulators and create a fresh iPhone 17 so the Staging run starts clean.
+      # We do NOT `simctl shutdown all` or `killall CoreSimulatorService` here: on this
       # shared Mac that would kill the developer's booted simulator, and the
       # per-process-group reaping above already reclaims the real memory.
       #
-      # Skipped on pull requests, where only the light unit-test run precedes the
-      # Staging step: it then uses the simulator "Prepare CI simulator" created,
-      # so SIM_UDID is still valid.
+      # On pull requests it is what puts the iPhone 17 back after the layout tests.
       - name: Reclaim memory between test runs
-        if: always() && github.event_name != 'pull_request'
+        if: always()
         timeout-minutes: 12
         run: |
           set -eo pipefail
           bash levitate/ios/scripts/ci-xcodebuild.sh --reap
-          for udid in $(xcrun simctl list devices | grep "CI-iPhone17 (" | grep -oE "[0-9A-F-]{36}"); do
+          for udid in $(xcrun simctl list devices | grep -E "CI-iPhone(17|13) \(" | grep -oE "[0-9A-F-]{36}"); do
             xcrun simctl shutdown "$udid" 2>/dev/null || true
             xcrun simctl delete "$udid" || true
           done
@@ -310,8 +376,8 @@ jobs:
       # change, a different test each time (#60). A test that fails twice
       # still fails the run, and every test that passed only on its retry is
       # listed in the job summary by "Summarize failed and retried tests".
-      # "Run tests" retries the same way on pushes and the nightly run. Unit
-      # tests are never retried: on every event they run in "Run unit tests",
+      # "Run tests (iPhone 13)" retries the same way on pushes and the nightly
+      # run. Unit tests are never retried: on every event they run in "Run unit tests",
       # which passes neither flag.
       - name: Run tests (Staging scheme)
         # ~180 smoke tests at 10-20 s each, one app launch apiece; a full run
@@ -367,9 +433,12 @@ jobs:
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO
 
-      - name: Shutdown simulator
+      - name: Shutdown simulators
         if: always()
-        run: xcrun simctl shutdown "$SIM_UDID" || true
+        run: |
+          for udid in $(xcrun simctl list devices | grep -E "CI-iPhone(17|13) \(" | grep -oE "[0-9A-F-]{36}"); do
+            xcrun simctl shutdown "$udid" 2>/dev/null || true
+          done
 
       # xcodebuild's own "Failing tests:" summary can come out empty, and the
       # result bundles can't be fetched when the account's artifact quota is
@@ -383,7 +452,7 @@ jobs:
         run: |
           found=""
           retried=""
-          for bundle in TestResults-Unit.xcresult TestResults.xcresult TestResults-Staging.xcresult; do
+          for bundle in TestResults-Unit.xcresult TestResults.xcresult TestResults-Staging.xcresult TestResults-iPhone13.xcresult; do
             [ -d "$bundle" ] || continue
             found=1
             if [ "${{ job.status }}" = failure ]; then
@@ -421,6 +490,7 @@ jobs:
             TestResults-Unit.xcresult
             TestResults.xcresult
             TestResults-Staging.xcresult
+            TestResults-iPhone13.xcresult
             TestResults-Performance.xcresult
           retention-days: 7
           if-no-files-found: ignore
