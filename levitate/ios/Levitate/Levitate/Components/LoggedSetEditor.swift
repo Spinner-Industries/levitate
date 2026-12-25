@@ -1,8 +1,10 @@
 import SwiftUI
 
 /// The inline editor a logged set's row opens into: the values the
-/// exercise logs, each side's on an exercise logged side by side, then Save or
-/// Cancel. Delete is here too, so it's reachable without the swipe.
+/// exercise logs, each side's on an exercise logged side by side. Cancel and Save
+/// sit above the fields: below them, a smaller phone's keyboard and its Done bar
+/// covered both. Delete is here too, so it's reachable without the swipe; it stays
+/// at the bottom, away from where the tap that opened the editor landed.
 struct LoggedSetEditor: View {
     let set: LoggedSet
     let exercise: WorkoutExercise
@@ -32,6 +34,11 @@ struct LoggedSetEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { closeButtons }
+                VStack(spacing: 8) { closeButtons }
+            }
+
             switch exercise.exerciseType {
             case "timer", "cardio":
                 side("L", eachSide) { field("Duration (s)", text: $input.durationText, keyboard: .numberPad, .duration, id: "editDurationField") }
@@ -70,10 +77,11 @@ struct LoggedSetEditor: View {
                 Spacer()
             }
 
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { buttons }
-                VStack(spacing: 8) { buttons }
+            Button(role: .destructive, action: onDelete) {
+                Label("Delete", systemImage: "trash")
             }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("editDeleteSet")
         }
         .padding(10)
         .background(Color(.tertiarySystemFill))
@@ -81,12 +89,7 @@ struct LoggedSetEditor: View {
     }
 
     @ViewBuilder
-    private var buttons: some View {
-        Button(role: .destructive, action: onDelete) {
-            Label("Delete", systemImage: "trash")
-        }
-        .buttonStyle(.bordered)
-        .accessibilityIdentifier("editDeleteSet")
+    private var closeButtons: some View {
         Spacer(minLength: 0)
         Button("Cancel", action: onCancel)
             .buttonStyle(.bordered)

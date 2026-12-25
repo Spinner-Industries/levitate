@@ -18,7 +18,8 @@ struct SetInputFocus: Hashable {
     /// Whether this field, once it has the keyboard, scrolls its card so the Log Set
     /// button under the inputs stays above the keyboard too. Not the session note:
     /// it sits below Log Set, and the system already keeps a focused field in view.
-    /// Not a logged set's editor either, which sits above the inputs.
+    /// Not a logged set's editor either, which sits above the inputs and keeps its
+    /// Save and Cancel above its own fields.
     var keepsLogSetInView: Bool {
         field != .note && setID == nil
     }
