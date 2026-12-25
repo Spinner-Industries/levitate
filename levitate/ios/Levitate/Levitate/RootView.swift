@@ -505,7 +505,8 @@ private struct HomePlanUITestHost: View {
                 fetchDetail: { _ in .uiTestYouLead },
                 fetchLogs: { [] },
                 deleteQueued: { _ in },
-                updateQueued: { $0 }
+                updateQueued: { $0 },
+                fetchGettingStarted: nil
             )
         }
     }
@@ -925,7 +926,8 @@ private struct LoadFailureUITestHost: View {
             }
         case .home:
             NavigationStack {
-                HomeView(fetchPlan: { try await LoadFailureUITestStub.failOnce(then: WeekPlan(queued: [], scheduled: [])) })
+                HomeView(fetchPlan: { try await LoadFailureUITestStub.failOnce(then: WeekPlan(queued: [], scheduled: [])) },
+                         fetchGettingStarted: nil)
             }
         case .calendar:
             NavigationStack {
