@@ -38,6 +38,11 @@ final class TipSpaceTests: XCTestCase {
         XCTAssertEqual(space(headerY: 97, hasScrolled: true).placement(room: 900), .show, "a tip taller than the screen still shows")
     }
 
+    func testAHeaderTheUserScrolledAwayHoldsTheTipBack() {
+        XCTAssertNil(space(headerY: -200, hasScrolled: true).placement(room: 160), "above the screen")
+        XCTAssertNil(space(headerY: 1100, hasScrolled: true).placement(room: 160), "below the screen")
+    }
+
     func testNothingIsPlacedBeforeTheHeaderIsMeasured() {
         XCTAssertNil(TipSpace().placement(room: 160))
         XCTAssertNil(TipSpace(viewport: viewport).placement(room: 160), "the week has not loaded")

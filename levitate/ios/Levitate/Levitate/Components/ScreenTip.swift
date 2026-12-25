@@ -134,8 +134,10 @@ struct TipSpace: Equatable {
     /// scrolls once: to the middle, or to the top for a tip too tall for that.
     func placement(room: CGFloat) -> Placement? {
         guard viewport.height > 0, header.height > 0 else { return nil }
+        // Scrolled away again by the user: the tip waits for its button.
+        if hasScrolled { return viewport.intersects(header) ? .show : nil }
         let isBelowTheTop = header.minY >= viewport.minY - 1
-        if hasScrolled || (isBelowTheTop && viewport.maxY - header.maxY >= room) { return .show }
+        if isBelowTheTop && viewport.maxY - header.maxY >= room { return .show }
         return .scroll(to: (viewport.height - header.height) / 2 >= room ? .center : .top)
     }
 }
