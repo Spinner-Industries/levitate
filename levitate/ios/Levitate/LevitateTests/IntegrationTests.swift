@@ -1,7 +1,7 @@
 import XCTest
 @testable import Levitate
 
-/// Profile → Integrations: what each provider's row says and offers, and the
+/// Settings → Integrations: what each provider's row says and offers, and the
 /// result a connect flow comes back with.
 final class IntegrationTests: XCTestCase {
     private func provider(

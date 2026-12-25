@@ -1,7 +1,7 @@
 import PhotosUI
 import SwiftUI
 
-/// Profile → Public Profile: the handle, display name, bio and
+/// Profile → Edit Profile: the handle, display name, bio and
 /// avatar other users see, and who may follow and see activity. For every
 /// level.
 struct EditPublicProfileView: View {
@@ -168,33 +168,6 @@ struct EditPublicProfileView: View {
                 model.setAvatar(from: image)
             }
         }
-    }
-}
-
-/// The top of the Profile tab: avatar, display name and
-/// `@handle`, or a nudge to pick one.
-struct PublicProfileHeader: View {
-    let profile: UserProfile
-
-    var body: some View {
-        HStack(spacing: 14) {
-            ProfileAvatarView(userID: profile.id, version: profile.avatarUpdatedAt)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(profile.displayName ?? profile.name)
-                    .font(.headline)
-                    .accessibilityIdentifier("publicProfileDisplayName")
-                if let handle = profile.handle {
-                    Text("@\(handle)")
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("publicProfileHandle")
-                } else {
-                    Text("No handle yet")
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("publicProfileNoHandle")
-                }
-            }
-        }
-        .padding(.vertical, 4)
     }
 }
 

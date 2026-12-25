@@ -3,7 +3,7 @@ import AuthenticationServices
 import TipKit
 import AuthKit
 
-/// Profile → Integrations: every service the user can connect, with their
+/// Settings → Integrations: every service the user can connect, with their
 /// connection to it. Connect asks the API for the provider's authorization
 /// page, opens it in an in-app web authentication session, and says how it
 /// went when it returns (Google Calendar's connect is finished by the app,

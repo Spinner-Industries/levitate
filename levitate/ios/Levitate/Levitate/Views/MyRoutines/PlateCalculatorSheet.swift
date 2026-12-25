@@ -63,7 +63,7 @@ struct PlateCalculatorSheet: View {
                 }
                 Section {
                 } footer: {
-                    Text("Change the bar weight and plates in Profile → Equipment → Bar & Plates.")
+                    Text("Change the bar weight and plates in Profile → Settings → Bar & Plates.")
                 }
             }
             .navigationTitle("Plates")

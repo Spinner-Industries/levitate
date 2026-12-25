@@ -133,7 +133,7 @@ extension View {
             Button("Allow Notifications") { Task { await notifications.respondToReason(allow: true) } }
             Button("Not Now", role: .cancel) { Task { await notifications.respondToReason(allow: false) } }
         } message: {
-            Text("Levitate can tell you when your rest ends, even with your phone in your pocket. Turn it off any time in Profile → Preferences.")
+            Text("Levitate can tell you when your rest ends, even with your phone in your pocket. Turn it off any time in Profile → Settings.")
         }
     }
 }

@@ -72,7 +72,7 @@ struct OnboardingView: View {
         case .units:
             Form {
                 header("Units", systemImage: AppIcon.bodyweight.systemImage,
-                       detail: "You can change these later in Profile.")
+                       detail: "You can change these later in Profile → Settings.")
                 Section("Weight") {
                     Picker("Weight Units", selection: $weightUnit) {
                         Text("lb").tag("lb")

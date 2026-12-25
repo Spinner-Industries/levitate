@@ -79,7 +79,7 @@ enum BodyRegion {
 /// lighter, or each region by its intensity (the "Muscles worked" diagram).
 /// Draws nothing when no region resolves.
 struct MuscleMapView: View {
-    /// The body drawn, chosen in Profile and stored under `storageKey`.
+    /// The body drawn, chosen in Settings and stored under `storageKey`.
     enum Gender: String, CaseIterable {
         case male, female
 
