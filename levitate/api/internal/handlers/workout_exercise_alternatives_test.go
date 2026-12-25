@@ -419,3 +419,78 @@ func TestWorkouts_UpdateExercise_RejectsAnAlternativeBeforeSavingTheEdit(t *test
 		}
 	}
 }
+
+// #195: the workout editor saves its alternatives with the exercise's own
+// PUT, as the app sends it (the movement and name from the pick, and the
+// exercise_id). The response and the next read both carry the link, so a
+// reopened editor lists the alternative by its exercise.
+func TestWorkouts_UpdateExercise_KeepsALinkedAlternative(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool,
+		"workout_exercise_alternatives", "workout_exercise_sets",
+		"workout_exercises", "workout_supersets", "workouts", "exercises", "movements", "users")
+
+	userID := testutil.User(t, pool)
+	token := testutil.SignedToken(t, userID, testSecret)
+
+	workoutID := createTestWorkout(t, pool, userID, "Editor Linked Alternative WRKT")
+	exerciseID := createTestWorkoutExercise(t, pool, workoutID, "Back Squat")
+	movementID := createTestMovement(t, pool, "Horizontal Press Editor")
+	dumbbellID := createTestExercise(t, pool, movementID, "Bench Press", "dumbbell", nil)
+
+	type linked struct {
+		Alternatives []struct {
+			MovementName string  `json:"movement_name"`
+			ExerciseID   *string `json:"exercise_id"`
+			Exercise     *struct {
+				ExerciseID    string `json:"exercise_id"`
+				EquipmentType string `json:"equipment_type"`
+			} `json:"exercise"`
+		} `json:"alternatives"`
+	}
+	check := func(source string, got linked) {
+		t.Helper()
+		if len(got.Alternatives) != 1 {
+			t.Fatalf("%s: got %d alternatives, want 1", source, len(got.Alternatives))
+		}
+		alt := got.Alternatives[0]
+		if alt.MovementName != "Bench Press" || alt.ExerciseID == nil || *alt.ExerciseID != dumbbellID {
+			t.Errorf("%s: alternative = %q %v, want Bench Press linked to %s", source, alt.MovementName, alt.ExerciseID, dumbbellID)
+		}
+		if alt.Exercise == nil || alt.Exercise.ExerciseID != dumbbellID || alt.Exercise.EquipmentType != "dumbbell" {
+			t.Errorf("%s: exercise = %+v, want %s on dumbbell", source, alt.Exercise, dumbbellID)
+		}
+	}
+
+	resp := doRequest(t, "PUT",
+		fmt.Sprintf("%s/levitate/v1/my-workouts/%s/exercises/%s", srv.URL, workoutID, exerciseID),
+		token, fmt.Sprintf(`{"movement_id":null,"movement_name":"Back Squat","exercise_name":"Back Squat",
+			"exercise_type":"set","section":"main","suggested_sets":3,"suggested_reps":5,
+			"resistance_type":"weight","weight_type":"barbell","laterality":"bilateral","is_bilateral":true,
+			"is_optional":false,
+			"alternatives":[{"movement_id":%q,"movement_name":"Bench Press","sort_order":0,"exercise_id":%q}]}`,
+			movementID, dumbbellID))
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("PUT exercise: got %d, want 200", resp.StatusCode)
+	}
+	var saved linked
+	if err := json.NewDecoder(resp.Body).Decode(&saved); err != nil {
+		t.Fatalf("decode PUT: %v", err)
+	}
+	check("PUT response", saved)
+
+	resp = doRequest(t, "GET", srv.URL+"/levitate/v1/my-workouts/"+workoutID, token, "")
+	defer resp.Body.Close()
+	var detail struct {
+		Exercises []linked `json:"exercises"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&detail); err != nil {
+		t.Fatalf("decode GET: %v", err)
+	}
+	if len(detail.Exercises) != 1 {
+		t.Fatalf("got %d exercises, want 1", len(detail.Exercises))
+	}
+	check("GET workout", detail.Exercises[0])
+}

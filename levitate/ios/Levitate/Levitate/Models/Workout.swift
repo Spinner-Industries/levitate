@@ -322,7 +322,7 @@ struct AlternativeExercise: Codable, Hashable {
 
 /// Write-side model for a single alternative movement. With `exercise_id`
 /// the server takes the movement and name from that exercise.
-struct WorkoutExerciseAlternativeBody: Encodable {
+struct WorkoutExerciseAlternativeBody: Encodable, Equatable {
     let movement_id: String
     let movement_name: String
     let sort_order: Int
@@ -549,7 +549,7 @@ struct WorkoutExercise: Identifiable, Codable {
     let movementInstructions: [String]?
     let exerciseCatalogId: String?
     let sets: [WorkoutExerciseSet]?         // nil when the endpoint doesn't populate sets
-    let alternatives: [WorkoutExerciseAlternative]?  // nil when the endpoint doesn't populate alternatives
+    var alternatives: [WorkoutExerciseAlternative]?  // nil when the endpoint doesn't populate alternatives
     let interval: WorkoutExerciseInterval?  // non-nil only for exercise_type == "interval"
     let cardio: WorkoutExerciseCardio?      // non-nil only for exercise_type == "cardio"
     /// "exercise"; "movement" for a slot shown as "Any <movement>" whose
@@ -674,7 +674,9 @@ struct WorkoutExercise: Identifiable, Codable {
         return rows[setIndex].setType
     }
 
-    var exerciseTypeLabel: String {
+    var exerciseTypeLabel: String { Self.exerciseTypeLabel(exerciseType) }
+
+    static func exerciseTypeLabel(_ exerciseType: String) -> String {
         switch exerciseType {
         case "set":      return "Sets & Reps"
         case "timer":    return "Timer"
