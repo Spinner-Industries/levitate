@@ -1,5 +1,6 @@
 import SwiftUI
 import TipKit
+import UIKit
 
 /// Home's tip, on the This Week header's + button.
 struct HomeThisWeekTip: Tip {
@@ -31,6 +32,13 @@ struct TrainAddWorkoutTip: Tip {
     var title: Text { Text("Your workouts") }
     var message: Text? {
         Text("Tap + to create a workout. Your finished sessions and activities are in History.")
+    }
+
+    /// The tip, nil once it has been closed or used.
+    static func unlessUsed(defaults: UserDefaults = .standard) -> TrainAddWorkoutTip? {
+        let tip = TrainAddWorkoutTip(defaults: defaults)
+        if case .invalidated = tip.status { return nil }
+        return tip
     }
 
     /// Add Workout opened, or History was chosen.
@@ -149,5 +157,32 @@ extension View {
     /// Erased: a result typed by the opened tip would come back as `any View`.
     private func anchoredTip<T: Tip>(_ tip: T, arrowEdge: Edge) -> AnyView {
         AnyView(popoverTip(tip, arrowEdge: arrowEdge))
+    }
+}
+
+/// Runs `perform` each time the screen it is in the background of is fully on
+/// screen: `onAppear` comes before a tab's navigation bar is back in the
+/// window, too early for a tip on a bar button.
+struct ScreenDidAppearReader: UIViewControllerRepresentable {
+    let perform: () -> Void
+
+    func makeUIViewController(context: Context) -> ReaderController {
+        let controller = ReaderController()
+        controller.view.isUserInteractionEnabled = false
+        controller.perform = perform
+        return controller
+    }
+
+    func updateUIViewController(_ controller: ReaderController, context: Context) {
+        controller.perform = perform
+    }
+
+    final class ReaderController: UIViewController {
+        var perform: (() -> Void)?
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            perform?()
+        }
     }
 }
