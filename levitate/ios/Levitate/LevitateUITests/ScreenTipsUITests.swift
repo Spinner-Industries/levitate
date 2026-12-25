@@ -335,22 +335,60 @@ final class ScreenTipsUITests: XCTestCase {
     // MARK: - Progress
 
     func testProgressShowsItsTipOnStrengthAndNoneOnFriends() throws {
-        app.launchArguments += ["--ui-testing-progress"]
-        app.launch()
-        XCTAssertTrue(homeTip.waitForExistence(timeout: 10))
-        closeTip()
-        XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5))
-
-        selectTab("Progress")
-        let strength = app.descendants(matching: .any)["progressLink.strength"]
-        XCTAssertTrue(strength.waitForExistence(timeout: 10))
-        XCTAssertTrue(progressTip.waitForExistence(timeout: 10), "no tip on Progress")
+        openProgressWithItsTip()
         XCTAssertTrue(app.staticTexts[progressTipMessage].exists, "the tip does not mention Checkpoints")
-        XCTAssertFalse(progressTip.frame.intersects(strength.frame), "the tip covers Strength")
 
         let friends = app.segmentedControls["progressSegment"].buttons["Friends"]
         select(friends)
         XCTAssertFalse(progressTip.waitForExistence(timeout: 3), "a tip shows on Friends")
+    }
+
+    /// Strength is below this week, the records and bodyweight: Progress
+    /// brings it on screen for its tip, which is all on screen above it.
+    func testProgressBringsStrengthOnScreenForItsTipAndNotOnceClosed() throws {
+        openProgressWithItsTip()
+
+        let screen = app.windows.firstMatch.frame
+        let tabBarTop = app.tabBars.firstMatch.frame.minY
+        let strength = app.descendants(matching: .any)["progressLink.strength"].frame
+        let checkpoints = app.descendants(matching: .any)["progressLink.checkpoints"].frame
+        XCTAssertGreaterThan(strength.minY, app.segmentedControls["progressSegment"].frame.maxY, "Strength is not on screen")
+        XCTAssertLessThanOrEqual(strength.maxY, tabBarTop, "Strength is not on screen")
+        let close = app.buttons["Close"].firstMatch
+        for part in [progressTip, app.staticTexts[progressTipMessage], close] {
+            XCTAssertTrue(screen.contains(part.frame), "\(part) is cut off")
+            XCTAssertLessThanOrEqual(part.frame.maxY, strength.minY, "\(part) is not above Strength")
+            XCTAssertFalse(part.frame.intersects(checkpoints), "\(part) covers Checkpoints")
+        }
+        XCTAssertTrue(close.isHittable, "Close is not reachable")
+        close.tap()
+        XCTAssertTrue(progressTip.waitForNonExistence(timeout: 5), "Close left the tip")
+
+        // A relaunch that keeps the store: no tip, and Progress stays at its top.
+        app.terminate()
+        app.launchEnvironment["UI_TEST_KEEP_TIPS"] = "1"
+        app.launch()
+        selectTab("Progress")
+        let thisWeek = app.descendants(matching: .any)["progressThisWeek"]
+        XCTAssertTrue(thisWeek.waitForExistence(timeout: 10))
+        XCTAssertFalse(progressTip.waitForExistence(timeout: 3), "the closed tip came back")
+        XCTAssertTrue(thisWeek.isHittable, "Progress scrolled away from its top with no tip to show")
+    }
+
+    func testProgresssTipPutAwayStaysAwayWhileScrolling() throws {
+        openProgressWithItsTip()
+
+        // A tap away from the tip, not on its Close.
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(progressTip.waitForNonExistence(timeout: 5), "a tap outside left the tip")
+
+        app.swipeDown()
+        app.swipeDown()
+        XCTAssertFalse(progressTip.exists, "the tip came back scrolling up")
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(app.descendants(matching: .any)["progressLink.strength"].waitForExistence(timeout: 5))
+        XCTAssertFalse(progressTip.waitForExistence(timeout: 3), "the tip came back over Strength")
     }
 
     // MARK: - Library
@@ -383,6 +421,18 @@ final class ScreenTipsUITests: XCTestCase {
     private var progressTip: XCUIElement { app.staticTexts["Track your lifts"] }
     private var libraryTip: XCUIElement { app.staticTexts["Workouts and programs"] }
     private let progressTipMessage = "Strength shows each lift's trend, and Checkpoints, in this list, test a lift at a fixed load every few weeks."
+
+    /// Progress on its fixture, Home's tip closed on the way.
+    private func openProgressWithItsTip() {
+        app.launchArguments += ["--ui-testing-progress"]
+        app.launch()
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 10))
+        closeTip()
+        XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5))
+
+        selectTab("Progress")
+        XCTAssertTrue(progressTip.waitForExistence(timeout: 10), "no tip on Progress")
+    }
 
     /// An element whose label starts with `name`: a row's label joins its texts.
     private func labelled(_ name: String) -> XCUIElement {
