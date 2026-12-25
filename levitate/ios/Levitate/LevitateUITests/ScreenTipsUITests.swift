@@ -505,7 +505,9 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5))
 
         selectTab("Progress")
-        XCTAssertTrue(progressTip.waitForExistence(timeout: 10), "no tip on Progress")
+        let strength = app.descendants(matching: .any)["progressLink.strength"]
+        XCTAssertTrue(progressTip.waitForExistence(timeout: 10),
+                      "no tip on Progress; Strength is \(strength.exists ? "at \(strength.frame)" : "not in the list")")
     }
 
     /// An element whose label starts with `name`: a row's label joins its texts.

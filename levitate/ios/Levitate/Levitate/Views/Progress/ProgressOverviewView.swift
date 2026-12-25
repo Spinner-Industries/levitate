@@ -101,11 +101,13 @@ struct ProgressOverviewView: View {
                         StrengthProgressView()
                             .onAppear(perform: ProgressStrengthTip.used)
                     } label: {
+                        // On the label: on the link, setting the tip would replace
+                        // the list's row, whose onDisappear would clear it again.
+                        // Above the row: Checkpoints, which the tip names, is below it.
                         Label("Strength", systemImage: AppIcon.strength.systemImage)
+                            .screenTip(strengthTip, arrowEdge: .bottom)
                     }
                     .accessibilityIdentifier("progressLink.strength")
-                    // Above the row: Checkpoints, which the tip names, is below it.
-                    .screenTip(strengthTip, arrowEdge: .bottom)
                     // Put away and scrolled off, it stays away for this visit.
                     .onDisappear { strengthTip = nil }
                     .id(Self.strengthRowID)
