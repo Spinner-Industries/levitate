@@ -139,7 +139,8 @@ extension View {
         }
     }
 
-    private func anchoredTip<T: Tip>(_ tip: T, arrowEdge: Edge) -> some View {
-        popoverTip(tip, arrowEdge: arrowEdge)
+    /// Erased: a result typed by the opened tip would come back as `any View`.
+    private func anchoredTip<T: Tip>(_ tip: T, arrowEdge: Edge) -> AnyView {
+        AnyView(popoverTip(tip, arrowEdge: arrowEdge))
     }
 }
