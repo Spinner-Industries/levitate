@@ -61,7 +61,13 @@ struct HomeView: View {
     @State private var friendsPosts: [ActivityPost] = []
     /// This visit's tip, decided as Home appears; nil when it may not show.
     @State private var thisWeekTip: HomeThisWeekTip?
+    /// The getting started checklist; nil until its first load answers, and
+    /// while a dismissal is on its way.
+    @State private var gettingStarted: GettingStarted?
+    @State private var showAddActivity = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AppNavigation.self) private var navigation: AppNavigation?
     private let fetchPlan: () async throws -> WeekPlan
     private let fetchDetail: (String) async throws -> WorkoutDetail
@@ -71,6 +77,9 @@ struct HomeView: View {
     private let updateQueued: (QueuedWorkout) async throws -> QueuedWorkout
     /// Skips one pinned weekday of a queued workout and returns the server's copy.
     private let skipQueuedDay: (String, Int) async throws -> QueuedWorkout
+    /// Nil leaves the getting started card out.
+    private let fetchGettingStarted: (() async throws -> GettingStarted)?
+    private let dismissGettingStarted: () async throws -> GettingStarted
 
     init(fetchPlan: @escaping () async throws -> WeekPlan = WeekPlan.fetch,
          fetchDetail: @escaping (String) async throws -> WorkoutDetail = { try await APIClient.shared.fetchWorkoutDetail(id: $0) },
@@ -84,13 +93,17 @@ struct HomeView: View {
          },
          skipQueuedDay: @escaping (String, Int) async throws -> QueuedWorkout = {
              try await APIClient.shared.skipQueuedWorkoutDay(id: $0, weekday: $1)
-         }) {
+         },
+         fetchGettingStarted: (() async throws -> GettingStarted)? = { try await APIClient.shared.fetchGettingStarted() },
+         dismissGettingStarted: @escaping () async throws -> GettingStarted = { try await APIClient.shared.dismissGettingStarted() }) {
         self.fetchPlan = fetchPlan
         self.fetchDetail = fetchDetail
         self.fetchLogs = fetchLogs
         self.deleteQueued = deleteQueued
         self.updateQueued = updateQueued
         self.skipQueuedDay = skipQueuedDay
+        self.fetchGettingStarted = fetchGettingStarted
+        self.dismissGettingStarted = dismissGettingStarted
     }
 
     private static let greeting: String = {
@@ -111,6 +124,7 @@ struct HomeView: View {
                         firstWorkoutCard(first, userID: tourUserID)
                     }
                 }
+                gettingStartedSection
                 TogetherHomeSection(model: togetherInvites,
                                     onJoin: { togetherTarget = $0 },
                                     onJoinWithCode: { showJoinWorkout = true })
@@ -144,6 +158,7 @@ struct HomeView: View {
                 HomeFriendsSection(posts: friendsPosts)
                 HomeScienceSection(studies: latestStudies)
             }
+            .animation(reduceMotion ? nil : .default, value: gettingStarted)
             .padding(.horizontal)
             .padding(.bottom, 24)
         }
@@ -159,10 +174,16 @@ struct HomeView: View {
         .navigationDestination(item: $selectedQueuedWorkout) { q in
             WorkoutDetailView(workoutId: q.workoutId ?? "", workoutName: q.workoutName)
         }
-        .onAppear(perform: loadUnfinished)
+        .onAppear {
+            loadUnfinished()
+            reloadGettingStarted()
+        }
         .onAppear(perform: beginTipVisit)
         .onChange(of: isPresenting) { _, presenting in
             if presenting { thisWeekTip = nil }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { reloadGettingStarted() }
         }
         .task { await load() }
         .task { await loadBodyweight() }
@@ -184,6 +205,7 @@ struct HomeView: View {
         .refreshable {
             loadUnfinished()
             await load()
+            await loadGettingStarted()
             await loadDeload()
             await loadPainSuggestions()
             await loadScheduleSuggestion()
@@ -196,14 +218,14 @@ struct HomeView: View {
                 lastBodyweightAt = [lastBodyweightAt, saved.measuredDate].compactMap { $0 }.max()
             }
         }
-        .fullScreenCover(isPresented: $showFreeForm, onDismiss: loadUnfinished) {
+        .fullScreenCover(isPresented: $showFreeForm, onDismiss: sessionClosed) {
             WorkoutModeView(
                 workout: .freeForm,
                 initialExercises: [],
                 onFinished: { Task { await load() } }
             )
         }
-        .fullScreenCover(item: $homeSession, onDismiss: loadUnfinished) { session in
+        .fullScreenCover(item: $homeSession, onDismiss: sessionClosed) { session in
             if session.launch.mode == "appLeads" {
                 AppLeadsModeView(
                     workout: session.launch.workout,
@@ -226,7 +248,7 @@ struct HomeView: View {
                 }
             }
         }
-        .fullScreenCover(item: $combinedSession, onDismiss: loadUnfinished) { launch in
+        .fullScreenCover(item: $combinedSession, onDismiss: sessionClosed) { launch in
             WorkoutModeView(
                 workout: launch.workout,
                 sections: launch.sections,
@@ -237,11 +259,14 @@ struct HomeView: View {
                 Task { await load() }
             }
         }
-        .fullScreenCover(item: $resumedSession, onDismiss: loadUnfinished) { session in
+        .fullScreenCover(item: $resumedSession, onDismiss: sessionClosed) { session in
             resumedSessionContent(session.draft)
         }
         .unfinishedWorkoutPrompt($pendingStart)
-        .sheet(isPresented: $showAddSheet) {
+        .sheet(isPresented: $showAddActivity, onDismiss: reloadGettingStarted) {
+            ActivityEditorSheet(activity: nil, sports: []) { _ in }
+        }
+        .sheet(isPresented: $showAddSheet, onDismiss: reloadGettingStarted) {
             AddQueuedWorkoutSheet { _ in
                 Task { await load() }
             }
@@ -310,7 +335,7 @@ struct HomeView: View {
     private var isPresenting: Bool {
         let sessions: [Bool] = [showFreeForm, homeSession != nil, combinedSession != nil,
                                 resumedSession != nil, pendingStart != nil]
-        let sheets: [Bool] = [togetherTarget != nil, showJoinWorkout, showLogBodyweight, showAddSheet,
+        let sheets: [Bool] = [togetherTarget != nil, showJoinWorkout, showLogBodyweight, showAddSheet, showAddActivity,
                               itemToAssign != nil, itemToEdit != nil, showDiscardUnfinished]
         let alerts: [Bool] = [combineError != nil, removeError != nil, repeatError != nil, skipError != nil]
         return (sessions + sheets + alerts).contains(true)
@@ -423,17 +448,7 @@ struct HomeView: View {
             .font(.title3)
             .foregroundStyle(Color.Theme.accent)
         let text = VStack(alignment: .leading, spacing: 2) { content() }
-        let dismiss = onDismiss.map { onDismiss in
-            Button(action: onDismiss) {
-                Image(systemName: "xmark")
-                    .font(.caption.bold())
-                    .foregroundStyle(.secondary)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(dismissLabel)
-        }
+        let dismiss = onDismiss.map { promptDismissButton(dismissLabel, action: $0) }
         return Group {
             if Self.promptCardStacks(at: dynamicTypeSize) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -460,6 +475,157 @@ struct HomeView: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardStyle()
+    }
+
+    /// A prompt card's ×, with a 44-point target.
+    private func promptDismissButton(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.caption.bold())
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    // MARK: - Getting started
+
+    /// The getting started card waits for the first workout tour to end, so
+    /// Home shows one of the two at a time.
+    @ViewBuilder
+    private var gettingStartedSection: some View {
+        if let tourUserID {
+            FirstWorkoutTourReader(userID: tourUserID) { tourActive in
+                gettingStartedCardIfVisible(tourActive: tourActive)
+            }
+        } else {
+            gettingStartedCardIfVisible(tourActive: false)
+        }
+    }
+
+    @ViewBuilder
+    private func gettingStartedCardIfVisible(tourActive: Bool) -> some View {
+        let healthAvailable = AppleHealthSync.shared.status.available
+        if let checklist = gettingStarted,
+           GettingStarted.isVisible(checklist, tourActive: tourActive, healthAvailable: healthAvailable) {
+            gettingStartedCard(checklist.shownSteps(healthAvailable: healthAvailable))
+                .transition(.opacity)
+        }
+    }
+
+    /// "Getting started": a count, a row per step in the API's order, and ×.
+    private func gettingStartedCard(_ steps: [GettingStarted.Step]) -> some View {
+        let count = "\(steps.filter(\.done).count) of \(steps.count) done"
+        let icon = Image(systemName: "checklist")
+            .font(.title3)
+            .foregroundStyle(Color.Theme.accent)
+            .accessibilityHidden(true)
+        let header = VStack(alignment: .leading, spacing: 2) {
+            Text("Getting started")
+                .font(.subheadline.bold())
+            Text(count)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Getting started, \(count)")
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("gettingStartedHeader")
+        let dismiss = promptDismissButton("Dismiss getting started", action: dismissGettingStartedCard)
+            .accessibilityIdentifier("gettingStartedDismissButton")
+        return VStack(alignment: .leading, spacing: 10) {
+            if Self.promptCardStacks(at: dynamicTypeSize) {
+                HStack(alignment: .top) {
+                    icon
+                    Spacer(minLength: 12)
+                    dismiss
+                }
+                header
+            } else {
+                HStack(spacing: 12) {
+                    icon
+                    header
+                    Spacer()
+                    dismiss
+                }
+            }
+            ForEach(steps) { step in
+                gettingStartedRow(step)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("gettingStartedCard")
+    }
+
+    /// A done row is a filled checkmark and not a button; an open one is an
+    /// empty circle and a chevron that opens where the step is done.
+    @ViewBuilder
+    private func gettingStartedRow(_ step: GettingStarted.Step) -> some View {
+        let label = HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: step.done ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(step.done ? Color.Theme.accent : Color.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(step.key.title)
+                    .font(.subheadline)
+                    .strikethrough(step.done)
+                    .foregroundStyle(step.done ? Color.secondary : Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let hint = step.key.hint, !step.done {
+                    Text(hint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+            if !step.done {
+                Image(systemName: "chevron.right")
+                    .font(.caption.bold())
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        if step.done {
+            label
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(step.key.title)
+                .accessibilityValue("done")
+                .accessibilityIdentifier("gettingStartedRow-\(step.key.rawValue)")
+        } else {
+            Button { openGettingStartedStep(step.key) } label: { label }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(step.key.title)
+                .accessibilityValue("not done")
+                .accessibilityHint(step.key.hint ?? "")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("gettingStartedRow-\(step.key.rawValue)")
+        }
+    }
+
+    private func openGettingStartedStep(_ key: GettingStarted.StepKey) {
+        switch key {
+        case .scheduleWorkout: showAddSheet = true
+        case .finishSession: navigation?.showTrainWorkouts()
+        case .addActivity: showAddActivity = true
+        case .connectIntegration: navigation?.openIntegrations()
+        }
+    }
+
+    /// Hides the card at once; a failed call brings it back with the next load.
+    private func dismissGettingStartedCard() {
+        gettingStarted = nil
+        Task {
+            if let dismissed = try? await dismissGettingStarted() {
+                gettingStarted = dismissed
+            }
+        }
     }
 
     /// "Workout in progress": the session the app was closed in the middle of,
@@ -1041,6 +1207,23 @@ struct HomeView: View {
     }
 
     // MARK: - Data
+
+    /// Nothing shows until the first load answers; a failed load keeps what
+    /// was there.
+    private func loadGettingStarted() async {
+        guard let fetchGettingStarted, let loaded = try? await fetchGettingStarted() else { return }
+        gettingStarted = loaded
+    }
+
+    private func reloadGettingStarted() {
+        Task { await loadGettingStarted() }
+    }
+
+    /// A session's cover closed: what it saved may have ticked a step.
+    private func sessionClosed() {
+        loadUnfinished()
+        reloadGettingStarted()
+    }
 
     private func loadFriendsPosts() async {
         friendsPosts = await HomeFriendsSection.load()

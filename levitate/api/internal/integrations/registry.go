@@ -26,9 +26,12 @@ type Provider struct {
 	// Available is true when the deployment can connect it: its client id
 	// and secret and INTEGRATION_TOKEN_KEY are configured, and outward sends
 	// are on. An unavailable provider is listed, not connectable.
-	Available    bool
-	ClientID     string
-	clientSecret string
+	Available bool
+	// ImportsActivities is true for a provider whose connection brings the
+	// user's activities in; the getting started checklist counts those.
+	ImportsActivities bool
+	ClientID          string
+	clientSecret      string
 	// Revoke, when set, tells the provider a disconnected user's tokens are
 	// no longer wanted.
 	Revoke func(ctx context.Context, tokens db.IntegrationTokens) error
@@ -63,19 +66,22 @@ func NewRegistry(providers ...Provider) *Registry {
 	return &Registry{providers: providers}
 }
 
-// known are the providers and the environment variables holding their OAuth
-// client id and secret.
-var known = []struct{ name, label, idEnv, secretEnv string }{
-	{"strava", "Strava", "STRAVA_CLIENT_ID", "STRAVA_CLIENT_SECRET"},
-	{"google_calendar", "Google Calendar", "GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET"},
-	{"wahoo", "Wahoo", "WAHOO_CLIENT_ID", "WAHOO_CLIENT_SECRET"},
+// known are the providers, the environment variables holding their OAuth
+// client id and secret, and whether they import activities.
+var known = []struct {
+	name, label, idEnv, secretEnv string
+	importsActivities             bool
+}{
+	{"strava", "Strava", "STRAVA_CLIENT_ID", "STRAVA_CLIENT_SECRET", true},
+	{"google_calendar", "Google Calendar", "GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET", false},
+	{"wahoo", "Wahoo", "WAHOO_CLIENT_ID", "WAHOO_CLIENT_SECRET", true},
 }
 
 // AppleHealth is the iOS app's Health workouts. It has no tokens and nothing
 // to configure, so it is always available; its connection row is made by the
 // first batch the app sends.
 func AppleHealth() Provider {
-	return Provider{Name: "apple_health", Label: "Apple Health", Kind: KindDevice, Available: true}
+	return Provider{Name: "apple_health", Label: "Apple Health", Kind: KindDevice, Available: true, ImportsActivities: true}
 }
 
 // FromEnv is every known provider, configured from getenv. tokenKey says
@@ -84,7 +90,8 @@ func AppleHealth() Provider {
 func FromEnv(getenv func(string) string, tokenKey, sendsOff bool) *Registry {
 	r := &Registry{}
 	for _, k := range known {
-		p := Provider{Name: k.name, Label: k.label, Kind: KindOAuth, ClientID: getenv(k.idEnv), clientSecret: getenv(k.secretEnv)}
+		p := Provider{Name: k.name, Label: k.label, Kind: KindOAuth, ImportsActivities: k.importsActivities,
+			ClientID: getenv(k.idEnv), clientSecret: getenv(k.secretEnv)}
 		p.Available = tokenKey && !sendsOff && p.ClientID != "" && p.clientSecret != ""
 		r.providers = append(r.providers, p)
 	}
