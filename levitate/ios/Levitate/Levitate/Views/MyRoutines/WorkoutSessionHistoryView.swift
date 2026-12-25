@@ -75,13 +75,7 @@ struct WorkoutSessionHistoryView: View {
             }
 
             HStack(spacing: 6) {
-                Text("v\(session.workoutVersion)")
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.Theme.accent.opacity(0.12))
-                    .foregroundStyle(Color.Theme.accent)
-                    .clipShape(Capsule())
+                PillBadge(text: "v\(session.workoutVersion)", color: Color.Theme.accent)
 
                 if !session.exerciseNames.isEmpty {
                     Text(session.exerciseNames.joined(separator: ", "))

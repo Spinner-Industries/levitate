@@ -398,13 +398,7 @@ private struct ProfileView: View {
                                 Label("My Coaches", systemImage: "person.2")
                                 Spacer()
                                 if userSession.pendingCoachInviteCount > 0 {
-                                    Text("\(userSession.pendingCoachInviteCount)")
-                                        .font(.caption.bold())
-                                        .foregroundStyle(Color.Theme.onTint)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 3)
-                                        .background(Color.Theme.danger)
-                                        .clipShape(Capsule())
+                                    PillBadge(text: "\(userSession.pendingCoachInviteCount)", color: Color.Theme.danger, isFilled: true)
                                 }
                             }
                         }
@@ -442,13 +436,7 @@ private struct ProfileView: View {
                                     Label("Review Queue", systemImage: AppIcon.reviewQueue.systemImage)
                                     Spacer()
                                     if userSession.pendingAdminReviewCount > 0 {
-                                        Text("\(userSession.pendingAdminReviewCount)")
-                                            .font(.caption.bold())
-                                            .foregroundStyle(Color.Theme.onTint)
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 3)
-                                            .background(Color.Theme.danger)
-                                            .clipShape(Capsule())
+                                        PillBadge(text: "\(userSession.pendingAdminReviewCount)", color: Color.Theme.danger, isFilled: true)
                                     }
                                 }
                             }

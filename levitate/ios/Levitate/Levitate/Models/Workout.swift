@@ -483,6 +483,13 @@ struct Workout: Identifiable, Codable, Hashable {
         defaultSessionMode == "appLeads" ? "App Leads" : "You Lead"
     }
 
+    var exerciseCountText: String { "\(exerciseCount) exercise\(exerciseCount == 1 ? "" : "s")" }
+
+    /// A list row's secondary line: "You Lead · 5 exercises · Climbing".
+    var listDetail: String {
+        ListRowLayout.secondary([sessionModeLabel, exerciseCountText, sportName])
+    }
+
     /// True when the user may reorder exercises during a You Lead session.
     var canReorderExercises: Bool {
         editPermission == "full" || editPermission == "reorder"

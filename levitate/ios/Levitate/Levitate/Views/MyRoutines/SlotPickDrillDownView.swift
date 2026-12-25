@@ -20,7 +20,7 @@ struct SlotPickDrillDownView: View {
                             ForEach(SlotOptionTree.movements(options)) { movement in
                                 NavigationLink(value: movement) {
                                     HStack(spacing: 12) {
-                                        PoseFigureIcon(pose: movement.pose)
+                                        PoseFigureIcon(pose: movement.pose, placeholder: .movement)
                                         Text(movement.name)
                                     }
                                 }
@@ -56,7 +56,7 @@ struct SlotPickDrillDownView: View {
                     } else {
                         NavigationLink(value: family) {
                             HStack(spacing: 12) {
-                                PoseFigureIcon(pose: family.pose)
+                                PoseFigureIcon(pose: family.pose, placeholder: .exercise)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(family.name)
                                     Text(family.options.map(MovementSlotPicker.equipmentLabel).joined(separator: " · "))
@@ -89,7 +89,7 @@ struct SlotPickDrillDownView: View {
             dismiss()
         } label: {
             HStack(spacing: 12) {
-                PoseFigureIcon(pose: option.pose)
+                PoseFigureIcon(pose: option.pose, placeholder: .exercise)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(.primary)
                     if let detail {

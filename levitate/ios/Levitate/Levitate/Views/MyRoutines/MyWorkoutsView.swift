@@ -77,6 +77,7 @@ struct MyWorkoutsView: View {
                             NavigationLink(value: workout) {
                                 workoutRow(workout)
                             }
+                            .cardListRow()
                             .swipeActions(edge: .leading) {
                                 Button("Archive") { archiveRequest = ArchiveRequest(workout) }
                                     .tint(Color.Theme.warning)
@@ -98,6 +99,7 @@ struct MyWorkoutsView: View {
                             NavigationLink(destination: WorkoutDetailView(workoutId: workout.id, workoutName: workout.name)) {
                                 workoutRow(workout, showBadge: true)
                             }
+                            .cardListRow()
                         }
                         .onDelete { offsets in
                             removeFromLibrary(offsets.map { library.professional[$0] })
@@ -108,7 +110,7 @@ struct MyWorkoutsView: View {
                 }
             }
             .id(listVersion)
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
         } empty: {
             ContentUnavailableView {
                 Label("No Workouts", systemImage: AppIcon.workout.systemImage)
@@ -219,39 +221,13 @@ struct MyWorkoutsView: View {
     }
 
     private func workoutRow(_ workout: Workout, showBadge: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(workout.name)
-                    .font(.body)
-                if showBadge {
-                    Spacer()
-                    Text("Pro")
-                        .font(.caption2)
-                        .fontWeight(.semibold)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.Theme.accent.opacity(0.12))
-                        .foregroundStyle(Color.Theme.accent)
-                        .clipShape(Capsule())
-                }
-            }
-            HStack(spacing: 8) {
-                Label(workout.sessionModeLabel, systemImage: "figure.run")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text("·").foregroundStyle(.tertiary)
-                Text("\(workout.exerciseCount) exercise\(workout.exerciseCount == 1 ? "" : "s")")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if let sportName = workout.sportName, !sportName.isEmpty {
-                    Text("·").foregroundStyle(.tertiary)
-                    Label(sportName, systemImage: "medal")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+        ListRow(workout.name, secondary: workout.listDetail) {
+            ListRowPlaceholder(icon: .workout)
+        } badges: {
+            if showBadge {
+                PillBadge(text: "Pro", color: Color.Theme.accent)
             }
         }
-        .padding(.vertical, 2)
     }
 
     private func editLibrary(_ change: (inout MyWorkoutsLibrary) -> Void) {

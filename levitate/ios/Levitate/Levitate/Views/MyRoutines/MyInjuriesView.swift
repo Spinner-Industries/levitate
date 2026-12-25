@@ -151,14 +151,7 @@ struct BodyPartBadge: View {
     }
 
     var body: some View {
-        Text(InjuryLabel.text(bodyPart))
-            .font(.caption2)
-            .fontWeight(.semibold)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(color.opacity(0.15))
-            .foregroundStyle(color)
-            .clipShape(Capsule())
+        PillBadge(text: InjuryLabel.text(bodyPart), color: color)
     }
 }
 

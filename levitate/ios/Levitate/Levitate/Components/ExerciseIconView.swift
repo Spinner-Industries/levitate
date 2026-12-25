@@ -5,9 +5,13 @@ import SwiftUI
 /// specific equipment names like "barbell"/"dumbbell" in resistance_type).
 /// Returns nil if no matching icon exists.
 func weightTypeImageName(for exercise: Exercise) -> String? {
-    guard exercise.exerciseType == "set" else { return nil }
-    let value = exercise.weightType ?? exercise.resistanceType
-    switch value {
+    weightTypeImageName(exerciseType: exercise.exerciseType, weightType: exercise.weightType,
+                        resistanceType: exercise.resistanceType)
+}
+
+func weightTypeImageName(exerciseType: String, weightType: String?, resistanceType: String?) -> String? {
+    guard exerciseType == "set" else { return nil }
+    switch weightType ?? resistanceType {
     case "barbell":      return "barbell"
     case "dumbbell":     return "dumbbell"
     case "kettlebell":   return "kettlebell"
@@ -19,8 +23,8 @@ func weightTypeImageName(for exercise: Exercise) -> String? {
     }
 }
 
-/// A list row's leading icon: the still figure, 40 pt, when there is
-/// a pose; `fallback` (today's icon, or nothing) otherwise.
+/// A list row's leading icon: the still figure when there is
+/// a pose; `fallback` (the item's icon, or a placeholder) otherwise.
 struct PoseFigureIcon<Fallback: View>: View {
     let pose: Pose?
     @ViewBuilder var fallback: () -> Fallback
@@ -28,7 +32,7 @@ struct PoseFigureIcon<Fallback: View>: View {
     var body: some View {
         if let pose {
             PoseFigureView(pose: pose)
-                .frame(width: 40, height: 40)
+                .frame(width: AvatarSize.listRow.points, height: AvatarSize.listRow.points)
                 .accessibilityHidden(true)
         } else {
             fallback()
@@ -36,44 +40,59 @@ struct PoseFigureIcon<Fallback: View>: View {
     }
 }
 
-extension PoseFigureIcon where Fallback == EmptyView {
-    /// For rows that had no icon: the figure, or nothing.
-    init(pose: Pose?) {
-        self.init(pose: pose) { EmptyView() }
+extension PoseFigureIcon where Fallback == ListRowPlaceholder {
+    /// For rows whose item has no icon: the figure, or its concept's symbol.
+    init(pose: Pose?, placeholder: AppIcon) {
+        self.init(pose: pose) { ListRowPlaceholder(icon: placeholder) }
     }
 }
 
 /// Leading icon for an exercise list row.
 /// - An exercise with a pose shows its figure.
 /// - Weight-type exercises show a custom SVG icon keyed on `weightType`.
-/// - Timer/distance exercises use SF Symbols.
+/// - Timed and distance exercises use SF Symbols.
 /// - Falls back to the SF Symbol "dumbbell" when no specific icon is available.
 struct ExerciseIconView: View {
-    let exercise: Exercise
+    private let pose: Pose?
+    private let exerciseType: String
+    private let imageName: String?
+
+    init(exercise: Exercise) {
+        pose = exercise.pose
+        exerciseType = exercise.exerciseType
+        imageName = weightTypeImageName(for: exercise)
+    }
+
+    init(exercise: WorkoutExercise) {
+        pose = exercise.pose
+        exerciseType = exercise.exerciseType
+        imageName = weightTypeImageName(exerciseType: exercise.exerciseType, weightType: exercise.weightType,
+                                        resistanceType: exercise.resistanceType)
+    }
 
     var body: some View {
-        PoseFigureIcon(pose: exercise.pose) {
+        PoseFigureIcon(pose: pose) {
             Group {
-                if let imageName = weightTypeImageName(for: exercise) {
+                if let imageName {
                     Image(imageName)
                         .resizable()
                         .scaledToFit()
                         .frame(width: 26, height: 26)
                 } else {
-                    Image(systemName: systemIconName)
+                    Image(systemName: Self.systemIconName(for: exerciseType))
                         .font(.title3)
                 }
             }
             .foregroundStyle(.secondary)
-            .frame(width: 40)
+            .frame(width: AvatarSize.listRow.points)
         }
     }
 
-    private var systemIconName: String {
-        switch exercise.exerciseType {
-        case "timer":    return "timer"
-        case "distance": return "figure.run"
-        default:         return "dumbbell"
+    static func systemIconName(for exerciseType: String) -> String {
+        switch exerciseType {
+        case "timer", "interval":  return "timer"
+        case "distance", "cardio": return "figure.run"
+        default:                   return "dumbbell"
         }
     }
 }

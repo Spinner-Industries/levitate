@@ -71,6 +71,7 @@ struct MyProgressionsView: View {
                                 ) {
                                     enrolledRow(item)
                                 }
+                                .cardListRow()
                             }
                         } header: {
                             SectionHeader("Enrolled Programs", systemImage: "checkmark.circle")
@@ -83,6 +84,7 @@ struct MyProgressionsView: View {
                                 NavigationLink(value: progression) {
                                     progressionRow(progression)
                                 }
+                                .cardListRow()
                             }
                             .onDelete { offsets in
                                 deleteProgressions(offsets.map { library.custom[$0] })
@@ -93,7 +95,7 @@ struct MyProgressionsView: View {
                     }
                 }
                 .id(listVersion)
-                .listStyle(.insetGrouped)
+                .listStyle(.plain)
             } empty: {
                 ContentUnavailableView {
                     Label("No Progressions", systemImage: AppIcon.progression.systemImage)
@@ -143,96 +145,28 @@ struct MyProgressionsView: View {
     // MARK: - Row views
 
     private func enrolledRow(_ item: EnrolledItem) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                if let icon = item.progression.icon {
-                    MovementIconView(icon: icon, size: 24)
-                }
-                Text(item.progression.name).font(.body)
-                Spacer()
-                enrollmentStatusBadge(item.enrollment)
-            }
-            HStack(spacing: 8) {
-                Text(item.progression.categoryLabel)
-                    .font(.caption)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(Color.Theme.accent.opacity(0.1))
-                    .foregroundStyle(Color.Theme.accent)
-                    .clipShape(Capsule())
-                Text(item.progression.difficulty)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text("·").foregroundStyle(.tertiary)
-                Text("Week \(item.enrollment.lastScheduledWeek)/\(item.progression.totalWeeks)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+        let pace = "Week \(item.enrollment.lastScheduledWeek)/\(item.progression.totalWeeks)"
+        return ListRow(item.progression.name, secondary: item.progression.listDetail(pace: pace)) {
+            ProgressionPictureView(progression: item.progression)
+        } badges: {
+            enrollmentStatusBadge(item.enrollment)
         }
-        .padding(.vertical, 2)
     }
 
     @ViewBuilder
     private func enrollmentStatusBadge(_ enrollment: ProgressionEnrollment) -> some View {
         switch enrollment.status {
-        case "active":
-            Text("Active")
-                .font(.caption2)
-                .fontWeight(.semibold)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Color.Theme.success.opacity(0.12))
-                .foregroundStyle(Color.Theme.success)
-                .clipShape(Capsule())
-        case "completed":
-            Text("Done")
-                .font(.caption2)
-                .fontWeight(.semibold)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Color.secondary.opacity(0.12))
-                .foregroundStyle(.secondary)
-                .clipShape(Capsule())
-        case "paused":
-            Text("Paused")
-                .font(.caption2)
-                .fontWeight(.semibold)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Color.Theme.warning.opacity(0.12))
-                .foregroundStyle(Color.Theme.warning)
-                .clipShape(Capsule())
-        default:
-            EmptyView()
+        case "active":    PillBadge(text: "Active", color: Color.Theme.success)
+        case "completed": PillBadge(text: "Done", color: .secondary)
+        case "paused":    PillBadge(text: "Paused", color: Color.Theme.warning)
+        default:          EmptyView()
         }
     }
 
     private func progressionRow(_ progression: Progression) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                if let icon = progression.icon {
-                    MovementIconView(icon: icon, size: 24)
-                }
-                Text(progression.name).font(.body)
-            }
-            HStack(spacing: 8) {
-                Text(progression.categoryLabel)
-                    .font(.caption)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(Color.Theme.accent.opacity(0.1))
-                    .foregroundStyle(Color.Theme.accent)
-                    .clipShape(Capsule())
-                Text(progression.difficulty)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text("·").foregroundStyle(.tertiary)
-                Text("\(progression.totalWeeks) weeks")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+        ListRow(progression.name, secondary: progression.listDetail(pace: "\(progression.totalWeeks) weeks")) {
+            ProgressionPictureView(progression: progression)
         }
-        .padding(.vertical, 2)
     }
 
     // MARK: - Actions

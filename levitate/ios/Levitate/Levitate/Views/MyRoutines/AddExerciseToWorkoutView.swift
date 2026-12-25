@@ -138,7 +138,7 @@ struct AddExerciseToWorkoutView: View {
                         HStack {
                             Text("Exercise").foregroundStyle(.primary)
                             Spacer()
-                            PoseFigureIcon(pose: selectedExercise?.pose)
+                            PoseFigureIcon(pose: selectedExercise?.pose) { EmptyView() }
                             Text(selectedExercise?.displayName ?? "Select…")
                                 .foregroundStyle(selectedExercise == nil ? .secondary : .primary)
                             Image(systemName: "chevron.right")

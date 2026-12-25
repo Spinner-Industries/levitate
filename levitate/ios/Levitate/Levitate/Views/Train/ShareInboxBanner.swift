@@ -45,7 +45,7 @@ struct ShareInboxBanner: View {
         let busy = model.busy.contains(share.id)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
-                ProfileAvatarView(userID: share.from.id, version: share.from.avatarUpdatedAt, size: 36)
+                ProfileAvatarView(userID: share.from.id, version: share.from.avatarUpdatedAt, size: .listRow)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(WorkoutShareRules.headline(share))
                         .font(.subheadline.weight(.semibold))

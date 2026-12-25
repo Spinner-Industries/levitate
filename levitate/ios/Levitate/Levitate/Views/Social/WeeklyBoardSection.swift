@@ -93,7 +93,7 @@ struct BoardRow: View {
                 .font(.headline.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 20)
-            ProfileAvatarView(userID: entry.userID, version: entry.avatarUpdatedAt, size: 36)
+            ProfileAvatarView(userID: entry.userID, version: entry.avatarUpdatedAt, size: .listRow)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.name)
                     .font(.subheadline.bold())

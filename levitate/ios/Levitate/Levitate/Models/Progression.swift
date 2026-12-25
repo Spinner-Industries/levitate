@@ -39,6 +39,12 @@ struct Progression: Identifiable, Codable, Hashable {
         }
     }
 
+    /// A list row's secondary line: "Full Body · Beginner · " and the `pace`,
+    /// the length or progress the list shows.
+    func listDetail(pace: String) -> String {
+        ListRowLayout.secondary([categoryLabel, difficulty, pace])
+    }
+
     var weeklyWorkouts: [String: [ProgressionWorkoutEntry]] {
         guard let data = structure.data(using: .utf8),
               let dict = try? JSONDecoder().decode([String: [ProgressionWorkoutEntry]].self, from: data) else {
