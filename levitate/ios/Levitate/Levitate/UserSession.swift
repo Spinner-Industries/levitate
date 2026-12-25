@@ -94,6 +94,7 @@ class UserSession: ObservableObject {
         CrashReportQueue.shared.claim(by: fetched.id)
         ActivityQueue.shared.claim(by: fetched.id)
         WorkoutDraftStore.shared.release(to: fetched.id)
+        Task { await ExerciseSidesStore.shared.refresh() }
         persist()
         await saveAppleProvidedNameIfNeeded()
         await loadCoachRelationships()
@@ -269,7 +270,8 @@ class UserSession: ObservableObject {
         draftStore: WorkoutDraftStore = .shared,
         activities: ActivityQueue = .shared,
         activityCache: ActivityCache = .shared,
-        appleHealth: AppleHealthSync = .shared
+        appleHealth: AppleHealthSync = .shared,
+        exerciseSides: ExerciseSidesStore = .shared
     ) {
         // A queued bug or crash report belongs to this account; never send it
         // as the next one.
@@ -285,6 +287,8 @@ class UserSession: ObservableObject {
         // The cached activities are one account's history; never show them to
         // the next.
         activityCache.removeAll()
+        // Nor start their exercises on the sides this account chose.
+        exerciseSides.removeAll()
         // Apple Health's anchor says what this account was sent; the next
         // account connects afresh.
         appleHealth.forget()

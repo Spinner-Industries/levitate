@@ -87,6 +87,11 @@ Inside a version:
 `user_workout_library` holds the catalog workouts a user has added to their
 library, and `workout_shares` workouts sent from one user to another.
 
+`user_exercise_sides` holds the laterality a user chose for an exercise during
+a session, one row per user and exercise (by name and implement). The iOS app
+starts their later sessions with it, in any workout, except where the workout
+pins the exercise to its left or right side.
+
 ## Logging
 
 A **workout log** (`workout_logs`) is one finished session: its workout
