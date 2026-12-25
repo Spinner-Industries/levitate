@@ -201,6 +201,44 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Plan your week'")).count, 1, "more than one tip")
     }
 
+    /// Train's + is in the navigation bar, which stays put while another tab
+    /// shows: its tip has to come back on a plain switch of tabs.
+    func testShowTipsAgainBringsTrainsTipBackOnASwitchOfTabs() throws {
+        app.launchArguments += ["--ui-testing-free-tier"]
+        app.launch()
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 10))
+        closeTip()
+        XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5))
+
+        // Use the tip up with +.
+        selectTab("Train")
+        XCTAssertTrue(trainTip.waitForExistence(timeout: 10), "no tip on Train")
+        tap(app.buttons["addWorkoutButton"], until: app.navigationBars["New Workout"])
+        app.navigationBars["New Workout"].buttons["Cancel"].tapWhenHittable()
+        XCTAssertTrue(app.navigationBars["New Workout"].waitForNonExistence(timeout: 5))
+
+        // Twice: after + used the tip, then after Close did.
+        for use in ["+", "Close"] {
+            selectTab("Profile")
+            let again = app.buttons["showTipsAgainButton"]
+            scrollUntilHittable(again)
+            again.tap()
+            let confirmed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Tips will show again'"), object: again)
+            XCTAssertEqual(XCTWaiter().wait(for: [confirmed], timeout: 5), .completed, "the row does not confirm it")
+
+            selectTab("Train")
+            XCTAssertTrue(trainTip.waitForExistence(timeout: 10), "Train's tip did not come back after \(use) used it")
+            XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Your workouts'")).count, 1, "more than one tip")
+            closeTip()
+            XCTAssertTrue(trainTip.waitForNonExistence(timeout: 5), "Close left the tip")
+        }
+
+        selectTab("Progress")
+        selectTab("Train")
+        XCTAssertTrue(app.buttons["addWorkoutButton"].waitForExistence(timeout: 10))
+        XCTAssertFalse(trainTip.waitForExistence(timeout: 3), "the closed tip came back")
+    }
+
     func testShowTipsOffShowsNoTipAndDisablesShowTipsAgain() throws {
         app.launchArguments += ["--ui-testing-free-tier"]
         app.launch()

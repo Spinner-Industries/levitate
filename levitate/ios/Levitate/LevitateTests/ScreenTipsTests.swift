@@ -1,3 +1,4 @@
+import TipKit
 import XCTest
 @testable import Levitate
 
@@ -209,6 +210,23 @@ final class ScreenTipsTests: XCTestCase {
             ScreenTips.showAgain(in: defaults)
             XCTAssertTrue(seen.insert(TrainAddWorkoutTip(defaults: defaults).id).inserted)
         }
+    }
+
+    func testTrainsTipIsOfferedUntilUsedAndAgainAfterShowAgain() async {
+        // Ids TipKit's store on this simulator has never seen.
+        defaults.set(Int.random(in: 1_000_000..<1_000_000_000), forKey: ScreenTips.generationKey)
+        let tip = TrainAddWorkoutTip.unlessUsed(defaults: defaults)
+        XCTAssertNotNil(tip)
+
+        tip?.invalidate(reason: .actionPerformed)
+        // TipKit may take a moment to record it.
+        for _ in 0..<50 where TrainAddWorkoutTip.unlessUsed(defaults: defaults) != nil {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertNil(TrainAddWorkoutTip.unlessUsed(defaults: defaults), "a used tip is offered")
+
+        ScreenTips.showAgain(in: defaults)
+        XCTAssertNotNil(TrainAddWorkoutTip.unlessUsed(defaults: defaults), "Show Tips Again does not bring it back")
     }
 
     // MARK: - A workout's tip
