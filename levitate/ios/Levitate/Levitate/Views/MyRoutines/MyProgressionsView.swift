@@ -54,90 +54,87 @@ struct MyProgressionsView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            LoadStateView(library, failedTitle: "Couldn't Load Progressions", retry: load) { library in
-                List {
-                    if !library.enrolled.isEmpty {
-                        Section {
-                            ForEach(library.enrolled) { item in
-                                NavigationLink(destination:
-                                    ProgressionEnrollmentView(
-                                        progression: item.progression,
-                                        enrollment: item.enrollment,
-                                        onDeleted: { id in
-                                            editLibrary { $0.enrolled.removeAll { $0.enrollment.id == id } }
-                                        }
-                                    )
-                                ) {
-                                    enrolledRow(item)
-                                }
+        LoadStateView(library, failedTitle: "Couldn't Load Progressions", retry: load) { library in
+            List {
+                if !library.enrolled.isEmpty {
+                    Section {
+                        ForEach(library.enrolled) { item in
+                            NavigationLink(destination:
+                                ProgressionEnrollmentView(
+                                    progression: item.progression,
+                                    enrollment: item.enrollment,
+                                    onDeleted: { id in
+                                        editLibrary { $0.enrolled.removeAll { $0.enrollment.id == id } }
+                                    }
+                                )
+                            ) {
+                                enrolledRow(item)
                             }
-                        } header: {
-                            SectionHeader("Enrolled Programs", systemImage: "checkmark.circle")
                         }
+                    } header: {
+                        SectionHeader("Enrolled Programs", systemImage: "checkmark.circle")
                     }
+                }
 
-                    if !library.custom.isEmpty {
-                        Section {
-                            ForEach(library.custom) { progression in
-                                NavigationLink(value: progression) {
-                                    progressionRow(progression)
-                                }
-                            }
-                            .onDelete { offsets in
-                                deleteProgressions(offsets.map { library.custom[$0] })
-                            }
-                        } header: {
-                            SectionHeader("My Progressions", systemImage: AppIcon.progression.systemImage)
-                        }
-                    }
-                }
-                .id(listVersion)
-                .listStyle(.insetGrouped)
-            } empty: {
-                ContentUnavailableView {
-                    Label("No Progressions", systemImage: AppIcon.progression.systemImage)
-                } description: {
-                    Text("Enroll in a program from the Library, or create your own progression.")
-                } actions: {
-                    Button("Browse the Library") { navigation?.browseLibrary(.progressions) }
-                        .buttonStyle(.borderedProminent)
-                    Button("Create") { showAdd = true }
-                        .buttonStyle(.bordered)
-                }
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showAdd = true } label: {
-                        Image(systemName: "plus")
-                    }
-                }
-            }
-            .navigationDestination(for: Progression.self) { progression in
-                ProgressionDetailView(
-                    progression: progression,
-                    onUpdated: { updated in
-                        // Match on rootId: editing creates a new version (new id, same rootId).
-                        editLibrary { library in
-                            if let i = library.custom.firstIndex(where: { $0.rootId == updated.rootId }) {
-                                library.custom[i] = updated
+                if !library.custom.isEmpty {
+                    Section {
+                        ForEach(library.custom) { progression in
+                            NavigationLink(value: progression) {
+                                progressionRow(progression)
                             }
                         }
-                    },
-                    onDeleted: { rootId in
-                        editLibrary { $0.custom.removeAll { $0.rootId == rootId } }
+                        .onDelete { offsets in
+                            deleteProgressions(offsets.map { library.custom[$0] })
+                        }
+                    } header: {
+                        SectionHeader("My Progressions", systemImage: AppIcon.progression.systemImage)
                     }
-                )
-            }
-            .sheet(isPresented: $showAdd) {
-                AddProgressionView { newProgression in
-                    editLibrary { $0.custom.insert(newProgression, at: 0) }
                 }
             }
-            .errorAlert("Couldn't Delete Progression", error: $deleteError)
-            .task { await load() }
+            .id(listVersion)
+            .listStyle(.insetGrouped)
+        } empty: {
+            ContentUnavailableView {
+                Label("No Progressions", systemImage: AppIcon.progression.systemImage)
+            } description: {
+                Text("Enroll in a program from the Library, or create your own progression.")
+            } actions: {
+                Button("Browse the Library") { navigation?.browseLibrary(.progressions) }
+                    .buttonStyle(.borderedProminent)
+                Button("Create") { showAdd = true }
+                    .buttonStyle(.bordered)
+            }
         }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showAdd = true } label: {
+                    Image(systemName: "plus")
+                }
+            }
+        }
+        .navigationDestination(for: Progression.self) { progression in
+            ProgressionDetailView(
+                progression: progression,
+                onUpdated: { updated in
+                    // Match on rootId: editing creates a new version (new id, same rootId).
+                    editLibrary { library in
+                        if let i = library.custom.firstIndex(where: { $0.rootId == updated.rootId }) {
+                            library.custom[i] = updated
+                        }
+                    }
+                },
+                onDeleted: { rootId in
+                    editLibrary { $0.custom.removeAll { $0.rootId == rootId } }
+                }
+            )
+        }
+        .sheet(isPresented: $showAdd) {
+            AddProgressionView { newProgression in
+                editLibrary { $0.custom.insert(newProgression, at: 0) }
+            }
+        }
+        .errorAlert("Couldn't Delete Progression", error: $deleteError)
+        .task { await load() }
     }
 
     // MARK: - Row views

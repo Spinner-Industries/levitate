@@ -1167,8 +1167,9 @@ struct WorkoutModeView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if let target {
                         Text(target)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(Theme.TypeScale.number)
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 0)
@@ -1845,7 +1846,7 @@ struct WorkoutModeView: View {
                 Text(names)
                     .font(.subheadline.bold())
                     .foregroundStyle(.primary)
-                    .lineLimit(2)
+                    .lineLimit(SessionLayout.previewLineLimit(2, typeSize: dynamicTypeSize))
                 Spacer()
                 if group.isFinished {
                     SetLoggedCheck(bounces: justFinished(members))

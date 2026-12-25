@@ -32,14 +32,16 @@ struct MyExercisesView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            InlineSearchBar(text: $searchText, prompt: "Search exercises")
-                .padding(.horizontal, 8)
-            typeFilter
-            Divider()
-            contentArea
+        contentArea
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                InlineSearchBar(text: $searchText, prompt: "Search exercises")
+                    .padding(.horizontal, 8)
+                typeFilter
+                Divider()
+            }
+            .background(.bar)
         }
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button { showCatalog = true } label: {

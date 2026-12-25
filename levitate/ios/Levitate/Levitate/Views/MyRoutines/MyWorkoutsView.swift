@@ -121,7 +121,6 @@ struct MyWorkoutsView: View {
                     .buttonStyle(.bordered)
             }
         }
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // An item of its own while the tip may show: a tip added to
                 // the bar's existing item does not come up after a switch of tabs.

@@ -966,19 +966,22 @@ struct AppLeadsModeView: View {
             // Up next — shows next set for same exercise, or next exercise on last set
             let (upNextName, upNextDetail) = upNextInProgress
             if !upNextName.isEmpty {
-                HStack(spacing: 4) {
+                let upNextLayout = SessionLayout.stacksControls(typeSize: dynamicTypeSize)
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                    : AnyLayout(HStackLayout(spacing: 4))
+                upNextLayout {
                     Text("Up next:")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(upNextName)
                         .font(.caption.bold())
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(SessionLayout.previewLineLimit(1, typeSize: dynamicTypeSize))
                     if let detail = upNextDetail {
                         Text("· \(detail)")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .lineLimit(SessionLayout.previewLineLimit(1, typeSize: dynamicTypeSize))
                     }
                 }
             }
@@ -1213,8 +1216,7 @@ struct AppLeadsModeView: View {
 
             if !ex.summaryLine.isEmpty {
                 Text(ex.summaryLine)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(Theme.TypeScale.number)
             }
         }
     }
@@ -1284,7 +1286,7 @@ struct AppLeadsModeView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(option.slotTitle ?? option.displayName).font(.headline)
                                     if !choicePrescription(option).isEmpty {
-                                        Text(choicePrescription(option)).font(.subheadline).foregroundStyle(.secondary)
+                                        Text(choicePrescription(option)).font(Theme.TypeScale.number)
                                     }
                                 }
                                 Spacer()
@@ -1607,7 +1609,8 @@ struct AppLeadsModeView: View {
                         // something the user has to fill in by hand.
                         let typedDuration = GuidedTimedSet.hasTypedDuration(input.wrappedValue.durationText)
                         HStack(spacing: 8) {
-                            TextField(isExerciseCounting ? String(exerciseSecondsCounted) : "Duration",
+                            TextField(isExerciseCounting ? String(exerciseSecondsCounted)
+                                        : SessionLayout.fieldPlaceholder("Duration", typeSize: dynamicTypeSize),
                                       text: input.durationText)
                                 .keyboardType(.numberPad)
                                 .textFieldStyle(.roundedBorder)
@@ -1617,7 +1620,8 @@ struct AppLeadsModeView: View {
                                 .focused($focusedInput, equals: focusKey(.duration))
                             Text("sec")
                                 .foregroundStyle(.secondary)
-                                .frame(width: 32)
+                                .fixedSize()
+                                .frame(minWidth: 32)
                         }
                         if isExerciseCounting {
                             Text(typedDuration
@@ -1635,31 +1639,35 @@ struct AppLeadsModeView: View {
                 if isUnilateral {
                     VStack(spacing: 6) {
                         HStack(spacing: 8) {
-                            Text("L").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
-                            TextField("Distance", text: input.distanceText)
+                            SideLabel("L")
+                            TextField(SessionLayout.fieldPlaceholder("Distance", typeSize: dynamicTypeSize), text: input.distanceText)
                                 .keyboardType(.decimalPad)
                                 .textFieldStyle(.roundedBorder)
                                 .focused($focusedInput, equals: focusKey(.distance))
-                            Text(ex.distanceUnit ?? "m").foregroundStyle(.secondary).frame(width: 32)
+                                .accessibilityLabel("Distance")
+                            Text(ex.distanceUnit ?? "m").foregroundStyle(.secondary).fixedSize().frame(minWidth: 32)
                         }
                         HStack(spacing: 8) {
-                            Text("R").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
-                            TextField("Distance", text: input.distanceRightText)
+                            SideLabel("R")
+                            TextField(SessionLayout.fieldPlaceholder("Distance", typeSize: dynamicTypeSize), text: input.distanceRightText)
                                 .keyboardType(.decimalPad)
                                 .textFieldStyle(.roundedBorder)
                                 .focused($focusedInput, equals: focusKey(.distanceRight))
-                            Text(ex.distanceUnit ?? "m").foregroundStyle(.secondary).frame(width: 32)
+                                .accessibilityLabel("Distance")
+                            Text(ex.distanceUnit ?? "m").foregroundStyle(.secondary).fixedSize().frame(minWidth: 32)
                         }
                     }
                 } else {
                     HStack(spacing: 8) {
-                        TextField("Distance", text: input.distanceText)
+                        TextField(SessionLayout.fieldPlaceholder("Distance", typeSize: dynamicTypeSize), text: input.distanceText)
                             .keyboardType(.decimalPad)
                             .textFieldStyle(.roundedBorder)
                             .focused($focusedInput, equals: focusKey(.distance))
+                            .accessibilityLabel("Distance")
                         Text(ex.distanceUnit ?? "m")
                             .foregroundStyle(.secondary)
-                            .frame(width: 32)
+                            .fixedSize()
+                            .frame(minWidth: 32)
                     }
                 }
             default:
@@ -1735,7 +1743,7 @@ struct AppLeadsModeView: View {
             VStack(spacing: 6) {
                 sideLayout {
                     HStack(spacing: 8) {
-                        Text("L").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
+                        SideLabel("L")
                         TextField("Reps", text: input.leftRow(.reps))
                             .keyboardType(.numberPad)
                             .textFieldStyle(.roundedBorder)
@@ -1748,7 +1756,7 @@ struct AppLeadsModeView: View {
                 }
                 sideLayout {
                     HStack(spacing: 8) {
-                        Text("R").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
+                        SideLabel("R")
                         TextField("Reps", text: input.rightRow(.reps))
                             .keyboardType(.numberPad)
                             .textFieldStyle(.roundedBorder)
@@ -2069,35 +2077,42 @@ struct AppLeadsModeView: View {
                 .opacity(0.96)
                 .ignoresSafeArea()
 
-            VStack(spacing: 24) {
-                Text("Get Ready")
-                    .font(.title2.bold())
+            // Scrolls once accessibility text sizes make it taller than the
+            // screen, like the rest overlay.
+            ScrollView {
+                VStack(spacing: 24) {
+                    Text("Get Ready")
+                        .font(.title2.bold())
 
-                Text(formatTime(setupSecondsRemaining))
-                    .font(.system(size: 72, weight: .bold, design: .monospaced))
-                    .contentTransition(.numericText())
-                    .animation(.default, value: setupSecondsRemaining)
-                    .foregroundStyle(Color.Theme.accent)
+                    Text(formatTime(setupSecondsRemaining))
+                        .font(.system(size: 72, weight: .bold, design: .monospaced))
+                        .contentTransition(.numericText())
+                        .animation(.default, value: setupSecondsRemaining)
+                        .foregroundStyle(Color.Theme.accent)
 
-                if let first = slots.first?.members.first {
-                    VStack(spacing: 4) {
-                        Text("First up")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text(first.exerciseName)
-                            .font(.headline)
-                        if !first.summaryLine.isEmpty {
-                            Text(first.summaryLine)
+                    if let first = slots.first?.members.first {
+                        VStack(spacing: 4) {
+                            Text("First up")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                            Text(first.exerciseName)
+                                .font(.headline)
+                            if !first.summaryLine.isEmpty {
+                                Text(first.summaryLine)
+                                    .font(Theme.TypeScale.number)
+                            }
                         }
                     }
-                }
 
-                Button("Skip") { skipSetup() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    Button("Skip") { skipSetup() }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
             }
+            .defaultScrollAnchor(.center, for: .alignment)
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 

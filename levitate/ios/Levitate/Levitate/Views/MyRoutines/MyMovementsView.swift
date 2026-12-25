@@ -34,14 +34,16 @@ struct MyMovementsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            InlineSearchBar(text: $searchText, prompt: "Search movements")
-                .padding(.horizontal, 8)
-            categoryFilter
-            Divider()
-            contentArea
+        contentArea
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                InlineSearchBar(text: $searchText, prompt: "Search movements")
+                    .padding(.horizontal, 8)
+                categoryFilter
+                Divider()
+            }
+            .background(.bar)
         }
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button { showCatalog = true } label: {

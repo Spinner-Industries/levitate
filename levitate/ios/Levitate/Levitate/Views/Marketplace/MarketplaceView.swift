@@ -15,9 +15,7 @@ struct MarketplaceView: View {
     @State private var progressionsTip: LibraryProgressionsTip?
 
     var body: some View {
-        VStack(spacing: 0) {
-            SubTabBar(selection: $selectedTab, tip: progressionsTip, tipTab: .progressions)
-
+        Group {
             switch selectedTab {
             case .workouts:
                 MarketplaceWorkoutsView()
@@ -26,6 +24,12 @@ struct MarketplaceView: View {
             case .coaches:
                 MarketplaceCoachesView()
             }
+        }
+        // An inset, not a stack above the list: the large title collapses only
+        // for a list that reaches the navigation bar.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            SubTabBar(selection: $selectedTab, tip: progressionsTip, tipTab: .progressions)
+                .background(.bar)
         }
         .onAppear {
             let opensElsewhere = navigation?.libraryTab != nil

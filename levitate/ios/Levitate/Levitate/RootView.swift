@@ -947,7 +947,9 @@ private struct LoadFailureUITestHost: View {
                 )
             }
         case .myProgressions:
-            MyProgressionsView(fetchLibrary: { try await LoadFailureUITestStub.failOnce(then: MyProgressionsLibrary()) })
+            NavigationStack {
+                MyProgressionsView(fetchLibrary: { try await LoadFailureUITestStub.failOnce(then: MyProgressionsLibrary()) })
+            }
         case .myExercises:
             // Nested in a VStack under Train's sub-tab bar, as Train hosts it.
             NavigationStack {

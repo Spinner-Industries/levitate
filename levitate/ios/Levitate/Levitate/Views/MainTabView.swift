@@ -103,7 +103,7 @@ struct MainTabView: View {
                     .diagnosticsScreen("Train")
                     .navigationTitle("Train")
                     .bugReportToolbarItem()
-                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationBarTitleDisplayMode(Theme.TypeScale.screenTitle)
             }
             .tabItem { Label("Train", systemImage: AppIcon.train.systemImage) }
             .tag(AppNavigation.Tab.train)
@@ -120,7 +120,7 @@ struct MainTabView: View {
                     .diagnosticsScreen("Library")
                     .navigationTitle("Library")
                     .bugReportToolbarItem()
-                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationBarTitleDisplayMode(Theme.TypeScale.screenTitle)
             }
             .tabItem { Label("Library", systemImage: AppIcon.library.systemImage) }
             .tag(AppNavigation.Tab.library)
@@ -580,7 +580,7 @@ private struct ProfileView: View {
             .navigationTitle("Profile")
             .onDisappear { tipsShownAgain = false }
             .bugReportToolbarItem()
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(Theme.TypeScale.screenTitle)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Edit") { showEditProfile = true }

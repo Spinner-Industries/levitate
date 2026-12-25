@@ -30,10 +30,13 @@ struct MarketplaceWorkoutsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            sportFilter
-            Divider()
-            contentArea
+        contentArea
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                sportFilter
+                Divider()
+            }
+            .background(.bar)
         }
         .searchable(text: $searchText, prompt: "Search workouts")
         .navigationDestination(for: Workout.self) { workout in

@@ -184,7 +184,7 @@ struct HomeView: View {
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tipSpace.viewport = $0 }
         .navigationTitle("Home")
         .bugReportToolbarItem()
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(Theme.TypeScale.screenTitle)
         .navigationDestination(item: $selectedScheduledWorkout) { sw in
             WorkoutDetailView(scheduledWorkout: sw)
         }

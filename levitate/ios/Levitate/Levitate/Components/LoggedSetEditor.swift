@@ -15,6 +15,7 @@ struct LoggedSetEditor: View {
     let onDelete: () -> Void
 
     @State private var input: ExerciseInput
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(set: LoggedSet, exercise: WorkoutExercise, focus: FocusState<SetInputFocus?>.Binding,
          onSave: @escaping (ExerciseInput) -> Void,
@@ -103,7 +104,7 @@ struct LoggedSetEditor: View {
     private func side<Content: View>(_ label: String, _ shows: Bool, @ViewBuilder content: () -> Content) -> some View {
         HStack(spacing: 8) {
             if shows {
-                Text(label).font(.caption.bold()).foregroundStyle(.secondary).fixedSize()
+                SideLabel(label)
             }
             content()
         }
@@ -122,7 +123,7 @@ struct LoggedSetEditor: View {
 
     private func field(_ title: String, text: Binding<String>, keyboard: UIKeyboardType,
                        _ kind: SetInputFocus.Field, id: String) -> some View {
-        TextField(title, text: text)
+        TextField(SessionLayout.fieldPlaceholder(title, typeSize: dynamicTypeSize), text: text)
             .keyboardType(keyboard)
             .textFieldStyle(.roundedBorder)
             .focused(focus, equals: SetInputFocus(exerciseID: exercise.id, field: kind, setID: set.id))

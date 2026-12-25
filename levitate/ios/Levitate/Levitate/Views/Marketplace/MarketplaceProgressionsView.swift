@@ -25,10 +25,13 @@ struct MarketplaceProgressionsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            categoryFilter
-            Divider()
-            contentArea
+        contentArea
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                categoryFilter
+                Divider()
+            }
+            .background(.bar)
         }
         .searchable(text: $searchText, prompt: "Search progressions")
         .navigationDestination(for: Progression.self) { progression in
