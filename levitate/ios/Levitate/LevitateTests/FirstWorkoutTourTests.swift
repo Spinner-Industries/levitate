@@ -32,14 +32,16 @@ final class FirstWorkoutTourTests: XCTestCase {
 
     func testBeginsWhenAStarterWorkoutIsAdded() async {
         let model = OnboardingModel(profile: Self.profile())
-        for _ in 0..<4 { model.advance() }
+        // Three welcome cards, then units, experience and focus.
+        while !model.isLastStep { model.advance() }
         await finishOnboarding(model.answers(finished: true))
         XCTAssertTrue(FirstWorkoutTour.isActive(for: userID, in: defaults))
     }
 
     func testBeginsOnIllBuildMyOwn() async {
         let model = OnboardingModel(profile: Self.profile())
-        for _ in 0..<4 { model.advance() }
+        // Three welcome cards, then units, experience and focus.
+        while !model.isLastStep { model.advance() }
         XCTAssertTrue(model.isLastStep)
         await finishOnboarding(model.answers(finished: true))
         XCTAssertTrue(FirstWorkoutTour.isActive(for: userID, in: defaults))

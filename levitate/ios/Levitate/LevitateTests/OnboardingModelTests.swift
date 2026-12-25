@@ -25,7 +25,7 @@ final class OnboardingModelTests: XCTestCase {
         XCTAssertEqual(model.step, .welcome)
         XCTAssertTrue(model.isFirstStep)
 
-        model.advance()
+        model.advanceThroughWelcome()
         XCTAssertEqual(model.step, .units)
         model.advance()
         XCTAssertEqual(model.step, .experience)
@@ -47,6 +47,73 @@ final class OnboardingModelTests: XCTestCase {
         let model = OnboardingModel(profile: Self.profile())
         model.back()
         XCTAssertEqual(model.step, .welcome)
+        XCTAssertEqual(model.welcomeCard, .workouts)
+    }
+
+    // MARK: - Welcome cards
+
+    func testWelcomeStartsOnTheWorkoutsCard() {
+        let model = OnboardingModel(profile: Self.profile())
+        XCTAssertEqual(model.step, .welcome)
+        XCTAssertEqual(model.welcomeCard, .workouts)
+        XCTAssertEqual(OnboardingModel.WelcomeCard.allCases, [.workouts, .scheduling, .progressions])
+    }
+
+    func testAdvanceRunsTheCardsThenUnits() {
+        let model = OnboardingModel(profile: Self.profile())
+
+        model.advance()
+        XCTAssertEqual(model.step, .welcome)
+        XCTAssertEqual(model.welcomeCard, .scheduling)
+        model.advance()
+        XCTAssertEqual(model.step, .welcome)
+        XCTAssertEqual(model.welcomeCard, .progressions)
+        model.advance()
+        XCTAssertEqual(model.step, .units)
+    }
+
+    func testBackFromUnitsLandsOnTheLastCardAndStopsAtTheFirst() {
+        let model = OnboardingModel(profile: Self.profile())
+        model.advanceThroughWelcome()
+
+        model.back()
+        XCTAssertEqual(model.step, .welcome)
+        XCTAssertEqual(model.welcomeCard, .progressions)
+        model.back()
+        XCTAssertEqual(model.welcomeCard, .scheduling)
+        model.back()
+        XCTAssertEqual(model.welcomeCard, .workouts)
+        model.back()
+        XCTAssertEqual(model.step, .welcome)
+        XCTAssertEqual(model.welcomeCard, .workouts)
+    }
+
+    func testOnlyTheFirstCardIsTheFirstStep() {
+        let model = OnboardingModel(profile: Self.profile())
+        XCTAssertTrue(model.isFirstStep)
+        model.advance()
+        XCTAssertFalse(model.isFirstStep)
+        model.advance()
+        XCTAssertFalse(model.isFirstStep)
+        model.advance()
+        XCTAssertFalse(model.isFirstStep)
+        XCTAssertEqual(model.step, .units)
+    }
+
+    func testSwipingToACardIsWhereAdvanceContinuesFrom() {
+        let model = OnboardingModel(profile: Self.profile())
+
+        model.welcomeCard = .progressions
+        XCTAssertFalse(model.isFirstStep)
+        model.advance()
+        XCTAssertEqual(model.step, .units)
+
+        model.back()
+        model.welcomeCard = .workouts
+        XCTAssertTrue(model.isFirstStep)
+        model.advance()
+        XCTAssertEqual(model.step, .welcome)
+        XCTAssertEqual(model.welcomeCard, .scheduling)
     }
 
     func testStartsFromTheProfilesAnswers() {
@@ -65,7 +132,7 @@ final class OnboardingModelTests: XCTestCase {
 
     func testFinishingSavesFocusAndKnownStart() throws {
         let model = OnboardingModel(profile: Self.profile())
-        model.advance(); model.advance()
+        model.advanceThroughWelcome(); model.advance()
         model.knowsTrainingStart = true
         model.trainingStart = try XCTUnwrap(TrainingStartDate.date(from: "2023-04-15"))
         model.advance()
@@ -81,7 +148,7 @@ final class OnboardingModelTests: XCTestCase {
 
     func testNewToLiftingClearsAnEarlierStart() {
         let model = OnboardingModel(profile: Self.profile(trainingStart: "2021-09-01"))
-        model.advance(); model.advance()
+        model.advanceThroughWelcome(); model.advance()
         model.knowsTrainingStart = false
         model.advance()
 
@@ -93,14 +160,14 @@ final class OnboardingModelTests: XCTestCase {
 
     func testUnchangedStartIsNotResent() {
         let model = OnboardingModel(profile: Self.profile(trainingStart: "2021-09-01"))
-        model.advance(); model.advance(); model.advance()
+        model.advanceThroughWelcome(); model.advance(); model.advance()
 
         XCTAssertFalse(model.answers(finished: true).needsTrainingStartUpdate(current: "2021-09-01"))
     }
 
     func testSkipBeforeExperienceLeavesStartAndFocusAlone() {
         let model = OnboardingModel(profile: Self.profile(trainingStart: "2021-09-01", focus: "strength"))
-        model.advance()
+        model.advanceThroughWelcome()
         model.knowsTrainingStart = false
         model.focus = .sport
 
@@ -111,9 +178,25 @@ final class OnboardingModelTests: XCTestCase {
         XCTAssertEqual(answers.focus, .strength)
     }
 
+    func testSkipOnEveryWelcomeCardLeavesStartAndFocusAlone() {
+        for card in OnboardingModel.WelcomeCard.allCases {
+            let model = OnboardingModel(profile: Self.profile(trainingStart: "2021-09-01", focus: "strength"))
+            model.welcomeCard = card
+            model.knowsTrainingStart = false
+            model.focus = .sport
+
+            let answers = model.answers(finished: false)
+
+            XCTAssertFalse(answers.experienceAnswered, "\(card)")
+            XCTAssertNil(answers.trainingStart, "\(card)")
+            XCTAssertFalse(answers.needsTrainingStartUpdate(current: "2021-09-01"), "\(card)")
+            XCTAssertEqual(answers.focus, .strength, "\(card)")
+        }
+    }
+
     func testSkipOnFocusKeepsExperienceButNotTheUnconfirmedFocus() {
         let model = OnboardingModel(profile: Self.profile())
-        model.advance(); model.advance()
+        model.advanceThroughWelcome(); model.advance()
         model.knowsTrainingStart = true
         model.advance()
         model.focus = .general
@@ -127,7 +210,7 @@ final class OnboardingModelTests: XCTestCase {
 
     func testSkipOnStarterKeepsTheChosenFocus() {
         let model = OnboardingModel(profile: Self.profile(focus: "general"))
-        model.advance(); model.advance(); model.advance()
+        model.advanceThroughWelcome(); model.advance(); model.advance()
         model.focus = .strength
         model.advance()
 
@@ -276,5 +359,12 @@ final class OnboardingModelTests: XCTestCase {
 
     private enum TestError: Error {
         case failed
+    }
+}
+
+private extension OnboardingModel {
+    /// Next on each welcome card, which leaves the last one for Units.
+    func advanceThroughWelcome() {
+        for _ in WelcomeCard.allCases { advance() }
     }
 }

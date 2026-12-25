@@ -281,9 +281,14 @@ final class FirstWorkoutTourUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.buttons["Home"].waitForExistence(timeout: 10))
     }
 
+    /// Next on the two welcome cards, Get Started on the last, then the steps.
     private func reachStarterStep(focus: String) {
+        XCTAssertTrue(app.buttons["Next"].waitForExistence(timeout: 5))
+        app.buttons["Next"].tap()
+        app.buttons["Next"].tap()
         XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 5))
         app.buttons["Get Started"].tap()
+        XCTAssertTrue(app.staticTexts["Units"].waitForExistence(timeout: 5))
         app.buttons["Continue"].tap()
         XCTAssertTrue(app.staticTexts["Experience"].waitForExistence(timeout: 5))
         app.buttons["Continue"].tap()
