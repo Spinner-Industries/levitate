@@ -58,7 +58,12 @@ struct WelcomeCardPicture: View {
     var body: some View {
         Group {
             if let image = drawing(width: width) {
+                // The image is the element itself: wrapping it in another
+                // (`accessibilityElement`) leaves it a child UI tests see.
                 Image(uiImage: image)
+                    .accessibilityLabel(card.pictureLabel)
+                    .accessibilityAddTraits(.isImage)
+                    .accessibilityIdentifier("\(card.identifier)-picture")
             } else {
                 Color.clear
                     .frame(height: 1)
@@ -67,10 +72,6 @@ struct WelcomeCardPicture: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .allowsHitTesting(false)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(card.pictureLabel)
-        .accessibilityAddTraits(.isImage)
-        .accessibilityIdentifier("\(card.identifier)-picture")
     }
 
     private func drawing(width: CGFloat) -> UIImage? {
