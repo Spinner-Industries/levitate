@@ -53,7 +53,7 @@ struct MyWorkoutsView: View {
     /// Workout has closed.
     @State private var createdForGuide: Workout?
     @State private var guidedWorkout: Workout?
-    /// This visit's tip, decided as the list appears; nil when it may not show.
+    /// This visit's tip, decided once the list is on screen; nil when it may not show.
     @State private var addTip: TrainAddWorkoutTip?
     @Environment(AppNavigation.self) private var navigation: AppNavigation?
     @EnvironmentObject private var userSession: UserSession
@@ -123,12 +123,12 @@ struct MyWorkoutsView: View {
         }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showAdd = true } label: {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityIdentifier("addWorkoutButton")
-                    .screenTip(addTip)
+                // An item of its own while the tip may show: a tip added to
+                // the bar's existing item does not come up after a switch of tabs.
+                if let addTip {
+                    ToolbarItem(placement: .topBarTrailing) { addButton.screenTip(addTip) }
+                } else {
+                    ToolbarItem(placement: .topBarTrailing) { addButton }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
@@ -170,7 +170,7 @@ struct MyWorkoutsView: View {
                 navigation?.createWorkout = false
             }
             .task { await load() }
-            .onAppear(perform: beginTipVisit)
+            .background { ScreenDidAppearReader(perform: beginTipVisit) }
             .onDisappear { addTip = nil }
             .onChange(of: showAdd) { _, adding in
                 if adding { TrainAddWorkoutTip.used() }
@@ -180,11 +180,18 @@ struct MyWorkoutsView: View {
             }
     }
 
+    private var addButton: some View {
+        Button { showAdd = true } label: {
+            Image(systemName: "plus")
+        }
+        .accessibilityIdentifier("addWorkoutButton")
+    }
+
     /// Train's tip may show for this visit, never under Add Workout, even
     /// when Train opens straight into it.
     private func beginTipVisit() {
         let opensAdd = navigation?.createWorkout == true
-        addTip = ScreenTips.mayShow(tourOnScreen: false) && !isPresenting && !opensAdd ? TrainAddWorkoutTip() : nil
+        addTip = ScreenTips.mayShow(tourOnScreen: false) && !isPresenting && !opensAdd ? TrainAddWorkoutTip.unlessUsed() : nil
     }
 
     /// A sheet, dialog or alert of this list's own is up.
