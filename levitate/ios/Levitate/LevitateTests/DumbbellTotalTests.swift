@@ -28,35 +28,66 @@ final class DumbbellTotalTests: XCTestCase {
 
     // MARK: - Which lifts count
 
-    func testOnlyADumbbellsPoseCountsAsTwoDumbbells() {
+    func testADumbbellExerciseIsTwoUnlessItsPoseHoldsOne() {
+        XCTAssertTrue(exercise(load: nil).usesTwoDumbbells, "no pose is needed")
+        XCTAssertTrue(exercise(load: Pose.Load.none).usesTwoDumbbells)
+        XCTAssertTrue(exercise(load: .barbell).usesTwoDumbbells, "a figure shared with the barbell version")
         XCTAssertTrue(exercise(load: .dumbbells).usesTwoDumbbells)
-        XCTAssertFalse(exercise(load: .single).usesTwoDumbbells, "a one-arm lift keeps its dumbbell's weight")
-        XCTAssertFalse(exercise(load: nil).usesTwoDumbbells, "a lift with no pose keeps today's behaviour")
-        XCTAssertFalse(exercise(load: .barbell).usesTwoDumbbells)
+        XCTAssertFalse(exercise(load: .single).usesTwoDumbbells)
+        XCTAssertFalse(exercise(load: .dumbbells, weightType: "cablePulley").usesTwoDumbbells,
+                       "a figure shared with the dumbbell version")
+        XCTAssertFalse(exercise(load: nil, weightType: nil).usesTwoDumbbells)
     }
 
-    func testASlotsChosenExerciseDecidesByItsOwnPose() {
+    func testSingleDumbbellExercisesByName() {
+        for name in ["Goblet Squat", "Single-Arm Row", "One-Arm Dumbbell Curl", "Suitcase Carry", "Waiter Curl",
+                     "Concentration Curl", "Reverse Wrist Curl", "Pullover", "Overhead Tricep Extension",
+                     "Overhead Triceps Extension", "Side Bend", "Deficit Sumo Deadlift", "Weighted Pull-Up",
+                     "Weighted Chin-Up", "Single-Leg Glute Bridge", "Side-Lying External Rotation"] {
+            XCTAssertFalse(exercise(load: nil, name: name).usesTwoDumbbells, name)
+        }
+        for name in ["Bench Press", "Hammer Curl", "Shoulder Press", "Farmer Carry", "Glute Bridge Bench Press",
+                     "Lateral Raise", "Row", "Walking Lunge", "Bulgarian Split Squat"] {
+            XCTAssertTrue(exercise(load: nil, name: name).usesTwoDumbbells, name)
+        }
+    }
+
+    func testLegsTrainedInTurnShowTwoDumbbellsButNeverJoin() {
+        let lunge = exercise(load: nil, name: "Reverse Lunge")
+        XCTAssertTrue(lunge.showsDumbbellTotal)
+        XCTAssertFalse(lunge.joinsSides)
+        XCTAssertEqual(lunge.shown(setLog(40, 8, weightRight: 40, repsRight: 8)).weightRight, 40)
+        XCTAssertTrue(exercise(load: nil).joinsSides)
+        XCTAssertFalse(exercise(load: nil, name: "Single-Arm Row").joinsSides)
+    }
+
+    func testASlotsChosenExerciseDecides() {
         let pair = Pose(a: Pose.Frame(points: [:]), b: Pose.Frame(points: [:]), load: .dumbbells, trace: [])
-        let barbell = Pose(a: Pose.Frame(points: [:]), b: Pose.Frame(points: [:]), load: .barbell, trace: [])
-        var slot = exercise(load: .barbell)
-        slot.options = [
+        let single = Pose(a: Pose.Frame(points: [:]), b: Pose.Frame(points: [:]), load: .single, trace: [])
+        var slot = exercise(load: .barbell, weightType: "barbell")
+        let options = [
             MovementSlotOption(exerciseId: "ex-dumbbell", name: "Dumbbell Press", equipmentType: "dumbbell",
                                resistanceType: "weight", weightType: "dumbbell", laterality: .bilateral,
                                isCustom: false, pose: pair),
             MovementSlotOption(exerciseId: "ex-barbell", name: "Bench Press", equipmentType: "barbell",
                                resistanceType: "weight", weightType: "barbell", laterality: .bilateral,
-                               isCustom: false, pose: barbell),
-            MovementSlotOption(exerciseId: "ex-no-pose", name: "Machine Press", equipmentType: "machine",
-                               resistanceType: "machine", weightType: nil, laterality: .bilateral, isCustom: false)
+                               isCustom: false, pose: pair),
+            MovementSlotOption(exerciseId: "ex-one-arm", name: "Single-Arm Press", equipmentType: "dumbbell",
+                               resistanceType: "weight", weightType: "dumbbell", laterality: .unilateral, isCustom: false),
+            MovementSlotOption(exerciseId: "ex-single-pose", name: "Press", equipmentType: "dumbbell",
+                               resistanceType: "weight", weightType: "dumbbell", laterality: .bilateral,
+                               isCustom: false, pose: single)
         ]
-        XCTAssertFalse(slot.usesTwoDumbbells, "nothing picked reads the slot's own pose")
+        slot.options = options
+        XCTAssertFalse(slot.usesTwoDumbbells, "nothing picked reads the slot's own equipment")
         slot.chosenExerciseId = "ex-dumbbell"
         XCTAssertTrue(slot.usesTwoDumbbells, "a dumbbell pick on a barbell slot is two dumbbells")
-        slot.pose = pair
-        slot.chosenExerciseId = "ex-barbell"
-        XCTAssertFalse(slot.usesTwoDumbbells, "a barbell pick on a dumbbell slot isn't")
-        slot.chosenExerciseId = "ex-no-pose"
-        XCTAssertFalse(slot.usesTwoDumbbells, "a pick with no pose keeps today's behaviour, as on the server")
+        slot = exercise(load: .dumbbells)
+        slot.options = options
+        for id in ["ex-barbell", "ex-one-arm", "ex-single-pose"] {
+            slot.chosenExerciseId = id
+            XCTAssertFalse(slot.usesTwoDumbbells, "\(id) on a dumbbell slot isn't")
+        }
     }
 
     func testTheCardShowsATotalOnlyWithBothSidesTogether() {
@@ -84,7 +115,7 @@ final class DumbbellTotalTests: XCTestCase {
         let old = setLog(40, 8, weightRight: 40, repsRight: 8)
         XCTAssertEqual(exercise(load: .dumbbells, laterality: .unilateral).shown(old).weightRight, 40)
         XCTAssertEqual(exercise(load: .single).shown(old).weightRight, 40)
-        XCTAssertEqual(exercise(load: nil).shown(old).weightRight, 40)
+        XCTAssertEqual(exercise(load: nil, name: "Single-Arm Row").shown(old).weightRight, 40)
         XCTAssertEqual(exercise(load: .dumbbells).shown(setLog(40, 8, weightRight: 40, repsRight: 6)).weightRight, 40,
                        "different reps keep both sides")
     }
@@ -184,12 +215,13 @@ final class DumbbellTotalTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func exercise(load: Pose.Load?, laterality: Laterality = .bilateral) -> WorkoutExercise {
+    private func exercise(load: Pose.Load?, laterality: Laterality = .bilateral,
+                          name: String = "Dumbbell Press", weightType: String? = "dumbbell") -> WorkoutExercise {
         var exercise = WorkoutExercise(
             id: "exercise-id", workoutId: "workout-id", movementId: "movement-id",
-            movementName: "Dumbbell Press", exerciseName: "Dumbbell Press", exerciseType: "set",
+            movementName: "Dumbbell Press", exerciseName: name, exerciseType: "set",
             section: "main", sectionId: nil, sortOrder: 0, suggestedSets: nil, suggestedReps: 8,
-            resistanceType: "weight", weightType: "dumbbell", laterality: laterality,
+            resistanceType: "weight", weightType: weightType, laterality: laterality,
             suggestedDuration: nil, suggestedDistance: nil, distanceUnit: nil,
             restDuration: nil, interSideRestSec: nil, notes: nil, supersetId: nil,
             movementNotes: nil, videoURL: nil, hasPhoto: false, movementInstructions: nil,
