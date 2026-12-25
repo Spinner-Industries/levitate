@@ -32,6 +32,42 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts[homeTipMessage].frame.intersects(add.frame), "the tip covers its button")
     }
 
+    /// The getting started card pushes This Week below the screen, as the
+    /// prompt cards above Today do: Home scrolls to it before the tip shows.
+    func testHomesTipIsReadableWhenCardsPushThisWeekDown() throws {
+        app.launchArguments += ["--ui-testing-getting-started"]
+        app.launch()
+
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 15), "no tip on Home")
+        let message = app.staticTexts[homeTipMessage]
+        let add = app.buttons["Add to This Week"]
+        let close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(message.exists, "the tip's sentence is not read")
+        XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
+        XCTAssertLessThanOrEqual(message.frame.maxY, app.tabBars.firstMatch.frame.minY, "the tip runs behind the tab bar")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(close.frame), "Close is cut off")
+
+        closeTip()
+        XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5), "Close left the tip")
+        XCTAssertTrue(add.isHittable, "+ is not on screen")
+    }
+
+    func testHomeDoesNotScrollForADismissedTip() throws {
+        app.launchArguments += ["--ui-testing-getting-started"]
+        app.launch()
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 15))
+        closeTip()
+        XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5))
+
+        app.terminate()
+        app.launchEnvironment["UI_TEST_KEEP_TIPS"] = "1"
+        app.launch()
+        let dismissCard = app.buttons["Dismiss getting started"]
+        XCTAssertTrue(dismissCard.waitForExistence(timeout: 10))
+        XCTAssertFalse(homeTip.waitForExistence(timeout: 5), "the dismissed tip came back")
+        XCTAssertTrue(dismissCard.isHittable, "Home scrolled with no tip to show")
+    }
+
     func testADismissedHomeTipStaysGone() throws {
         app.launch()
         XCTAssertTrue(homeTip.waitForExistence(timeout: 10))
