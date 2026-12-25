@@ -158,4 +158,115 @@ final class ScreenTipsTests: XCTestCase {
             XCTAssertTrue(seen.insert(TrainAddWorkoutTip(defaults: defaults).id).inserted)
         }
     }
+
+    // MARK: - A workout's tip
+
+    private func mayShowOnWorkout(rootID: String = "root-1", guide: FirstWorkoutGuide? = nil,
+                                  tour: FirstWorkoutTour.State? = nil, opensToStart: Bool = false,
+                                  isReordering: Bool = false) -> Bool {
+        ScreenTips.mayShowOnWorkout(rootID: rootID, guide: guide, tour: tour, opensToStart: opensToStart,
+                                    isReordering: isReordering, enabled: true, hasUnfinishedSession: false,
+                                    launchAllows: true)
+    }
+
+    func testAWorkoutMayShowItsTip() {
+        XCTAssertTrue(mayShowOnWorkout())
+    }
+
+    func testAWorkoutStandsDownWhileTheGuidesStripShowsForIt() {
+        let guide = FirstWorkoutGuide(workoutRootID: "root-1", done: [.name])
+        XCTAssertFalse(mayShowOnWorkout(guide: guide, tour: FirstWorkoutTour.State()))
+        XCTAssertTrue(mayShowOnWorkout(rootID: "root-2", guide: guide, tour: FirstWorkoutTour.State()), "another workout")
+    }
+
+    func testAWorkoutOpenedToStartAtOnceStandsDown() {
+        XCTAssertFalse(mayShowOnWorkout(opensToStart: true))
+    }
+
+    func testAWorkoutStandsDownWhileReordering() {
+        XCTAssertFalse(mayShowOnWorkout(isReordering: true))
+    }
+
+    func testAWorkoutStandsDownWithTipsOff() {
+        XCTAssertFalse(ScreenTips.mayShowOnWorkout(rootID: "root-1", guide: nil, tour: nil, opensToStart: false,
+                                                   isReordering: false, enabled: false, hasUnfinishedSession: false,
+                                                   launchAllows: true))
+    }
+
+    func testTheWorkoutTipNamesBothLeadsAndAdaptiveChangesOnlyWhenShown() {
+        let plain = ScreenTips.workoutTipMessage(showsAdaptiveChanges: false)
+        let adaptive = ScreenTips.workoutTipMessage(showsAdaptiveChanges: true)
+        for message in [plain, adaptive] {
+            XCTAssertTrue(message.contains("You Lead"), message)
+            XCTAssertTrue(message.contains("App Leads"), message)
+        }
+        XCTAssertFalse(plain.contains("Adaptive Changes"), plain)
+        XCTAssertTrue(adaptive.contains("Adaptive Changes"), adaptive)
+    }
+
+    // MARK: - Integrations' tip
+
+    private func provider(_ key: String, _ name: String, available: Bool = true, connected: Bool = false,
+                          status: String? = nil) -> Integration {
+        Integration(provider: key, name: name, available: available, connected: connected, status: status,
+                    accountName: nil, lastSyncAt: nil, lastError: nil, importing: false, importedCount: 0)
+    }
+
+    private var appleHealth: Integration { provider("apple_health", "Apple Health") }
+
+    func testAppleHealthWithTwoOtherProviders() {
+        let offer = ScreenTips.integrationsOffer(
+            [appleHealth, provider("strava", "Strava"), provider("wahoo", "Wahoo")],
+            appleHealth: AppleHealthStatus())
+        XCTAssertEqual(offer?.anchorProvider, "apple_health")
+        XCTAssertEqual(offer?.message, "Connect Apple Health, Strava or Wahoo to bring your training into Levitate.")
+    }
+
+    func testAppleHealthNotAvailableOnTheDevice() {
+        let offer = ScreenTips.integrationsOffer(
+            [appleHealth, provider("strava", "Strava"), provider("wahoo", "Wahoo")],
+            appleHealth: AppleHealthStatus(available: false))
+        XCTAssertEqual(offer?.anchorProvider, "strava", "the first row that offers Connect")
+        XCTAssertEqual(offer?.message, "Connect Strava or Wahoo to bring your training into Levitate.")
+    }
+
+    func testAppleHealthConnectedHereIsNotNamed() {
+        let offer = ScreenTips.integrationsOffer([appleHealth, provider("strava", "Strava")],
+                                                 appleHealth: AppleHealthStatus(connectedHere: true))
+        XCTAssertEqual(offer?.anchorProvider, "strava")
+        XCTAssertEqual(offer?.message, "Connect Strava to bring your training into Levitate.")
+    }
+
+    func testEverythingAlreadyConnectedHasNoTip() {
+        let offer = ScreenTips.integrationsOffer(
+            [appleHealth, provider("strava", "Strava", connected: true), provider("wahoo", "Wahoo", connected: true)],
+            appleHealth: AppleHealthStatus(connectedHere: true))
+        XCTAssertNil(offer)
+    }
+
+    func testAProviderNotAvailableHereIsNeverNamed() {
+        let offer = ScreenTips.integrationsOffer(
+            [appleHealth, provider("google_calendar", "Google Calendar", available: false), provider("strava", "Strava")],
+            appleHealth: AppleHealthStatus())
+        XCTAssertEqual(offer?.message, "Connect Apple Health or Strava to bring your training into Levitate.")
+        XCTAssertFalse(offer?.message.contains("Google Calendar") ?? true)
+    }
+
+    func testNothingOffersConnectHasNoTip() {
+        let offer = ScreenTips.integrationsOffer(
+            [appleHealth, provider("google_calendar", "Google Calendar", available: false)],
+            appleHealth: AppleHealthStatus(available: false))
+        XCTAssertNil(offer)
+    }
+
+    func testTheNewTipsHaveTheirOwnIDs() {
+        let ids = [HomeThisWeekTip(defaults: defaults).id, TrainAddWorkoutTip(defaults: defaults).id,
+                   WorkoutStartTip(showsAdaptiveChanges: false, defaults: defaults).id,
+                   ProgressStrengthTip(defaults: defaults).id, LibraryProgressionsTip(defaults: defaults).id,
+                   IntegrationsConnectTip(message: "", defaults: defaults).id]
+        XCTAssertEqual(Set(ids).count, ids.count)
+        XCTAssertEqual(WorkoutStartTip(showsAdaptiveChanges: true, defaults: defaults).id,
+                       WorkoutStartTip(showsAdaptiveChanges: false, defaults: defaults).id,
+                       "the wording may change; the tip is the same one")
+    }
 }

@@ -39,15 +39,107 @@ struct TrainAddWorkoutTip: Tip {
     }
 }
 
+/// A workout's tip, on Start Workout at the bottom of its screen.
+struct WorkoutStartTip: Tip {
+    let id: String
+    private let showsAdaptiveChanges: Bool
+
+    init(showsAdaptiveChanges: Bool, defaults: UserDefaults = .standard) {
+        id = ScreenTips.tipID(.workout, in: defaults)
+        self.showsAdaptiveChanges = showsAdaptiveChanges
+    }
+
+    var title: Text { Text("Start a workout") }
+    var message: Text? { Text(ScreenTips.workoutTipMessage(showsAdaptiveChanges: showsAdaptiveChanges)) }
+
+    /// Start Workout was tapped, or Adaptive Changes switched.
+    static func used() {
+        WorkoutStartTip(showsAdaptiveChanges: false).invalidate(reason: .actionPerformed)
+    }
+}
+
+/// Progress's tip, on the Strength row of Details.
+struct ProgressStrengthTip: Tip {
+    let id: String
+
+    init(defaults: UserDefaults = .standard) {
+        id = ScreenTips.tipID(.progress, in: defaults)
+    }
+
+    var title: Text { Text("Track your lifts") }
+    var message: Text? {
+        Text("Strength shows each lift's trend, and Checkpoints, in this list, test a lift at a fixed load every few weeks.")
+    }
+
+    /// Strength or Checkpoints was opened.
+    static func used() {
+        ProgressStrengthTip().invalidate(reason: .actionPerformed)
+    }
+}
+
+/// Library's tip, on the Progressions sub-tab.
+struct LibraryProgressionsTip: Tip {
+    let id: String
+
+    init(defaults: UserDefaults = .standard) {
+        id = ScreenTips.tipID(.library, in: defaults)
+    }
+
+    var title: Text { Text("Workouts and programs") }
+    var message: Text? {
+        Text("Open a workout to add or clone it to Train, and find programs to start under Progressions.")
+    }
+
+    /// A catalog workout was opened, or Progressions chosen.
+    static func used() {
+        LibraryProgressionsTip().invalidate(reason: .actionPerformed)
+    }
+}
+
+/// Integrations' tip, on a Connect; it names what this deployment offers
+/// (`ScreenTips.integrationsOffer`).
+struct IntegrationsConnectTip: Tip {
+    let id: String
+    private let text: String
+
+    init(message: String, defaults: UserDefaults = .standard) {
+        id = ScreenTips.tipID(.integrations, in: defaults)
+        text = message
+    }
+
+    var title: Text { Text("Bring in your training") }
+    var message: Text? { Text(text) }
+
+    /// A Connect was tapped.
+    static func used() {
+        IntegrationsConnectTip(message: "").invalidate(reason: .actionPerformed)
+    }
+}
+
 extension View {
     /// Anchors a screen's tip to this control for the visit it was given
-    /// for; nil leaves the control as it is.
+    /// for; nil leaves the control as it is. `arrowEdge` is the tip's edge
+    /// that points at the control.
     @ViewBuilder
-    func screenTip<T: Tip>(_ tip: T?) -> some View {
+    func screenTip<T: Tip>(_ tip: T?, arrowEdge: Edge = .top) -> some View {
         if let tip {
-            popoverTip(tip, arrowEdge: .top)
+            popoverTip(tip, arrowEdge: arrowEdge)
         } else {
             self
         }
+    }
+
+    /// The same, for a control that is handed its screen's tip.
+    @ViewBuilder
+    func screenTip(_ tip: (any Tip)?, arrowEdge: Edge = .top) -> some View {
+        if let tip {
+            anchoredTip(tip, arrowEdge: arrowEdge)
+        } else {
+            self
+        }
+    }
+
+    private func anchoredTip<T: Tip>(_ tip: T, arrowEdge: Edge) -> some View {
+        popoverTip(tip, arrowEdge: arrowEdge)
     }
 }

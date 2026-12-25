@@ -15,7 +15,7 @@ enum ScreenTips {
     static let keepStoreEnvironmentKey = "UI_TEST_KEEP_TIPS"
 
     enum Screen: String {
-        case home, train
+        case home, train, workout, progress, library, integrations
     }
 
     static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {
@@ -44,10 +44,68 @@ enum ScreenTips {
                 launchAllows: launchAllows)
     }
 
+    /// A workout's tip also stands down when the screen opened to start at
+    /// once, and while its exercises are being reordered.
+    static func mayShowOnWorkout(rootID: String?, guide: FirstWorkoutGuide?, tour: FirstWorkoutTour.State?,
+                                 opensToStart: Bool, isReordering: Bool,
+                                 enabled: Bool, hasUnfinishedSession: Bool, launchAllows: Bool) -> Bool {
+        let standsDown = workoutStandsDown(guideShows: FirstWorkoutGuide.shows(forRootID: rootID, guide: guide, tour: tour),
+                                           opensToStart: opensToStart, isReordering: isReordering)
+        return mayShow(enabled: enabled, hasUnfinishedSession: hasUnfinishedSession,
+                       tourOnScreen: standsDown, launchAllows: launchAllows)
+    }
+
+    static func workoutStandsDown(guideShows: Bool, opensToStart: Bool, isReordering: Bool) -> Bool {
+        guideShows || opensToStart || isReordering
+    }
+
+    /// What can change while a workout's screen is open, as it stands now;
+    /// the rest is decided as the screen appears (`mayShow(tourOnScreen:)`).
+    /// `userID` is nil when the tour does not run.
+    static func workoutStandsDown(rootID: String, userID: UUID?, opensToStart: Bool, isReordering: Bool,
+                                  in defaults: UserDefaults = .standard) -> Bool {
+        let guideShows = userID.map { FirstWorkoutGuide.shows(forRootID: rootID, for: $0, in: defaults) } ?? false
+        return workoutStandsDown(guideShows: guideShows, opensToStart: opensToStart, isReordering: isReordering)
+    }
+
     /// The rules as they stand on this device now.
     static func mayShow(tourOnScreen: Bool, in defaults: UserDefaults = .standard) -> Bool {
         mayShow(enabled: isEnabled(in: defaults), hasUnfinishedSession: WorkoutDraftStore.shared.load() != nil,
                 tourOnScreen: tourOnScreen, launchAllows: runs())
+    }
+
+    // MARK: - What the tips say
+
+    /// Names Adaptive Changes only when the workout's screen shows its switch.
+    static func workoutTipMessage(showsAdaptiveChanges: Bool) -> String {
+        showsAdaptiveChanges
+            ? "Start Workout asks who leads, You Lead or App Leads, and the Adaptive Changes switch lets the app adjust this workout as you train."
+            : "Start Workout asks who leads: You Lead, where you set the pace, or App Leads, which takes you through it set by set."
+    }
+
+    /// Integrations' tip: the Connect it sits on and what it names.
+    struct IntegrationsOffer: Equatable {
+        let anchorProvider: String
+        let message: String
+    }
+
+    /// Apple Health's Connect when its row offers one, else the first row's
+    /// that does; it names Apple Health when offered, then each other
+    /// provider available here and not connected. Nil with nothing to connect.
+    static func integrationsOffer(_ providers: [Integration], appleHealth: AppleHealthStatus) -> IntegrationsOffer? {
+        let offersConnect = { (p: Integration) in IntegrationCard(p, appleHealth: appleHealth).connect == .enabled }
+        let health = providers.first { $0.provider == AppleHealthIntegration.provider && offersConnect($0) }
+        let others = providers.filter { $0.provider != AppleHealthIntegration.provider && $0.available && !$0.connected }
+        let names = [health?.name].compactMap { $0 } + others.map(\.name)
+        guard let anchor = health ?? providers.first(where: offersConnect), !names.isEmpty else { return nil }
+        return IntegrationsOffer(anchorProvider: anchor.provider,
+                                 message: "Connect \(orList(names)) to bring your training into Levitate.")
+    }
+
+    /// "A", "A or B", "A, B or C".
+    private static func orList(_ names: [String]) -> String {
+        guard let last = names.last, names.count > 1 else { return names.first ?? "" }
+        return names.dropLast().joined(separator: ", ") + " or " + last
     }
 
     // MARK: - Launch arguments

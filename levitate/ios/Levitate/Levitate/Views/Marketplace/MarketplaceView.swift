@@ -11,10 +11,12 @@ struct MarketplaceView: View {
 
     @State private var selectedTab: Tab = .workouts
     @Environment(AppNavigation.self) private var navigation: AppNavigation?
+    /// This visit's tip, decided as Library appears; nil when it may not show.
+    @State private var progressionsTip: LibraryProgressionsTip?
 
     var body: some View {
         VStack(spacing: 0) {
-            SubTabBar(selection: $selectedTab)
+            SubTabBar(selection: $selectedTab, tip: progressionsTip, tipTab: .progressions)
 
             switch selectedTab {
             case .workouts:
@@ -23,6 +25,17 @@ struct MarketplaceView: View {
                 MarketplaceProgressionsView()
             case .coaches:
                 MarketplaceCoachesView()
+            }
+        }
+        .onAppear {
+            let opensElsewhere = navigation?.libraryTab != nil
+            progressionsTip = ScreenTips.mayShow(tourOnScreen: false) && !opensElsewhere ? LibraryProgressionsTip() : nil
+        }
+        .onDisappear { progressionsTip = nil }
+        .onChange(of: selectedTab) { _, tab in
+            if tab == .progressions {
+                LibraryProgressionsTip.used()
+                progressionsTip = nil
             }
         }
         .onChange(of: navigation?.libraryTab, initial: true) { _, tab in

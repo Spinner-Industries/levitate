@@ -233,7 +233,178 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["showTipsAgainButton"].exists)
     }
 
+    // MARK: - A workout
+
+    /// The onboarding stub's "Sprint Session", queued on This Week, opens
+    /// from Home as Push-Up and Plank Hold.
+    func testAWorkoutOpenedFromHomeShowsItsTipOnStartWorkoutUntilStarted() throws {
+        app.launchArguments = ["--ui-testing", "--ui-testing-onboarding", "--ui-testing-tips"]
+        app.launchEnvironment["UI_TEST_PROFILE"] = "onboarding"
+        app.launch()
+        reachStarterStep(focus: "Sport")
+        let sprint = labelled("Sprint Session")
+        XCTAssertTrue(sprint.waitForExistence(timeout: 5))
+        sprint.tap()
+        app.buttons["tourNotNowButton"].tapWhenHittable(timeout: 10)
+
+        openSprintSession()
+        let start = app.buttons["Start Workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertTrue(workoutTip.waitForExistence(timeout: 10), "no tip on Start Workout")
+        let message = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'You Lead' AND label CONTAINS 'App Leads'")).firstMatch
+        XCTAssertTrue(message.exists, "the tip does not name both leads")
+        XCTAssertFalse(workoutTip.frame.intersects(start.frame), "the tip covers Start Workout")
+
+        tap(start, until: app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'You Lead'")).firstMatch)
+        XCTAssertFalse(workoutTip.exists, "the tip shows over the choice")
+        app.buttons["Cancel"].firstMatch.tapWhenHittable()
+
+        app.navigationBars.buttons["Home"].firstMatch.tapWhenHittable()
+        openSprintSession()
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertFalse(workoutTip.waitForExistence(timeout: 3), "a used tip came back")
+    }
+
+    func testTheWorkoutTipAtTheLargestTextSizeLeavesStartWorkoutHittable() throws {
+        app.launchArguments = [
+            "--ui-testing", "--ui-testing-social", "--ui-testing-social-user=basic", "--ui-testing-tips",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+
+        selectTab("Train")
+        if trainTip.waitForExistence(timeout: 10) {
+            closeTip()
+            XCTAssertTrue(trainTip.waitForNonExistence(timeout: 5))
+        }
+        let workout = app.staticTexts["Bea's Leg Day"]
+        XCTAssertTrue(workout.waitForExistence(timeout: 15))
+        workout.tap()
+
+        let start = app.buttons["Start Workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        XCTAssertTrue(workoutTip.waitForExistence(timeout: 10), "no tip on Start Workout")
+        closeTip()
+        XCTAssertTrue(workoutTip.waitForNonExistence(timeout: 5), "Close left the tip")
+        XCTAssertTrue(start.isHittable, "Start Workout is not reachable")
+    }
+
+    /// The guided first workout (see `FirstWorkoutTourUITests`): its screen
+    /// has the guide's strip, and Start Workout once it has an exercise.
+    func testTheGuidedFirstWorkoutShowsTheStripAndNoTip() throws {
+        app.launchArguments = ["--ui-testing", "--ui-testing-onboarding", "--ui-testing-tips",
+                               "-slotDrillDown.lastLevel", "exact"]
+        app.launchEnvironment["UI_TEST_PROFILE"] = "onboarding"
+        app.launch()
+        reachStarterStep(focus: "Strength")
+        app.buttons["I'll Build My Own"].tap()
+        app.buttons["Create a workout"].tapWhenHittable(timeout: 10)
+
+        let name = app.textFields["Name"]
+        name.tapWhenHittable(timeout: 10)
+        name.typeText("Leg Day")
+        app.navigationBars["New Workout"].buttons["Save"].tap()
+        XCTAssertTrue(app.navigationBars["Leg Day"].waitForExistence(timeout: 10), "the new workout did not open")
+        app.navigationBars["Leg Day"].buttons["Add"].tap()
+        app.buttons["Add Exercise…"].tapWhenHittable()
+        let squat = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Squat'")).firstMatch
+        XCTAssertTrue(squat.waitForExistence(timeout: 10))
+        squat.tap()
+        let addExercise = app.buttons["addExerciseToWorkoutButton"]
+        XCTAssertTrue(addExercise.waitForExistence(timeout: 10))
+        addExercise.tap()
+
+        XCTAssertTrue(app.navigationBars["Leg Day"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["firstWorkoutGuide"].waitForExistence(timeout: 5), "no guide strip")
+        XCTAssertTrue(app.buttons["Start Workout"].waitForExistence(timeout: 10))
+        XCTAssertFalse(workoutTip.waitForExistence(timeout: 3), "a tip shows beside the guide's strip")
+
+        // A new visit to the same screen: still none.
+        app.navigationBars["Leg Day"].buttons.element(boundBy: 0).tap()
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Leg Day'")).firstMatch.tapWhenHittable(timeout: 10)
+        XCTAssertTrue(app.buttons["Start Workout"].waitForExistence(timeout: 10))
+        XCTAssertFalse(workoutTip.waitForExistence(timeout: 3), "a tip shows beside the guide's strip")
+    }
+
+    // MARK: - Progress
+
+    func testProgressShowsItsTipOnStrengthAndNoneOnFriends() throws {
+        app.launchArguments += ["--ui-testing-progress"]
+        app.launch()
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 10))
+        closeTip()
+        XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5))
+
+        selectTab("Progress")
+        let strength = app.descendants(matching: .any)["progressLink.strength"]
+        XCTAssertTrue(strength.waitForExistence(timeout: 10))
+        XCTAssertTrue(progressTip.waitForExistence(timeout: 10), "no tip on Progress")
+        XCTAssertTrue(app.staticTexts[progressTipMessage].exists, "the tip does not mention Checkpoints")
+        XCTAssertFalse(progressTip.frame.intersects(strength.frame), "the tip covers Strength")
+
+        let friends = app.segmentedControls["progressSegment"].buttons["Friends"]
+        friends.tapWhenHittable()
+        if !isSelected(friends, within: 2) { friends.tap() }
+        XCTAssertTrue(isSelected(friends, within: 5))
+        XCTAssertFalse(progressTip.waitForExistence(timeout: 3), "a tip shows on Friends")
+    }
+
+    // MARK: - Library
+
+    func testLibraryShowsItsTipOnProgressionsAndChoosingItUsesIt() throws {
+        app.launch()
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 10))
+        closeTip()
+        XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5))
+
+        selectTab("Library")
+        let progressions = app.buttons["subTab.Progressions"]
+        XCTAssertTrue(progressions.waitForExistence(timeout: 10))
+        XCTAssertTrue(libraryTip.waitForExistence(timeout: 10), "no tip on Library")
+        XCTAssertFalse(libraryTip.frame.intersects(progressions.frame), "the tip covers Progressions")
+
+        progressions.tapWhenHittable()
+        if !isSelected(progressions, within: 2) { progressions.tap() }
+        XCTAssertTrue(isSelected(progressions, within: 5))
+        XCTAssertTrue(libraryTip.waitForNonExistence(timeout: 5), "choosing Progressions left the tip")
+
+        // Back on Workouts, then a new visit to Library.
+        app.buttons["subTab.Workouts"].tapWhenHittable()
+        selectTab("Progress")
+        selectTab("Library")
+        XCTAssertFalse(libraryTip.waitForExistence(timeout: 3), "a used tip came back")
+    }
+
     // MARK: - Helpers
+
+    private var workoutTip: XCUIElement { app.staticTexts["Start a workout"] }
+    private var progressTip: XCUIElement { app.staticTexts["Track your lifts"] }
+    private var libraryTip: XCUIElement { app.staticTexts["Workouts and programs"] }
+    private let progressTipMessage = "Strength shows each lift's trend, and Checkpoints, in this list, test a lift at a fixed load every few weeks."
+
+    /// An element whose label starts with `name`: a row's label joins its texts.
+    private func labelled(_ name: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
+    /// Home's This Week row for the stub's Sprint Session, which opens it.
+    private func openSprintSession() {
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sprint Session'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Sprint Session row on Home")
+        row.tapWhenHittable()
+    }
+
+    private func reachStarterStep(focus: String) {
+        XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 5))
+        app.buttons["Get Started"].tap()
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["Experience"].waitForExistence(timeout: 5))
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.buttons[focus].waitForExistence(timeout: 5))
+        app.buttons[focus].tap()
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["Starter Program"].waitForExistence(timeout: 5))
+    }
 
     private func scrollUntilHittable(_ element: XCUIElement) {
         for _ in 0..<8 where !(element.exists && element.isHittable) {

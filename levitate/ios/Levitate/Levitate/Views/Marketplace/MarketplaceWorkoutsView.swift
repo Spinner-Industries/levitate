@@ -38,6 +38,7 @@ struct MarketplaceWorkoutsView: View {
         .searchable(text: $searchText, prompt: "Search workouts")
         .navigationDestination(for: Workout.self) { workout in
             MarketplaceWorkoutDetailView(workout: workout)
+                .onAppear(perform: LibraryProgressionsTip.used)
         }
         .task { await loadAll() }
         .refreshable { await loadAll() }

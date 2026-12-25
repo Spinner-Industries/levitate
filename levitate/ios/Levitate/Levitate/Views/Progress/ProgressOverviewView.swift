@@ -24,6 +24,8 @@ struct ProgressOverviewView: View {
     @State private var segment: Segment = .you
     @StateObject private var feedModel = FriendsFeedModel()
     @StateObject private var boardModel = WeeklyBoardModel()
+    /// This visit's tip, decided as the You segment appears; nil when it may not show.
+    @State private var strengthTip: ProgressStrengthTip?
 
     private let fetch: (String, ReportWeekStart) async throws -> ProgressOverviewData
 
@@ -94,10 +96,12 @@ struct ProgressOverviewView: View {
             Section {
                 NavigationLink {
                     StrengthProgressView()
+                        .onAppear(perform: ProgressStrengthTip.used)
                 } label: {
                     Label("Strength", systemImage: AppIcon.strength.systemImage)
                 }
                 .accessibilityIdentifier("progressLink.strength")
+                .screenTip(strengthTip)
                 NavigationLink {
                     RecordsAndBadgesView()
                 } label: {
@@ -113,6 +117,7 @@ struct ProgressOverviewView: View {
                 .accessibilityIdentifier("progressLink.reports")
                 NavigationLink {
                     CheckpointsView()
+                        .onAppear(perform: ProgressStrengthTip.used)
                 } label: {
                     Label("Checkpoints", systemImage: AppIcon.checkpoints.systemImage)
                 }
@@ -128,6 +133,8 @@ struct ProgressOverviewView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .onAppear { strengthTip = ScreenTips.mayShow(tourOnScreen: false) ? ProgressStrengthTip() : nil }
+        .onDisappear { strengthTip = nil }
         .task(id: "\(weightUnit)|\(weekStart.rawValue)") { await load() }
         .refreshable { await load() }
     }
