@@ -104,6 +104,10 @@ xcodebuild test \
   CODE_SIGNING_ALLOWED=NO
 ```
 
+The app has to work well on a smaller phone too. For a change to a screen, also
+look at it on an iPhone 13 simulator (`name=iPhone 13`); CI runs the layout UI
+tests there on every pull request that touches the iOS app.
+
 ## Sign off every commit
 
 Every commit carries a `Signed-off-by` line with your name and email:

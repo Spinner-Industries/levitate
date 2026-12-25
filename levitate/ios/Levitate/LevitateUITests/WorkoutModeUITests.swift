@@ -520,7 +520,8 @@ final class WorkoutModeUITests: XCTestCase {
         replaceText(in: editReps, with: "3")
         app.buttons["editCancelSet"].tap()
 
-        XCTAssertTrue(editReps.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(editReps.waitForNonExistence(timeout: 3),
+                      "Cancel didn't close the editor. On screen:\n\(app.debugDescription)")
         XCTAssertEqual(app.staticTexts.matching(identifier: "loggedSetDescription").firstMatch.label, before)
     }
 

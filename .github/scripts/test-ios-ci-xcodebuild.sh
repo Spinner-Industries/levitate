@@ -52,14 +52,14 @@ step() {
     /^      - name: / { inside = ($0 == "      - name: " name) }
     inside' "$repo/.github/workflows/ios-tests.yml"
 }
-for name in "Run tests (Staging scheme)" "Run tests"; do
+for name in "Run tests (Staging scheme)" "Run tests (iPhone 13)" "Run layout tests (iPhone 13)"; do
   ui=$(step "$name")
   [[ -n "$ui" ]] || fail "ios-tests.yml has no '$name' step"
   grep -q -- '-retry-tests-on-failure' <<<"$ui" || fail "'$name' does not pass -retry-tests-on-failure"
   grep -q -- '-test-iterations 2' <<<"$ui" || fail "'$name' does not pass -test-iterations 2"
 done
 # The Levitate scheme runs the unit tests too, so its UI step must narrow to them.
-grep -q -- '-only-testing "LevitateUITests"' <<<"$(step "Run tests")" \
+grep -q -- '-only-testing "LevitateUITests"' <<<"$(step "Run tests (iPhone 13)")" \
   || fail "'Run tests' does not pass -only-testing LevitateUITests, so it retries unit tests"
 unit=$(step "Run unit tests")
 [[ -n "$unit" ]] || fail "ios-tests.yml has no 'Run unit tests' step"
