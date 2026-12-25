@@ -3,7 +3,7 @@ import XCTest
 /// Tips in place: one tip per screen, anchored to its control, gone for good
 /// once dismissed or used. UI test launches leave tips out unless
 /// `--ui-testing-tips` is given, which clears the tip store at launch unless
-/// `UI_TEST_KEEP_TIPS=1`. Boots the full tab bar on an empty week
+/// `UI_TEST_KEEP_TIPS=1` and turns Show Tips back on. Boots the full tab bar on an empty week
 /// (--ui-testing-empty-home), whose This Week header has its + button.
 final class ScreenTipsUITests: XCTestCase {
     var app: XCUIApplication!
@@ -175,7 +175,82 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertFalse(trainTip.waitForExistence(timeout: 3), "a tip shows without --ui-testing-tips")
     }
 
+    // MARK: - Profile
+
+    func testShowTipsAgainBringsADismissedTipBackOnce() throws {
+        app.launch()
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 10))
+        closeTip()
+        XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5))
+
+        selectTab("Profile")
+        let again = app.buttons["showTipsAgainButton"]
+        scrollUntilHittable(again)
+        XCTAssertTrue(again.isEnabled)
+        XCTAssertEqual(again.label, "Show Tips Again")
+        again.tap()
+        let confirmed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Tips will show again'"), object: again)
+        XCTAssertEqual(XCTWaiter().wait(for: [confirmed], timeout: 5), .completed, "the row does not confirm it")
+
+        selectTab("Home")
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 10), "the dismissed tip did not come back")
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Plan your week'")).count, 1, "more than one tip")
+    }
+
+    func testShowTipsOffShowsNoTipAndDisablesShowTipsAgain() throws {
+        app.launch()
+        XCTAssertTrue(app.buttons["Add to This Week"].waitForExistence(timeout: 10))
+        if homeTip.waitForExistence(timeout: 5) { closeTip() }
+
+        selectTab("Profile")
+        let toggle = app.switches["showTipsToggle"]
+        scrollUntilHittable(toggle)
+        XCTAssertEqual(toggle.value as? String, "1", "Show Tips is on by default")
+        let again = app.buttons["showTipsAgainButton"]
+        XCTAssertTrue(again.isEnabled)
+        flip(toggle)
+        let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: toggle)
+        XCTAssertEqual(XCTWaiter().wait(for: [off], timeout: 5), .completed, "Show Tips did not turn off")
+        XCTAssertFalse(again.isEnabled, "Show Tips Again is enabled while tips are off")
+
+        // Train's tip was never seen, and still does not show.
+        selectTab("Train")
+        XCTAssertTrue(app.buttons["addWorkoutButton"].waitForExistence(timeout: 10))
+        XCTAssertFalse(trainTip.waitForExistence(timeout: 3), "a tip shows with Show Tips off")
+        selectTab("Home")
+        XCTAssertTrue(app.buttons["Add to This Week"].waitForExistence(timeout: 10))
+        XCTAssertFalse(homeTip.waitForExistence(timeout: 3), "a tip shows with Show Tips off")
+    }
+
+    func testProfileOffersBothRowsWithoutTheTipsArgument() throws {
+        app.launchArguments = ["--ui-testing"]
+        app.launch()
+
+        selectTab("Profile")
+        let toggle = app.switches["showTipsToggle"]
+        scrollUntilHittable(toggle)
+        XCTAssertTrue(toggle.exists)
+        XCTAssertTrue(app.buttons["showTipsAgainButton"].exists)
+    }
+
     // MARK: - Helpers
+
+    private func scrollUntilHittable(_ element: XCUIElement) {
+        for _ in 0..<8 where !(element.exists && element.isHittable) {
+            app.swipeUp()
+        }
+        XCTAssertTrue(element.exists, "\(element) is not on Profile")
+    }
+
+    /// A List row's switch: its own control when it has one.
+    private func flip(_ toggle: XCUIElement) {
+        let inner = toggle.switches.firstMatch
+        if inner.exists {
+            inner.tap()
+        } else {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        }
+    }
 
     private let homeTipMessage = "A This Week entry takes how many times a week to do a workout and, if you like, the weekdays to do it on."
     private let trainTipMessage = "Tap + to create a workout. Your finished sessions and activities are in History."

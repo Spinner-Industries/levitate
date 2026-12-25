@@ -61,9 +61,10 @@ struct LevitateApp: App {
         WorkoutDraftUITestStub.prepare()
 
         // Tips in place: TipKit keeps each dismissal on this device. UI tests
-        // under --ui-testing-tips start with every tip unseen.
+        // under --ui-testing-tips start with every tip unseen and Show Tips on.
         if ScreenTips.clearsStoreAtLaunch() {
             try? Tips.resetDatastore()
+            UserDefaults.standard.removeObject(forKey: ScreenTips.enabledKey)
         }
         try? Tips.configure([.displayFrequency(.immediate)])
 

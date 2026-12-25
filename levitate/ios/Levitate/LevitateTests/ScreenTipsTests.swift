@@ -116,6 +116,28 @@ final class ScreenTipsTests: XCTestCase {
         XCTAssertFalse(ScreenTips.isEnabled(in: defaults))
     }
 
+    func testWithTheSettingOffNoScreenMayShowItsTip() {
+        defaults.set(false, forKey: ScreenTips.enabledKey)
+        let enabled = ScreenTips.isEnabled(in: defaults)
+        XCTAssertFalse(ScreenTips.mayShow(tourOnScreen: false, in: defaults), "Train")
+        XCTAssertFalse(ScreenTips.mayShowOnHome(tour: nil, enabled: enabled, hasUnfinishedSession: false, launchAllows: true), "Home")
+        XCTAssertFalse(ScreenTips.mayShowOnWorkout(rootID: "root-1", guide: nil, tour: nil,
+                                                   enabled: enabled, hasUnfinishedSession: false, launchAllows: true), "a workout")
+    }
+
+    func testSwitchingTipsBackOnKeepsADismissedTipDismissed() {
+        let dismissed = HomeThisWeekTip(defaults: defaults)
+        defaults.set(false, forKey: ScreenTips.enabledKey)
+        defaults.set(true, forKey: ScreenTips.enabledKey)
+
+        XCTAssertTrue(ScreenTips.isEnabled(in: defaults))
+        // The same id: TipKit still holds its dismissal.
+        XCTAssertEqual(HomeThisWeekTip(defaults: defaults).id, dismissed.id)
+
+        ScreenTips.showAgain(in: defaults)
+        XCTAssertNotEqual(HomeThisWeekTip(defaults: defaults).id, dismissed.id, "Show Tips Again brings it back")
+    }
+
     // MARK: - Showing them all again
 
     func testShowAgainMakesADismissedTipEligibleInTheSameLaunch() {
