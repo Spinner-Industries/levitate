@@ -134,7 +134,7 @@ func (s *PersonalRecordStore) byExercise(ctx context.Context, userID, throughLog
 		        sl.reps, sl.reps_right, sl.rir, sl.rir_right,
 		        sl.duration_seconds, sl.duration_seconds_right,
 		        sl.distance * m.metres, sl.distance_right * m.metres,
-		        `+setPoseLoadSQL+` IS NOT DISTINCT FROM 'dumbbells'
+		        `+twoDumbbellsSQL+`
 		 FROM set_logs sl
 		 JOIN workout_logs wl ON wl.id = sl.workout_log_id
 		 LEFT JOIN workout_exercises we ON we.id = sl.exercise_id
