@@ -323,6 +323,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	integrationRegistry := integrations.FromEnv(os.Getenv, cfg.integrationCipher != nil, sendsOff).
 		WithRevoke(strava.Provider, stravaClient.Revoke).
 		WithRevoke(wahoo.Provider, wahooClient.Revoke)
+	profileHandler.WithIntegrations(integrationRegistry)
 	integrationStore := db.NewIntegrationConnectionStore(pool, cfg.integrationCipher)
 	googleCalendarQueue := db.NewGoogleCalendarSyncStore(pool)
 	googleCalendar := googlecalendar.Register(integrationRegistry, integrationStore, googleCalendarQueue, googlecalendar.Config{
@@ -588,6 +589,8 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Post("/user-profile/accept-terms", profileHandler.AcceptTerms)
 				r.Put("/user-profile/training-start", profileHandler.SetTrainingStart)
 				r.Put("/user-profile/onboarding", profileHandler.SetOnboarding)
+				r.Get("/user-profile/getting-started", profileHandler.GetGettingStarted)
+				r.Post("/user-profile/getting-started/dismiss", profileHandler.DismissGettingStarted)
 				r.Delete("/users/me", accountDeletionHandler.Delete)
 				// Signs the caller out of every session; an access
 				// token is not a session and cannot call it.

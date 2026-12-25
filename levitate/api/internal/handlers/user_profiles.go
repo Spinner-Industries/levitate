@@ -11,6 +11,7 @@ import (
 
 	authmiddleware "github.com/Spinner-Industries/levitate/auth-kit/middleware"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/integrations"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/telemetry"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -19,12 +20,20 @@ import (
 )
 
 type UserProfileHandler struct {
-	store *db.UserProfileStore
-	pool  *pgxpool.Pool
+	store        *db.UserProfileStore
+	pool         *pgxpool.Pool
+	integrations *integrations.Registry
 }
 
 func NewUserProfileHandler(store *db.UserProfileStore, pool *pgxpool.Pool) *UserProfileHandler {
 	return &UserProfileHandler{store: store, pool: pool}
+}
+
+// WithIntegrations sets the provider registry the getting started checklist
+// reads its connect_integration step from.
+func (h *UserProfileHandler) WithIntegrations(registry *integrations.Registry) *UserProfileHandler {
+	h.integrations = registry
+	return h
 }
 
 func (h *UserProfileHandler) Get(w http.ResponseWriter, r *http.Request) {

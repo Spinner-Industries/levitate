@@ -10,6 +10,7 @@ final class AppNavigationTests: XCTestCase {
         XCTAssertNil(navigation.libraryTab)
         XCTAssertNil(navigation.trainTab)
         XCTAssertFalse(navigation.createWorkout)
+        XCTAssertFalse(navigation.showsIntegrations)
     }
 
     func testTabOrder() {
@@ -30,6 +31,25 @@ final class AppNavigationTests: XCTestCase {
         XCTAssertEqual(navigation.selectedTab, .train)
         XCTAssertEqual(navigation.trainTab, .workouts)
         XCTAssertTrue(navigation.createWorkout)
+    }
+
+    func testFinishASessionOpensTrainWorkoutsWithoutANewWorkout() {
+        let navigation = AppNavigation()
+        navigation.showTrainWorkouts()
+        XCTAssertEqual(navigation.selectedTab, .train)
+        XCTAssertFalse(navigation.createWorkout)
+        XCTAssertEqual(navigation.takeTrainTab(), .workouts)
+        XCTAssertNil(navigation.trainTab, "the request stayed after Train took it")
+        XCTAssertNil(navigation.takeTrainTab())
+    }
+
+    func testConnectAServiceOpensProfileIntegrations() {
+        let navigation = AppNavigation()
+        navigation.openIntegrations()
+        XCTAssertEqual(navigation.selectedTab, .profile)
+        XCTAssertTrue(navigation.takeIntegrations())
+        XCTAssertFalse(navigation.showsIntegrations, "the request stayed after Profile took it")
+        XCTAssertFalse(navigation.takeIntegrations())
     }
 
     func testTrainHoldsTheSchedule() {

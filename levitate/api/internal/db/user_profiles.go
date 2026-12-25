@@ -135,6 +135,51 @@ func (s *UserProfileStore) SetOnboarding(ctx context.Context, userID string, foc
 	return p, err
 }
 
+// GettingStarted is what the getting started checklist is worked out from:
+// whether each step's rows exist, and when the card was dismissed.
+type GettingStarted struct {
+	// ScheduledWorkout is a row in scheduled_workouts or queued_workouts.
+	ScheduledWorkout bool
+	// FinishedSession is a workout log the user made.
+	FinishedSession bool
+	// AddedActivity is an activity from the add form, not an import.
+	AddedActivity bool
+	// ConnectedIntegration is a connection to one of the providers asked about.
+	ConnectedIntegration bool
+	DismissedAt          *time.Time
+}
+
+// GettingStarted reads the checklist's steps for userID. providers are the
+// provider names a connection counts for. A user with no profile reads as not
+// dismissed.
+func (s *UserProfileStore) GettingStarted(ctx context.Context, userID string, providers []string) (GettingStarted, error) {
+	var g GettingStarted
+	err := s.pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM scheduled_workouts WHERE user_id = $1)
+		        OR EXISTS (SELECT 1 FROM queued_workouts WHERE user_id = $1),
+		        EXISTS (SELECT 1 FROM workout_logs WHERE created_by = $1),
+		        EXISTS (SELECT 1 FROM activities WHERE user_id = $1 AND source = 'manual'),
+		        EXISTS (SELECT 1 FROM integration_connections WHERE user_id = $1 AND provider = ANY($2::text[])),
+		        (SELECT getting_started_dismissed_at FROM user_profiles WHERE id = $1)`,
+		userID, providers,
+	).Scan(&g.ScheduledWorkout, &g.FinishedSession, &g.AddedActivity, &g.ConnectedIntegration, &g.DismissedAt)
+	return g, err
+}
+
+// DismissGettingStarted records that the user dismissed the getting started
+// card, keeping the first time, and returns it. pgx.ErrNoRows when the user
+// has no profile.
+func (s *UserProfileStore) DismissGettingStarted(ctx context.Context, userID string) (time.Time, error) {
+	var at time.Time
+	err := s.pool.QueryRow(ctx,
+		`UPDATE user_profiles SET getting_started_dismissed_at = COALESCE(getting_started_dismissed_at, now())
+		 WHERE id = $1
+		 RETURNING getting_started_dismissed_at`,
+		userID,
+	).Scan(&at)
+	return at, err
+}
+
 // ErrHandleTaken is returned by UpdateIdentity when another profile already
 // holds the handle (compared case-insensitively).
 var ErrHandleTaken = errors.New("handle is taken")
