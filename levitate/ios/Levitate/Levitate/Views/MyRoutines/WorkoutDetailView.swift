@@ -238,6 +238,8 @@ struct WorkoutDetailView: View {
     @State private var showPrependWarmupConfirm = false
     @State private var prependWarmupError: String?
     @State private var isReordering = false
+    /// This visit may show the Start Workout tip, decided as the screen appears.
+    @State private var startTipVisit = false
     @State private var showSupersetBuilder = false
     @State private var supersetBuilderSelection = SupersetBuilderSelection()
     @State private var supersetActionError: String?
@@ -581,6 +583,17 @@ struct WorkoutDetailView: View {
                 FirstWorkoutGuideStrip(userID: guideUserID, workoutRootID: detailRootId)
             }
         }
+        .onAppear {
+            startTipVisit = autoStart == nil && !isPresenting && ScreenTips.mayShow(tourOnScreen: false)
+        }
+        .onDisappear { startTipVisit = false }
+        // Held back once reordering or a sheet starts, until the next visit.
+        .onChange(of: isReordering) { _, reordering in
+            if reordering { startTipVisit = false }
+        }
+        .onChange(of: isPresenting) { _, presenting in
+            if presenting { startTipVisit = false }
+        }
         .task {
             await load()
             if let autoStart, !didAutoStart, detail?.exercises.isEmpty == false {
@@ -591,6 +604,7 @@ struct WorkoutDetailView: View {
         .safeAreaInset(edge: .bottom) {
             if let detail, !detail.exercises.isEmpty, !(scheduledWorkout != nil && completionLog != nil) {
                 Button {
+                    WorkoutStartTip.used()
                     hasUnfinishedWorkout = WorkoutDraftStore.shared.load() != nil
                     if Self.startChoicesUseSheet(at: dynamicTypeSize) {
                         showModeSheet = true
@@ -607,6 +621,7 @@ struct WorkoutDetailView: View {
                         .padding(.horizontal)
                         .padding(.bottom, 8)
                 }
+                .screenTip(startTip, arrowEdge: .bottom)
                 .confirmationDialog("Start Workout", isPresented: $showModeSelection, titleVisibility: .visible) {
                     // Both session modes are part of the free v1 scope.
                     ForEach(startChoices, id: \.self) { choice in
@@ -1662,6 +1677,7 @@ struct WorkoutDetailView: View {
 
     private func setAdaptive(_ enabled: Bool) {
         guard let detail else { return }
+        WorkoutStartTip.used()
         if AdaptiveOptIn.requiresConfirmation(detail, enabling: enabled) {
             showAdaptiveConfirm = true
         } else {
@@ -1746,6 +1762,29 @@ struct WorkoutDetailView: View {
                 restoreError = error
             }
         }
+    }
+
+    /// The tip on Start Workout, which names Adaptive Changes when its switch is
+    /// on this screen; nil when the tip may not show now.
+    private var startTip: WorkoutStartTip? {
+        guard startTipVisit, let detail,
+              !ScreenTips.workoutStandsDown(rootID: detailRootId, userID: guideUserID,
+                                            opensToStart: autoStart != nil, isReordering: isReordering) else { return nil }
+        return WorkoutStartTip(showsAdaptiveChanges: AdaptiveOptIn.canToggle(detail, userID: userSession.profile?.id))
+    }
+
+    /// A sheet, dialog, alert or session of this screen's own is up.
+    private var isPresenting: Bool {
+        let sheets: [Bool] = [showAddExercise, showSupersetBuilder, supersetToAddExercise != nil, exerciseToEdit != nil,
+                              showSchedule, selectedLog != nil, showAddToQueue, showSendToFriend, showCombinePicker,
+                              showEditWorkout, restEditTarget != nil, supersetToEdit != nil, showFlagSheet, showModeSheet]
+        let sessions: [Bool] = [sessionLaunch != nil, showTogether]
+        let dialogs: [Bool] = [showModeSelection, showDeleteConfirm, showPrependWarmupConfirm, showAdaptiveConfirm,
+                               archiveRequest != nil]
+        let alerts: [Bool] = [restoreError != nil, cloneSuccess, showVersionReplaced, cloneError != nil,
+                              supersetActionError != nil, combineError != nil, prependWarmupError != nil,
+                              adaptiveCopyCreated, adaptiveError != nil, flagSuccess]
+        return (sheets + sessions + dialogs + alerts).contains(true)
     }
 
     /// The user whose first workout guide may be on this workout.

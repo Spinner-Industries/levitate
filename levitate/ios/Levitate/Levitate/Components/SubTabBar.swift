@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 
 /// The sub-tab row under a tab's navigation bar: scrolling capsule
 /// tabs named by each case's raw value. Place it above the tab's content, not
@@ -6,6 +7,9 @@ import SwiftUI
 struct SubTabBar<Tab: Hashable & CaseIterable & RawRepresentable>: View
 where Tab.AllCases: RandomAccessCollection, Tab.RawValue == String {
     @Binding var selection: Tab
+    /// A screen's tip, on `tipTab`'s button.
+    var tip: (any Tip)? = nil
+    var tipTab: Tab? = nil
 
     @ScaledMetric(relativeTo: .subheadline) private var horizontalPadding: CGFloat = 14
     @ScaledMetric(relativeTo: .subheadline) private var verticalPadding: CGFloat = 8
@@ -55,5 +59,6 @@ where Tab.AllCases: RandomAccessCollection, Tab.RawValue == String {
         .buttonStyle(.plain)
         .accessibilityIdentifier("subTab.\(tab.rawValue)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .screenTip(tab == tipTab ? tip : nil)
     }
 }

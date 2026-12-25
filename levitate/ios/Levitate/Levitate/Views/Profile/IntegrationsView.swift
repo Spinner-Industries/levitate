@@ -1,5 +1,6 @@
 import SwiftUI
 import AuthenticationServices
+import TipKit
 import AuthKit
 
 /// Profile → Integrations: every service the user can connect, with their
@@ -21,6 +22,10 @@ struct IntegrationsView: View {
     @State private var connectResult: IntegrationConnectResult?
     @State private var includePrivate = false
     @State private var syncError: Error?
+    /// This visit may show its tip, decided as the screen appears; the tip
+    /// itself waits for the list.
+    @State private var tipVisit = false
+    @State private var connectTip: (provider: String, tip: IntegrationsConnectTip)?
     private let appleHealth = AppleHealthSync.shared
 
     /// How often the list is read again while a first import runs.
@@ -40,7 +45,10 @@ struct IntegrationsView: View {
                 Section {
                     ForEach(providers) { provider in
                         IntegrationRow(provider: provider, card: IntegrationCard(provider, appleHealth: appleHealth.status),
-                                       includePrivate: $includePrivate, syncing: appleHealth.isSyncing) {
+                                       includePrivate: $includePrivate, syncing: appleHealth.isSyncing,
+                                       tip: connectTip?.provider == provider.provider ? connectTip?.tip : nil) {
+                            IntegrationsConnectTip.used()
+                            connectTip = nil
                             Task { await connect(provider) }
                         } onDisconnect: {
                             toDisconnect = provider
@@ -73,6 +81,20 @@ struct IntegrationsView: View {
         .bugReportToolbarItem()
         .task { await load() }
         .refreshable { await load() }
+        .onAppear {
+            tipVisit = !isPresenting && ScreenTips.mayShow(tourOnScreen: false)
+            offerTip()
+        }
+        .onDisappear {
+            tipVisit = false
+            connectTip = nil
+        }
+        .onChange(of: isPresenting) { _, presenting in
+            if presenting {
+                tipVisit = false
+                connectTip = nil
+            }
+        }
         .confirmationDialog(
             toDisconnect.map { "Disconnect \($0.name)?" } ?? "",
             isPresented: Binding(get: { toDisconnect != nil }, set: { if !$0 { toDisconnect = nil } }),
@@ -121,6 +143,21 @@ struct IntegrationsView: View {
         } catch {
             state.finish(.failure(error))
         }
+        offerTip()
+    }
+
+    /// Once the list has loaded, the visit's tip goes on the Connect it names
+    /// first; with nothing to connect there is none, and a later visit may
+    /// have one. Shown, it stays on its row for the visit.
+    private func offerTip() {
+        guard tipVisit, connectTip == nil, let providers = state.value,
+              let offer = ScreenTips.integrationsOffer(providers, appleHealth: appleHealth.status) else { return }
+        connectTip = (offer.anchorProvider, IntegrationsConnectTip(message: offer.message))
+        tipVisit = false
+    }
+
+    private var isPresenting: Bool {
+        toDisconnect != nil || actionError != nil || syncError != nil
     }
 
     /// Asks the API for the provider's authorization page and runs it. Only
@@ -247,6 +284,8 @@ private struct IntegrationRow: View {
     let card: IntegrationCard
     @Binding var includePrivate: Bool
     let syncing: Bool
+    /// The screen's tip, on this row's Connect.
+    var tip: (any Tip)? = nil
     let onConnect: () -> Void
     let onDisconnect: () -> Void
     let onSyncNow: () -> Void
@@ -312,17 +351,21 @@ private struct IntegrationRow: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Connect with Strava")
                     .accessibilityIdentifier("integrationConnect-\(provider.provider)")
+                    .screenTip(tip)
                 case .enabled where provider.provider == AppleHealthIntegration.provider:
                     Button("Connect Apple Health", action: onConnect)
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("integrationConnect-\(provider.provider)")
+                        .screenTip(tip)
                 case .enabled where provider.provider == "google_calendar":
                     GoogleButton(accessibilityLabel: provider.connected ? "Reconnect Google Calendar" : "Connect Google Calendar", action: onConnect)
                         .accessibilityIdentifier("integrationConnect-\(provider.provider)")
+                        .screenTip(tip)
                 case .enabled:
                     Button(provider.connected ? "Reconnect" : "Connect", action: onConnect)
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("integrationConnect-\(provider.provider)")
+                        .screenTip(tip)
                 }
                 if card.canSyncNow {
                     Button(action: onSyncNow) {

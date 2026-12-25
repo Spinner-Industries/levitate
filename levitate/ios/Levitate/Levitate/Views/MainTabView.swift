@@ -242,6 +242,9 @@ private struct ProfileView: View {
     @AppStorage(ReadinessCheckIn.enabledKey) private var readinessCheckInEnabled = true
     @AppStorage(RestNotifications.enabledKey) private var restNotificationsEnabled = true
     @AppStorage(BugReporter.showButtonKey) private var showBugButton = true
+    @AppStorage(ScreenTips.enabledKey) private var showTips = true
+    /// Show Tips Again was tapped on this visit to Profile.
+    @State private var tipsShownAgain = false
     @AppStorage(MuscleMapView.Gender.storageKey) private var muscleMapBody: MuscleMapView.Gender = .male
 
     /// My Coaches' first load fails under --ui-testing-coach-load-failure
@@ -344,10 +347,19 @@ private struct ProfileView: View {
                         }
                         .accessibilityIdentifier("notificationSettingsLink")
                         Toggle("Show Bug Button", isOn: $showBugButton)
+                        Toggle("Show Tips", isOn: $showTips)
+                            .accessibilityIdentifier("showTipsToggle")
+                        Button(tipsShownAgain ? "Tips will show again" : "Show Tips Again") {
+                            ScreenTips.showAgain()
+                            tipsShownAgain = true
+                            UIAccessibility.post(notification: .announcement, argument: "Tips will show again")
+                        }
+                        .disabled(!showTips)
+                        .accessibilityIdentifier("showTipsAgainButton")
                     } header: {
                         Text("Preferences")
                     } footer: {
-                        Text("Pre-Workout Check-In asks about sleep, soreness and energy when a workout starts; every question is optional. Rest Notifications tell you when a rest is over while the app is in the background. The bug button in the top bar of every screen reports a problem.")
+                        Text("Pre-Workout Check-In asks about sleep, soreness and energy when a workout starts; every question is optional. Rest Notifications tell you when a rest is over while the app is in the background. The bug button in the top bar of every screen reports a problem. Tips point out a screen's controls the first time you see it, and Show Tips Again brings back the ones you've already seen.")
                     }
 
                     Section("Training") {
@@ -566,6 +578,7 @@ private struct ProfileView: View {
                 }
             }
             .navigationTitle("Profile")
+            .onDisappear { tipsShownAgain = false }
             .bugReportToolbarItem()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
