@@ -124,6 +124,32 @@ struct IntegrationsConnectTip: Tip {
     }
 }
 
+/// The room Home's tip has under the This Week header. A tip's popover dims
+/// and blocks the screen, so the header has to be in place before it shows.
+struct TipSpace: Equatable {
+    enum Placement: Equatable {
+        case show
+        case scroll(to: UnitPoint)
+    }
+
+    /// The screen between the navigation bar and the tab bar.
+    var viewport = CGRect.zero
+    /// The control's row, in the same coordinates; zero until it is laid out.
+    var header = CGRect.zero
+    var hasScrolled = false
+
+    /// Shows a tip that needs `room` under the header where it is, or else
+    /// scrolls once: to the middle, or to the top for a tip too tall for that.
+    func placement(room: CGFloat) -> Placement? {
+        guard viewport.height > 0, header.height > 0 else { return nil }
+        // Scrolled away again by the user: the tip waits for its button.
+        if hasScrolled { return viewport.intersects(header) ? .show : nil }
+        let isBelowTheTop = header.minY >= viewport.minY - 1
+        if isBelowTheTop && viewport.maxY - header.maxY >= room { return .show }
+        return .scroll(to: (viewport.height - header.height) / 2 >= room ? .center : .top)
+    }
+}
+
 extension View {
     /// Anchors a screen's tip to this control for the visit it was given
     /// for; nil leaves the control as it is. `arrowEdge` is the tip's edge
