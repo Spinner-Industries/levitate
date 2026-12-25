@@ -6,17 +6,36 @@ import XCTest
 final class ScreenTipsTests: XCTestCase {
     private var defaults: UserDefaults!
     private let suiteName = "ScreenTipsTests"
+    private let userID = UUID(uuidString: "00000000-0000-0000-0000-000000000005")!
+    /// Where an unfinished session waits, empty unless a test saves one.
+    private var drafts: WorkoutDraftStore!
 
     override func setUp() {
         super.setUp()
         defaults = UserDefaults(suiteName: suiteName)
         defaults.removePersistentDomain(forName: suiteName)
+        drafts = WorkoutDraftStore(fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("ScreenTipsTests-draft.json"))
+        drafts.remove()
     }
 
     override func tearDown() {
+        drafts.remove()
+        drafts = nil
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
         super.tearDown()
+    }
+
+    /// Home's rule as `HomeView` asks it, against this test's defaults and drafts.
+    private func mayShowOnHome(userID: UUID?, launchAllows: Bool = true) -> Bool {
+        ScreenTips.mayShowOnHome(userID: userID, in: defaults, draftStore: drafts, launchAllows: launchAllows)
+    }
+
+    /// What `WorkoutDetailView` asks while the screen is open.
+    private func workoutStandsDown(rootID: String = "root-1", userID: UUID?, opensToStart: Bool = false,
+                                   isReordering: Bool = false) -> Bool {
+        ScreenTips.workoutStandsDown(rootID: rootID, userID: userID, opensToStart: opensToStart,
+                                     isReordering: isReordering, in: defaults)
     }
 
     // MARK: - The rules
@@ -37,36 +56,70 @@ final class ScreenTipsTests: XCTestCase {
         XCTAssertFalse(ScreenTips.mayShow(enabled: true, hasUnfinishedSession: false, tourOnScreen: false, launchAllows: false))
     }
 
+    func testTheLiveRulesAllowATipWithTipsOnNoDraftAndNoTour() {
+        XCTAssertTrue(ScreenTips.mayShow(tourOnScreen: false, in: defaults, draftStore: drafts, launchAllows: true))
+        XCTAssertTrue(mayShowOnHome(userID: userID))
+    }
+
+    func testNotWhileAnUnfinishedSessionWaits() {
+        drafts.save(WorkoutDraftUITestStub.fixture)
+        XCTAssertFalse(ScreenTips.mayShow(tourOnScreen: false, in: defaults, draftStore: drafts, launchAllows: true))
+        XCTAssertFalse(mayShowOnHome(userID: userID))
+    }
+
+    func testNotWhenTheLaunchLeavesThemOut() {
+        XCTAssertFalse(ScreenTips.mayShow(tourOnScreen: false, in: defaults, draftStore: drafts, launchAllows: false))
+        XCTAssertFalse(mayShowOnHome(userID: userID, launchAllows: false))
+    }
+
+    // MARK: - Home
+
     func testNotOnHomeWhileTheTourIsActive() {
-        XCTAssertFalse(ScreenTips.mayShowOnHome(tour: FirstWorkoutTour.State(),
-                                                enabled: true, hasUnfinishedSession: false, launchAllows: true))
+        FirstWorkoutTour.begin(for: userID, in: defaults)
+        XCTAssertFalse(mayShowOnHome(userID: userID))
     }
 
     func testOnHomeOnceTheTourHasEnded() {
-        XCTAssertTrue(ScreenTips.mayShowOnHome(tour: FirstWorkoutTour.State(ended: true),
-                                               enabled: true, hasUnfinishedSession: false, launchAllows: true))
+        FirstWorkoutTour.begin(for: userID, in: defaults)
+        FirstWorkoutTour.end(for: userID, in: defaults)
+        XCTAssertTrue(mayShowOnHome(userID: userID))
     }
 
     func testOnHomeForAUserWhoNeverHadATour() {
-        XCTAssertTrue(ScreenTips.mayShowOnHome(tour: nil, enabled: true, hasUnfinishedSession: false, launchAllows: true))
+        XCTAssertTrue(mayShowOnHome(userID: userID))
     }
 
-    func testNotOnAWorkoutScreenWhileTheGuideShowsForIt() {
-        let guide = FirstWorkoutGuide(workoutRootID: "root-1", done: [.name])
-        XCTAssertFalse(ScreenTips.mayShowOnWorkout(rootID: "root-1", guide: guide, tour: FirstWorkoutTour.State(),
-                                                   enabled: true, hasUnfinishedSession: false, launchAllows: true))
+    func testOnHomeWhenTheLaunchLeavesTheTourOut() {
+        FirstWorkoutTour.begin(for: userID, in: defaults)
+        XCTAssertTrue(mayShowOnHome(userID: nil), "no tour runs, so none is on Home")
     }
 
-    func testOnAnotherWorkoutScreenWhileTheGuideShowsElsewhere() {
-        let guide = FirstWorkoutGuide(workoutRootID: "root-1", done: [.name])
-        XCTAssertTrue(ScreenTips.mayShowOnWorkout(rootID: "root-2", guide: guide, tour: FirstWorkoutTour.State(),
-                                                  enabled: true, hasUnfinishedSession: false, launchAllows: true))
+    // MARK: - A workout's screen
+
+    func testAWorkoutDoesNotStandDownByItself() {
+        XCTAssertFalse(workoutStandsDown(userID: userID))
     }
 
-    func testOnAWorkoutScreenOnceTheGuideIsClosed() {
-        let guide = FirstWorkoutGuide(workoutRootID: "root-1", done: [.name], closed: true)
-        XCTAssertTrue(ScreenTips.mayShowOnWorkout(rootID: "root-1", guide: guide, tour: FirstWorkoutTour.State(),
-                                                  enabled: true, hasUnfinishedSession: false, launchAllows: true))
+    func testAWorkoutStandsDownWhileTheGuidesStripShowsForIt() {
+        FirstWorkoutTour.begin(for: userID, in: defaults)
+        FirstWorkoutGuide.workoutCreated(rootID: "root-1", for: userID, in: defaults)
+        XCTAssertTrue(workoutStandsDown(userID: userID))
+        XCTAssertFalse(workoutStandsDown(rootID: "root-2", userID: userID), "another workout")
+    }
+
+    func testAWorkoutOnceTheGuideIsClosed() {
+        FirstWorkoutTour.begin(for: userID, in: defaults)
+        FirstWorkoutGuide.workoutCreated(rootID: "root-1", for: userID, in: defaults)
+        FirstWorkoutGuide.close(for: userID, in: defaults)
+        XCTAssertFalse(workoutStandsDown(userID: userID))
+    }
+
+    func testAWorkoutOpenedToStartAtOnceStandsDown() {
+        XCTAssertTrue(workoutStandsDown(userID: userID, opensToStart: true))
+    }
+
+    func testAWorkoutStandsDownWhileReordering() {
+        XCTAssertTrue(workoutStandsDown(userID: userID, isReordering: true))
     }
 
     // MARK: - Launch arguments
@@ -118,11 +171,10 @@ final class ScreenTipsTests: XCTestCase {
 
     func testWithTheSettingOffNoScreenMayShowItsTip() {
         defaults.set(false, forKey: ScreenTips.enabledKey)
-        let enabled = ScreenTips.isEnabled(in: defaults)
-        XCTAssertFalse(ScreenTips.mayShow(tourOnScreen: false, in: defaults), "Train")
-        XCTAssertFalse(ScreenTips.mayShowOnHome(tour: nil, enabled: enabled, hasUnfinishedSession: false, launchAllows: true), "Home")
-        XCTAssertFalse(ScreenTips.mayShowOnWorkout(rootID: "root-1", guide: nil, tour: nil,
-                                                   enabled: enabled, hasUnfinishedSession: false, launchAllows: true), "a workout")
+        // Train, a workout, Progress, Library and Integrations decide with `mayShow(tourOnScreen:)`.
+        XCTAssertFalse(ScreenTips.mayShow(tourOnScreen: false, in: defaults, draftStore: drafts, launchAllows: true),
+                       "every other screen")
+        XCTAssertFalse(mayShowOnHome(userID: userID), "Home")
     }
 
     func testSwitchingTipsBackOnKeepsADismissedTipDismissed() {
@@ -160,38 +212,6 @@ final class ScreenTipsTests: XCTestCase {
     }
 
     // MARK: - A workout's tip
-
-    private func mayShowOnWorkout(rootID: String = "root-1", guide: FirstWorkoutGuide? = nil,
-                                  tour: FirstWorkoutTour.State? = nil, opensToStart: Bool = false,
-                                  isReordering: Bool = false) -> Bool {
-        ScreenTips.mayShowOnWorkout(rootID: rootID, guide: guide, tour: tour, opensToStart: opensToStart,
-                                    isReordering: isReordering, enabled: true, hasUnfinishedSession: false,
-                                    launchAllows: true)
-    }
-
-    func testAWorkoutMayShowItsTip() {
-        XCTAssertTrue(mayShowOnWorkout())
-    }
-
-    func testAWorkoutStandsDownWhileTheGuidesStripShowsForIt() {
-        let guide = FirstWorkoutGuide(workoutRootID: "root-1", done: [.name])
-        XCTAssertFalse(mayShowOnWorkout(guide: guide, tour: FirstWorkoutTour.State()))
-        XCTAssertTrue(mayShowOnWorkout(rootID: "root-2", guide: guide, tour: FirstWorkoutTour.State()), "another workout")
-    }
-
-    func testAWorkoutOpenedToStartAtOnceStandsDown() {
-        XCTAssertFalse(mayShowOnWorkout(opensToStart: true))
-    }
-
-    func testAWorkoutStandsDownWhileReordering() {
-        XCTAssertFalse(mayShowOnWorkout(isReordering: true))
-    }
-
-    func testAWorkoutStandsDownWithTipsOff() {
-        XCTAssertFalse(ScreenTips.mayShowOnWorkout(rootID: "root-1", guide: nil, tour: nil, opensToStart: false,
-                                                   isReordering: false, enabled: false, hasUnfinishedSession: false,
-                                                   launchAllows: true))
-    }
 
     func testTheWorkoutTipNamesBothLeadsAndAdaptiveChangesOnlyWhenShown() {
         let plain = ScreenTips.workoutTipMessage(showsAdaptiveChanges: false)

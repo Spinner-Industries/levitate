@@ -36,42 +36,30 @@ enum ScreenTips {
                 tourOnScreen: FirstWorkoutTour.isActive(tour), launchAllows: launchAllows)
     }
 
-    /// A workout's screen has the tour only while its guide shows there.
-    static func mayShowOnWorkout(rootID: String?, guide: FirstWorkoutGuide?, tour: FirstWorkoutTour.State?,
-                                 enabled: Bool, hasUnfinishedSession: Bool, launchAllows: Bool) -> Bool {
-        mayShow(enabled: enabled, hasUnfinishedSession: hasUnfinishedSession,
-                tourOnScreen: FirstWorkoutGuide.shows(forRootID: rootID, guide: guide, tour: tour),
-                launchAllows: launchAllows)
+    /// Home's rule as it stands on this device now. `userID` is the user
+    /// whose tour Home shows, nil when the tour does not run.
+    static func mayShowOnHome(userID: UUID?, in defaults: UserDefaults = .standard,
+                              draftStore: WorkoutDraftStore = .shared, launchAllows: Bool = ScreenTips.runs()) -> Bool {
+        mayShowOnHome(tour: userID.flatMap { FirstWorkoutTour.state(for: $0, in: defaults) },
+                      enabled: isEnabled(in: defaults), hasUnfinishedSession: draftStore.load() != nil,
+                      launchAllows: launchAllows)
     }
 
-    /// A workout's tip also stands down when the screen opened to start at
-    /// once, and while its exercises are being reordered.
-    static func mayShowOnWorkout(rootID: String?, guide: FirstWorkoutGuide?, tour: FirstWorkoutTour.State?,
-                                 opensToStart: Bool, isReordering: Bool,
-                                 enabled: Bool, hasUnfinishedSession: Bool, launchAllows: Bool) -> Bool {
-        let standsDown = workoutStandsDown(guideShows: FirstWorkoutGuide.shows(forRootID: rootID, guide: guide, tour: tour),
-                                           opensToStart: opensToStart, isReordering: isReordering)
-        return mayShow(enabled: enabled, hasUnfinishedSession: hasUnfinishedSession,
-                       tourOnScreen: standsDown, launchAllows: launchAllows)
-    }
-
-    static func workoutStandsDown(guideShows: Bool, opensToStart: Bool, isReordering: Bool) -> Bool {
-        guideShows || opensToStart || isReordering
-    }
-
-    /// What can change while a workout's screen is open, as it stands now;
-    /// the rest is decided as the screen appears (`mayShow(tourOnScreen:)`).
-    /// `userID` is nil when the tour does not run.
+    /// What can change while a workout's screen is open, as it stands now:
+    /// the guide's strip on this workout, a screen opened to start at once,
+    /// reordering. The rest is decided as the screen appears
+    /// (`mayShow(tourOnScreen:)`). `userID` is nil when the tour does not run.
     static func workoutStandsDown(rootID: String, userID: UUID?, opensToStart: Bool, isReordering: Bool,
                                   in defaults: UserDefaults = .standard) -> Bool {
         let guideShows = userID.map { FirstWorkoutGuide.shows(forRootID: rootID, for: $0, in: defaults) } ?? false
-        return workoutStandsDown(guideShows: guideShows, opensToStart: opensToStart, isReordering: isReordering)
+        return guideShows || opensToStart || isReordering
     }
 
     /// The rules as they stand on this device now.
-    static func mayShow(tourOnScreen: Bool, in defaults: UserDefaults = .standard) -> Bool {
-        mayShow(enabled: isEnabled(in: defaults), hasUnfinishedSession: WorkoutDraftStore.shared.load() != nil,
-                tourOnScreen: tourOnScreen, launchAllows: runs())
+    static func mayShow(tourOnScreen: Bool, in defaults: UserDefaults = .standard,
+                        draftStore: WorkoutDraftStore = .shared, launchAllows: Bool = ScreenTips.runs()) -> Bool {
+        mayShow(enabled: isEnabled(in: defaults), hasUnfinishedSession: draftStore.load() != nil,
+                tourOnScreen: tourOnScreen, launchAllows: launchAllows)
     }
 
     // MARK: - What the tips say

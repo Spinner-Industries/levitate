@@ -303,8 +303,7 @@ struct HomeView: View {
     /// Home's tip may show for this visit, never beside the tour or over a
     /// sheet; held back, it waits for the next visit.
     private func beginTipVisit() {
-        let tourActive = tourUserID.map { FirstWorkoutTour.isActive(for: $0) } ?? false
-        thisWeekTip = ScreenTips.mayShow(tourOnScreen: tourActive) && !isPresenting ? HomeThisWeekTip() : nil
+        thisWeekTip = ScreenTips.mayShowOnHome(userID: tourUserID) && !isPresenting ? HomeThisWeekTip() : nil
     }
 
     /// A sheet, dialog or full-screen cover of Home's own is up.
