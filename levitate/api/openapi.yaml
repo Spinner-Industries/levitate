@@ -17432,6 +17432,56 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /levitate/v1/user-profile/getting-started:
+    get:
+      operationId: getGettingStarted
+      tags:
+      - Profile
+      summary: Returns the caller's getting started checklist.
+      description: |
+        Each step is worked out from the caller's rows on every read; none is
+        stored. A read that finds every step done sets `dismissed_at`, so the
+        card stays away even if a step's rows are later deleted. A client
+        shows the card when `complete` is false and `dismissed_at` is null.
+      security:
+      - bearer: []
+      responses:
+        '200':
+          description: The caller's checklist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GettingStarted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/user-profile/getting-started/dismiss:
+    post:
+      operationId: dismissGettingStarted
+      tags:
+      - Profile
+      summary: Records that the caller dismissed the getting started card.
+      description: No request body. A second call keeps the first time.
+      security:
+      - bearer: []
+      responses:
+        '200':
+          description: The caller's checklist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GettingStarted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/user-profile/onboarding:
     put:
       operationId: setOnboarding
@@ -22860,6 +22910,52 @@ components:
           format: date-time
         user:
           $ref: '#/components/schemas/PublicProfile'
+    GettingStarted:
+      type: object
+      required:
+      - steps
+      - complete
+      - dismissed_at
+      properties:
+        steps:
+          type: array
+          description: |
+            Always in this order: `schedule_workout` (a workout on the
+            calendar or in This Week), `finish_session` (a workout log),
+            `add_activity` (an activity from the add form, not an import),
+            `connect_integration` (a connection to one of `providers`). The
+            last is left out when the deployment offers no provider that
+            imports activities.
+          items:
+            type: object
+            required:
+            - key
+            - done
+            properties:
+              key:
+                type: string
+                enum:
+                - schedule_workout
+                - finish_session
+                - add_activity
+                - connect_integration
+              done:
+                type: boolean
+              providers:
+                type: array
+                description: |
+                  On `connect_integration` only: the providers that import
+                  activities and are available, in `GET /integrations` order.
+                items:
+                  type: string
+        complete:
+          type: boolean
+          description: Every step in `steps` is done.
+        dismissed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
     Gym:
       type: object
       required:
