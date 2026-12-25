@@ -86,6 +86,22 @@ final class FirstWorkoutTourUITests: XCTestCase {
         XCTAssertFalse(tourCard.exists)
     }
 
+    // MARK: - One card at a time
+
+    func testTheGettingStartedCardWaitsForTheTourToEnd() throws {
+        app.launchArguments.append("--ui-testing-getting-started")
+        app.launch()
+        startStarterStrength()
+
+        XCTAssertTrue(tourCard.waitForExistence(timeout: 10), "no first workout card on Home")
+        let gettingStarted = app.descendants(matching: .any)["gettingStartedCard"]
+        XCTAssertFalse(gettingStarted.exists, "the checklist showed beside the tour's card")
+
+        app.buttons["tourNotNowButton"].tap()
+        XCTAssertTrue(tourCard.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(gettingStarted.waitForExistence(timeout: 5), "the checklist did not take the tour card's place")
+    }
+
     // MARK: - The session
 
     func testTheFirstWorkoutRunsInAppLeadsWithCalloutsAndEndsWithTheClosingLine() throws {

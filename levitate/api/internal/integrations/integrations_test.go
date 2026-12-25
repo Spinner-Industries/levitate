@@ -180,3 +180,12 @@ func TestStates_Redeem(t *testing.T) {
 		t.Errorf("expired state: got %v, want ErrStateExpired", err)
 	}
 }
+
+func TestFromEnv_ImportsActivities(t *testing.T) {
+	want := map[string]bool{"strava": true, "google_calendar": false, "wahoo": true, "apple_health": true}
+	for _, p := range integrations.FromEnv(env(nil), false, false).Providers() {
+		if p.ImportsActivities != want[p.Name] {
+			t.Errorf("%s: imports activities = %v, want %v", p.Name, p.ImportsActivities, want[p.Name])
+		}
+	}
+}

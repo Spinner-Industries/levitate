@@ -17,6 +17,9 @@ final class AppNavigation {
     var createWorkout = false
     /// Set to open Progress on a segment (the Home Friends card picks Friends).
     var progressSegment: ProgressOverviewView.Segment?
+    /// Set to open Profile on Integrations (the getting started card's
+    /// Connect a service).
+    var showsIntegrations = false
 
     func browseLibrary(_ tab: MarketplaceView.Tab) {
         libraryTab = tab
@@ -32,5 +35,28 @@ final class AppNavigation {
         trainTab = .workouts
         createWorkout = true
         selectedTab = .train
+    }
+
+    /// Train on its Workouts list, to start a session from.
+    func showTrainWorkouts() {
+        trainTab = .workouts
+        selectedTab = .train
+    }
+
+    func openIntegrations() {
+        showsIntegrations = true
+        selectedTab = .profile
+    }
+
+    /// Train's sub-tab request, cleared as it is taken.
+    func takeTrainTab() -> TrainView.Tab? {
+        defer { trainTab = nil }
+        return trainTab
+    }
+
+    /// Whether Profile was asked to open Integrations, cleared as it is taken.
+    func takeIntegrations() -> Bool {
+        defer { showsIntegrations = false }
+        return showsIntegrations
     }
 }

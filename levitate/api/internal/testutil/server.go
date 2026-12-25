@@ -148,6 +148,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 			WithRevoke(strava.Provider, opts.Strava.Revoke).
 			WithRevoke(wahoo.Provider, opts.Wahoo.Revoke)
 	}
+	profileHandler.WithIntegrations(opts.Integrations)
 	integrationStore := db.NewIntegrationConnectionStore(pool, opts.IntegrationCipher)
 	googleCalendar := googlecalendar.Register(opts.Integrations, integrationStore, db.NewGoogleCalendarSyncStore(pool), googlecalendar.Config{
 		RedirectURI: "http://localhost:3000/settings/integrations/google-calendar/callback", BaseURL: opts.GoogleAPIBaseURL,
@@ -356,6 +357,8 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 				r.Post("/user-profile/accept-terms", profileHandler.AcceptTerms)
 				r.Put("/user-profile/training-start", profileHandler.SetTrainingStart)
 				r.Put("/user-profile/onboarding", profileHandler.SetOnboarding)
+				r.Get("/user-profile/getting-started", profileHandler.GetGettingStarted)
+				r.Post("/user-profile/getting-started/dismiss", profileHandler.DismissGettingStarted)
 				r.Delete("/users/me", accountDeletionHandler.Delete)
 				r.With(appmiddleware.RejectsAccessTokens).Post("/auth/logout-all", authHandler.LogoutEverywhere)
 				// Only for the 1.2 and 1.3 apps; see EntitlementHandler.

@@ -50,6 +50,26 @@ struct MainTabView: View {
         return { try await APIClient.shared.fetchWorkoutLogs() }
     }
 
+    /// The getting started checklist from the stub under
+    /// --ui-testing-getting-started; none under any other UI test launch, so
+    /// their Home is as before, nor in App Store captures.
+    private static var homeFetchGettingStarted: (() async throws -> GettingStarted)? {
+        if GettingStartedUITestStub.isEnabled {
+            return { await GettingStartedUITestStub.shared.fetch() }
+        }
+        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("--ui-testing") }) || AppStoreCapture.isActive() {
+            return nil
+        }
+        return { try await APIClient.shared.fetchGettingStarted() }
+    }
+
+    private static var homeDismissGettingStarted: () async throws -> GettingStarted {
+        if GettingStartedUITestStub.isEnabled {
+            return { await GettingStartedUITestStub.shared.dismiss() }
+        }
+        return { try await APIClient.shared.dismissGettingStarted() }
+    }
+
     /// The Progress overview from a fixture under --ui-testing-progress, or a
     /// new account's under --ui-testing-empty-progress.
     private static var progressFetch: (String, ReportWeekStart) async throws -> ProgressOverviewData {
@@ -70,7 +90,9 @@ struct MainTabView: View {
     private var tabContent: some View {
         TabView(selection: $navigation.selectedTab) {
             NavigationStack {
-                HomeView(fetchPlan: Self.homeFetchPlan, fetchDetail: Self.homeFetchDetail, fetchLogs: Self.homeFetchLogs)
+                HomeView(fetchPlan: Self.homeFetchPlan, fetchDetail: Self.homeFetchDetail, fetchLogs: Self.homeFetchLogs,
+                         fetchGettingStarted: Self.homeFetchGettingStarted,
+                         dismissGettingStarted: Self.homeDismissGettingStarted)
                     .diagnosticsScreen("Home")
             }
             .tabItem { Label("Home", systemImage: AppIcon.home.systemImage) }
@@ -211,6 +233,9 @@ private struct ProfileView: View {
     @StateObject private var accountDeletion = AccountDeletionModel()
     @State private var showDeleteConfirmation = false
     @State private var showAppleReauthentication = false
+    @Environment(AppNavigation.self) private var navigation: AppNavigation?
+    /// Integrations pushed on request from another tab.
+    @State private var showIntegrations = false
     // Global weight-unit preference, set once here instead of on every logging
     // screen. Read by the workout modes via the same @AppStorage key.
     @AppStorage("weightUnit") private var weightUnit = "lb"
@@ -604,6 +629,12 @@ private struct ProfileView: View {
                     await accountDeletion.retryAfterAppleReauthentication()
                 }
                 .environmentObject(authManager)
+            }
+            .navigationDestination(isPresented: $showIntegrations) {
+                IntegrationsView()
+            }
+            .onChange(of: navigation?.showsIntegrations, initial: true) { _, _ in
+                if navigation?.takeIntegrations() == true { showIntegrations = true }
             }
             .task {
                 accountDeletion.configureTeardown {
