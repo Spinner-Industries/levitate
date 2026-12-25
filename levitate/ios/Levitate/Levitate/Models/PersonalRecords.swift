@@ -380,7 +380,7 @@ struct PersonalRecordTracker {
         }
         let entry = Entry(set: set, identity: match.identity, exerciseName: exerciseName,
                           exerciseType: exercise.exerciseType, resistanceType: exercise.resistanceType,
-                          isFreeForm: isFreeForm, twoDumbbells: exercise.usesTwoDumbbells, records: match.records)
+                          isFreeForm: isFreeForm, twoDumbbells: exercise.joinsSides, records: match.records)
         entries.append(entry)
         return PersonalRecordEvent(
             hits: Self.detect(entry, &state),

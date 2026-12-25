@@ -185,13 +185,6 @@ struct CalendarView: View {
 
     // MARK: - Day cell
 
-    private static func dotColor(_ dot: CalendarDayDot) -> Color {
-        switch dot {
-        case .done: return Color.Theme.success
-        case .todo: return Color.Theme.todo
-        }
-    }
-
     private func dayCell(_ date: Date, dimmed: Bool) -> some View {
         let key        = Self.dayKey.string(from: date)
         let isSelected = cal.isDate(date, inSameDayAs: selectedDate)
@@ -217,7 +210,7 @@ struct CalendarView: View {
                     let dots = CalendarDayDot.dots(scheduled: scheduled, dayHasLog: completed)
                     ForEach(Array(dots.enumerated()), id: \.offset) { _, dot in
                         Circle()
-                            .fill(Self.dotColor(dot))
+                            .fill(dot.color)
                             .frame(width: 5, height: 5)
                     }
                 }
@@ -370,8 +363,9 @@ struct CalendarView: View {
 
 /// A day's number in the month grid or week strip, inside its accent circle
 /// when selected (filled) or today (outlined). Its own view so the circle
-/// scales with the capped text size the grid sets, not the screen's.
-private struct CalendarDayNumber: View {
+/// scales with the capped text size the grid sets, not the screen's; the
+/// welcome cards' week strip draws it too.
+struct CalendarDayNumber: View {
     let day: Int
     let isSelected: Bool
     let isToday: Bool
@@ -399,6 +393,15 @@ private struct CalendarDayNumber: View {
                 )
         }
         .frame(width: diameter, height: diameter)
+    }
+}
+
+extension CalendarDayDot {
+    var color: Color {
+        switch self {
+        case .done: return Color.Theme.success
+        case .todo: return Color.Theme.todo
+        }
     }
 }
 

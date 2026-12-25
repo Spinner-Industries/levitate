@@ -15,17 +15,24 @@ struct OnboardingAnswers: Codable, Equatable {
     }
 }
 
-/// The steps of the first-run flow after Terms. Units are written
-/// straight to @AppStorage by the view; the rest is collected here. The
-/// starter step ends the flow by enrolling, adding a workout, or "I'll build
-/// my own".
+/// The steps of the first-run flow after Terms. The welcome step is three
+/// cards, paged by Next, Back or a swipe. Units are written straight to
+/// @AppStorage by the view; the rest is collected here. The starter step ends
+/// the flow by enrolling, adding a workout, or "I'll build my own".
 @MainActor
 final class OnboardingModel: ObservableObject {
     enum Step: Int, CaseIterable {
         case welcome, units, experience, focus, starter
     }
 
+    /// The cards of the welcome step, in order.
+    enum WelcomeCard: Int, CaseIterable {
+        case workouts, scheduling, progressions
+    }
+
     @Published private(set) var step: Step = .welcome
+    /// The card shown on the welcome step; a swipe sets it directly.
+    @Published var welcomeCard: WelcomeCard = .workouts
     @Published var knowsTrainingStart: Bool
     @Published var trainingStart: Date
     @Published var focus: TrainingFocus?
@@ -39,15 +46,26 @@ final class OnboardingModel: ObservableObject {
         focus = initialFocus
     }
 
-    var isFirstStep: Bool { step == Step.allCases.first }
+    var isFirstStep: Bool { step == Step.allCases.first && welcomeCard == WelcomeCard.allCases.first }
     var isLastStep: Bool { step == Step.allCases.last }
 
     func advance() {
+        if step == .welcome, let next = WelcomeCard(rawValue: welcomeCard.rawValue + 1) {
+            welcomeCard = next
+            return
+        }
         step = Step(rawValue: step.rawValue + 1) ?? step
     }
 
     func back() {
+        if step == .welcome {
+            welcomeCard = WelcomeCard(rawValue: welcomeCard.rawValue - 1) ?? welcomeCard
+            return
+        }
         step = Step(rawValue: step.rawValue - 1) ?? step
+        if step == .welcome, let last = WelcomeCard.allCases.last {
+            welcomeCard = last
+        }
     }
 
     /// The answers to save. Skip (`finished: false`) keeps only the steps the

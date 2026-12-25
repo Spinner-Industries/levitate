@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The first-run flow after Terms: a welcome, then units,
+/// The first-run flow after Terms: three welcome cards, then units,
 /// experience, focus and a starter program. Every step has Skip, which
 /// ends the flow just as finishing does, so it never shows again.
 struct OnboardingView: View {
@@ -15,6 +15,7 @@ struct OnboardingView: View {
     @State private var starterError: String?
     @AppStorage("weightUnit") private var weightUnit = "lb"
     @AppStorage(MuscleMapView.Gender.storageKey) private var muscleMapBody: MuscleMapView.Gender = .male
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(profile: UserProfile, starter: StarterProgramService = .live,
          onFinish: @escaping (OnboardingAnswers) async -> Void) {
@@ -35,7 +36,7 @@ struct OnboardingView: View {
             .toolbar {
                 if !model.isFirstStep {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Back") { model.back() }
+                        Button("Back") { back() }
                             .disabled(isFinishing)
                     }
                 }
@@ -67,7 +68,7 @@ struct OnboardingView: View {
     private var content: some View {
         switch model.step {
         case .welcome:
-            welcome
+            welcomeCards
         case .units:
             Form {
                 header("Units", systemImage: AppIcon.bodyweight.systemImage,
@@ -193,21 +194,108 @@ struct OnboardingView: View {
         }
     }
 
-    private var welcome: some View {
-        VStack(spacing: Theme.Spacing.xLarge) {
-            Spacer()
-            Image(systemName: AppIcon.train.systemImage)
-                .font(.system(size: 52))
-                .foregroundStyle(Color.Theme.accent)
-            Text("Welcome to Levitate")
-                .font(.largeTitle.bold())
-                .multilineTextAlignment(.center)
-            Text("A few quick questions so your workouts fit you, then a program to start with.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-            Spacer()
+    /// The welcome step's cards, paged by a swipe or by Next and Back. The
+    /// page dots sit outside the cards' scrolling, above the primary button.
+    private var welcomeCards: some View {
+        VStack(spacing: Theme.Spacing.medium) {
+            TabView(selection: $model.welcomeCard) {
+                ForEach(OnboardingModel.WelcomeCard.allCases, id: \.self) { card in
+                    welcomeCard(card)
+                        .tag(card)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            welcomePageDots
         }
-        .padding(32)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("onboardingWelcomeCards")
+    }
+
+    private func welcomeCard(_ card: OnboardingModel.WelcomeCard) -> some View {
+        ScrollView {
+            VStack(spacing: Theme.Spacing.xLarge) {
+                WelcomeCardPicture(card: card)
+                    .accessibilitySortPriority(1)
+                VStack(spacing: Theme.Spacing.small) {
+                    Text(card.title)
+                        .font(.title.bold())
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilitySortPriority(3)
+                    Text(card.sentence)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                        .accessibilitySortPriority(2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(Theme.Spacing.xLarge)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(card.identifier)
+        }
+    }
+
+    /// Drawn rather than the page style's own indicator, which is white and
+    /// lost on a light background. VoiceOver reads the page and changes it
+    /// with the adjustable swipe.
+    private var welcomePageDots: some View {
+        let cards = OnboardingModel.WelcomeCard.allCases
+        return HStack(spacing: Theme.Spacing.small) {
+            ForEach(cards, id: \.self) { card in
+                Circle()
+                    .fill(card == model.welcomeCard ? Color.Theme.accent : Color.secondary.opacity(0.4))
+                    .frame(width: 8, height: 8)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Welcome cards")
+        .accessibilityValue("Page \(model.welcomeCard.rawValue + 1) of \(cards.count)")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment:
+                if let next = OnboardingModel.WelcomeCard(rawValue: model.welcomeCard.rawValue + 1) {
+                    changeCard { model.welcomeCard = next }
+                }
+            case .decrement:
+                if let previous = OnboardingModel.WelcomeCard(rawValue: model.welcomeCard.rawValue - 1) {
+                    changeCard { model.welcomeCard = previous }
+                }
+            @unknown default:
+                break
+            }
+        }
+        .accessibilityIdentifier("welcomeCardsPageDots")
+    }
+
+    /// Slides to the new card, or changes it in place with Reduce Motion on.
+    private func changeCard(_ change: () -> Void) {
+        if reduceMotion {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction, change)
+        } else {
+            withAnimation { change() }
+        }
+    }
+
+    private var isOnLastWelcomeCard: Bool {
+        model.welcomeCard == OnboardingModel.WelcomeCard.allCases.last
+    }
+
+    private func advance() {
+        if model.step == .welcome && !isOnLastWelcomeCard {
+            changeCard { model.advance() }
+        } else {
+            model.advance()
+        }
+    }
+
+    private func back() {
+        if model.step == .welcome {
+            changeCard { model.back() }
+        } else {
+            model.back()
+        }
     }
 
     private func header(_ title: String, systemImage: String, detail: String) -> some View {
@@ -260,7 +348,7 @@ struct OnboardingView: View {
             if model.isLastStep {
                 finish(finished: true)
             } else {
-                model.advance()
+                advance()
             }
         } label: {
             Text(primaryTitle)
@@ -273,7 +361,7 @@ struct OnboardingView: View {
 
     private var primaryTitle: String {
         switch model.step {
-        case .welcome: return "Get Started"
+        case .welcome: return isOnLastWelcomeCard ? "Get Started" : "Next"
         case .starter: return "I'll Build My Own"
         default: return "Continue"
         }
