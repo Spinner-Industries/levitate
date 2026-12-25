@@ -1110,6 +1110,7 @@ func TestUserForeignKeyDeleteActions(t *testing.T) {
 		"user_blocks.blocker_user_id":                 cascade,
 		"user_documents.user_id":                      cascade,
 		"user_entitlements.user_id":                   cascade,
+		"user_exercise_sides.user_id":                 cascade,
 		"user_profiles.id":                            cascade,
 		"user_gyms.user_id":                           cascade,
 		"user_reports.reported_user_id":               cascade,

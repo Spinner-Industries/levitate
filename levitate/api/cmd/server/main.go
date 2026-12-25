@@ -440,6 +440,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	weeklyQueueHandler := handlers.NewWeeklyQueueHandler(weeklyQueueStore, db.NewScheduledWorkoutStore(pool))
 	injuryHandler := handlers.NewInjuryHandler(db.NewInjuryStore(pool), modelBinary(sendsOff))
 	bodyweightHandler := handlers.NewBodyweightHandler(db.NewBodyweightStore(pool))
+	exerciseSidesHandler := handlers.NewExerciseSidesHandler(db.NewExerciseSidesStore(pool))
 	activityHandler := handlers.NewActivityHandler(db.NewActivityStore(pool))
 	integrationHandler := handlers.NewIntegrationHandler(integrationStore, integrationRegistry)
 	googleCalendarHandler := handlers.NewGoogleCalendarHandler(integrationRegistry, integrations.NewStates(pool, jwtSecret), googleCalendar)
@@ -887,6 +888,10 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Post("/bodyweight", bodyweightHandler.Create)
 				r.Put("/bodyweight/{id}", bodyweightHandler.Update)
 				r.Delete("/bodyweight/{id}", bodyweightHandler.Delete)
+
+				// The sides a user chose for an exercise mid-session
+				r.Get("/exercise-sides", exerciseSidesHandler.List)
+				r.Put("/exercise-sides", exerciseSidesHandler.Set)
 
 				// Activities: private to their owner, never in a feed or share
 				r.Get("/activities", activityHandler.List)

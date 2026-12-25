@@ -474,7 +474,13 @@ struct EditWorkoutExerciseView: View {
                         )
                     }
                 }
-                await MainActor.run { onSaved(updated); dismiss() }
+                await MainActor.run {
+                    if updated.laterality != exercise.laterality {
+                        ExerciseSidesStore.shared.planEdited(to: updated.laterality, for: updated)
+                    }
+                    onSaved(updated)
+                    dismiss()
+                }
             } catch {
                 if let latest = await APIClient.shared.replacedWorkoutVersion(of: workoutId, after: error) {
                     await MainActor.run { onWorkoutReplaced(latest); dismiss() }

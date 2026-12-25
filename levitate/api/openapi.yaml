@@ -8435,6 +8435,62 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
+  /levitate/v1/exercise-sides:
+    get:
+      operationId: listExerciseSides
+      tags:
+      - Exercises
+      summary: Lists the sides the caller chose for each exercise during a session.
+      description: The app starts the caller's later sessions with these in place of the workout's own laterality.
+      security:
+      - bearer: []
+      responses:
+        '200':
+          description: The caller's choices, by exercise name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExerciseSides'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: setExerciseSides
+      tags:
+      - Exercises
+      summary: Saves the caller's sides for an exercise, replacing an earlier choice.
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExerciseSidesRequest'
+      responses:
+        '200':
+          description: The choice saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExerciseSides'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/exercises:
     get:
       operationId: listExercises
@@ -22729,6 +22785,57 @@ components:
           format: date-time
           description: Admin full update only. The `updated_at` the form was loaded at; the update is
             refused with 409 if the exercise has changed since.
+    ExerciseSides:
+      type: object
+      description: The sides a user chose for an exercise, told apart by name and implement.
+      required:
+      - exercise_name
+      - resistance_type
+      - weight_type
+      - laterality
+      - updated_at
+      properties:
+        exercise_name:
+          type: string
+          description: Lowercased.
+        resistance_type:
+          type: string
+          description: The exercise's `resistance_type`, or empty when it has none.
+        weight_type:
+          type: string
+          description: The exercise's `weight_type`, or empty when it has none.
+        laterality:
+          type: string
+          enum:
+          - bilateral
+          - unilateral
+          - left
+          - right
+        updated_at:
+          type: string
+          format: date-time
+    ExerciseSidesRequest:
+      type: object
+      required:
+      - exercise_name
+      - laterality
+      properties:
+        exercise_name:
+          type: string
+          description: Matched whatever its case.
+        resistance_type:
+          type: string
+          description: The exercise's `resistance_type`, or empty when it has none.
+        weight_type:
+          type: string
+          description: The exercise's `weight_type`, or empty when it has none.
+        laterality:
+          type: string
+          enum:
+          - bilateral
+          - unilateral
+          - left
+          - right
     ExerciseVariantRequest:
       type: object
       required:
