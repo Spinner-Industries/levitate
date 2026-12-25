@@ -45,7 +45,8 @@ final class OnboardingUITests: XCTestCase {
 
         app.buttons["Accept"].tap()
 
-        XCTAssertTrue(app.staticTexts["Welcome to Levitate"].waitForExistence(timeout: 5))
+        XCTAssertTrue(welcomeCard("workouts").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Build your workouts"].exists)
         XCTAssertFalse(app.buttons["Accept"].exists)
         app.buttons["Skip"].tap()
 
@@ -80,9 +81,7 @@ final class OnboardingUITests: XCTestCase {
         app.launchEnvironment["UI_TEST_PROFILE"] = "onboarding"
         app.launch()
 
-        XCTAssertTrue(app.staticTexts["Welcome to Levitate"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Back"].exists)
-        app.buttons["Get Started"].tap()
+        passWelcomeCards()
 
         XCTAssertTrue(app.staticTexts["Units"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["lb"].exists)
@@ -167,8 +166,7 @@ final class OnboardingUITests: XCTestCase {
         app.launchEnvironment["UI_TEST_PROFILE"] = "onboarding"
         app.launch()
 
-        XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 5))
-        app.buttons["Get Started"].tap()
+        passWelcomeCards()
         XCTAssertTrue(app.staticTexts["Units"].waitForExistence(timeout: 5))
         app.buttons["Skip"].tap()
 
@@ -180,12 +178,143 @@ final class OnboardingUITests: XCTestCase {
         app.launchEnvironment["UI_TEST_PROFILE"] = "onboarding"
         app.launch()
 
-        XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 5))
-        app.buttons["Get Started"].tap()
+        passWelcomeCards()
+        XCTAssertTrue(app.staticTexts["Units"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
         app.buttons["Back"].tap()
 
-        XCTAssertTrue(app.staticTexts["Welcome to Levitate"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForPage(3))
+        XCTAssertTrue(app.staticTexts["Follow a program"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Get Started"].exists)
+    }
+
+    // MARK: - Welcome cards
+
+    func testWelcomeCardsRunToGetStarted() throws {
+        app.launchEnvironment["UI_TEST_PROFILE"] = "onboarding"
+        app.launch()
+
+        XCTAssertTrue(app.descendants(matching: .any)["onboardingWelcomeCards"].waitForExistence(timeout: 5))
+        XCTAssertTrue(welcomeCard("workouts").exists)
+        XCTAssertTrue(app.staticTexts["Build your workouts"].isHittable)
+        XCTAssertTrue(waitForPage(1))
+        XCTAssertTrue(app.buttons["Next"].exists)
+        XCTAssertTrue(app.buttons["Skip"].exists)
+        XCTAssertFalse(app.buttons["Back"].exists)
+        XCTAssertFalse(app.buttons["Get Started"].exists)
+
+        app.buttons["Next"].tap()
+        XCTAssertTrue(waitForPage(2))
+        XCTAssertTrue(app.staticTexts["Plan your week"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Back"].exists)
+        app.buttons["Next"].tap()
+
+        XCTAssertTrue(waitForPage(3))
+        XCTAssertTrue(app.staticTexts["Follow a program"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Get Started"].exists)
+        XCTAssertFalse(app.buttons["Next"].exists)
+        app.buttons["Get Started"].tap()
+
+        XCTAssertTrue(app.staticTexts["Units"].waitForExistence(timeout: 5))
+    }
+
+    func testSwipingChangesTheWelcomeCard() throws {
+        app.launchEnvironment["UI_TEST_PROFILE"] = "onboarding"
+        app.launch()
+
+        let first = welcomeCard("workouts")
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.swipeLeft()
+        XCTAssertTrue(waitForPage(2))
+        XCTAssertTrue(app.staticTexts["Plan your week"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Next"].exists)
+
+        welcomeCard("scheduling").swipeRight()
+        XCTAssertTrue(waitForPage(1))
+        XCTAssertFalse(app.buttons["Back"].exists)
+    }
+
+    func testSwipingPastTheLastCardStaysOnIt() throws {
+        app.launchEnvironment["UI_TEST_PROFILE"] = "onboarding"
+        app.launch()
+
+        XCTAssertTrue(app.buttons["Next"].waitForExistence(timeout: 5))
+        app.buttons["Next"].tap()
+        app.buttons["Next"].tap()
+        XCTAssertTrue(waitForPage(3))
+
+        welcomeCard("progressions").swipeLeft()
+        XCTAssertTrue(waitForPage(3))
+        XCTAssertTrue(app.buttons["Get Started"].exists)
+        XCTAssertFalse(app.staticTexts["Units"].exists)
+    }
+
+    func testSkipOnTheSecondCardLandsOnHomeAndStaysDone() throws {
+        app.launchEnvironment["UI_TEST_PROFILE"] = "onboarding"
+        app.launch()
+
+        XCTAssertTrue(app.buttons["Next"].waitForExistence(timeout: 5))
+        app.buttons["Next"].tap()
+        XCTAssertTrue(waitForPage(2))
+        app.buttons["Skip"].tap()
+
+        assertLandsOnHome()
+        assertOnboardingStaysDismissedAfterForeground()
+    }
+
+    func testEachPictureIsOneLabelledElementHidingItsRows() throws {
+        app.launchEnvironment["UI_TEST_PROFILE"] = "onboarding"
+        app.launch()
+
+        XCTAssertTrue(app.buttons["Next"].waitForExistence(timeout: 5))
+        for (index, card) in ["workouts", "scheduling", "progressions"].enumerated() {
+            XCTAssertTrue(waitForPage(index + 1))
+            let picture = app.descendants(matching: .any)["welcomeCard-\(card)-picture"]
+            XCTAssertTrue(picture.waitForExistence(timeout: 5), "no picture on \(card)")
+            XCTAssertTrue(picture.label.hasPrefix("Example:"), "\(card) picture label: \(picture.label)")
+            XCTAssertEqual(picture.descendants(matching: .any).count, 0, "\(card) picture exposes its rows")
+            if card != "progressions" { app.buttons["Next"].tap() }
+        }
+
+        for sample in ["Jumping Jacks", "Bench Press", "Bent-Over Row", "Back Squat", "Leg Press", "Superset A",
+                       "Choose one", "Full Body A", "Full Body B", "Strength Basics", "Week 1", "Week 4"] {
+            XCTAssertEqual(app.descendants(matching: .any).matching(
+                NSPredicate(format: "label BEGINSWITH %@", sample)).count, 0, "\(sample) is exposed")
+        }
+        for identifier in ["sectionSessionModeChip", "scheduledDayLabel", "scheduledFlagIndicator",
+                           "scheduledDoneIndicator", "todayStartButton"] {
+            XCTAssertFalse(app.descendants(matching: .any)[identifier].exists, "\(identifier) is exposed")
+        }
+    }
+
+    func testGetStartedIsHittableAtTheLargestTextSize() throws {
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchEnvironment["UI_TEST_PROFILE"] = "onboarding"
+        app.launch()
+
+        let next = app.buttons["Next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        XCTAssertTrue(next.isHittable)
+        next.tap()
+        XCTAssertTrue(waitForPage(2))
+        next.tap()
+        XCTAssertTrue(waitForPage(3))
+
+        let getStarted = app.buttons["Get Started"]
+        XCTAssertTrue(getStarted.waitForExistence(timeout: 5))
+        XCTAssertTrue(getStarted.isHittable)
+        XCTAssertTrue(app.buttons["Skip"].isHittable)
+        getStarted.tap()
+        XCTAssertTrue(app.staticTexts["Units"].waitForExistence(timeout: 5))
+    }
+
+    /// `--ui-testing` alone skips the profile gate, so the cards never show.
+    func testUITestingAloneNeverShowsTheWelcomeCards() throws {
+        app.launchArguments = ["--ui-testing"]
+        app.launch()
+
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["onboardingWelcomeCards"].exists)
     }
 
     func testOnboardingSaveFailureStillLandsOnHome() throws {
@@ -211,7 +340,7 @@ final class OnboardingUITests: XCTestCase {
 
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Accept"].exists)
-        XCTAssertFalse(app.staticTexts["Welcome to Levitate"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["onboardingWelcomeCards"].exists)
     }
 
     func testSuspendedUserIsBlocked() throws {
@@ -265,9 +394,34 @@ final class OnboardingUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
     }
 
-    private func reachStarterStep(focus: String) {
+    private func welcomeCard(_ card: String) -> XCUIElement {
+        app.descendants(matching: .any)["welcomeCard-\(card)"]
+    }
+
+    /// Waits for the page dots to read "Page `page` of 3".
+    private func waitForPage(_ page: Int, timeout: TimeInterval = 5) -> Bool {
+        let dots = app.descendants(matching: .any)["welcomeCardsPageDots"]
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "Page \(page) of 3"), object: dots)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
+
+    /// Next on the first two welcome cards, then Get Started on the last.
+    private func passWelcomeCards() {
+        let next = app.buttons["Next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Build your workouts"].exists)
+        XCTAssertFalse(app.buttons["Back"].exists)
+        next.tap()
+        XCTAssertTrue(waitForPage(2))
+        next.tap()
         XCTAssertTrue(app.buttons["Get Started"].waitForExistence(timeout: 5))
         app.buttons["Get Started"].tap()
+    }
+
+    private func reachStarterStep(focus: String) {
+        passWelcomeCards()
+        XCTAssertTrue(app.staticTexts["Units"].waitForExistence(timeout: 5))
         app.buttons["Continue"].tap()
         XCTAssertTrue(app.staticTexts["Experience"].waitForExistence(timeout: 5))
         app.buttons["Continue"].tap()
@@ -281,7 +435,8 @@ final class OnboardingUITests: XCTestCase {
         let home = app.tabBars.firstMatch.buttons["Home"]
         XCTAssertTrue(home.waitForExistence(timeout: 5), file: file, line: line)
         XCTAssertTrue(home.isSelected, file: file, line: line)
-        XCTAssertTrue(app.staticTexts["Welcome to Levitate"].waitForNonExistence(timeout: 5), file: file, line: line)
+        XCTAssertTrue(app.descendants(matching: .any)["onboardingWelcomeCards"].waitForNonExistence(timeout: 5),
+                      file: file, line: line)
         XCTAssertTrue(app.staticTexts["Starter Program"].waitForNonExistence(timeout: 5), file: file, line: line)
     }
 
@@ -291,6 +446,7 @@ final class OnboardingUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
         app.activate()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5), file: file, line: line)
-        XCTAssertFalse(app.staticTexts["Welcome to Levitate"].waitForExistence(timeout: 2), file: file, line: line)
+        XCTAssertFalse(app.descendants(matching: .any)["onboardingWelcomeCards"].waitForExistence(timeout: 2),
+                       file: file, line: line)
     }
 }

@@ -184,7 +184,7 @@ final class AppStoreScreenshotTests: XCTestCase {
     /// Terms and onboarding appear only when the seeded account was reset.
     private func passFirstRunScreens() {
         tapIfPresent(app.buttons["Accept"], timeout: 8)
-        if app.staticTexts["Welcome to Levitate"].waitForExistence(timeout: 3) {
+        if app.descendants(matching: .any)["onboardingWelcomeCards"].waitForExistence(timeout: 3) {
             app.buttons["Skip"].tap()
         }
     }
