@@ -102,8 +102,8 @@ final class WorkoutModeUITests: XCTestCase {
     /// Form Cues & Video in the ellipsis menu shows the video link; Hide Form Cues hides it.
     func testFormCuesShowAndHideFromTheEllipsisMenu() throws {
         let link = youTubeLink
-        pickExerciseAction("Form Cues & Video", until: link)
-        pickExerciseAction("Hide Form Cues", until: { !link.exists })
+        pickExerciseAction("Form Cues & Video", until: { link.exists }, tookWhenMenuOffers: "Hide Form Cues")
+        pickExerciseAction("Hide Form Cues", until: { !link.exists }, tookWhenMenuOffers: "Form Cues & Video")
     }
 
     /// #187: the ellipsis menu offers the video link itself, without
@@ -133,7 +133,12 @@ final class WorkoutModeUITests: XCTestCase {
         pickExerciseAction(name, until: { element.exists }, file: file, line: line)
     }
 
+    /// `taken` is the item a toggle's menu offers once the pick has taken
+    /// (Hide Form Cues after Form Cues & Video): seeing it means the effect is
+    /// only slow to show, so the menu is closed and the effect waited for,
+    /// rather than the pick tried again against an item no longer there.
     private func pickExerciseAction(_ name: String, until done: @escaping () -> Bool,
+                                    tookWhenMenuOffers taken: String? = nil,
                                     file: StaticString = #filePath, line: UInt = #line) {
         let actions = app.buttons["Exercise actions"].firstMatch
         // As with the Why-short menu: a tap on an item while the menu is still
@@ -146,8 +151,20 @@ final class WorkoutModeUITests: XCTestCase {
                           file: file, line: line)
             actions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             let item = app.buttons[name]
-            // A dropped tap opens no menu; open it again.
-            guard item.waitForExistence(timeout: 3) else { continue }
+            guard item.waitForExistence(timeout: 3) else {
+                // The last pick took and the menu now offers its opposite:
+                // close the menu with a tap on the clock, which does nothing
+                // else, and give the starved runner time to show the effect.
+                if let taken, app.buttons[taken].exists {
+                    app.staticTexts.matching(identifier: "elapsedTime").firstMatch
+                        .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                    let tookEffect = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in done() }, object: nil)
+                    _ = XCTWaiter().wait(for: [tookEffect], timeout: 20)
+                    break
+                }
+                // A dropped tap opens no menu; open it again.
+                continue
+            }
             // As with Form broke down, asking isHittable before the menu lays the
             // item out fails the test, and the iOS 26 simulator can find no hit
             // point on it. Wait until its frame holds still between two reads, so
