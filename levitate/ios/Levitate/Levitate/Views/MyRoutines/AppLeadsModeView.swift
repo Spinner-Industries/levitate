@@ -291,6 +291,11 @@ struct AppLeadsModeView: View {
 
     private var allDone: Bool { currentSlotIndex >= slots.count }
 
+    /// Whether exercises start on the sides the user chose in earlier sessions.
+    /// Not a resumed session or a section played from You Lead, which bring
+    /// their own, nor a together session, whose steps the whole group shares.
+    private var appliesChosenSides: Bool { resuming == nil && embedded == nil && together == nil }
+
     /// Following the group: the step and rest are the session's.
     private var isTogether: Bool { togetherClient != nil && togetherLink.isFollowing && embedded == nil }
 
@@ -736,16 +741,18 @@ struct AppLeadsModeView: View {
                 // A resumed session is past its setup.
                 let runsSetup = policy.runsSetup && workout.setupDuration > 0 && resuming == nil
                 if runsSetup { isInSetup = true }
-                slots = Self.buildSlots(exercises: initialExercises, supersets: initialSupersets, sections: sections)
+                let startingExercises = appliesChosenSides
+                    ? initialExercises.map { ExerciseSidesStore.shared.applied(to: $0) } : initialExercises
+                slots = Self.buildSlots(exercises: startingExercises, supersets: initialSupersets, sections: sections)
                 skipState = GuidedWorkoutSkipState(slots: slots, sections: sections)
-                for exercise in initialExercises {
+                for exercise in startingExercises {
                     inputState[exercise.id] = ExerciseInput().normalized(
                         for: exercise.exerciseType,
                         laterality: exercise.laterality,
                         suggestedDuration: exercise.suggestedDuration
                     )
                 }
-                correctionBaseline.register(initialExercises)
+                correctionBaseline.register(startingExercises)
                 if let resuming { restore(resuming) }
                 if let embedded { startEmbedded(embedded) }
                 if let together, embedded == nil { startTogether(together) }
@@ -1452,7 +1459,8 @@ struct AppLeadsModeView: View {
     private func pickSlotOption(_ option: MovementSlotOption, for slot: WorkoutExercise) {
         guard slots.indices.contains(currentSlotIndex) else { return }
         clearSkipUndo()
-        let picked = slot.resolvingSlot(choosing: option)
+        let resolved = slot.resolvingSlot(choosing: option)
+        let picked = together == nil ? ExerciseSidesStore.shared.applied(to: resolved) : resolved
         slots[currentSlotIndex] = slots[currentSlotIndex].replacingMember(picked)
         skipState?.replaceSlot(at: currentSlotIndex, with: slots[currentSlotIndex])
         var input = inputState[picked.id] ?? ExerciseInput(weightUnit: weightUnit)
@@ -2966,9 +2974,11 @@ struct AppLeadsModeView: View {
     }
 
     /// Correct the current exercise's laterality. The corrected value is
-    /// persisted to the workout_exercise when the workout finishes.
+    /// persisted to the workout_exercise when the workout finishes, and kept
+    /// for the user's later sessions.
     private func setLaterality(_ laterality: Laterality, for exercise: WorkoutExercise) {
         guard slots.indices.contains(currentSlotIndex) else { return }
+        ExerciseSidesStore.shared.choose(laterality, for: exercise)
         switch slots[currentSlotIndex] {
         case .single(var ex):
             ex.laterality = laterality

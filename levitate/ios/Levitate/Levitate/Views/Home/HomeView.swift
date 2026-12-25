@@ -1,5 +1,6 @@
 import SwiftUI
 import AuthKit
+import TipKit
 
 struct HomeView: View {
     @EnvironmentObject var userSession: UserSession
@@ -59,8 +60,17 @@ struct HomeView: View {
     @State private var latestStudies: [Study] = []
     /// The newest feed posts for the Friends card; for everyone.
     @State private var friendsPosts: [ActivityPost] = []
-    /// This visit's tip, decided as Home appears; nil when it may not show.
+    /// This visit may show its tip, decided as Home appears; the tip itself
+    /// waits for the cards above Today, which move the button it points at.
+    @State private var tipVisit = false
+    /// The cards are in and the tip is due: it is finding room under its button.
+    @State private var placesTip = false
+    @State private var tipSpace = TipSpace()
+    /// Blank space under Home's last section, so a short Home can scroll far enough.
+    @State private var tipScrollRoom: CGFloat = 0
     @State private var thisWeekTip: HomeThisWeekTip?
+    /// The height of the tip with its arrow, and some to spare.
+    @ScaledMetric(relativeTo: .subheadline) private var tipRoom: CGFloat = 160
     /// The getting started checklist; nil until its first load answers, and
     /// while a dismissal is on its way.
     @State private var gettingStarted: GettingStarted?
@@ -115,7 +125,16 @@ struct HomeView: View {
         }
     }()
 
+    private static let thisWeekHeaderID = "thisWeekHeader"
+
     var body: some View {
+        ScrollViewReader { proxy in
+            home
+                .task(id: tipSpace) { await placeTip(proxy) }
+        }
+    }
+
+    private var home: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 greetingCard
@@ -160,8 +179,9 @@ struct HomeView: View {
             }
             .animation(reduceMotion ? nil : .default, value: gettingStarted)
             .padding(.horizontal)
-            .padding(.bottom, 24)
+            .padding(.bottom, 24 + tipScrollRoom)
         }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tipSpace.viewport = $0 }
         .navigationTitle("Home")
         .bugReportToolbarItem()
         .navigationBarTitleDisplayMode(.inline)
@@ -174,26 +194,20 @@ struct HomeView: View {
         .navigationDestination(item: $selectedQueuedWorkout) { q in
             WorkoutDetailView(workoutId: q.workoutId ?? "", workoutName: q.workoutName)
         }
-        .onAppear {
-            loadUnfinished()
-            reloadGettingStarted()
-        }
+        .onAppear(perform: loadUnfinished)
         .onAppear(perform: beginTipVisit)
         .onChange(of: isPresenting) { _, presenting in
-            if presenting { thisWeekTip = nil }
+            if presenting { endTipVisit() }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { reloadGettingStarted() }
         }
-        .task { await load() }
-        .task { await loadBodyweight() }
-        .task { await loadCheckpoints() }
-        .task { await loadDeload() }
-        .task { await loadPainSuggestions() }
-        .task { await loadScheduleSuggestion() }
+        .task {
+            await loadThroughThisWeek()
+            await offerTip()
+        }
         .task { latestStudies = await HomeScienceSection.load() }
         .task { await loadFriendsPosts() }
-        .task { await togetherInvites.load() }
         .sheet(item: $togetherTarget) { TogetherFlowView(target: $0) }
         .sheet(isPresented: $showJoinWorkout) { TogetherJoinView() }
         .navigationDestination(isPresented: $showCheckpoints) {
@@ -299,7 +313,7 @@ struct HomeView: View {
         .errorAlert("Couldn't Skip Workout", error: $skipError)
         .onDisappear {
             selection.cancel()
-            thisWeekTip = nil
+            endTipVisit()
         }
     }
 
@@ -328,7 +342,48 @@ struct HomeView: View {
     /// Home's tip may show for this visit, never beside the tour or over a
     /// sheet; held back, it waits for the next visit.
     private func beginTipVisit() {
-        thisWeekTip = ScreenTips.mayShowOnHome(userID: tourUserID) && !isPresenting ? HomeThisWeekTip() : nil
+        tipVisit = ScreenTips.mayShowOnHome(userID: tourUserID) && !isPresenting
+        tipSpace.header = .zero
+        tipSpace.hasScrolled = false
+        tipScrollRoom = 0
+    }
+
+    private func endTipVisit() {
+        tipVisit = false
+        placesTip = false
+        thisWeekTip = nil
+    }
+
+    /// Looks for the tip's place once TipKit would show it: Home never
+    /// scrolls for a tip already dismissed or used.
+    private func offerTip() async {
+        guard tipVisit, !Task.isCancelled else { return }
+        for await shows in HomeThisWeekTip().shouldDisplayUpdates where shows {
+            placesTip = tipVisit
+            return
+        }
+    }
+
+    /// Runs again whenever the header moves, so the tip waits for the cards to
+    /// settle and for the user to stop scrolling.
+    private func placeTip(_ proxy: ScrollViewProxy) async {
+        guard placesTip, let placement = tipSpace.placement(room: tipRoom) else { return }
+        try? await Task.sleep(for: .milliseconds(400))
+        guard placesTip, !Task.isCancelled else { return }
+        switch placement {
+        case .show:
+            placesTip = false
+            thisWeekTip = HomeThisWeekTip()
+        case .scroll(let anchor):
+            tipScrollRoom = tipRoom
+            // The added space has to be laid out before Home can scroll into it.
+            try? await Task.sleep(for: .milliseconds(50))
+            guard placesTip, !Task.isCancelled else { return }
+            tipSpace.hasScrolled = true
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+                proxy.scrollTo(Self.thisWeekHeaderID, anchor: anchor)
+            }
+        }
     }
 
     /// A sheet, dialog or full-screen cover of Home's own is up.
@@ -966,6 +1021,14 @@ struct HomeView: View {
                 .disabled(selection.isSelecting)
                 .screenTip(thisWeekTip)
             }
+            .background {
+                // Read only while the tip needs it: it changes on every frame of a scroll.
+                if placesTip {
+                    Color.clear
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tipSpace.header = $0 }
+                }
+            }
+            .id(Self.thisWeekHeaderID)
 
             if scheduled.isEmpty && queuedWorkouts.isEmpty {
                 if !isWeekEmpty(plan) {
@@ -1207,6 +1270,20 @@ struct HomeView: View {
     }
 
     // MARK: - Data
+
+    /// Everything that decides where This Week sits; each load that fails
+    /// leaves its card out.
+    private func loadThroughThisWeek() async {
+        async let week: Void = load()
+        async let checklist: Void = loadGettingStarted()
+        async let invites: Void = togetherInvites.load()
+        async let bodyweight: Void = loadBodyweight()
+        async let checkpoints: Void = loadCheckpoints()
+        async let deloads: Void = loadDeload()
+        async let pain: Void = loadPainSuggestions()
+        async let schedule: Void = loadScheduleSuggestion()
+        _ = await (week, checklist, invites, bodyweight, checkpoints, deloads, pain, schedule)
+    }
 
     /// Nothing shows until the first load answers; a failed load keeps what
     /// was there.
