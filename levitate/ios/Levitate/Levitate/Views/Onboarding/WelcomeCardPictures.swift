@@ -53,11 +53,17 @@ struct WelcomeCardPicture: View {
             // The label describes the picture, so its text need not grow
             // past what fits.
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            // Hidden rather than merged: a merged element's rows stay in the
+            // tree UI tests query, so a sample row could match a real one.
+            .accessibilityHidden(true)
+            .overlay {
+                Color.clear
+                    .accessibilityElement()
+                    .accessibilityLabel(card.pictureLabel)
+                    .accessibilityAddTraits(.isImage)
+                    .accessibilityIdentifier("\(card.identifier)-picture")
+            }
             .allowsHitTesting(false)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(card.pictureLabel)
-            .accessibilityAddTraits(.isImage)
-            .accessibilityIdentifier("\(card.identifier)-picture")
     }
 
     @ViewBuilder
