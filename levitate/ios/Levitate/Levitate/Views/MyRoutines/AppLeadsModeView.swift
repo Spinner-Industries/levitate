@@ -546,7 +546,7 @@ struct AppLeadsModeView: View {
                 } else if isResting && isSideBySide {
                     HStack(spacing: 0) {
                         ScrollView {
-                            restPanel(ringSize: 150, spacing: 16)
+                            restPanel(.column)
                                 .padding()
                         }
                         .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.4, 360) }
@@ -1186,9 +1186,7 @@ struct AppLeadsModeView: View {
 
     private func exerciseTitleBlock(_ ex: WorkoutExercise) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(ex.displayName)
-                .font(.title2.bold())
-                .accessibilityIdentifier("exerciseTitle")
+            ExerciseTitle(name: ex.displayName)
             if let gymName = unavailableGymName(for: ex) { GymAvailabilityBadge(gymName: gymName) }
 
             SectionBadge(
@@ -1821,9 +1819,19 @@ struct AppLeadsModeView: View {
                     }
                     .buttonStyle(.bordered).tint(.secondary).padding(.horizontal).padding(.top, 8)
                 }
-                // At accessibility sizes the middle action takes its own row:
-                // squeezed between three buttons it lost its label.
-                if SessionLayout.stacksControls(typeSize: dynamicTypeSize) {
+                // The middle action takes its own row on a portrait phone:
+                // between three buttons Log Set has no room for its label.
+                if isSideBySide {
+                    HStack(spacing: 10) {
+                        actionBarBack(atStart: atStart)
+                        actionBarPause
+                        actionBarMiddle(isTimerWithDuration: isTimerWithDuration,
+                                        isStopwatchRunning: isStopwatchRunning)
+                        actionBarForward
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 12)
+                } else {
                     VStack(spacing: 10) {
                         actionBarMiddle(isTimerWithDuration: isTimerWithDuration,
                                         isStopwatchRunning: isStopwatchRunning)
@@ -1832,16 +1840,6 @@ struct AppLeadsModeView: View {
                             actionBarPause
                             actionBarForward
                         }
-                    }
-                    .padding(.horizontal)
-                    .padding(.vertical, 12)
-                } else {
-                    HStack(spacing: 10) {
-                        actionBarBack(atStart: atStart)
-                        actionBarPause
-                        actionBarMiddle(isTimerWithDuration: isTimerWithDuration,
-                                        isStopwatchRunning: isStopwatchRunning)
-                        actionBarForward
                     }
                     .padding(.horizontal)
                     .padding(.vertical, 12)
@@ -1854,10 +1852,9 @@ struct AppLeadsModeView: View {
     /// An action bar icon: a fixed 48×44 in a row, a full share of the row's
     /// width when the bar stacks.
     private func actionBarIcon(_ systemName: String) -> some View {
-        let stacked = SessionLayout.stacksControls(typeSize: dynamicTypeSize)
-        return Image(systemName: systemName)
+        Image(systemName: systemName)
             .font(.title3.bold())
-            .frame(minWidth: 48, maxWidth: stacked ? .infinity : 48, minHeight: 44, maxHeight: stacked ? nil : 44)
+            .frame(minWidth: 48, maxWidth: isSideBySide ? 48 : .infinity, minHeight: 44, maxHeight: isSideBySide ? 44 : nil)
     }
 
     // ◁ Back
@@ -1900,12 +1897,7 @@ struct AppLeadsModeView: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
         } else if isTimerWithDuration {
-            Button { stopTimerEarly() } label: {
-                Label("Stop Early", systemImage: "stop.circle.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .frame(maxWidth: .infinity)
+            LogSetButton(kind: .stopEarly) { stopTimerEarly() }
         } else if isStopwatchRunning {
             // Log Time enters the stopwatch's seconds and logs the set.
             // Once the user types a time instead, it is a plain Log Set
@@ -1913,21 +1905,11 @@ struct AppLeadsModeView: View {
             let typedDuration = current.map {
                 GuidedTimedSet.hasTypedDuration(inputState[$0.id]?.durationText ?? "")
             } ?? false
-            Button { finishStopwatch() } label: {
-                Label(typedDuration ? "Log Set" : "Log Time",
-                      systemImage: typedDuration ? "plus.circle.fill" : "stopwatch.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .frame(maxWidth: .infinity)
-            .accessibilityIdentifier(typedDuration ? "logSet" : "logTime")
+            LogSetButton(kind: typedDuration ? .set : .time) { finishStopwatch() }
+                .accessibilityIdentifier(typedDuration ? "logSet" : "logTime")
         } else {
-            Button { logCurrentSet() } label: {
-                Label("Log Set", systemImage: "plus.circle.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .frame(maxWidth: .infinity)
+            LogSetButton { logCurrentSet() }
+                .accessibilityIdentifier("logSet")
         }
     }
 
@@ -1943,7 +1925,7 @@ struct AppLeadsModeView: View {
             // Scrolls once accessibility text sizes make the panel taller than
             // the screen; centered, and still, while it fits.
             ScrollView {
-                restPanel(ringSize: 220, spacing: 28)
+                restPanel(.fullScreen)
                     .padding(.vertical)
                     .frame(maxWidth: .infinity)
             }
@@ -1954,110 +1936,80 @@ struct AppLeadsModeView: View {
 
     /// The rest countdown and its controls: over the session when stacked, in a
     /// column beside the inputs when side by side.
-    private func restPanel(ringSize: CGFloat, spacing: CGFloat) -> some View {
-        VStack(spacing: spacing) {
-            Text(isInterSideRest ? "Switch Sides" : GroupSetup.isSetupRest(restingFor?.id) ? GroupSetup.title : "Rest")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-
-            RestRingView(remaining: restTimeRemaining, total: restTotalSeconds, lineWidth: 10) {
-                Text(formatTime(restTimeRemaining))
-                    .font(.system(size: 72, weight: .bold, design: .monospaced))
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                    .contentTransition(.numericText())
-                    .animation(.default, value: restTimeRemaining)
-                    .foregroundStyle(isPaused ? Color.Theme.warning : .primary)
-                    .accessibilityIdentifier("restSecondsRemaining")
+    private func restPanel(_ placement: RestTimerPlacement) -> some View {
+        RestTimerView(
+            title: isInterSideRest ? "Switch Sides" : GroupSetup.isSetupRest(restingFor?.id) ? GroupSetup.title : "Rest",
+            remaining: restTimeRemaining,
+            total: restTotalSeconds,
+            placement: placement,
+            isPaused: isPaused,
+            skipTitle: isInterSideRest ? "Switch Now" : "Skip Rest",
+            canSkip: isInterSideRest || canUseHostControls,
+            onTogglePause: {
+                dismissTourCallout(.rest)
+                togglePause()
+            },
+            onAdjust: { delta in
+                dismissTourCallout(.rest)
+                adjustRest(by: delta)
+            },
+            onSkip: {
+                dismissTourCallout(.rest)
+                skipRest()
             }
-            .frame(width: ringSize, height: ringSize)
+        ) {
+            restDetails
+        }
+    }
 
-            let (upNextName, upNextDetail): (String, String?) = isInterSideRest
-                ? (current?.exerciseName ?? "", "Right side")
-                : upNextDuringRest
-            if !upNextName.isEmpty {
-                VStack(spacing: 10) {
-                    if !isInterSideRest,
-                       let nextEx = upNextExerciseDuringRest,
-                       nextEx.hasPhoto,
-                       let url = URL(string: AuthKit.config.apiBaseURL
-                                     + "/workout-exercises/\(nextEx.id)/photo") {
-                        AuthenticatedAsyncImage(url: url) { image in
-                            image.resizable().scaledToFill()
-                                .frame(width: 110, height: 110)
-                                .clipShape(RoundedRectangle(cornerRadius: 14))
-                        } placeholder: {
-                            Color.clear
-                        }
-                        .frame(width: 110, height: 110)
+    /// What is next, the last set's quick actions and the tour's callout.
+    @ViewBuilder
+    private var restDetails: some View {
+        let (upNextName, upNextDetail): (String, String?) = isInterSideRest
+            ? (current?.exerciseName ?? "", "Right side")
+            : upNextDuringRest
+        if !upNextName.isEmpty {
+            VStack(spacing: 10) {
+                if !isInterSideRest,
+                   let nextEx = upNextExerciseDuringRest,
+                   nextEx.hasPhoto,
+                   let url = URL(string: AuthKit.config.apiBaseURL
+                                 + "/workout-exercises/\(nextEx.id)/photo") {
+                    AuthenticatedAsyncImage(url: url) { image in
+                        image.resizable().scaledToFill()
+                            .frame(width: 110, height: 110)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                    } placeholder: {
+                        Color.clear
                     }
-                    VStack(spacing: 4) {
-                        Text(isInterSideRest ? "Up next" : "Up next")
+                    .frame(width: 110, height: 110)
+                }
+                VStack(spacing: 4) {
+                    Text(isInterSideRest ? "Up next" : "Up next")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(upNextName)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                    if let detail = upNextDetail {
+                        Text(detail)
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Text(upNextName)
-                            .font(.headline)
-                            .multilineTextAlignment(.center)
-                        if let detail = upNextDetail {
-                            Text(detail)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
                     }
                 }
+            }
+            .padding(.horizontal)
+        }
+
+        if !isInterSideRest {
+            lastSetActions
                 .padding(.horizontal)
-            }
+        }
 
-            if !isInterSideRest {
-                lastSetActions
-                    .padding(.horizontal)
-            }
-
-            if !isInterSideRest && !GroupSetup.isSetupRest(restingFor?.id) {
-                tourCallout(.rest, "Rest before your next set. Shorten or lengthen it by 15 seconds, pause it, or skip it.",
-                            arrow: .down)
-                    .padding(.horizontal)
-            }
-
-            HStack(spacing: 16) {
-                Button("−15s") {
-                    dismissTourCallout(.rest)
-                    adjustRest(by: -SessionRestAdjustments.step)
-                }
-                    .accessibilityLabel("Subtract 15 seconds")
-                    .accessibilityIdentifier("restMinus15Button")
-                Button("+15s") {
-                    dismissTourCallout(.rest)
-                    adjustRest(by: SessionRestAdjustments.step)
-                }
-                    .accessibilityLabel("Add 15 seconds")
-                    .accessibilityIdentifier("restPlus15Button")
-            }
-            .buttonStyle(.bordered)
-
-            let restButtonsLayout = SessionLayout.stacksControls(typeSize: dynamicTypeSize)
-                ? AnyLayout(VStackLayout(spacing: 12))
-                : AnyLayout(HStackLayout(spacing: 16))
-            restButtonsLayout {
-                Button {
-                    dismissTourCallout(.rest)
-                    togglePause()
-                } label: {
-                    Label(isPaused ? "Resume" : "Pause",
-                          systemImage: isPaused ? "play.fill" : "pause.fill")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .tint(isPaused ? Color.Theme.success : .primary)
-
-                Button(isInterSideRest ? "Switch Now" : "Skip Rest") {
-                    dismissTourCallout(.rest)
-                    skipRest()
-                }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
-                    .disabled(!isInterSideRest && !canUseHostControls)
-            }
+        if !isInterSideRest && !GroupSetup.isSetupRest(restingFor?.id) {
+            tourCallout(.rest, "Rest before your next set. Shorten or lengthen it by 15 seconds, pause it, or skip it.",
+                        arrow: .down)
+                .padding(.horizontal)
         }
     }
 
@@ -2135,8 +2087,7 @@ struct AppLeadsModeView: View {
         // Embedded, the session's gym, notes and ending belong to the list.
         if embedded == nil {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Cancel") { showCancelConfirm = true }
-                    .foregroundStyle(.secondary)
+                LeaveSessionButton { showCancelConfirm = true }
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
@@ -2145,9 +2096,11 @@ struct AppLeadsModeView: View {
                     Button { showGymPicker = true } label: {
                         Image(systemName: AppIcon.gym.systemImage)
                     }
+                    .accessibilityShowsLargeContentViewer { Label("Gym", systemImage: AppIcon.gym.systemImage) }
                     Button { showNotes = true } label: {
                         Image(systemName: sessionNotes.isEmpty ? "note.text" : "note.text.badge.plus")
                     }
+                    .accessibilityShowsLargeContentViewer { Label("Notes", systemImage: "note.text") }
                 }
                 Button(policy.finishTitle) {
                     dismissTourCallout(.finish)
@@ -2155,7 +2108,9 @@ struct AppLeadsModeView: View {
                 }
                 .fontWeight(.semibold)
                 .disabled(isSaving)
+                .accessibilityShowsLargeContentViewer()
             }
+            .dynamicTypeSize(...WorkoutModeView.toolbarTypeSizeLimit)
         }
     }
 

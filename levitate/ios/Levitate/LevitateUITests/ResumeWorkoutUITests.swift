@@ -53,7 +53,7 @@ final class ResumeWorkoutUITests: XCTestCase {
         let back = app.buttons["Back to list"]
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         // Push-Up's third set, the first one after the draft.
-        app.buttons["Log Set"].firstMatch.tap()
+        app.buttons["logSet"].firstMatch.tap()
         back.tap()
         XCTAssertTrue(back.waitForNonExistence(timeout: 5))
 

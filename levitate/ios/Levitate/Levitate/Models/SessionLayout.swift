@@ -11,9 +11,9 @@ enum SessionLayout {
         return horizontal == .regular || vertical == .compact
     }
 
-    /// Accessibility text sizes stack App Leads' side-by-side controls — the
-    /// action bar, the exercise header, the rest buttons — so no label is
-    /// squeezed into a column too narrow for one word.
+    /// Accessibility text sizes stack the sessions' side-by-side controls — the
+    /// exercise header, the rest timer — so no label is squeezed into a column
+    /// too narrow for one word.
     static func stacksControls(typeSize: DynamicTypeSize) -> Bool {
         typeSize.isAccessibilitySize
     }
