@@ -65,7 +65,7 @@ struct LevitateApp: App {
         if ScreenTips.clearsStoreAtLaunch() {
             try? Tips.resetDatastore()
             UserDefaults.standard.removeObject(forKey: ScreenTips.enabledKey)
-            UserDefaults.standard.removeObject(forKey: ScreenTips.finishedKey)
+            UserDefaults.standard.removeObject(forKey: ScreenTips.finishedHomeTipKey)
         }
         if ScreenTips.configuresTipKit() {
             try? Tips.configure([.displayFrequency(.immediate)])

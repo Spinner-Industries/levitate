@@ -65,25 +65,36 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
     }
 
-    /// On a fresh install's first launch TipKit can call every tip pending
-    /// and show none, as it does here, unconfigured: Home shows its tip
-    /// anyway, and keeps it closed on the next launch.
-    func testHomesTipShowsAndStaysClosedWhileTipKitCallsItPending() throws {
+    /// A fresh install's first launch, where TipKit never calls the tip
+    /// available: Home shows it, and keeps it closed, all the same.
+    func testHomesTipShowsAndStaysClosedWhenTipKitNeverMakesItAvailable() throws {
         app.launchArguments += ["--ui-testing-getting-started"]
-        app.launchEnvironment["UI_TEST_UNCONFIGURED_TIPS"] = "1"
+        app.launchEnvironment["UI_TEST_WITHOUT_TIPKIT"] = "1"
         app.launch()
 
-        XCTAssertTrue(homeTip.waitForExistence(timeout: 20), "no tip on Home while TipKit calls it pending")
-        XCTAssertTrue(app.staticTexts[homeTipMessage].exists, "the tip's sentence is not read")
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 20), "no tip on Home")
+        let message = app.staticTexts[homeTipMessage]
+        let add = app.buttons["Add to This Week"]
+        let close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(message.exists, "the tip's sentence is not read")
+        XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
+        XCTAssertLessThanOrEqual(message.frame.maxY, app.tabBars.firstMatch.frame.minY, "the tip runs behind the tab bar")
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(close.frame), "Close is cut off")
         closeTip()
         XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5), "Close left the tip")
 
+        selectTab("Progress")
+        selectTab("Home")
+        XCTAssertTrue(app.buttons["Add to This Week"].waitForExistence(timeout: 10))
+        XCTAssertFalse(homeTip.waitForExistence(timeout: 6), "the closed tip came back")
+
+        // A relaunch that keeps the store, TipKit still calling it pending.
         app.terminate()
         app.launchEnvironment["UI_TEST_KEEP_TIPS"] = "1"
         app.launch()
         let dismissCard = app.buttons["Dismiss getting started"]
         XCTAssertTrue(dismissCard.waitForExistence(timeout: 10))
-        XCTAssertFalse(homeTip.waitForExistence(timeout: 6), "the closed tip came back")
+        XCTAssertFalse(homeTip.waitForExistence(timeout: 6), "the closed tip came back after a relaunch")
         XCTAssertTrue(dismissCard.isHittable, "Home scrolled with no tip to show")
     }
 

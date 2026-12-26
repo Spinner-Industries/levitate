@@ -104,6 +104,40 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Edit Goal"].waitForExistence(timeout: 5), "tapping goalRow didn't open Edit Goal")
     }
 
+    /// Home's tip on a fresh install's first visit, signed in, where TipKit
+    /// never calls it available: its title, message and Close are whole,
+    /// between This Week's + and the tab bar. Here because this class runs on
+    /// the iPhone 13 too on pull requests.
+    func testHomesFirstVisitTipIsWhollyOnScreen() throws {
+        app.launchArguments = ["--ui-testing", "--ui-testing-onboarding", "--ui-testing-getting-started", "--ui-testing-tips"]
+        app.launchEnvironment["UI_TEST_PROFILE"] = "accepted"
+        app.launchEnvironment["UI_TEST_WITHOUT_TIPKIT"] = "1"
+        app.launch()
+
+        let title = app.staticTexts["Plan your week"]
+        XCTAssertTrue(title.waitForExistence(timeout: 20), "no tip on the first visit to Home")
+        let message = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'A This Week entry takes'")).firstMatch
+        let close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(message.exists, "no message")
+        XCTAssertTrue(close.exists, "no Close")
+
+        let window = app.windows.firstMatch.frame
+        let addBottom = app.buttons["Add to This Week"].frame.maxY
+        let tabBarTop = app.tabBars.firstMatch.frame.minY
+        for (name, part) in [("title", title), ("message", message), ("Close", close)] {
+            let frame = part.frame
+            XCTAssertGreaterThanOrEqual(frame.minX, window.minX, "the tip's \(name) is cut off")
+            XCTAssertLessThanOrEqual(frame.maxX, window.maxX, "the tip's \(name) is cut off")
+            XCTAssertGreaterThanOrEqual(frame.minY, addBottom, "the tip's \(name) is not under +")
+            XCTAssertLessThanOrEqual(frame.maxY, tabBarTop, "the tip's \(name) is behind the tab bar")
+        }
+        XCTAssertFalse(title.frame.intersects(close.frame), "Close covers the title")
+        XCTAssertFalse(message.frame.intersects(close.frame), "Close covers the message")
+
+        close.tapWhenHittable()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Close left the tip")
+    }
+
     private func scrollUntilHittable(_ element: XCUIElement) {
         for _ in 0..<6 where !(element.exists && element.isHittable) {
             app.swipeUp()
