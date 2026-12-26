@@ -11,7 +11,7 @@ final class TabTitleUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["--ui-testing"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-progress"]
         app.launchEnvironment["UIAnimationDurationScale"] = "0"
         app.launch()
     }
@@ -26,9 +26,10 @@ final class TabTitleUITests: XCTestCase {
         }
     }
 
-    /// Profile's list is always longer than the screen.
+    /// On Progress, whose fixture is longer than the screen.
     func testTheTitleCollapsesOnScroll() throws {
-        let bar = open("Profile")
+        let bar = open("Progress")
+        XCTAssertTrue(app.descendants(matching: .any)["progressThisWeek"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(bar.frame.height, largeBarHeight)
         app.swipeUp()
         XCTAssertLessThan(bar.frame.height, largeBarHeight, "the title stayed large")

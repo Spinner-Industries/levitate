@@ -45,7 +45,7 @@ final class GuidedSectionUITests: XCTestCase {
         // No tap: the card's countdown opens App Leads on its own.
         let back = app.buttons["Back to list"]
         XCTAssertTrue(back.waitForExistence(timeout: 8))
-        app.buttons["Log Set"].firstMatch.tap()
+        app.buttons["logSet"].firstMatch.tap()
         back.tap()
 
         XCTAssertTrue(back.waitForNonExistence(timeout: 5))

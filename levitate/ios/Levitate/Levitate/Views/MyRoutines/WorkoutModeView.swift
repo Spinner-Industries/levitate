@@ -5,11 +5,6 @@ import UIKit
 // MARK: - Main View
 
 struct WorkoutModeView: View {
-    /// The toolbar holds Cancel and the bug button, the elapsed timer and four trailing controls; past the
-    /// default size the trailing group covers the timer. Like system bar
-    /// buttons, they stay at this size and offer the large content viewer instead.
-    static let toolbarTypeSizeLimit: DynamicTypeSize = .large
-
     let workout: Workout
     var sections: [WorkoutSection] = [.freeFormMain]
     let initialExercises: [WorkoutExercise]
@@ -387,15 +382,7 @@ struct WorkoutModeView: View {
                 // Dialogs hang off their buttons, not the List: attached to the List,
                 // "End workout?" never presented while a free-form session was still
                 // empty, so Cancel did nothing.
-                // An icon, not "Cancel": with the bug button beside it the text
-                // pushed the trailing group over the timer.
-                Button { showCancelConfirm = true } label: {
-                    Image(systemName: "xmark")
-                }
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Cancel")
-                .dynamicTypeSize(...Self.toolbarTypeSizeLimit)
-                .accessibilityShowsLargeContentViewer { Label("Cancel", systemImage: "xmark") }
+                LeaveSessionButton { showCancelConfirm = true }
                 .confirmationDialog("End workout?", isPresented: $showCancelConfirm, titleVisibility: .visible) {
                     Button("End Without Saving", role: .destructive) {
                         WorkoutDraftStore.shared.remove()
@@ -414,7 +401,7 @@ struct WorkoutModeView: View {
                         .accessibilityIdentifier("elapsedTime")
                 }
                 .fixedSize()
-                .dynamicTypeSize(...Self.toolbarTypeSizeLimit)
+                .dynamicTypeSize(...SessionLayout.toolbarTypeSizeLimit)
                 .accessibilityShowsLargeContentViewer()
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -441,7 +428,7 @@ struct WorkoutModeView: View {
                         .disabled(isSaving)
                         .accessibilityShowsLargeContentViewer()
                 }
-                .dynamicTypeSize(...Self.toolbarTypeSizeLimit)
+                .dynamicTypeSize(...SessionLayout.toolbarTypeSizeLimit)
             }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -1507,87 +1494,76 @@ struct WorkoutModeView: View {
         .padding(.vertical, 10)
     }
 
-    private func restSecondsText(_ seconds: Int) -> some View {
-        Text("\(seconds)s")
-            .font(.title3.monospacedDigit().bold())
-            .foregroundStyle(Color.Theme.rest)
-            .contentTransition(.numericText())
-            .animation(.default, value: seconds)
-    }
-
     private func restPane(for exercise: WorkoutExercise) -> some View {
         restPane(duration: exercise.restDuration ?? workout.defaultRestDuration, restID: exercise.id)
     }
 
     private func restPane(duration planned: Int, restID: String) -> some View {
-        let duration = restAdjustments.duration(for: restID, planned: planned)
         let isActive = isResting && restingForExerciseID == restID
+        return Group {
+            if isActive {
+                RestTimerView(
+                    title: GroupSetup.isSetupRest(restID) ? GroupSetup.title : "Rest",
+                    remaining: restTimeRemaining,
+                    total: restTotalSeconds,
+                    placement: .pane,
+                    onAdjust: { adjustRest(by: $0, planned: planned) },
+                    onSkip: { skipRest() }
+                ) {
+                    EmptyView()
+                }
+            } else {
+                waitingRest(duration: restAdjustments.duration(for: restID, planned: planned),
+                            planned: planned, restID: restID)
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .cardStyle(isActive ? .emphasised(Color.Theme.rest) : .standard)
+    }
+
+    /// A rest that isn't running: its length, a pencil to edit it and a button
+    /// to start it. At accessibility sizes the buttons go under the length.
+    private func waitingRest(duration: Int, planned: Int, restID: String) -> some View {
         let isSetup = GroupSetup.isSetupRest(restID)
-        let seconds = isActive ? restTimeRemaining : duration
         // The pencil edits an exercise's own rest: a standalone one's, or a
         // Choose one member's, which rests on its own duration too. A
         // superset's rests get a pencil that edits them for the session.
-        let standaloneExercise = !isActive
-            ? sessionExercises.first(where: { $0.id == restID && SessionRest.restsOnOwnDuration($0, in: sessionSupersets) })
-            : nil
-        return HStack(spacing: 12) {
-            Image(systemName: "timer")
-                .foregroundStyle(Color.Theme.rest)
-            if isActive || isSetup {
-                Text(isSetup ? GroupSetup.title : "Rest")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(Color.Theme.rest)
-            }
-            if isActive {
-                RestRingView(remaining: seconds, total: restTotalSeconds, lineWidth: 4) {
-                    restSecondsText(seconds)
-                        .minimumScaleFactor(0.6)
-                        .lineLimit(1)
-                        .accessibilityIdentifier("restSecondsRemaining")
+        let standaloneExercise = sessionExercises
+            .first(where: { $0.id == restID && SessionRest.restsOnOwnDuration($0, in: sessionSupersets) })
+        let stacks = SessionLayout.stacksControls(typeSize: dynamicTypeSize)
+        let layout = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            HStack(spacing: 12) {
+                Image(systemName: "timer")
+                if isSetup {
+                    Text(GroupSetup.title)
+                        .font(.headline)
                 }
-                .frame(width: 64, height: 64)
-            } else {
-                restSecondsText(seconds)
+                Text(RestTimer.digits(duration))
+                    .font(.system(.title3, design: .monospaced, weight: .bold))
+                    .contentTransition(.numericText())
+                    .animation(.default, value: duration)
             }
-            Spacer()
-            if isActive {
-                VStack(alignment: .trailing, spacing: 6) {
-                    HStack(spacing: 6) {
-                        Button("−15s") { adjustRest(by: -SessionRestAdjustments.step, planned: planned) }
-                            .accessibilityLabel("Subtract 15 seconds")
-                            .accessibilityIdentifier("restMinus15Button")
-                        Button("+15s") { adjustRest(by: SessionRestAdjustments.step, planned: planned) }
-                            .accessibilityLabel("Add 15 seconds")
-                            .accessibilityIdentifier("restPlus15Button")
-                    }
-                    Button("Skip Rest") { skipRest() }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .tint(Color.Theme.rest)
-            } else {
-                if standaloneExercise != nil {
-                    Button {
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .foregroundStyle(Color.Theme.rest)
+            if !stacks { Spacer() }
+            HStack(spacing: 12) {
+                Button {
+                    if let standaloneExercise {
                         editingRestExercise = standaloneExercise
-                    } label: {
-                        Image(systemName: "pencil")
-                    }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Edit rest duration")
-                    .accessibilityIdentifier("editRestDurationButton")
-                } else {
-                    // A superset's rest: edited for the session.
-                    Button {
+                    } else {
                         editingGroupRest = GroupRestEdit(restID: restID, planned: planned, current: duration)
-                    } label: {
-                        Image(systemName: "pencil")
                     }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Edit rest duration")
-                    .accessibilityIdentifier("editGroupRestDurationButton")
+                } label: {
+                    Image(systemName: "pencil")
                 }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Edit rest duration")
+                .accessibilityIdentifier(standaloneExercise == nil ? "editGroupRestDurationButton" : "editRestDurationButton")
                 Button(isSetup ? "Start" : "Rest") {
                     if activeTimerExerciseID == restID,
                        let exercise = sessionExercises.first(where: { $0.id == restID }) {
@@ -1601,9 +1577,6 @@ struct WorkoutModeView: View {
                 .tint(Color.Theme.rest)
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 10)
-        .cardStyle(isActive ? .emphasised(Color.Theme.rest) : .standard)
     }
 
     /// The group's setup countdown above its first exercise, while

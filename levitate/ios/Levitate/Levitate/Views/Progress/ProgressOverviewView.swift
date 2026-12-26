@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import TipKit
 
 /// The Progress tab: this week's sessions and volume against the last
 /// twelve, the newest records, the bodyweight trend, and the detailed screens
@@ -24,8 +25,10 @@ struct ProgressOverviewView: View {
     @State private var segment: Segment = .you
     @StateObject private var feedModel = FriendsFeedModel()
     @StateObject private var boardModel = WeeklyBoardModel()
-    /// This visit's tip, decided as the You segment appears; nil when it may not show.
+    /// This visit's tip, decided once the You segment has loaded; nil when it may not show.
     @State private var strengthTip: ProgressStrengthTip?
+
+    private static let strengthRowID = "strength"
 
     private let fetch: (String, ReportWeekStart) async throws -> ProgressOverviewData
 
@@ -66,77 +69,111 @@ struct ProgressOverviewView: View {
     }
 
     private var overview: some View {
-        List {
-            switch state {
-            case .loading:
-                Section {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                }
-            case .failed(let error):
-                Section {
-                    ContentUnavailableView {
-                        Label("Couldn't Load Progress", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(LoadFailure.message(for: error))
-                    } actions: {
-                        Button("Retry") { Task { await load() } }
-                            .buttonStyle(.borderedProminent)
-                            .accessibilityIdentifier("loadStateRetry")
+        ScrollViewReader { proxy in
+            List {
+                switch state {
+                case .loading:
+                    Section {
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
                     }
+                case .failed(let error):
+                    Section {
+                        ContentUnavailableView {
+                            Label("Couldn't Load Progress", systemImage: "exclamationmark.triangle")
+                        } description: {
+                            Text(LoadFailure.message(for: error))
+                        } actions: {
+                            Button("Retry") { Task { await load() } }
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("loadStateRetry")
+                        }
+                    }
+                case .empty:
+                    Section { emptyState }
+                case .loaded(let data):
+                    thisWeekSection(data)
+                    recordsSection(data)
+                    bodyweightSection(data)
                 }
-            case .empty:
-                Section { emptyState }
-            case .loaded(let data):
-                thisWeekSection(data)
-                recordsSection(data)
-                bodyweightSection(data)
-            }
 
-            Section {
-                NavigationLink {
-                    StrengthProgressView()
-                        .onAppear(perform: ProgressStrengthTip.used)
-                } label: {
-                    Label("Strength", systemImage: AppIcon.strength.systemImage)
+                Section {
+                    NavigationLink {
+                        StrengthProgressView()
+                            .onAppear(perform: ProgressStrengthTip.used)
+                    } label: {
+                        // On the label: on the link, setting the tip would replace
+                        // the list's row, whose onDisappear would clear it again.
+                        // Above the row: Checkpoints, which the tip names, is below it.
+                        Label("Strength", systemImage: AppIcon.strength.systemImage)
+                            .screenTip(strengthTip, arrowEdge: .bottom)
+                    }
+                    .accessibilityIdentifier("progressLink.strength")
+                    // Put away and scrolled off, it stays away for this visit.
+                    .onDisappear { strengthTip = nil }
+                    .id(Self.strengthRowID)
+                    NavigationLink {
+                        RecordsAndBadgesView()
+                    } label: {
+                        Label("Records & Badges", systemImage: AppIcon.records.systemImage)
+                    }
+                    .accessibilityIdentifier("progressLink.records")
+                    // Reports are free, so not tier-gated.
+                    NavigationLink {
+                        ReportsView()
+                    } label: {
+                        Label("Reports", systemImage: AppIcon.reports.systemImage)
+                    }
+                    .accessibilityIdentifier("progressLink.reports")
+                    NavigationLink {
+                        CheckpointsView()
+                            .onAppear(perform: ProgressStrengthTip.used)
+                    } label: {
+                        Label("Checkpoints", systemImage: AppIcon.checkpoints.systemImage)
+                    }
+                    .accessibilityIdentifier("progressLink.checkpoints")
+                    NavigationLink {
+                        BodyweightView()
+                    } label: {
+                        Label("Bodyweight", systemImage: AppIcon.bodyweight.systemImage)
+                    }
+                    .accessibilityIdentifier("progressLink.bodyweight")
+                } header: {
+                    SectionHeader("Details", systemImage: "list.bullet")
                 }
-                .accessibilityIdentifier("progressLink.strength")
-                .screenTip(strengthTip)
-                NavigationLink {
-                    RecordsAndBadgesView()
-                } label: {
-                    Label("Records & Badges", systemImage: AppIcon.records.systemImage)
-                }
-                .accessibilityIdentifier("progressLink.records")
-                // Reports are free, so not tier-gated.
-                NavigationLink {
-                    ReportsView()
-                } label: {
-                    Label("Reports", systemImage: AppIcon.reports.systemImage)
-                }
-                .accessibilityIdentifier("progressLink.reports")
-                NavigationLink {
-                    CheckpointsView()
-                        .onAppear(perform: ProgressStrengthTip.used)
-                } label: {
-                    Label("Checkpoints", systemImage: AppIcon.checkpoints.systemImage)
-                }
-                .accessibilityIdentifier("progressLink.checkpoints")
-                NavigationLink {
-                    BodyweightView()
-                } label: {
-                    Label("Bodyweight", systemImage: AppIcon.bodyweight.systemImage)
-                }
-                .accessibilityIdentifier("progressLink.bodyweight")
-            } header: {
-                SectionHeader("Details", systemImage: "list.bullet")
             }
+            .listStyle(.insetGrouped)
+            .onDisappear { strengthTip = nil }
+            .task(id: "\(weightUnit)|\(weekStart.rawValue)") {
+                await load()
+                await beginTipVisit(proxy)
+            }
+            .refreshable { await load() }
         }
-        .listStyle(.insetGrouped)
-        .onAppear { strengthTip = ScreenTips.mayShow(tourOnScreen: false) ? ProgressStrengthTip() : nil }
-        .onDisappear { strengthTip = nil }
-        .task(id: "\(weightUnit)|\(weekStart.rawValue)") { await load() }
-        .refreshable { await load() }
+    }
+
+    /// Progress's tip may show for this visit. Its row is below what the load
+    /// brings, so it waits for that, and the list scrolls to the row first:
+    /// a tip on a row off screen is cut off at the screen's edge.
+    private func beginTipVisit(_ proxy: ScrollViewProxy) async {
+        guard !Task.isCancelled, ScreenTips.mayShow(tourOnScreen: false) else { return }
+        let tip = ProgressStrengthTip()
+        // Once TipKit would show it: after a launch `status` does not yet say
+        // that a tip was closed or used, and Progress never scrolls for one that was.
+        for await shows in tip.shouldDisplayUpdates where shows {
+            await show(tip, scrolling: proxy)
+            return
+        }
+    }
+
+    private func show(_ tip: ProgressStrengthTip, scrolling proxy: ScrollViewProxy) async {
+        // The list lays out what was loaded, then settles on the row.
+        try? await Task.sleep(for: .milliseconds(100))
+        guard !Task.isCancelled else { return }
+        proxy.scrollTo(Self.strengthRowID, anchor: .center)
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        strengthTip = tip
     }
 
     private func load() async {

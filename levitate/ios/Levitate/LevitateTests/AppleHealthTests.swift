@@ -359,7 +359,7 @@ final class AppleHealthSyncTests: XCTestCase {
     }
 }
 
-/// Profile → Integrations: Apple Health's row.
+/// Settings → Integrations: Apple Health's row.
 final class AppleHealthIntegrationCardTests: XCTestCase {
     private func health(connected: Bool = false, lastSync: String? = nil, importedCount: Int = 0) -> Integration {
         Integration(provider: "apple_health", name: "Apple Health", available: true, connected: connected, status: connected ? "connected" : nil,
