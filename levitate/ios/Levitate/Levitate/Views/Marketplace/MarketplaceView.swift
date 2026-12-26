@@ -20,7 +20,7 @@ struct MarketplaceView: View {
         VStack(spacing: 0) {
             switch selectedTab {
             case .workouts:
-                MarketplaceWorkoutsView()
+                workouts
             case .progressions:
                 MarketplaceProgressionsView()
             case .coaches:
@@ -48,6 +48,15 @@ struct MarketplaceView: View {
             guard let tab else { return }
             selectedTab = tab
             navigation?.libraryTab = nil
+        }
+    }
+
+    /// Fixture sports and a workout under --ui-testing-library.
+    @ViewBuilder private var workouts: some View {
+        if ProcessInfo.processInfo.arguments.contains("--ui-testing-library") {
+            MarketplaceWorkoutsView(fetchSports: { Sport.uiTestFixtures }, fetchWorkouts: { _ in [.uiTestFixture] })
+        } else {
+            MarketplaceWorkoutsView()
         }
     }
 }

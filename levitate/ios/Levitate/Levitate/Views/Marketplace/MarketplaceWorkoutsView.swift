@@ -87,8 +87,10 @@ struct MarketplaceWorkoutsView: View {
                 }
             }
             .padding(.horizontal)
-            .padding(.vertical, 8)
         }
+        // Outside the scroll view: one that touches the sub-tab bar above it
+        // extends up behind that bar.
+        .padding(.vertical, 8)
     }
 
     private func selectSport(_ id: String?) {
