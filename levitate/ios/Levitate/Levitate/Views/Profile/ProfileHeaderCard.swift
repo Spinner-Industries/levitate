@@ -24,7 +24,7 @@ struct ProfileHeaderCard: View {
             : AnyLayout(HStackLayout(spacing: Theme.Spacing.xLarge))
         VStack(alignment: .leading, spacing: Theme.Spacing.large) {
             identityLayout {
-                ProfileAvatarView(userID: profile.id, version: profile.avatarUpdatedAt, size: 72)
+                ProfileAvatarView(userID: profile.id, version: profile.avatarUpdatedAt, size: .header)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(profile.displayName ?? profile.name)
                         .font(.title3.bold())

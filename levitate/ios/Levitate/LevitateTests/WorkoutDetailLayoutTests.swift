@@ -20,18 +20,18 @@ final class WorkoutDetailLayoutTests: XCTestCase {
         }
     }
 
-    /// Exercise row tags are capsules at standard sizes and square off at
-    /// accessibility sizes, where a wrapped tag's letters ran under the round
+    /// Badges are capsules at standard sizes and square off at
+    /// accessibility sizes, where a wrapped badge's letters ran under the round
     /// ends. A two-line-tall rect tells the two shapes apart.
-    func testRowTagsSquareOffAtAccessibilitySizes() {
+    func testBadgesSquareOffAtAccessibilitySizes() {
         let rect = CGRect(x: 0, y: 0, width: 80, height: 40)
         let capsule = Capsule().path(in: rect)
         let rounded = RoundedRectangle(cornerRadius: 8, style: .continuous).path(in: rect)
         for size in standardSizes {
-            XCTAssertEqual(WorkoutDetailView.tagShape(at: size).path(in: rect), capsule, "\(size)")
+            XCTAssertEqual(PillBadge.shape(at: size).path(in: rect), capsule, "\(size)")
         }
         for size in accessibilitySizes {
-            XCTAssertEqual(WorkoutDetailView.tagShape(at: size).path(in: rect), rounded, "\(size)")
+            XCTAssertEqual(PillBadge.shape(at: size).path(in: rect), rounded, "\(size)")
         }
     }
 

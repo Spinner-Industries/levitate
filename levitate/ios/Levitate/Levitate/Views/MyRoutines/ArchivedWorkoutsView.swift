@@ -25,16 +25,17 @@ struct ArchivedWorkoutsView: View {
                         NavigationLink {
                             WorkoutDetailView(workoutId: workout.id, workoutName: workout.name)
                         } label: {
-                            Text(workout.name)
+                            ListRow(workout.name) { ListRowPlaceholder(icon: .workout) }
                         }
                         Button("Restore") { restore(workout) }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Restore \(workout.name)")
                             .accessibilityIdentifier("restoreWorkoutButton")
                     }
+                    .cardListRow()
                 }
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
         } empty: {
             ContentUnavailableView {
                 Label("No Archived Workouts", systemImage: "archivebox")

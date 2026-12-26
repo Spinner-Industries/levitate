@@ -56,26 +56,15 @@ private struct CoachMarketplaceRow: View {
     let coach: CoachProfile
 
     var body: some View {
-        HStack(spacing: 12) {
-            CoachProfilePhoto(coach: coach, size: 56)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(coach.name)
-                    .font(.headline)
-                if !coach.specialties.isEmpty {
-                    Text(coach.specialties.joined(separator: " · "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-            }
+        ListRow(coach.name, secondary: coach.specialties.joined(separator: " · ")) {
+            CoachProfilePhoto(coach: coach, size: .listRow)
         }
-        .padding(.vertical, 4)
     }
 }
 
 struct CoachProfilePhoto: View {
     let coach: CoachProfile
-    let size: CGFloat
+    let size: AvatarSize
 
     var body: some View {
         Group {
@@ -93,7 +82,7 @@ struct CoachProfilePhoto: View {
                 placeholder
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: size.points, height: size.points)
         .clipShape(Circle())
     }
 
@@ -102,7 +91,7 @@ struct CoachProfilePhoto: View {
             .fill(Color.secondary.opacity(0.15))
             .overlay {
                 Image(systemName: "person.fill")
-                    .font(.system(size: size * 0.4))
+                    .font(.system(size: size.points * 0.4))
                     .foregroundStyle(.secondary)
             }
     }

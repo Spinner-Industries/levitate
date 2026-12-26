@@ -1,12 +1,24 @@
 import SwiftUI
 import UIKit
 
+/// The app's avatar sizes, one per use. List rows' pictures share the row size.
+enum AvatarSize: CaseIterable {
+    case listRow, header
+
+    var points: CGFloat {
+        switch self {
+        case .listRow: 40
+        case .header:  72
+        }
+    }
+}
+
 /// A user's avatar in a circle, or a person placeholder when there is none.
 /// `version` is the profile's `avatar_updated_at`: a new value reloads the image.
 struct ProfileAvatarView: View {
     let userID: UUID
     let version: String?
-    var size: CGFloat = 56
+    var size: AvatarSize = .listRow
     /// A photo picked but not yet saved, shown in place of the stored one.
     var pending: Data? = nil
 
@@ -33,7 +45,7 @@ struct ProfileAvatarView: View {
                     .accessibilityIdentifier("profileAvatarPlaceholder")
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: size.points, height: size.points)
         .clipShape(Circle())
         .task(id: version) {
             guard version != nil,

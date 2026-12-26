@@ -40,7 +40,7 @@ struct EditPublicProfileView: View {
                     ProfileAvatarView(
                         userID: model.original.id,
                         version: model.avatarChange == .remove ? nil : model.original.avatarUpdatedAt,
-                        size: 72,
+                        size: .header,
                         pending: pendingAvatar
                     )
                     VStack(alignment: .leading, spacing: 8) {

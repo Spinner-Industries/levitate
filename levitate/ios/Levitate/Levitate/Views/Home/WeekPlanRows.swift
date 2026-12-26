@@ -116,12 +116,7 @@ struct QueuedWorkoutRow: View {
                     .strikethrough(item.isComplete)
                     .foregroundStyle(item.isComplete ? .secondary : .primary)
                 if item.isMissed {
-                    Text("Missed")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Color.Theme.onTint)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(Color.Theme.danger.opacity(0.8), in: Capsule())
+                    PillBadge(text: "Missed", color: Color.Theme.danger, isFilled: true)
                         .fixedSize()
                 } else if item.isComplete {
                     Image(systemName: "checkmark.circle.fill")

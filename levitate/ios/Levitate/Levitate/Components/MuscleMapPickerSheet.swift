@@ -35,23 +35,14 @@ struct MuscleMapPickerSheet: View {
     }
 }
 
-/// The muscle a list is filtered to, as a capsule that clears the filter.
+/// The muscle a list is filtered to, as a chip that clears the filter.
 struct MuscleFilterChip: View {
     let region: String
     let onClear: () -> Void
 
     var body: some View {
         let title = BodyRegion.title(for: region)
-        Button(action: onClear) {
-            HStack(spacing: 4) {
-                Text(title)
-                Image(systemName: "xmark")
-                    .font(.caption2)
-            }
-        }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
-        .tint(.primary)
-        .accessibilityLabel(SlotDrillDownCopy.clearMuscle(title))
+        FilterChip(title: title, isSelected: true, clears: true, action: onClear)
+            .accessibilityLabel(SlotDrillDownCopy.clearMuscle(title))
     }
 }
