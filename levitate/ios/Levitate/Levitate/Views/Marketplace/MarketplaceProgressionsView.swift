@@ -25,10 +25,16 @@ struct MarketplaceProgressionsView: View {
     }
 
     var body: some View {
+        // Stacked, so the pinned bar outlives a change of what contentArea shows.
         VStack(spacing: 0) {
-            categoryFilter
-            Divider()
             contentArea
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                categoryFilter
+                Divider()
+            }
+            .background(.bar)
         }
         .searchable(text: $searchText, prompt: "Search progressions")
         .navigationDestination(for: Progression.self) { progression in

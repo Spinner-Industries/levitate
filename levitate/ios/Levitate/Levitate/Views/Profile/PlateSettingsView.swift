@@ -10,6 +10,7 @@ struct PlateSettingsView: View {
             .id(weightUnit)
             .navigationTitle("Bar & Plates")
             .bugReportToolbarItem()
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 

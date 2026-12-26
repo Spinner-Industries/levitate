@@ -23,6 +23,18 @@ enum SessionLayout {
         typeSize.isAccessibilitySize
     }
 
+    /// The line limit of a short preview (the next exercise's name, a note):
+    /// none at accessibility text sizes, where it wraps instead of truncating.
+    static func previewLineLimit(_ limit: Int, typeSize: DynamicTypeSize) -> Int? {
+        typeSize.isAccessibilitySize ? nil : limit
+    }
+
+    /// An empty set field's placeholder: at accessibility text sizes a word
+    /// is wider than the field, so a dash stands in for it.
+    static func fieldPlaceholder(_ word: String, typeSize: DynamicTypeSize) -> String {
+        typeSize.isAccessibilitySize ? "—" : word
+    }
+
     /// The row Workout Mode's right column shows: the one picked in the left
     /// column, else the current row, else the last row.
     static func activeRowID(selected: String?, current: String?, rowIDs: [String]) -> String? {

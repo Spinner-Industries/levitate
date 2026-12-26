@@ -32,14 +32,19 @@ struct MyExercisesView: View {
     }
 
     var body: some View {
+        // Stacked, so the pinned bar outlives a change of what contentArea shows.
         VStack(spacing: 0) {
-            InlineSearchBar(text: $searchText, prompt: "Search exercises")
-                .padding(.horizontal, 8)
-            typeFilter
-            Divider()
             contentArea
         }
-        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                InlineSearchBar(text: $searchText, prompt: "Search exercises")
+                    .padding(.horizontal, 8)
+                typeFilter
+                Divider()
+            }
+            .background(.bar)
+        }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button { showCatalog = true } label: {

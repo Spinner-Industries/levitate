@@ -1397,12 +1397,12 @@ struct WorkoutDetailView: View {
         .foregroundStyle(.secondary)
     }
 
-    /// The shared list row, with the exercise's alternatives, sets and slot
-    /// choices below it: the set table needs the row's full width.
+    /// The shared list row, with the exercise's alternatives, targets and slot
+    /// choices below it: the set table needs the row's full width, and a target
+    /// is a number to act on, not the row's secondary text.
     private func exerciseRow(_ exercise: WorkoutExercise) -> some View {
-        let hasSetTable = exercise.sets?.isEmpty == false
-        return VStack(alignment: .leading, spacing: 3) {
-            ListRow(exercise.displayName, secondary: hasSetTable ? nil : exercise.summaryLine) {
+        VStack(alignment: .leading, spacing: 3) {
+            ListRow(exercise.displayName) {
                 exercisePicture(exercise)
             } badges: {
                 lateralityIcon(exercise.laterality)
@@ -1414,6 +1414,8 @@ struct WorkoutDetailView: View {
             }
             if let perSets = exercise.sets, !perSets.isEmpty {
                 SuggestedSetsView(sets: perSets, compact: true)
+            } else if !exercise.summaryLine.isEmpty {
+                Text(exercise.summaryLine).font(Theme.TypeScale.number)
             }
             if exercise.isSlot {
                 movementSlotSummary(exercise)
@@ -1454,8 +1456,7 @@ struct WorkoutDetailView: View {
     private func movementSlotSummary(_ exercise: WorkoutExercise) -> some View {
         if let loads = MovementSlotDisplay.loadsSummary(exercise.sets ?? []) {
             Label(loads, systemImage: "scalemass")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(Theme.TypeScale.number)
         }
         if let hidden = exercise.excludedExerciseIds, !hidden.isEmpty {
             Label(exercise.isFamilySlot ? FamilySlotCopy.hidden(hidden.count)
@@ -2240,9 +2241,9 @@ struct SuggestedSetsView: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// The columns are fixed widths sized for standard text; at accessibility
-    /// sizes "Tempo" and a rep range no longer fit them, so each set becomes
-    /// one wrapping line instead.
+    /// The columns are as wide as their values. At accessibility sizes they
+    /// don't fit a phone, so each set becomes one wrapping line instead, as it
+    /// does at a standard size when a long value makes the table too wide.
     static func usesColumns(at size: DynamicTypeSize) -> Bool {
         !size.isAccessibilitySize
     }
@@ -2271,50 +2272,57 @@ struct SuggestedSetsView: View {
         VStack(alignment: .leading, spacing: 4) {
             if !compact {
                 Label("Suggested", systemImage: "sparkles")
-                    .font(.caption.bold())
+                    .font(Theme.TypeScale.supporting.bold())
                     .foregroundStyle(.secondary)
             }
 
             if Self.usesColumns(at: dynamicTypeSize) {
-                columns
-            } else {
-                ForEach(sets) { set in
-                    Text(Self.line(for: set, primaryHeader: primaryHeader))
-                        .font(.caption)
-                        .foregroundStyle(set.setType == "warmup" ? Color.Theme.warning : Color.primary)
+                ViewThatFits(in: .horizontal) {
+                    columns
+                    lines
                 }
+            } else {
+                lines
             }
         }
     }
 
-    @ViewBuilder
-    private var columns: some View {
-        HStack(spacing: 0) {
-            Text("Set").frame(width: 28, alignment: .leading)
-            Text(primaryHeader).frame(width: 56, alignment: .leading)
-            Text("Tempo").frame(width: 56, alignment: .leading)
-            Text("RIR").frame(width: 48, alignment: .leading)
-            Spacer()
-        }
-        .font(.caption2.bold())
-        .foregroundStyle(.secondary)
-
-        ForEach(sets) { set in
-            HStack(spacing: 0) {
-                Text("\(set.setIndex)").frame(width: 28, alignment: .leading)
-                Text(set.prescriptionLabel).frame(width: 56, alignment: .leading)
-                Text(set.tempo ?? "—").frame(width: 56, alignment: .leading)
-                Text(set.rirLabel).frame(width: 48, alignment: .leading)
-                if let load = set.targetWeightLabel {
-                    Text(load).padding(.trailing, 6)
-                }
-                if let hint = set.weightHint, !hint.isEmpty {
-                    Text(hint).foregroundStyle(.secondary)
-                }
-                Spacer()
+    private var lines: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(sets) { set in
+                Text(Self.line(for: set, primaryHeader: primaryHeader))
+                    .font(Theme.TypeScale.number)
+                    .foregroundStyle(set.setType == "warmup" ? Color.Theme.warning : Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .font(.caption)
-            .foregroundStyle(set.setType == "warmup" ? Color.Theme.warning : Color.primary)
+        }
+    }
+
+    private var columns: some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+            GridRow {
+                Text("Set")
+                Text(primaryHeader)
+                Text("Tempo")
+                Text("RIR")
+            }
+            .font(Theme.TypeScale.supporting.bold())
+            .foregroundStyle(.secondary)
+
+            ForEach(sets) { set in
+                GridRow {
+                    Text("\(set.setIndex)")
+                    Text(set.prescriptionLabel)
+                    Text(set.tempo ?? "—")
+                    Text(set.rirLabel)
+                    HStack(spacing: 6) {
+                        if let load = set.targetWeightLabel { Text(load) }
+                        if let hint = set.weightHint, !hint.isEmpty { Text(hint) }
+                    }
+                }
+                .font(Theme.TypeScale.number)
+                .foregroundStyle(set.setType == "warmup" ? Color.Theme.warning : Color.primary)
+            }
         }
     }
 

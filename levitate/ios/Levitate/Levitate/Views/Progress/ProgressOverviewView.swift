@@ -60,7 +60,7 @@ struct ProgressOverviewView: View {
         }
         .navigationTitle("Progress")
         .bugReportToolbarItem()
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(Theme.TypeScale.screenTitle)
         .onChange(of: navigation?.progressSegment, initial: true) { _, requested in
             guard let requested else { return }
             segment = requested

@@ -30,10 +30,16 @@ struct MarketplaceWorkoutsView: View {
     }
 
     var body: some View {
+        // Stacked, so the pinned bar outlives a change of what contentArea shows.
         VStack(spacing: 0) {
-            sportFilter
-            Divider()
             contentArea
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                sportFilter
+                Divider()
+            }
+            .background(.bar)
         }
         .searchable(text: $searchText, prompt: "Search workouts")
         .navigationDestination(for: Workout.self) { workout in

@@ -22,15 +22,9 @@ struct TrainView: View {
     @State private var libraryVersion = 0
 
     var body: some View {
+        // A stack, not a Group: a modifier on a Group belongs to the case shown,
+        // so each change of sub-tab would build a new bar, scrolled to its start.
         VStack(spacing: 0) {
-            ShareInboxBanner(model: inbox) { workout in
-                selectedTab = .workouts
-                libraryVersion += 1
-                acceptedWorkout = workout
-            }
-
-            SubTabBar(selection: $selectedTab)
-
             switch selectedTab {
             case .movements:
                 MyMovementsView()
@@ -45,6 +39,20 @@ struct TrainView: View {
             case .history:
                 WorkoutHistoryView()
             }
+        }
+        // An inset, not a stack above the list: the large title collapses only
+        // for a list that reaches the navigation bar.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                ShareInboxBanner(model: inbox) { workout in
+                    selectedTab = .workouts
+                    libraryVersion += 1
+                    acceptedWorkout = workout
+                }
+
+                SubTabBar(selection: $selectedTab)
+            }
+            .background(.bar)
         }
         .navigationDestination(item: $acceptedWorkout) { workout in
             WorkoutDetailView(

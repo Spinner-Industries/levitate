@@ -76,11 +76,14 @@ struct ExerciseCard: View {
     }
 
     private var durationPlaceholder: String {
-        exercise.suggestedDuration.map { String($0) } ?? "Duration (s)"
+        exercise.suggestedDuration.map { String($0) }
+            ?? SessionLayout.fieldPlaceholder("Duration (s)", typeSize: dynamicTypeSize)
     }
 
     private var distancePlaceholder: String {
-        guard let dist = exercise.suggestedDistance else { return "Distance" }
+        guard let dist = exercise.suggestedDistance else {
+            return SessionLayout.fieldPlaceholder("Distance", typeSize: dynamicTypeSize)
+        }
         return dist.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(dist)) : String(dist)
     }
 
@@ -301,7 +304,7 @@ struct ExerciseCard: View {
                     Label(noteText, systemImage: "note.text")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(SessionLayout.previewLineLimit(2, typeSize: dynamicTypeSize))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.plain)
@@ -406,20 +409,22 @@ struct ExerciseCard: View {
         let unit = exercise.distanceUnit ?? "m"
         return VStack(spacing: 6) {
             HStack(spacing: 8) {
-                Text("L").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
+                SideLabel("L")
                 TextField(distancePlaceholder, text: $input.distanceText)
                     .keyboardType(.decimalPad)
                     .textFieldStyle(.roundedBorder)
                     .focused(focus, equals: focusKey(.distance))
-                Text(unit).foregroundStyle(.secondary).frame(width: 32)
+                    .accessibilityLabel("Distance")
+                Text(unit).foregroundStyle(.secondary).fixedSize().frame(minWidth: 32)
             }
             HStack(spacing: 8) {
-                Text("R").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
+                SideLabel("R")
                 TextField(distancePlaceholder, text: $input.distanceRightText)
                     .keyboardType(.decimalPad)
                     .textFieldStyle(.roundedBorder)
                     .focused(focus, equals: focusKey(.distanceRight))
-                Text(unit).foregroundStyle(.secondary).frame(width: 32)
+                    .accessibilityLabel("Distance")
+                Text(unit).foregroundStyle(.secondary).fixedSize().frame(minWidth: 32)
             }
         }
     }
@@ -512,25 +517,34 @@ struct ExerciseCard: View {
     @ViewBuilder
     private func repsOnlyInput(isUnilateral: Bool) -> some View {
         if isUnilateral {
+            // At accessibility sizes the stepper drops below each side's field,
+            // as in App Leads; beside it the target had no width left.
+            let sideLayout = SessionLayout.stacksControls(typeSize: dynamicTypeSize)
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                : AnyLayout(HStackLayout(spacing: 8))
             VStack(spacing: 6) {
-                HStack(spacing: 8) {
-                    Text("L").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
-                    TextField(repsPlaceholder, text: $input.leftRow(.reps))
-                        .keyboardType(.numberPad)
-                        .textFieldStyle(.roundedBorder)
-                        .focused(focus, equals: focusKey(.reps))
-                        .accessibilityIdentifier("repsField")
-                    Text("reps").foregroundStyle(.secondary)
+                sideLayout {
+                    HStack(spacing: 8) {
+                        SideLabel("L")
+                        TextField(repsPlaceholder, text: $input.leftRow(.reps))
+                            .keyboardType(.numberPad)
+                            .textFieldStyle(.roundedBorder)
+                            .focused(focus, equals: focusKey(.reps))
+                            .accessibilityIdentifier("repsField")
+                        Text("reps").foregroundStyle(.secondary).fixedSize()
+                    }
                     QuickStepper(text: $input.leftRow(.reps), noun: "reps",
                                  step: Double(SetQuickFill.repsStep), side: "L")
                 }
-                HStack(spacing: 8) {
-                    Text("R").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
-                    TextField(repsPlaceholder, text: $input.rightRow(.reps))
-                        .keyboardType(.numberPad)
-                        .textFieldStyle(.roundedBorder)
-                        .focused(focus, equals: focusKey(.repsRight))
-                    Text("reps").foregroundStyle(.secondary)
+                sideLayout {
+                    HStack(spacing: 8) {
+                        SideLabel("R")
+                        TextField(repsPlaceholder, text: $input.rightRow(.reps))
+                            .keyboardType(.numberPad)
+                            .textFieldStyle(.roundedBorder)
+                            .focused(focus, equals: focusKey(.repsRight))
+                        Text("reps").foregroundStyle(.secondary).fixedSize()
+                    }
                     QuickStepper(text: $input.rightRow(.reps), noun: "reps",
                                  step: Double(SetQuickFill.repsStep), side: "R")
                 }
@@ -575,20 +589,22 @@ struct ExerciseCard: View {
                     // and the set logs once both sides are timed.
                     VStack(spacing: 6) {
                         HStack(spacing: 8) {
-                            Text("L").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
+                            SideLabel("L")
                             TextField(durationPlaceholder, text: $input.durationText)
                                 .keyboardType(.numberPad)
                                 .textFieldStyle(.roundedBorder)
                                 .focused(focus, equals: focusKey(.duration))
+                                .accessibilityLabel("Duration in seconds")
                             Text("s").foregroundStyle(.secondary)
                             sideTimerButton(.left)
                         }
                         HStack(spacing: 8) {
-                            Text("R").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
+                            SideLabel("R")
                             TextField(durationPlaceholder, text: $input.durationRightText)
                                 .keyboardType(.numberPad)
                                 .textFieldStyle(.roundedBorder)
                                 .focused(focus, equals: focusKey(.durationRight))
+                                .accessibilityLabel("Duration in seconds")
                             Text("s").foregroundStyle(.secondary)
                             sideTimerButton(.right)
                         }
@@ -599,6 +615,7 @@ struct ExerciseCard: View {
                             .keyboardType(.numberPad)
                             .textFieldStyle(.roundedBorder)
                             .focused(focus, equals: focusKey(.duration))
+                            .accessibilityLabel("Duration in seconds")
                         if exercise.isTimed {
                             Button { onStartTimer() } label: {
                                 Image(systemName: "timer")
@@ -637,6 +654,7 @@ struct ExerciseCard: View {
                                 .keyboardType(.numberPad)
                                 .textFieldStyle(.roundedBorder)
                                 .focused(focus, equals: focusKey(.duration))
+                                .accessibilityLabel("Duration in seconds")
                             if exercise.isTimed {
                                 Button { onStartTimer() } label: {
                                     Image(systemName: "timer")
@@ -656,9 +674,11 @@ struct ExerciseCard: View {
                             .keyboardType(.decimalPad)
                             .textFieldStyle(.roundedBorder)
                             .focused(focus, equals: focusKey(.distance))
+                            .accessibilityLabel("Distance")
                         Text(exercise.distanceUnit ?? "m")
                             .foregroundStyle(.secondary)
-                            .frame(width: 32)
+                            .fixedSize()
+                            .frame(minWidth: 32)
                     }
                 }
             default: // "set"
@@ -772,17 +792,18 @@ struct ExerciseCard: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         VStack(alignment: .leading, spacing: 6) {
             line {
-                Text("Target").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Target").font(Theme.TypeScale.supporting.weight(.semibold)).foregroundStyle(.secondary)
                 Text(targetText)
                     .font(.title2.bold().monospacedDigit())
                     .accessibilityIdentifier("setTarget")
             }
             if !recentSets.isEmpty {
                 let line = HStack(spacing: 6) {
-                    Text("Last time: " + lastTimeSummary)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    Text("\(Text("Last time:").font(Theme.TypeScale.supporting).foregroundStyle(.secondary)) \(lastTimeSummary)")
+                        .font(Theme.TypeScale.number)
+                        .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     if isBand, let set = lastTimeSet, let color = set.bandColor, !color.isEmpty {
                         Circle()
                             .fill(bandSwatchColor(brand: set.bandBrand ?? "Theraband", color: color))
