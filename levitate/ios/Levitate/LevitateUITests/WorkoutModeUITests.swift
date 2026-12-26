@@ -95,7 +95,7 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["logSetButton"].firstMatch.isHittable,
                       "Log Set must be visible without scrolling")
         XCTAssertFalse(youTubeLink.exists)
-        XCTAssertFalse(app.textFields["Pain, feedback, anything…"].exists,
+        XCTAssertFalse(app.descendants(matching: .any)["sessionNoteField"].exists,
                        "The session note lives in the ellipsis menu, not on the card")
     }
 
