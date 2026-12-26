@@ -111,6 +111,16 @@ extension ScheduleWeek {
         Calendar(identifier: .gregorian).component(.weekday, from: date) - 1
     }
 
+    /// The Mondays ("yyyy-MM-dd") of the API week plans that hold today's
+    /// workouts. This Week starts on Sunday and the week plan on Monday, so on
+    /// a Sunday today's scheduled workouts end one plan and its queued ones
+    /// begin the next.
+    static func weekPlanStarts(_ now: Date) -> [String] {
+        let today = weekday(now)
+        let offsets = today == 0 ? [-6, 1] : [1 - today]
+        return offsets.compactMap { Calendar(identifier: .gregorian).date(byAdding: .day, value: $0, to: now) }.map(dayKey)
+    }
+
     /// Queued workouts pinned to today and neither done nor skipped today:
     /// what Home's Today offers beside the scheduled ones.
     static func pinnedToday(_ queued: [QueuedWorkout], now: Date = Date()) -> [QueuedWorkout] {
