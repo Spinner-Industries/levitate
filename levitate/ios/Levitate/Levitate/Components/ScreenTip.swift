@@ -205,7 +205,8 @@ extension View {
     /// Shows `tip` under this control whenever `isPresented` is set, whatever
     /// TipKit makes of it. A tap outside only puts it away; `onClose` is Close.
     func tipPopover<T: Tip>(_ tip: T, isPresented: Binding<Bool>, onClose: @escaping () -> Void) -> some View {
-        popover(isPresented: isPresented, arrowEdge: .bottom) {
+        // As with `popoverTip`, the popover's edge that points at the control.
+        popover(isPresented: isPresented, arrowEdge: .top) {
             TipCard(title: tip.title, message: tip.message) {
                 onClose()
                 isPresented.wrappedValue = false
