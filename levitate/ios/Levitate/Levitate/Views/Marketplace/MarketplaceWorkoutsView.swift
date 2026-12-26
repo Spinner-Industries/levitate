@@ -39,7 +39,7 @@ struct MarketplaceWorkoutsView: View {
                 sportFilter
                 Divider()
             }
-            .background(.bar)
+            .pinnedBarBackground()
         }
         .searchable(text: $searchText, prompt: "Search workouts")
         .navigationDestination(for: Workout.self) { workout in

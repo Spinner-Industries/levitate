@@ -31,7 +31,7 @@ struct MarketplaceView: View {
         // for a list that reaches the navigation bar.
         .safeAreaInset(edge: .top, spacing: 0) {
             SubTabBar(selection: $selectedTab, tip: progressionsTip, tipTab: .progressions)
-                .background(.bar)
+                .pinnedBarBackground()
         }
         .onAppear {
             let opensElsewhere = navigation?.libraryTab != nil
