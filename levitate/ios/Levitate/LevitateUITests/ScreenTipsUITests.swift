@@ -211,9 +211,9 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertFalse(trainTip.waitForExistence(timeout: 3), "a tip shows without --ui-testing-tips")
     }
 
-    // MARK: - Profile
+    // MARK: - Settings
 
-    // Profile's sections only render with a profile, which --ui-testing alone
+    // Settings' sections only render with a profile, which --ui-testing alone
     // leaves out; --ui-testing-free-tier gives the session one.
 
     func testShowTipsAgainBringsADismissedTipBackOnce() throws {
@@ -223,7 +223,7 @@ final class ScreenTipsUITests: XCTestCase {
         closeTip()
         XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5))
 
-        selectTab("Profile")
+        openSettings()
         let again = app.buttons["showTipsAgainButton"]
         scrollUntilHittable(again)
         XCTAssertTrue(again.isEnabled)
@@ -255,7 +255,7 @@ final class ScreenTipsUITests: XCTestCase {
 
         // Twice: after + used the tip, then after Close did.
         for use in ["+", "Close"] {
-            selectTab("Profile")
+            openSettings()
             let again = app.buttons["showTipsAgainButton"]
             scrollUntilHittable(again)
             again.tap()
@@ -281,7 +281,7 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Add to This Week"].waitForExistence(timeout: 10))
         if homeTip.waitForExistence(timeout: 5) { closeTip() }
 
-        selectTab("Profile")
+        openSettings()
         // The lower of the two rows, so both are on screen.
         let again = app.buttons["showTipsAgainButton"]
         scrollUntilHittable(again)
@@ -302,11 +302,11 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertFalse(homeTip.waitForExistence(timeout: 3), "a tip shows with Show Tips off")
     }
 
-    func testProfileOffersBothRowsWithoutTheTipsArgument() throws {
+    func testSettingsOffersBothRowsWithoutTheTipsArgument() throws {
         app.launchArguments = ["--ui-testing", "--ui-testing-free-tier"]
         app.launch()
 
-        selectTab("Profile")
+        openSettings()
         scrollUntilHittable(app.buttons["showTipsAgainButton"])
         XCTAssertTrue(app.switches["showTipsToggle"].exists)
     }
@@ -539,11 +539,15 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Starter Program"].waitForExistence(timeout: 5))
     }
 
+    /// Selects Profile first, as a tap may only put a tip's popover away.
+    private func openSettings() {
+        selectTab("Profile")
+        app.openSettings()
+    }
+
     private func scrollUntilHittable(_ element: XCUIElement) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) {
-            app.swipeUp()
-        }
-        XCTAssertTrue(element.exists && element.isHittable, "\(element) is not on Profile")
+        app.scrollToRow(element)
+        XCTAssertTrue(element.exists && element.isHittable, "\(element) is not in Settings")
     }
 
     /// A List row's switch: its own control when it has one.

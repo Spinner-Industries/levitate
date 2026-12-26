@@ -44,7 +44,7 @@ struct APIPushDeviceSource: PushDeviceSource {
     }
 }
 
-/// What Profile → Notifications reads and writes, so UI tests can run it
+/// What Settings → Notifications reads and writes, so UI tests can run it
 /// against `NotificationPrefsUITestStub`.
 protocol NotificationPrefsSource {
     func fetch() async throws -> NotificationPrefs

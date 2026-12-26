@@ -88,9 +88,9 @@ grouped by the same areas as its tags.
   the web week planner. A manual one can be added, edited and deleted; one
   added offline waits on the device and is sent once, and history keeps the
   last list for offline use.
-- **Integrations** (Profile → Integrations; web `/settings/integrations`): the
-  services an account can connect, each with its state, Connect and
-  Disconnect. One a deployment is not configured for says "Not set up here".
+- **Integrations** (Profile → Settings → Integrations; web
+  `/settings/integrations`): the services an account can connect, each with
+  its state, Connect and Disconnect. One a deployment is not configured for says "Not set up here".
   A connected Google Calendar (Google's "Continue with Google" button) names
   the Google account, says workouts go on the Levitate calendar, and when it
   last synced.
@@ -155,6 +155,9 @@ assigned, which stay on their calendar.
 ## Account
 
 - **Sign in with Apple** on iOS and the web.
+- In the iOS app, **Profile** opens with a card of the user's public profile
+  and follow counts, hidden while a workout is in progress; the gear opens
+  **Settings**.
 - Profile and preferences, terms acceptance, and **account deletion**, which
   also revokes the Apple sign-in.
 - **Documents:** upload PDFs, images and text files to keep with the account.
@@ -163,8 +166,8 @@ assigned, which stay on their calendar.
 
 ## Admin
 
-Admins see extra tools in the iOS app (Profile → Admin) and on the web
-(`/admin`): editing the catalog and its figures, reviewing submissions,
+Admins see extra tools in the iOS app (Profile → Settings → Admin) and on the
+web (`/admin`): editing the catalog and its figures, reviewing submissions,
 revisions, flags, suggestions and media, archived and permanently deleted
 catalog items, users (role, suspension, deletion), user reports, bug and
 crash reports, coach listings, and the science library.

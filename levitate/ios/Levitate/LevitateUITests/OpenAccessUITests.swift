@@ -68,8 +68,9 @@ final class OpenAccessUITests: XCTestCase {
         let goals = app.buttons["Goals"]
         scrollTo(goals)
         XCTAssertTrue(goals.exists, "Goals is for everyone")
+        app.openSettings()
         let documents = app.buttons["My Documents"]
-        scrollTo(documents)
+        app.scrollToRow(documents)
         XCTAssertTrue(documents.exists, "Health Documents is for everyone")
 
         XCTAssertTrue(workoutMenuHasSendToAFriend(), "Send to a Friend is for everyone")
