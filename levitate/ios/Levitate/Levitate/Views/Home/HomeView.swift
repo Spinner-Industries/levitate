@@ -1,6 +1,5 @@
 import SwiftUI
 import AuthKit
-import TipKit
 
 struct HomeView: View {
     @EnvironmentObject var userSession: UserSession
@@ -65,7 +64,7 @@ struct HomeView: View {
     /// This visit may show its tip, decided as Home appears; the tip itself
     /// waits for the cards above This Week, which move the button it points at.
     @State private var tipVisit = false
-    /// The cards are in and the tip is due: it is finding room under its button.
+    /// The cards are in: the tip is finding room under its button.
     @State private var placesTip = false
     @State private var tipSpace = TipSpace()
     /// Blank space under Home's last section, so a short Home can scroll far enough.
@@ -367,14 +366,11 @@ struct HomeView: View {
         thisWeekTip = nil
     }
 
-    /// Looks for the tip's place once TipKit would show it: Home never
-    /// scrolls for a tip already dismissed or used.
+    /// Looks for the tip's place, once the cards are in: Home never scrolls
+    /// for a tip already dismissed or used.
     private func offerTip() async {
-        guard tipVisit, !Task.isCancelled else { return }
-        for await shows in HomeThisWeekTip().shouldDisplayUpdates where shows {
-            placesTip = tipVisit
-            return
-        }
+        guard tipVisit, await HomeThisWeekTip.isDue(), !Task.isCancelled else { return }
+        placesTip = tipVisit
     }
 
     /// Runs again whenever the header moves, so the tip waits for the cards to

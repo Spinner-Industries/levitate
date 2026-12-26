@@ -212,6 +212,26 @@ final class ScreenTipsTests: XCTestCase {
         }
     }
 
+    func testHomesTipIsDueUnlessTipKitSettlesOnUsed() async {
+        let available = await HomeThisWeekTip.isDue { .available }
+        XCTAssertTrue(available)
+        let used = await HomeThisWeekTip.isDue { .invalidated(.actionPerformed) }
+        XCTAssertFalse(used)
+        let pending = await HomeThisWeekTip.isDue { .pending }
+        XCTAssertTrue(pending, "a fresh install's tip can stay pending")
+    }
+
+    func testHomesTipWaitsForAPendingStatusToSettle() async {
+        // A dismissed tip early in a relaunch.
+        var reads = 0
+        let isDue = await HomeThisWeekTip.isDue {
+            reads += 1
+            return reads < 5 ? .pending : .invalidated(.tipClosed)
+        }
+        XCTAssertFalse(isDue, "Home would scroll for a dismissed tip")
+        XCTAssertEqual(reads, 5)
+    }
+
     func testTrainsTipIsOfferedUntilUsedAndAgainAfterShowAgain() async {
         // Ids TipKit's store on this simulator has never seen.
         defaults.set(Int.random(in: 1_000_000..<1_000_000_000), forKey: ScreenTips.generationKey)
