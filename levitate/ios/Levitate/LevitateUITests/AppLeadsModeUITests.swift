@@ -242,6 +242,31 @@ final class AppLeadsModeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["End Without Saving"].waitForExistence(timeout: 3))
     }
 
+    /// Past the last exercise, the large Finish button opens the same
+    /// confirmation as the toolbar's Finish.
+    func testAllDoneFinishButtonOpensTheSameConfirmationAsTheToolbar() throws {
+        let finish = app.buttons["finishWorkoutButton"]
+        XCTAssertTrue(app.staticTexts["Push-Up"].waitForExistence(timeout: 5))
+        XCTAssertFalse(finish.exists, "the large button waits for the last exercise")
+        app.buttons["Skip"].tapWhenHittable()
+        XCTAssertTrue(app.staticTexts["Plank Hold"].waitForExistence(timeout: 5))
+        app.buttons["Skip"].tapWhenHittable()
+
+        XCTAssertTrue(app.staticTexts["All Exercises Complete"].waitForExistence(timeout: 5))
+        XCTAssertTrue(finish.waitForExistence(timeout: 3))
+        XCTAssertEqual(finish.label, "Finish")
+        XCTAssertGreaterThan(finish.frame.width, app.windows.firstMatch.frame.width * 0.8, "not full width")
+
+        let confirmation = app.navigationBars["Finish workout?"]
+        for button in [finish, app.navigationBars.buttons["Finish"]] {
+            button.tapWhenHittable()
+            XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["saveAndFinish"].exists)
+            confirmation.buttons["Cancel"].tapWhenHittable()
+            XCTAssertTrue(confirmation.waitForNonExistence(timeout: 5))
+        }
+    }
+
     // MARK: - Timer Tests
 
     /// Elapsed time reads "0:00" at the moment the session starts.
@@ -496,6 +521,18 @@ final class AppLeadsModeLargeTextUITests: XCTestCase {
         let screen = app.windows.firstMatch.frame
         XCTAssertGreaterThan(logSet.frame.minY, screen.minY + screen.height * 0.5,
                              "the action bar covers more than half the screen")
+    }
+
+    /// The all-done screen's Finish stays on screen, below the rest of it.
+    func testAllDoneFinishButtonIsReachable() throws {
+        app.buttons["Skip"].firstMatch.tapWhenHittable()
+        XCTAssertTrue(app.staticTexts["Plank Hold"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Skip"].firstMatch.tapWhenHittable()
+
+        let finish = app.buttons["finishWorkoutButton"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
+        XCTAssertTrue(finish.isHittable)
+        XCTAssertGreaterThan(finish.frame.width, finish.frame.height, "Finish collapsed: \(finish.frame)")
     }
 
     /// The exercise name and its set indicator each read on one line.

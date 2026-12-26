@@ -146,6 +146,32 @@ final class FirstWorkoutTourUITests: XCTestCase {
         XCTAssertTrue(tourCard.waitForNonExistence(timeout: 5), "the card stayed after the first session")
     }
 
+    func testFinishingEveryExerciseShowsTheFinishCalloutOverTheLargeButton() throws {
+        app.launch()
+        startStarterStrength()
+        app.buttons["tourStartButton"].tapWhenHittable(timeout: 10)
+
+        // Log a set of Push-Up, then move on past it and Plank Hold.
+        app.buttons["Log Set"].tapWhenHittable(timeout: 10)
+        app.buttons["Skip Rest"].tapWhenHittable()
+        app.buttons["Skip"].tapWhenHittable()
+        XCTAssertTrue(app.staticTexts["Plank Hold"].waitForExistence(timeout: 5))
+        app.buttons["Skip"].tapWhenHittable()
+
+        XCTAssertTrue(app.staticTexts["All Exercises Complete"].waitForExistence(timeout: 5))
+        let callout = app.buttons["tourCallout-finish"]
+        XCTAssertTrue(callout.waitForExistence(timeout: 5), "no callout on finishing")
+        let finish = app.buttons["finishWorkoutButton"]
+        XCTAssertTrue(finish.isHittable, "the callout covers Finish")
+        XCTAssertLessThanOrEqual(callout.frame.maxY, finish.frame.minY, "the callout is not above the button it points at")
+
+        finish.tap()
+        app.buttons["saveAndFinish"].tapWhenHittable()
+
+        let closing = app.descendants(matching: .any)["firstWorkoutClosingLine"]
+        XCTAssertTrue(closing.waitForExistence(timeout: 10), "the workout did not finish")
+    }
+
     // MARK: - The guided first workout
 
     func testBuildingTheFirstWorkoutWalksThroughThreeStepsBackToHome() throws {

@@ -2104,28 +2104,55 @@ struct AppLeadsModeView: View {
     // MARK: - All Done Content
 
     private var allDoneContent: some View {
-        VStack(spacing: 24) {
-            // Under the toolbar's Finish, which it points up at.
-            tourCallout(.finish, "That's every exercise. Tap Finish to save your workout.",
-                        arrow: .up, arrowAlignment: .trailing)
-            Spacer()
-            Image(systemName: "flag.checkered.2.crossed")
-                .font(.system(size: 60))
-                .foregroundStyle(Color.Theme.success)
-            Text("All Exercises Complete")
-                .font(.title2.bold())
-            Text("Tap Finish to save your workout.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            lastSetActions
-                .padding(.horizontal)
-            if skipState?.lastSkipped != nil {
-                Button("Unskip") { unskipLast() }
-                    .buttonStyle(.bordered)
+        VStack(spacing: 12) {
+            // Scrolls once large text makes it taller than the screen, so the
+            // finish button below stays in reach; centered while it fits.
+            ScrollView {
+                VStack(spacing: 24) {
+                    Image(systemName: "flag.checkered.2.crossed")
+                        .font(.system(size: 60))
+                        .foregroundStyle(Color.Theme.success)
+                    Text("All Exercises Complete")
+                        .font(.title2.bold())
+                        .multilineTextAlignment(.center)
+                    Text(policy.allDoneMessage)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    lastSetActions
+                        .padding(.horizontal)
+                    if skipState?.lastSkipped != nil {
+                        Button("Unskip") { unskipLast() }
+                            .buttonStyle(.bordered)
+                    }
+                }
+                .frame(maxWidth: .infinity)
             }
-            Spacer()
+            .defaultScrollAnchor(.center, for: .alignment)
+            .scrollBounceBehavior(.basedOnSize)
+            tourCallout(.finish, "That's every exercise. Tap Finish to save your workout.", arrow: .down)
+            finishButton
         }
         .padding()
+    }
+
+    /// The toolbar's Finish, full width.
+    private var finishButton: some View {
+        Button(action: finishTapped) {
+            Text(policy.finishTitle)
+                .fontWeight(.semibold)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .disabled(isSaving)
+        .accessibilityIdentifier("finishWorkoutButton")
+    }
+
+    /// Asks to finish the workout or, embedded, returns to the list.
+    private func finishTapped() {
+        dismissTourCallout(.finish)
+        if embedded != nil { returnToList() } else { showFinishConfirm = true }
     }
 
     // MARK: - Toolbar
@@ -2149,12 +2176,9 @@ struct AppLeadsModeView: View {
                         Image(systemName: sessionNotes.isEmpty ? "note.text" : "note.text.badge.plus")
                     }
                 }
-                Button(policy.finishTitle) {
-                    dismissTourCallout(.finish)
-                    if embedded != nil { returnToList() } else { showFinishConfirm = true }
-                }
-                .fontWeight(.semibold)
-                .disabled(isSaving)
+                Button(policy.finishTitle, action: finishTapped)
+                    .fontWeight(.semibold)
+                    .disabled(isSaving)
             }
         }
     }
@@ -3157,6 +3181,7 @@ struct AppLeadsModeView: View {
                         Text("The group has finished. Tap \(policy.finishTitle) to save your workout.")
                             .font(.subheadline)
                             .accessibilityIdentifier("togetherFinished")
+                        finishButton
                     }
                     if case .work(let step, _) = togetherClient.phase, let session = togetherClient.session {
                         togetherPartnerSets(session, step: step)
@@ -3420,10 +3445,9 @@ struct AppLeadsModeView: View {
 
     /// A callout still to show, counted as shown once it appears.
     @ViewBuilder
-    private func tourCallout(_ callout: FirstWorkoutTour.Callout, _ text: String, arrow: TourCallout.Arrow,
-                             arrowAlignment: HorizontalAlignment = .center) -> some View {
+    private func tourCallout(_ callout: FirstWorkoutTour.Callout, _ text: String, arrow: TourCallout.Arrow) -> some View {
         if let tourUserID, tourCallouts.contains(callout) {
-            TourCallout(text: text, arrow: arrow, arrowAlignment: arrowAlignment) {
+            TourCallout(text: text, arrow: arrow) {
                 dismissTourCallout(callout)
             }
             .accessibilityIdentifier("tourCallout-\(callout.rawValue)")

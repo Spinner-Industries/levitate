@@ -39,6 +39,8 @@ struct AppLeadsSessionPolicy: Equatable {
     let writesDraft: Bool
     let savesWorkoutLog: Bool
     let finishTitle: String
+    /// The all-done screen's line above the finish button.
+    let allDoneMessage: String
 
     init(embedded: Bool) {
         runsSetup = !embedded
@@ -47,6 +49,7 @@ struct AppLeadsSessionPolicy: Equatable {
         writesDraft = !embedded
         savesWorkoutLog = !embedded
         finishTitle = embedded ? "Back to list" : "Finish"
+        allDoneMessage = embedded ? "Your sets are ready to go back to the list." : "Your workout is ready to save."
     }
 }
 
