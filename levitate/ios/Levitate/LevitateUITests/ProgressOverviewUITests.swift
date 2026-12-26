@@ -60,6 +60,33 @@ final class ProgressOverviewUITests: XCTestCase {
         XCTAssertTrue(bodyweight.label.contains("−3 lb"))
     }
 
+    /// The bar keeps its large-title height even when something covers the
+    /// title, so this looks at the pixels: a title behind the segment control's
+    /// material is a faint blur, with far less contrast than text.
+    func testTheLargeTitleIsDrawnAboveTheSegmentControl() throws {
+        app.launchArguments = ["--ui-testing", "--ui-testing-progress"]
+        app.launch()
+        openProgress()
+        XCTAssertTrue(app.descendants(matching: .any)["progressThisWeek"].firstMatch.waitForExistence(timeout: 5))
+
+        // The bar's leading half, below its row of buttons.
+        let bar = app.navigationBars["Progress"].frame
+        let buttonRowHeight: CGFloat = 50
+        XCTAssertGreaterThan(bar.height, 80, "the title is not large")
+        let title = CGRect(x: bar.minX, y: bar.minY + buttonRowHeight,
+                           width: bar.width / 2, height: bar.height - buttonRowHeight)
+
+        let deadline = Date().addingTimeInterval(5)
+        var screenshot = app.screenshot()
+        while try contrast(of: screenshot, in: title) < 0.6, Date() < deadline {
+            screenshot = app.screenshot()
+        }
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = "Progress large title"
+        add(attachment)
+        XCTAssertGreaterThanOrEqual(try contrast(of: screenshot, in: title), 0.6, "the large title is covered")
+    }
+
     /// WCAG 1.1.1: the volume chart is one summarised element, not
     /// one Swift Charts element per range of bars.
     func testVolumeChartIsOneSummarisedElement() throws {
@@ -138,6 +165,26 @@ final class ProgressOverviewUITests: XCTestCase {
         XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
         tabBar.buttons["Progress"].tap()
         XCTAssertTrue(app.navigationBars["Progress"].waitForExistence(timeout: 5))
+    }
+
+    /// The difference between the lightest and darkest pixel, from 0 to 1.
+    private func contrast(of screenshot: XCUIScreenshot, in rect: CGRect) throws -> Double {
+        let image = try XCTUnwrap(screenshot.image.cgImage)
+        let scale = CGFloat(image.width) / app.frame.width
+        let pixels = CGRect(x: rect.minX * scale, y: rect.minY * scale,
+                            width: rect.width * scale, height: rect.height * scale).integral
+        let cropped = try XCTUnwrap(image.cropping(to: pixels))
+        let width = cropped.width, height = cropped.height
+        var data = [UInt8](repeating: 0, count: width * height)
+        try data.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: width, height: height,
+                                                  bitsPerComponent: 8, bytesPerRow: width,
+                                                  space: CGColorSpaceCreateDeviceGray(),
+                                                  bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            context.draw(cropped, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        let lightest = try XCTUnwrap(data.max()), darkest = try XCTUnwrap(data.min())
+        return Double(lightest - darkest) / 255
     }
 
     private func scrollUntilHittable(_ element: XCUIElement) {
