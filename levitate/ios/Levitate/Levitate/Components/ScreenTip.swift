@@ -20,7 +20,9 @@ struct HomeThisWeekTip: Tip {
     /// Whether the tip has yet to be closed or used. Early in a launch TipKit
     /// can call any tip pending, a dismissed one too, so this gives it three
     /// seconds to settle. One still pending then is due: on a fresh install's
-    /// first launch it may stay so.
+    /// first launch it may stay so. A tip dismissed before Home kept its own
+    /// record has only TipKit's word: should that stay pending too, the tip
+    /// shows once more, and closing it then records it.
     static func isDue(defaults: UserDefaults = .standard,
                       status: () -> Tips.Status = { HomeThisWeekTip().status }) async -> Bool {
         guard !ScreenTips.isFinished(HomeThisWeekTip(defaults: defaults).id, in: defaults) else { return false }
@@ -233,6 +235,7 @@ private struct TipCard: View {
             card
             ScrollView { card }
         }
+        // Fits the narrowest iPhone, 375 points, with the popover's margins.
         .frame(width: 320)
     }
 
