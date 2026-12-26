@@ -52,7 +52,7 @@ struct TrainView: View {
 
                 SubTabBar(selection: $selectedTab)
             }
-            .background(.bar)
+            .pinnedBarBackground()
         }
         .navigationDestination(item: $acceptedWorkout) { workout in
             WorkoutDetailView(

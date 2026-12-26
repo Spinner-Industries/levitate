@@ -34,7 +34,7 @@ struct MarketplaceProgressionsView: View {
                 categoryFilter
                 Divider()
             }
-            .background(.bar)
+            .pinnedBarBackground()
         }
         .searchable(text: $searchText, prompt: "Search progressions")
         .navigationDestination(for: Progression.self) { progression in
@@ -89,8 +89,10 @@ struct MarketplaceProgressionsView: View {
                 }
             }
             .padding(.horizontal)
-            .padding(.vertical, 8)
         }
+        // Outside the scroll view: one that touches the sub-tab bar above it
+        // extends up behind that bar.
+        .padding(.vertical, 8)
     }
 
     private func selectCategory(_ cat: String?) {

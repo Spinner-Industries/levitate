@@ -45,7 +45,7 @@ struct MyMovementsView: View {
                 categoryFilter
                 Divider()
             }
-            .background(.bar)
+            .pinnedBarBackground()
         }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {

@@ -55,7 +55,7 @@ struct ProgressOverviewView: View {
             .pickerStyle(.segmented)
             .padding(.horizontal)
             .padding(.vertical, 8)
-            .background(.bar)
+            .pinnedBarBackground()
             .accessibilityIdentifier("progressSegment")
         }
         .navigationTitle("Progress")

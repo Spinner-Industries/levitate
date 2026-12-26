@@ -35,6 +35,36 @@ final class WorkoutDetailLayoutTests: XCTestCase {
         }
     }
 
+    /// A rest chip too long for one line wraps, and keeps every line when its row
+    /// offers less height than that; it was cut to "60s rest (def…" (#265).
+    @MainActor
+    func testRestChipWrapsInsteadOfTruncating() {
+        // About the width a list row leaves the chip on an iPhone 13.
+        let rowWidth: CGFloat = 320
+        for size in accessibilitySizes {
+            for label in ["default", "setup", nil] {
+                let chip = WorkoutDetailView.restTimerChipView(seconds: 60, label: label).dynamicTypeSize(size)
+                XCTAssertEqual(renderedHeight(of: chip, width: rowWidth, height: 20),
+                               renderedHeight(of: chip, width: rowWidth, height: nil),
+                               accuracy: 0.5, "\(label ?? "no label") at \(size)")
+            }
+        }
+        let largest = WorkoutDetailView.restTimerChipView(seconds: 60, label: "default").dynamicTypeSize(.accessibility5)
+        XCTAssertGreaterThan(renderedHeight(of: largest, width: rowWidth, height: 20),
+                             renderedHeight(of: largest, width: 1000, height: nil) * 1.5,
+                             "the chip should need a second line at this width")
+    }
+
+    /// The height `view` takes when offered `width` by `height`.
+    @MainActor
+    private func renderedHeight(of view: some View, width: CGFloat, height: CGFloat?) -> CGFloat {
+        let renderer = ImageRenderer(content: view)
+        renderer.proposedSize = ProposedViewSize(width: width, height: height)
+        var rendered = CGSize.zero
+        renderer.render { size, _ in rendered = size }
+        return rendered.height
+    }
+
     /// Every laterality the row can show has an icon in the asset catalog, so
     /// the row never draws an empty space where the icon belongs.
     func testEveryLateralityHasARowIcon() {
