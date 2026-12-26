@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import TipKit
 
 /// The Progress tab: this week's sessions and volume against the last
 /// twelve, the newest records, the bodyweight trend, and the detailed screens
@@ -155,8 +156,17 @@ struct ProgressOverviewView: View {
     /// brings, so it waits for that, and the list scrolls to the row first:
     /// a tip on a row off screen is cut off at the screen's edge.
     private func beginTipVisit(_ proxy: ScrollViewProxy) async {
-        guard !Task.isCancelled, ScreenTips.mayShow(tourOnScreen: false),
-              let tip = ProgressStrengthTip.unlessUsed() else { return }
+        guard !Task.isCancelled, ScreenTips.mayShow(tourOnScreen: false) else { return }
+        let tip = ProgressStrengthTip()
+        // Once TipKit would show it: after a launch `status` does not yet say
+        // that a tip was closed or used, and Progress never scrolls for one that was.
+        for await shows in tip.shouldDisplayUpdates where shows {
+            await show(tip, scrolling: proxy)
+            return
+        }
+    }
+
+    private func show(_ tip: ProgressStrengthTip, scrolling proxy: ScrollViewProxy) async {
         // The list lays out what was loaded, then settles on the row.
         try? await Task.sleep(for: .milliseconds(100))
         guard !Task.isCancelled else { return }

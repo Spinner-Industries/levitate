@@ -229,25 +229,6 @@ final class ScreenTipsTests: XCTestCase {
         XCTAssertNotNil(TrainAddWorkoutTip.unlessUsed(defaults: defaults), "Show Tips Again does not bring it back")
     }
 
-    // MARK: - Progress's tip
-
-    func testProgresssTipIsOfferedUntilUsedAndAgainAfterShowAgain() async {
-        // Ids TipKit's store on this simulator has never seen.
-        defaults.set(Int.random(in: 1_000_000..<1_000_000_000), forKey: ScreenTips.generationKey)
-        let tip = ProgressStrengthTip.unlessUsed(defaults: defaults)
-        XCTAssertNotNil(tip)
-
-        tip?.invalidate(reason: .actionPerformed)
-        // TipKit may take a moment to record it.
-        for _ in 0..<50 where ProgressStrengthTip.unlessUsed(defaults: defaults) != nil {
-            try? await Task.sleep(for: .milliseconds(100))
-        }
-        XCTAssertNil(ProgressStrengthTip.unlessUsed(defaults: defaults), "a used tip is offered")
-
-        ScreenTips.showAgain(in: defaults)
-        XCTAssertNotNil(ProgressStrengthTip.unlessUsed(defaults: defaults), "Show Tips Again does not bring it back")
-    }
-
     // MARK: - A workout's tip
 
     func testTheWorkoutTipNamesBothLeadsAndAdaptiveChangesOnlyWhenShown() {

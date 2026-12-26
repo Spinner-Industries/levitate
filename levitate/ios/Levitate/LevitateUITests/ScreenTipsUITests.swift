@@ -444,7 +444,7 @@ final class ScreenTipsUITests: XCTestCase {
         app.launch()
         selectTab("Progress")
         let thisWeek = app.descendants(matching: .any)["progressThisWeek"]
-        XCTAssertTrue(thisWeek.waitForExistence(timeout: 10))
+        XCTAssertTrue(thisWeek.waitForExistence(timeout: 10), "Progress did not open at its top")
         XCTAssertFalse(progressTip.waitForExistence(timeout: 3), "the closed tip came back")
         XCTAssertTrue(thisWeek.isHittable, "Progress scrolled away from its top with no tip to show")
     }

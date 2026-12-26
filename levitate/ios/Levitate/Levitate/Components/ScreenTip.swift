@@ -79,13 +79,6 @@ struct ProgressStrengthTip: Tip {
         Text("Strength shows each lift's trend, and Checkpoints, in this list, test a lift at a fixed load every few weeks.")
     }
 
-    /// The tip, nil once it has been closed or used.
-    static func unlessUsed(defaults: UserDefaults = .standard) -> ProgressStrengthTip? {
-        let tip = ProgressStrengthTip(defaults: defaults)
-        if case .invalidated = tip.status { return nil }
-        return tip
-    }
-
     /// Strength or Checkpoints was opened.
     static func used() {
         ProgressStrengthTip().invalidate(reason: .actionPerformed)
