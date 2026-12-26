@@ -43,8 +43,9 @@ grouped by the same areas as its tags.
 
 ## Planning (iOS: Home and Train)
 
-- **Home** shows today's workouts, this week's plan, and cards for due
-  checkpoints and the weekly weigh-in.
+- **Home** opens on a hero card: today's workout with a full-width Start, or
+  the workout in progress with Resume. Under it are today's other workouts,
+  cards for due checkpoints and the weekly weigh-in, and this week's plan.
 - **This Week:** a list of workouts to do this week, each with a target count
   and optional weekdays, repeating weekly if wanted. An entry can be put on a
   calendar day or skipped for a day.

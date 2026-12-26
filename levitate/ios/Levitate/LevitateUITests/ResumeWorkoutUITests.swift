@@ -26,6 +26,19 @@ final class ResumeWorkoutUITests: XCTestCase {
         XCTAssertTrue(app.buttons["discardWorkoutButton"].exists)
     }
 
+    /// The workout in progress is the hero: Resume is full width, and today's
+    /// workout is a row under it.
+    func testTheWorkoutInProgressTakesTheHerosPlace() throws {
+        let resume = app.buttons["resumeWorkoutButton"]
+        let start = app.buttons["todayStartButton"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 10))
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertTrue(resume.isHittable)
+        XCTAssertGreaterThan(resume.frame.width, app.windows.firstMatch.frame.width * 0.7, "Resume is not full width")
+        XCTAssertLessThan(resume.frame.maxY, start.frame.minY)
+        XCTAssertLessThan(start.frame.width, resume.frame.width)
+    }
+
     func testResumeOpensWorkoutModeWithTheLoggedSets() throws {
         let resume = app.buttons["resumeWorkoutButton"]
         XCTAssertTrue(resume.waitForExistence(timeout: 10))

@@ -32,8 +32,8 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts[homeTipMessage].frame.intersects(add.frame), "the tip covers its button")
     }
 
-    /// The getting started card pushes This Week below the screen, as the
-    /// prompt cards above Today do: Home scrolls to it before the tip shows.
+    /// The getting started card pushes This Week below the screen, as Home's
+    /// other prompt cards do: Home scrolls to it before the tip shows.
     func testHomesTipIsReadableWhenCardsPushThisWeekDown() throws {
         app.launchArguments += ["--ui-testing-getting-started"]
         app.launch()

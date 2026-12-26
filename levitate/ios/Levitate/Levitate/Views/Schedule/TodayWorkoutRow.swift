@@ -4,7 +4,7 @@ import SwiftUI
 struct TodayWorkoutRow: View {
     let scheduledWorkout: ScheduledWorkout
     let onNavigate: () -> Void
-    /// Set on Home's Today row: a Start button that opens the session in
+    /// Set on Home's Today rows: a Start button that opens the session in
     /// the remembered mode (nil), or in a mode picked from its long-press menu.
     var onStart: ((WorkoutDetailView.StartChoice?) -> Void)? = nil
     var isStarting = false
@@ -30,7 +30,7 @@ struct TodayWorkoutRow: View {
                     .accessibilityIdentifier("scheduledFlagIndicator")
             }
             if let onStart {
-                startButton(onStart)
+                StartWorkoutButton(workoutName: displayName, isStarting: isStarting, onStart: onStart)
             }
         }
     }
@@ -106,29 +106,6 @@ struct TodayWorkoutRow: View {
         .buttonStyle(.plain)
     }
 
-    // Tap starts in the remembered mode; long-press offers all three.
-    private func startButton(_ onStart: @escaping (WorkoutDetailView.StartChoice?) -> Void) -> some View {
-        Menu {
-            ForEach(WorkoutDetailView.StartChoice.allCases, id: \.self) { choice in
-                Button(choice.title(defaultMode: "")) { onStart(choice) }
-            }
-        } label: {
-            if isStarting {
-                ProgressView()
-            } else {
-                Label("Start", systemImage: "play.fill")
-                    .font(.subheadline.weight(.semibold))
-            }
-        } primaryAction: {
-            onStart(nil)
-        }
-        .menuStyle(.button)
-        .buttonStyle(.borderedProminent)
-        .disabled(isStarting)
-        .accessibilityLabel("Start \(displayName)")
-        .accessibilityIdentifier("todayStartButton")
-    }
-
     @ViewBuilder
     private var nameAndBadge: some View {
         Text(displayName)
@@ -137,5 +114,40 @@ struct TodayWorkoutRow: View {
         if scheduledWorkout.isAssignedByCoach {
             CoachAssignedBadge(coachName: scheduledWorkout.coachName)
         }
+    }
+}
+
+/// Start on Home, on the hero card and on a Today row: tap starts in the
+/// remembered mode (nil); long-press offers the modes.
+struct StartWorkoutButton: View {
+    let workoutName: String
+    var isStarting = false
+    var choices = WorkoutDetailView.StartChoice.allCases
+    var fillsWidth = false
+    let onStart: (WorkoutDetailView.StartChoice?) -> Void
+
+    var body: some View {
+        Menu {
+            ForEach(choices, id: \.self) { choice in
+                Button(choice.title(defaultMode: "")) { onStart(choice) }
+            }
+        } label: {
+            Group {
+                if isStarting {
+                    ProgressView()
+                } else {
+                    Label("Start", systemImage: "play.fill")
+                        .font(fillsWidth ? .headline : .subheadline.weight(.semibold))
+                }
+            }
+            .frame(maxWidth: fillsWidth ? .infinity : nil)
+        } primaryAction: {
+            onStart(nil)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderedProminent)
+        .disabled(isStarting)
+        .accessibilityLabel("Start \(workoutName)")
+        .accessibilityIdentifier("todayStartButton")
     }
 }
