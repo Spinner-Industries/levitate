@@ -125,85 +125,104 @@ struct ExerciseCard: View {
         }
     }
 
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ExerciseTitle(name: exercise.title(switchedTo: selectedMovementName))
+            Text(setProgressText)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.Theme.accent)
+                .accessibilityIdentifier("setProgress")
+            if let side = exercise.laterality.sideName {
+                Text(side)
+                    .font(.caption.bold())
+                    .foregroundStyle(Color.Theme.accent)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var headerButtons: some View {
+        // A curated video is one tap away beside the name.
+        if let link = reference.watchLink, link.isVideo {
+            Link(destination: link.url) {
+                Image(systemName: link.systemImage)
+                    .font(.title3)
+                    .foregroundStyle(Color.Theme.accent)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(link.title)
+            .accessibilityIdentifier("watchVideoButton")
+        }
+        Menu {
+            Button { showNote = true } label: {
+                Label(noteText.isEmpty ? "Add Note" : "Edit Note", systemImage: "note.text")
+            }
+            if let link = reference.watchLink {
+                Link(destination: link.url) {
+                    Label(link.title, systemImage: link.systemImage)
+                }
+            }
+            Button { withAnimation { showsDetails.toggle() } } label: {
+                Label(showsDetails ? "Hide Form Cues" : "Form Cues & Video", systemImage: "info.circle")
+            }
+            if reference.pose != nil {
+                Button { showPosePreview = true } label: {
+                    Label("Show Pose", systemImage: "figure.strengthtraining.traditional")
+                }
+            }
+            Picker(selection: Binding(get: { exercise.laterality }, set: { onSetLaterality($0) })) {
+                ForEach(Laterality.allCases, id: \.self) { Text($0.accessibilityLabel).tag($0) }
+            } label: { Label("Sides", systemImage: "arrow.left.and.right") }
+            .pickerStyle(.menu)
+            if !injuries.isEmpty {
+                Button { onLogPain() } label: { Label("Log Pain", systemImage: "bolt.heart") }
+            }
+            if let onFlag {
+                Button { onFlag() } label: {
+                    Label("Flag exercise", systemImage: "flag")
+                }
+            }
+            if let onRemoveFromGroup {
+                Button { onRemoveFromGroup() } label: {
+                    Label(WorkoutGroupAuthoring.removeFromGroupTitle, systemImage: "rectangle.stack.badge.minus")
+                }
+            }
+            // Away from Add Note: a tap meant for one mustn't fold the card.
+            if let onCollapse {
+                Button { onCollapse() } label: { Label("Collapse", systemImage: "chevron.up") }
+            }
+            if canRemove {
+                Button(role: .destructive) { onRemoveExercise() } label: {
+                    Label("Remove Exercise", systemImage: "trash")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .frame(width: 44, height: 44)
+        }
+        .accessibilityLabel("Exercise actions")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // Header
-            HStack(alignment: .top) {
+            // Header. At accessibility sizes the name drops below the buttons,
+            // as in App Leads; beside them a long word had no room.
+            if SessionLayout.stacksControls(typeSize: dynamicTypeSize) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(exercise.title(switchedTo: selectedMovementName))
-                        .font(.title3.bold())
-                    Text(setProgressText)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.Theme.accent)
-                        .accessibilityIdentifier("setProgress")
-                    if let side = exercise.laterality.sideName {
-                        Text(side)
-                            .font(.caption.bold())
-                            .foregroundStyle(Color.Theme.accent)
+                    HStack {
+                        Spacer()
+                        headerButtons
                     }
+                    titleBlock
                 }
-                Spacer()
-                // A curated video is one tap away beside the name.
-                if let link = reference.watchLink, link.isVideo {
-                    Link(destination: link.url) {
-                        Image(systemName: link.systemImage)
-                            .font(.title3)
-                            .foregroundStyle(Color.Theme.accent)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel(link.title)
-                    .accessibilityIdentifier("watchVideoButton")
+            } else {
+                HStack(alignment: .top) {
+                    titleBlock
+                    Spacer()
+                    headerButtons
                 }
-                Menu {
-                    Button { showNote = true } label: {
-                        Label(noteText.isEmpty ? "Add Note" : "Edit Note", systemImage: "note.text")
-                    }
-                    if let link = reference.watchLink {
-                        Link(destination: link.url) {
-                            Label(link.title, systemImage: link.systemImage)
-                        }
-                    }
-                    Button { withAnimation { showsDetails.toggle() } } label: {
-                        Label(showsDetails ? "Hide Form Cues" : "Form Cues & Video", systemImage: "info.circle")
-                    }
-                    if reference.pose != nil {
-                        Button { showPosePreview = true } label: {
-                            Label("Show Pose", systemImage: "figure.strengthtraining.traditional")
-                        }
-                    }
-                    Picker(selection: Binding(get: { exercise.laterality }, set: { onSetLaterality($0) })) {
-                        ForEach(Laterality.allCases, id: \.self) { Text($0.accessibilityLabel).tag($0) }
-                    } label: { Label("Sides", systemImage: "arrow.left.and.right") }
-                    .pickerStyle(.menu)
-                    if !injuries.isEmpty {
-                        Button { onLogPain() } label: { Label("Log Pain", systemImage: "bolt.heart") }
-                    }
-                    if let onFlag {
-                        Button { onFlag() } label: {
-                            Label("Flag exercise", systemImage: "flag")
-                        }
-                    }
-                    if let onRemoveFromGroup {
-                        Button { onRemoveFromGroup() } label: {
-                            Label(WorkoutGroupAuthoring.removeFromGroupTitle, systemImage: "rectangle.stack.badge.minus")
-                        }
-                    }
-                    // Away from Add Note: a tap meant for one mustn't fold the card.
-                    if let onCollapse {
-                        Button { onCollapse() } label: { Label("Collapse", systemImage: "chevron.up") }
-                    }
-                    if canRemove {
-                        Button(role: .destructive) { onRemoveExercise() } label: {
-                            Label("Remove Exercise", systemImage: "trash")
-                        }
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Exercise actions")
             }
 
             // Above the target, so the lift is chosen before its numbers are read.
@@ -267,35 +286,12 @@ struct ExerciseCard: View {
             // Input row
             inputRow
 
-            // Primary action (Log Set / Stop Early). Rest lives in its own pane below.
-            let actions = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-            actions {
-                Group {
-                    if activeTimerSeconds != nil, exercise.timedTarget == nil {
-                        Button(action: onStopTimerEarly) {
-                            Label("Done", systemImage: "checkmark.circle.fill")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                    } else if activeTimerSeconds != nil {
-                        Button(action: onStopTimerEarly) {
-                            Label("Stop Early", systemImage: "stop.circle.fill")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(Color.Theme.warning)
-                    } else {
-                        Button(action: onAddSet) {
-                            Text("Log Set \(logs.count + 1)")
-                                .font(.title3.bold())
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                        .accessibilityIdentifier("logSetButton")
-                    }
-                }
+            // Primary action (Log Set / Log Time / Stop Early). Rest lives in its own pane below.
+            if activeTimerSeconds == nil {
+                LogSetButton(action: onAddSet)
+                    .accessibilityIdentifier("logSetButton")
+            } else {
+                LogSetButton(kind: exercise.timedTarget == nil ? .time : .stopEarly, action: onStopTimerEarly)
             }
 
             // The note is edited from the ellipsis menu; once written it shows
@@ -617,19 +613,10 @@ struct ExerciseCard: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(cardioModalityOptions, id: \.0) { option in
-                                Button {
+                                FilterChip(title: option.1, isSelected: cardioModality == option.0) {
                                     cardioModality = option.0
                                     onSelectCardioModality?(option.0)
-                                } label: {
-                                    Text(option.1)
-                                        .font(.subheadline)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 6)
-                                        .background(cardioModality == option.0 ? Color.Theme.accent : Color(.tertiarySystemFill))
-                                        .foregroundStyle(cardioModality == option.0 ? Color.Theme.onTint : Color.primary)
-                                        .clipShape(Capsule())
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
                         .padding(.vertical, 2)

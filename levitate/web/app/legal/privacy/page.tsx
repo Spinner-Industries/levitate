@@ -106,7 +106,7 @@ export default function PrivacyPolicy() {
         </P>
         <P>
           <strong>Bug reports.</strong> When you report a problem with the bug
-          button or <strong>Profile → About → Report a Problem</strong>, we
+          button or <strong>Profile → Settings → Report a Problem</strong>, we
           receive what you write, a screenshot of the screen you were on (unless
           you remove it), and diagnostic details: the app version and build, iOS
           version, device model, which screen you were on, the time, and a short
@@ -220,7 +220,7 @@ export default function PrivacyPolicy() {
         <P>
           We keep your information for as long as your account exists. You can
           delete your account at any time from the app, under{" "}
-          <strong>Profile → Delete Account</strong>. Deleting your account
+          <strong>Profile → Settings → Delete Account</strong>. Deleting your account
           removes your profile and the training data associated with it,
           including workouts, logs, injuries, equipment, and documents. It also
           removes your profile photo, the lists of who you follow and who
@@ -269,11 +269,11 @@ export default function PrivacyPolicy() {
           or report another user from their profile or from one of their
           posts, and report a comment. A block hides each of you from the
           other and ends any follows between you; you can unblock someone under{" "}
-          <strong>Profile → Blocked</strong>, which does not restore those
+          <strong>Profile → Settings → Blocked</strong>, which does not restore those
           follows. You can turn notifications off in the app&rsquo;s
           notification settings or in iOS Settings. Before you send a bug report you
           can remove its screenshot, and you can hide the bug button under{" "}
-          <strong>Profile → Preferences</strong>. Depending on where you live, you may
+          <strong>Profile → Settings</strong>. Depending on where you live, you may
           also have the right to request a copy of your information or to object
           to certain processing. Contact us at <SupportLink /> and we will
           respond as required by applicable law.

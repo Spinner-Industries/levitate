@@ -213,7 +213,8 @@ final class WorkoutModeUITests: XCTestCase {
         // still in the tree under the cover, so look in App Leads' bar only.
         let appLeadsBar = app.navigationBars.containing(.button, identifier: "Back to list").firstMatch
         XCTAssertFalse(appLeadsBar.buttons["Finish"].exists)
-        app.buttons["Log Set"].firstMatch.tap()
+        // By identifier: the list's own Log Set is still in the tree too.
+        app.buttons["logSet"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Skip Rest"].waitForExistence(timeout: 3))
         // With the rest counting down the app is never idle, and on a slow
         // runner a tap on Back to list can be dropped: tap again while it is
@@ -231,6 +232,28 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertTrue(play.exists)
     }
 
+    /// Log Set and the exercise's name are the same size in the list and in
+    /// App Leads.
+    func testLogSetAndTitleMatchBetweenTheModes() throws {
+        let listLogSet = app.buttons["logSetButton"].firstMatch
+        XCTAssertTrue(listLogSet.waitForExistence(timeout: 5))
+        let logSetHeight = listLogSet.frame.height
+        let title = NSPredicate(format: "identifier == 'exerciseTitle' AND label == 'Push-Up'")
+        let titleHeight = app.staticTexts.matching(title).firstMatch.frame.height
+        XCTAssertGreaterThan(titleHeight, 0)
+
+        app.buttons["sectionPlay-fixture-section-main"].tap()
+
+        let guidedLogSet = app.buttons["logSet"].firstMatch
+        XCTAssertTrue(guidedLogSet.waitForExistence(timeout: 5))
+        XCTAssertEqual(guidedLogSet.label, "Log Set")
+        XCTAssertEqual(guidedLogSet.frame.height, logSetHeight, accuracy: 1)
+        // The list's title can still be in the tree under App Leads.
+        for match in app.staticTexts.matching(title).allElementsBoundByIndex {
+            XCTAssertEqual(match.frame.height, titleHeight, accuracy: 1)
+        }
+    }
+
     /// Tapping "Skip Rest" dismisses the rest timer.
     func testSkipRestDismissesRestTimer() throws {
         XCTAssertTrue(app.buttons["logSetButton"].firstMatch.waitForExistence(timeout: 5))
@@ -246,12 +269,12 @@ final class WorkoutModeUITests: XCTestCase {
         app.buttons["logSetButton"].firstMatch.tap()
         let countdown = app.staticTexts["restSecondsRemaining"]
         XCTAssertTrue(countdown.waitForExistence(timeout: 3))
-        let before = Int(countdown.label.dropLast()) ?? 0
+        let before = restSeconds(countdown.label)
         XCTAssertGreaterThan(before, 0)
 
         app.buttons["restPlus15Button"].tap()
 
-        let after = Int(countdown.label.dropLast()) ?? 0
+        let after = restSeconds(countdown.label)
         XCTAssertGreaterThan(after, before + 10, "\(before)s → \(after)s")
     }
 
@@ -379,19 +402,18 @@ final class WorkoutModeUITests: XCTestCase {
 
     // MARK: - Current set
 
-    /// The card leads with the set being logged and its target, and the Log Set
-    /// button names the set; both move on once it is logged.
+    /// The card leads with the set being logged and its target, and moves on
+    /// once it is logged.
     func testCardShowsTheCurrentSetAndItsTarget() throws {
         let progress = app.staticTexts["setProgress"].firstMatch
         XCTAssertTrue(progress.waitForExistence(timeout: 5))
         XCTAssertEqual(progress.label, "Set 1 of 3")
         XCTAssertEqual(app.staticTexts["setTarget"].firstMatch.label, "10 reps")
-        XCTAssertEqual(app.buttons["logSetButton"].firstMatch.label, "Log Set 1")
+        XCTAssertEqual(app.buttons["logSetButton"].firstMatch.label, "Log Set")
 
         logSetAndSkipRest()
 
         XCTAssertEqual(progress.label, "Set 2 of 3")
-        XCTAssertEqual(app.buttons["logSetButton"].firstMatch.label, "Log Set 2")
     }
 
     /// The bar above the list counts the session's logged sets and its exercises.
@@ -435,7 +457,7 @@ final class WorkoutModeUITests: XCTestCase {
         field.tap()
         field.typeText("90")
         app.navigationBars["Rest Duration"].buttons["Save"].tap()
-        XCTAssertTrue(app.staticTexts["90s"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["1:30"].waitForExistence(timeout: 3))
     }
 
     // MARK: - Cancel
@@ -668,8 +690,47 @@ final class WorkoutModeUITests: XCTestCase {
     }
 }
 
+/// The rest countdown's "m:ss" as seconds.
+func restSeconds(_ label: String) -> Int {
+    label.split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
+}
+
+/// The running rest's countdown and controls are inside the screen's width and
+/// clear of each other.
+func assertRestTimerFits(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    let skip = app.buttons["Skip Rest"].firstMatch
+    XCTAssertTrue(skip.waitForExistence(timeout: 10), file: file, line: line)
+    // You Lead's list scrolls the pane into view: wait until it holds still, so
+    // the frames read one after another belong together.
+    var last = CGRect.infinite
+    let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+        let now = skip.frame
+        defer { last = now }
+        return !now.isInfinite && !now.isEmpty && now == last
+    }, object: nil)
+    XCTAssertEqual(XCTWaiter().wait(for: [settled], timeout: 15), .completed,
+                   "the rest timer never settled", file: file, line: line)
+
+    let screen = app.windows.firstMatch.frame
+    let parts: [(name: String, frame: CGRect)] = [
+        ("countdown", app.staticTexts["restSecondsRemaining"].firstMatch.frame),
+        ("−15s", app.buttons["restMinus15Button"].firstMatch.frame),
+        ("+15s", app.buttons["restPlus15Button"].firstMatch.frame),
+        ("Skip Rest", skip.frame),
+    ]
+    for (index, part) in parts.enumerated() {
+        XCTAssertFalse(part.frame.isEmpty, "\(part.name) has no size", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(part.frame.minX, screen.minX, "\(part.name) is cut off", file: file, line: line)
+        XCTAssertLessThanOrEqual(part.frame.maxX, screen.maxX, "\(part.name) is cut off", file: file, line: line)
+        for other in parts[(index + 1)...] {
+            XCTAssertFalse(part.frame.intersects(other.frame), "\(part.name) overlaps \(other.name)",
+                           file: file, line: line)
+        }
+    }
+}
+
 /// Focuses the first reps field, then dismisses the keyboard with its Done button.
-/// `logSet` is the Log Set button's identifier or label: You Lead's names the set.
+/// `logSet` is the Log Set button's identifier or label.
 func assertKeyboardDoneDismisses(in app: XCUIApplication, logSet logSetName: String = "logSetButton",
                                  file: StaticString = #filePath, line: UInt = #line) {
     let reps = app.textFields["repsField"].firstMatch
@@ -730,6 +791,14 @@ final class WorkoutModeLargeTextUITests: XCTestCase {
         for button in bar.buttons.allElementsBoundByIndex where button.exists {
             XCTAssertFalse(elapsed.frame.intersects(button.frame), "timer overlaps \(button.label)")
         }
+    }
+
+    /// The rest pane stacks at accessibility sizes, so nothing is squeezed.
+    func testRestTimerFitsAtLargestText() throws {
+        let logSet = app.buttons["logSetButton"].firstMatch
+        XCTAssertTrue(logSet.waitForExistence(timeout: 5))
+        logSet.tap()
+        assertRestTimerFits(in: app)
     }
 
     /// The keyboard's Done at accessibility sizes, where the reps field stacks above the weight.
@@ -808,11 +877,11 @@ final class WorkoutModeSupersetUITests: XCTestCase {
 
     /// Rest pane between members shows restBetweenExercisesSec (15s).
     func testBetweenMemberRestDurationShown() throws {
-        XCTAssertTrue(app.staticTexts["15s"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["0:15"].waitForExistence(timeout: 5))
     }
 
     /// Rest pane after round shows restAfterRoundSec (30s).
     func testAfterRoundRestDurationShown() throws {
-        XCTAssertTrue(app.staticTexts["30s"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["0:30"].waitForExistence(timeout: 5))
     }
 }

@@ -337,7 +337,7 @@ final class LoadStateUITests: XCTestCase {
         tabBar.buttons["Profile"].tap()
         let coaches = app.buttons["My Coaches"]
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
-        // Coaching sits below Account, Preferences and Training; bring it on screen.
+        // Coaching sits below the header card, Friends and Training; bring it on screen.
         for _ in 0..<4 where !(coaches.exists && coaches.isHittable) {
             app.swipeUp()
         }

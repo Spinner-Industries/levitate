@@ -80,8 +80,8 @@ private struct GymRow: View {
     }
     @ViewBuilder private var status: some View {
         switch gym.catalogStatus {
-        case "private": Text("Private").font(.caption2).padding(.horizontal, 6).background(Color.secondary.opacity(0.15), in: Capsule())
-        case "pending": Text("In review").font(.caption2).padding(.horizontal, 6).background(Color.Theme.warning.opacity(0.15), in: Capsule())
+        case "private": PillBadge(text: "Private", color: .secondary)
+        case "pending": PillBadge(text: "In review", color: Color.Theme.warning)
         case "rejected": VStack(alignment: .leading) { Text("Rejected").font(.caption2).foregroundStyle(Color.Theme.danger); if let note = gym.catalogNote { Text(note).font(.caption2).foregroundStyle(.secondary) } }
         default: EmptyView()
         }
@@ -126,7 +126,7 @@ private struct GymNotesSheet: View {
 
 	@ViewBuilder private func inventorySection(_ title: String, items: [GymInventoryItem]) -> some View {
 		if !items.isEmpty {
-			Section(title) { ForEach(items) { item in HStack { Text(item.name); Spacer(); if item.status == "pending" { Text("In review").font(.caption2).foregroundStyle(Color.Theme.warning).padding(.horizontal, 6).padding(.vertical, 2).background(Color.Theme.warning.opacity(0.12), in: Capsule()) } } } }
+			Section(title) { ForEach(items) { item in HStack { Text(item.name); Spacer(); if item.status == "pending" { PillBadge(text: "In review", color: Color.Theme.warning) } } } }
 		}
 	}
 

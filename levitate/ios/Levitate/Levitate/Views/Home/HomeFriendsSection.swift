@@ -26,7 +26,7 @@ struct HomeFriendsSection: View {
                     }
                     ForEach(posts) { post in
                         HStack(spacing: 10) {
-                            ProfileAvatarView(userID: post.author.id, version: post.author.avatarUpdatedAt, size: 32)
+                            ProfileAvatarView(userID: post.author.id, version: post.author.avatarUpdatedAt, size: .listRow)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(post.author.name)
                                     .font(.subheadline.bold())

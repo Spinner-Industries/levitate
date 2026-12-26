@@ -78,4 +78,26 @@ final class LandscapeSessionUITests: XCTestCase {
         app.buttons["Skip Rest"].tap()
         XCTAssertTrue(countdown.waitForNonExistence(timeout: 3))
     }
+
+    /// At the largest text size landscape keeps the stacked layout, so Log Set
+    /// has its own row above the other actions.
+    func testAppLeadsStacksTheActionBarAtLargestText() throws {
+        app.launchArguments = ["--ui-testing-app-leads",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let window = app.windows.firstMatch
+        let rotated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            window.frame.width > window.frame.height
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [rotated], timeout: 10), .completed, "the app never rotated")
+
+        let logSet = app.buttons["Log Set"].firstMatch
+        XCTAssertTrue(logSet.waitForExistence(timeout: 5))
+        XCTAssertTrue(logSet.isHittable)
+        for name in ["Previous", "Pause", "Skip"] {
+            XCTAssertGreaterThanOrEqual(app.buttons[name].firstMatch.frame.minY, logSet.frame.maxY,
+                                        "\(name) is not below Log Set")
+        }
+    }
 }

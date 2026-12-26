@@ -1,6 +1,5 @@
 import SwiftUI
 import AuthKit
-import AuthenticationServices
 
 enum LegalLinks {
     static let privacyPolicy = WebHost.url("/legal/privacy")
@@ -216,36 +215,21 @@ struct MainTabView: View {
 
 }
 
-// MARK: - Profile sheet
+// MARK: - Profile
 
+/// What the user looks at: the header card, the people they know, and their
+/// training and coaches. What they set is in `SettingsView`, behind the gear.
 private struct ProfileView: View {
-    @EnvironmentObject var authManager: AuthManager
+    /// A screen opened from the header card, the gear, or another tab.
+    private enum Destination: Hashable {
+        case settings, editPublicProfile, integrations
+        case follows(FollowListKind)
+    }
+
     @EnvironmentObject var userSession: UserSession
-    @EnvironmentObject var invites: InviteRedemptionModel
-    @State private var showEditProfile = false
-    @State private var showInviteCodeEntry = false
-    /// Handed to `invites` once the entry sheet has gone, so the confirmation
-    /// it leads to is not presented over a sheet that is still dismissing.
-    @State private var enteredInviteCode: String?
-    @State private var stagingIsLoading = false
-    @State private var stagingError: String?
-    @State private var stagingDebugSecret = ""
-    @StateObject private var accountDeletion = AccountDeletionModel()
-    @State private var showDeleteConfirmation = false
-    @State private var showAppleReauthentication = false
     @Environment(AppNavigation.self) private var navigation: AppNavigation?
-    /// Integrations pushed on request from another tab.
-    @State private var showIntegrations = false
-    // Global weight-unit preference, set once here instead of on every logging
-    // screen. Read by the workout modes via the same @AppStorage key.
-    @AppStorage("weightUnit") private var weightUnit = "lb"
-    @AppStorage(ReadinessCheckIn.enabledKey) private var readinessCheckInEnabled = true
-    @AppStorage(RestNotifications.enabledKey) private var restNotificationsEnabled = true
-    @AppStorage(BugReporter.showButtonKey) private var showBugButton = true
-    @AppStorage(ScreenTips.enabledKey) private var showTips = true
-    /// Show Tips Again was tapped on this visit to Profile.
-    @State private var tipsShownAgain = false
-    @AppStorage(MuscleMapView.Gender.storageKey) private var muscleMapBody: MuscleMapView.Gender = .male
+    @StateObject private var header = ProfileHeaderModel()
+    @State private var destination: Destination?
 
     /// My Coaches' first load fails under --ui-testing-coach-load-failure
     /// and its retry succeeds, reached through this row.
@@ -260,565 +244,115 @@ private struct ProfileView: View {
 
     var body: some View {
         List {
-                if let profile = userSession.profile {
-                    // The social layer is for everyone.
-                    Section("Public Profile") {
-                        PublicProfileHeader(profile: profile)
-                        NavigationLink {
-                            EditPublicProfileView(profile: profile)
-                        } label: {
-                            Label(profile.handle == nil ? "Set Up Public Profile" : "Edit Public Profile",
-                                  systemImage: "person.crop.circle")
-                        }
-                        .accessibilityIdentifier("editPublicProfileLink")
-                        NavigationLink {
-                            FindPeopleView()
-                        } label: {
-                            Label("Find People", systemImage: "magnifyingglass")
-                        }
-                        .accessibilityIdentifier("findPeopleLink")
-                        NavigationLink {
-                            InviteFriendsView()
-                        } label: {
-                            Label("Invite Friends", systemImage: "envelope.open")
-                        }
-                        .accessibilityIdentifier("inviteFriendsLink")
-                        NavigationLink {
-                            FollowRequestsView()
-                        } label: {
-                            LabeledContent {
-                                if userSession.pendingFollowRequestCount > 0 {
-                                    Text("\(userSession.pendingFollowRequestCount)")
-                                }
-                            } label: {
-                                Label("Follow Requests", systemImage: "person.badge.clock")
-                            }
-                        }
-                        .accessibilityIdentifier("followRequestsLink")
-                        NavigationLink {
-                            FollowListView(userID: profile.id, kind: .followers)
-                        } label: {
-                            Label("Followers", systemImage: "person.2")
-                        }
-                        .accessibilityIdentifier("ownFollowersLink")
-                        NavigationLink {
-                            FollowListView(userID: profile.id, kind: .following)
-                        } label: {
-                            Label("Following", systemImage: "person.2.wave.2")
-                        }
-                        .accessibilityIdentifier("ownFollowingLink")
-                        NavigationLink {
-                            BlockedUsersView()
-                        } label: {
-                            Label("Blocked", systemImage: "hand.raised")
-                        }
-                        .accessibilityIdentifier("blockedUsersLink")
-                    }
-
-                    Section("Account") {
-                        LabeledContent("Name", value: profile.name)
-                        LabeledContent("Email", value: profile.email)
-                        Button {
-                            showInviteCodeEntry = true
-                        } label: {
-                            Label("Have an Invite Code?", systemImage: "ticket")
-                        }
-                        .accessibilityIdentifier("profileInviteCodeButton")
-                    }
-
+            if let profile = userSession.profile {
+                if header.showsCard {
                     Section {
-                        Picker("Weight Units", selection: $weightUnit) {
-                            Text("lb").tag("lb")
-                            Text("kg").tag("kg")
-                        }
-                        Picker("Body Shown on Muscle Maps", selection: $muscleMapBody) {
-                            ForEach(MuscleMapView.Gender.allCases, id: \.self) { body in
-                                Text(body.title).tag(body)
-                            }
-                        }
-                        Toggle("Pre-Workout Check-In", isOn: $readinessCheckInEnabled)
-                        Toggle("Rest Notifications", isOn: $restNotificationsEnabled)
-                            .accessibilityIdentifier("restNotificationsToggle")
-                        // Social pushes are for everyone.
-                        NavigationLink {
-                            NotificationSettingsView()
-                        } label: {
-                            Label("Notifications", systemImage: "bell.badge")
-                        }
-                        .accessibilityIdentifier("notificationSettingsLink")
-                        Toggle("Show Bug Button", isOn: $showBugButton)
-                        Toggle("Show Tips", isOn: $showTips)
-                            .accessibilityIdentifier("showTipsToggle")
-                        Button(tipsShownAgain ? "Tips will show again" : "Show Tips Again") {
-                            ScreenTips.showAgain()
-                            tipsShownAgain = true
-                            UIAccessibility.post(notification: .announcement, argument: "Tips will show again")
-                        }
-                        .disabled(!showTips)
-                        .accessibilityIdentifier("showTipsAgainButton")
-                    } header: {
-                        Text("Preferences")
-                    } footer: {
-                        Text("Pre-Workout Check-In asks about sleep, soreness and energy when a workout starts; every question is optional. Rest Notifications tell you when a rest is over while the app is in the background. The bug button in the top bar of every screen reports a problem. Tips point out a screen's controls the first time you see it, and Show Tips Again brings back the ones you've already seen.")
-                    }
-
-                    Section("Training") {
-                        NavigationLink {
-                            FitnessGoalsView()
-                        } label: {
-                            Label("Goals", systemImage: AppIcon.goals.systemImage)
-                        }
-                        NavigationLink {
-                            MyInjuriesView()
-                        } label: {
-                            Label("Injuries", systemImage: AppIcon.injuries.systemImage)
-                        }
-                        NavigationLink {
-                            IntegrationsView()
-                        } label: {
-                            Label("Integrations", systemImage: AppIcon.integrations.systemImage)
-                        }
-                        .accessibilityIdentifier("integrationsLink")
-                    }
-
-                    Section("Health Documents") {
-                        NavigationLink {
-                            UserDocumentsView()
-                        } label: {
-                            Label("My Documents", systemImage: "doc.text.fill")
-                        }
-                    }
-
-                    // Anyone can have a coach; being one is the paid app's.
-                    Section("Coaching") {
-                        NavigationLink {
-                            MyCoachesView(fetchCoaches: Self.coachFetch)
-                        } label: {
-                            HStack {
-                                Label("My Coaches", systemImage: "person.2")
-                                Spacer()
-                                if userSession.pendingCoachInviteCount > 0 {
-                                    Text("\(userSession.pendingCoachInviteCount)")
-                                        .font(.caption.bold())
-                                        .foregroundStyle(Color.Theme.onTint)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 3)
-                                        .background(Color.Theme.danger)
-                                        .clipShape(Capsule())
-                                }
-                            }
-                        }
-                    }
-
-                    Section("Equipment") {
-                        NavigationLink {
-                            GymManagementView()
-                        } label: {
-                            Label("My Gyms", systemImage: AppIcon.gym.systemImage)
-                        }
-                        NavigationLink {
-                            BandTypeManagementView()
-                        } label: {
-                            Label("My Bands", systemImage: AppIcon.band.systemImage)
-                        }
-                        NavigationLink {
-                            MachineTypeManagementView()
-                        } label: {
-                            Label("My Machines", systemImage: AppIcon.machine.systemImage)
-                        }
-                        NavigationLink {
-                            PlateSettingsView()
-                        } label: {
-                            Label("Bar & Plates", systemImage: AppIcon.weightType.systemImage)
-                        }
-                    }
-
-                    if userSession.isAdmin {
-                        Section("Admin") {
-                            NavigationLink {
-                                CatalogReviewQueueView()
-                            } label: {
-                                HStack {
-                                    Label("Review Queue", systemImage: AppIcon.reviewQueue.systemImage)
-                                    Spacer()
-                                    if userSession.pendingAdminReviewCount > 0 {
-                                        Text("\(userSession.pendingAdminReviewCount)")
-                                            .font(.caption.bold())
-                                            .foregroundStyle(Color.Theme.onTint)
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 3)
-                                            .background(Color.Theme.danger)
-                                            .clipShape(Capsule())
-                                    }
-                                }
-                            }
-                            NavigationLink {
-                                CatalogFlagReviewView()
-                            } label: {
-                                Label("Flag Review", systemImage: "flag")
-                            }
-                            NavigationLink {
-                                AdminUsersView()
-                            } label: {
-                                Label("Users", systemImage: "person.2")
-                            }
-                            .accessibilityIdentifier("admin-users-link")
-                            NavigationLink {
-                                UserReportReviewView()
-                            } label: {
-                                Label("User Reports", systemImage: "person.crop.circle.badge.exclamationmark")
-                            }
-                            NavigationLink {
-                                CoachProfileReviewView()
-                            } label: {
-                                Label("Coach Listings", systemImage: "person.crop.rectangle.stack")
-                            }
-                            NavigationLink {
-                                CatalogMovementAdminView()
-                            } label: {
-                                Label("Movements", systemImage: AppIcon.movement.systemImage)
-                            }
-                            NavigationLink {
-                                CatalogMachineAdminView()
-                            } label: {
-                                Label("Machines", systemImage: AppIcon.machine.systemImage)
-                            }
-                            NavigationLink {
-                                CatalogBandAdminView()
-                            } label: {
-                                Label("Bands", systemImage: AppIcon.band.systemImage)
-                            }
-                            NavigationLink {
-                                WeightTypeAdminView()
-                            } label: {
-                                Label("Weight Types", systemImage: AppIcon.weightType.systemImage)
-                            }
-                        }
-                    }
-
-                    Section("About") {
-                        Link(destination: LegalLinks.privacyPolicy) {
-                            Label("Privacy Policy", systemImage: "hand.raised")
-                        }
-                        Link(destination: LegalLinks.terms) {
-                            Label("Terms", systemImage: "doc.text")
-                        }
-                        Link(destination: LegalLinks.support) {
-                            Label("Support", systemImage: "questionmark.circle")
-                        }
-                        // While the bug button is hidden, reporting stays one tap away here.
-                        if !showBugButton {
-                            Button {
-                                BugReporter.shared.present()
-                            } label: {
-                                Label("Report a Problem", systemImage: "ladybug")
-                            }
-                            .accessibilityIdentifier("reportProblemRow")
-                        }
+                        ProfileHeaderCard(
+                            profile: profile,
+                            followers: header.count(.followers),
+                            following: header.count(.following),
+                            onOpenFollows: { destination = .follows($0) },
+                            onEdit: { destination = .editPublicProfile }
+                        )
                     }
                 }
 
-                if AppEnvironment.current.isStaging {
-                    Section("Impersonate (staging)") {
-                        SecureField("Staging access secret", text: $stagingDebugSecret)
-                            .textContentType(.password)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        if userSession.isImpersonating {
-                            Button("Return to My Account", role: .destructive) {
-                                Task { await userSession.stopImpersonating() }
+                // The social layer is for everyone.
+                Section("Friends") {
+                    NavigationLink {
+                        FindPeopleView()
+                    } label: {
+                        Label("Find People", systemImage: "magnifyingglass")
+                    }
+                    .accessibilityIdentifier("findPeopleLink")
+                    NavigationLink {
+                        InviteFriendsView()
+                    } label: {
+                        Label("Invite Friends", systemImage: "envelope.open")
+                    }
+                    .accessibilityIdentifier("inviteFriendsLink")
+                    NavigationLink {
+                        FollowRequestsView()
+                    } label: {
+                        LabeledContent {
+                            if userSession.pendingFollowRequestCount > 0 {
+                                Text("\(userSession.pendingFollowRequestCount)")
                             }
-                            .disabled(stagingIsLoading)
-                        }
-                        ForEach(UserSession.stagingDebugPersonas, id: \.self) { persona in
-                            Button {
-                                stagingIsLoading = true
-                                stagingError = nil
-                                Task {
-                                    do {
-                                        try await userSession.impersonate(persona: persona, debugSecret: stagingDebugSecret)
-                                    } catch {
-                                        stagingError = error.localizedDescription
-                                    }
-                                    stagingIsLoading = false
-                                }
-                            } label: {
-                                HStack {
-                                    Text(persona.capitalized).foregroundStyle(.primary)
-                                    Spacer()
-                                    if userSession.profile?.email == "persona.\(persona)@staging.internal" {
-                                        Image(systemName: "checkmark").foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                            .disabled(stagingDebugSecret.isEmpty || stagingIsLoading || userSession.profile?.email == "persona.\(persona)@staging.internal")
-                        }
-                        NavigationLink {
-                            ImpersonateUserPickerView(debugSecret: stagingDebugSecret)
                         } label: {
-                            Text("All Users…").foregroundStyle(.primary)
+                            Label("Follow Requests", systemImage: "person.badge.clock")
                         }
-                        .disabled(stagingDebugSecret.isEmpty || stagingIsLoading)
-                        if let stagingError {
-                            Text(stagingError)
-                                .font(.caption)
-                                .foregroundStyle(Color.Theme.danger)
-                        }
+                    }
+                    .accessibilityIdentifier("followRequestsLink")
+                }
+
+                Section("Training") {
+                    NavigationLink {
+                        FitnessGoalsView()
+                    } label: {
+                        Label("Goals", systemImage: AppIcon.goals.systemImage)
+                    }
+                    NavigationLink {
+                        MyInjuriesView()
+                    } label: {
+                        Label("Injuries", systemImage: AppIcon.injuries.systemImage)
                     }
                 }
 
-                Section {
-                    Button("Sign Out", role: .destructive) {
-                        Task { await userSession.signOut(authManager: authManager) }
+                // Anyone can have a coach; being one is the paid app's.
+                Section("Coaching") {
+                    NavigationLink {
+                        MyCoachesView(fetchCoaches: Self.coachFetch)
+                    } label: {
+                        HStack {
+                            Label("My Coaches", systemImage: "person.2")
+                            Spacer()
+                            if userSession.pendingCoachInviteCount > 0 {
+                                PillBadge(text: "\(userSession.pendingCoachInviteCount)", color: Color.Theme.danger, isFilled: true)
+                            }
+                        }
                     }
-                    Button("Delete Account", role: .destructive) {
-                        showDeleteConfirmation = true
-                    }
-                    .disabled(accountDeletion.isDeleting)
                 }
             }
-            .navigationTitle("Profile")
-            .onDisappear { tipsShownAgain = false }
-            .bugReportToolbarItem()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Edit") { showEditProfile = true }
-                        .disabled(userSession.profile == nil)
+        }
+        .navigationTitle("Profile")
+        .bugReportToolbarItem()
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    destination = .settings
+                } label: {
+                    Label("Settings", systemImage: AppIcon.settings.systemImage)
                 }
+                .accessibilityIdentifier("settingsButton")
             }
-            .sheet(isPresented: $showInviteCodeEntry, onDismiss: {
-                if let code = enteredInviteCode {
-                    enteredInviteCode = nil
-                    invites.setPending(code)
-                }
-            }) {
-                InviteCodeEntrySheet { enteredInviteCode = $0 }
-            }
-            .sheet(isPresented: $showEditProfile) {
+        }
+        .navigationDestination(item: $destination) { destination in
+            switch destination {
+            case .settings:
+                SettingsView()
+                    .diagnosticsScreen("Settings")
+            case .editPublicProfile:
                 if let profile = userSession.profile {
-                    EditProfileView(
-                        initialName: profile.name,
-                        initialEmail: profile.email,
-                        initialTrainingStart: profile.resistanceTrainingStartedOn
-                    )
+                    EditPublicProfileView(profile: profile)
                 }
-            }
-            .confirmationDialog(
-                "Delete Account?",
-                isPresented: $showDeleteConfirmation,
-                titleVisibility: .visible
-            ) {
-                Button("Delete Account", role: .destructive) {
-                    Task {
-                        await accountDeletion.delete()
-                        showAppleReauthentication = accountDeletion.needsAppleReauthentication
-                    }
+            case .follows(let kind):
+                if let profile = userSession.profile {
+                    FollowListView(userID: profile.id, kind: kind)
                 }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This permanently deletes your account and private data. This action cannot be undone.")
-            }
-            .alert(
-                "Account Not Deleted",
-                isPresented: Binding(
-                    get: { accountDeletion.errorMessage != nil },
-                    set: { if !$0 { accountDeletion.clearError() } }
-                )
-            ) {
-                Button("Try Again") {
-                    Task {
-                        await accountDeletion.delete()
-                        showAppleReauthentication = accountDeletion.needsAppleReauthentication
-                    }
-                }
-                Button("Cancel", role: .cancel) { accountDeletion.clearError() }
-            } message: {
-                Text(accountDeletion.errorMessage ?? "")
-            }
-            .sheet(isPresented: $showAppleReauthentication) {
-                AppleDeletionReauthenticationView {
-                    showAppleReauthentication = false
-                    await accountDeletion.retryAfterAppleReauthentication()
-                }
-                .environmentObject(authManager)
-            }
-            .navigationDestination(isPresented: $showIntegrations) {
+            case .integrations:
                 IntegrationsView()
             }
-            .onChange(of: navigation?.showsIntegrations, initial: true) { _, _ in
-                if navigation?.takeIntegrations() == true { showIntegrations = true }
-            }
-            .task {
-                accountDeletion.configureTeardown {
-                    await userSession.signOut(authManager: authManager, keepingWorkoutDraft: false)
-                }
-                await userSession.loadCoachRelationships()
-            }
-    }
-}
-
-private struct AppleDeletionReauthenticationView: View {
-    @EnvironmentObject var authManager: AuthManager
-    @Environment(\.dismiss) private var dismiss
-    @State private var errorMessage: String?
-    @State private var isWorking = false
-
-    let onSuccess: () async -> Void
-
-    var body: some View {
-        VStack(spacing: 20) {
-            Text("Reauthenticate with Apple")
-                .font(.title2.bold())
-            Text("Apple requires a fresh sign-in before your account can be deleted.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-            if let errorMessage {
-                Text(errorMessage)
-                    .font(.caption)
-                    .foregroundStyle(Color.Theme.danger)
-            }
-            SignInWithAppleButton(.continue) { request in
-                request.requestedScopes = []
-            } onCompletion: { result in
-                handle(result)
-            }
-            .signInWithAppleButtonStyle(.black) // theme: exempt — Apple's button style, not a colour
-            .frame(height: 50)
-            .disabled(isWorking)
-            Button("Cancel", role: .cancel) { dismiss() }
         }
-        .padding()
-    }
-
-    private func handle(_ result: Result<ASAuthorization, Error>) {
-        switch result {
-        case .success(let authorization):
-            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-                  let identityData = credential.identityToken,
-                  let identityToken = String(data: identityData, encoding: .utf8),
-                  let codeData = credential.authorizationCode,
-                  let authorizationCode = String(data: codeData, encoding: .utf8),
-                  !authorizationCode.isEmpty else {
-                errorMessage = "Apple did not return complete authorization credentials."
-                return
-            }
-            isWorking = true
-            Task {
-                do {
-                    try await authManager.authenticate(
-                        identityToken: identityToken,
-                        authorizationCode: authorizationCode,
-                        appleUserIdentifier: credential.user
-                    )
-                    dismiss()
-                    await onSuccess()
-                } catch {
-                    errorMessage = "Reauthentication failed. Please try again."
-                }
-                isWorking = false
-            }
-        case .failure:
-            errorMessage = "Reauthentication failed. Please try again."
+        .onChange(of: navigation?.showsIntegrations, initial: true) { _, _ in
+            if navigation?.takeIntegrations() == true { destination = .integrations }
         }
-    }
-}
-
-// MARK: - Edit profile sheet
-
-private struct EditProfileView: View {
-    @EnvironmentObject var userSession: UserSession
-    @Environment(\.dismiss) private var dismiss
-
-    @State private var name: String
-    @State private var email: String
-    @State private var isSubmitting = false
-    @State private var errorMessage: String?
-    @State private var knowsTrainingStart: Bool
-    @State private var trainingStart: Date
-    private let initialTrainingStart: String?
-
-    init(initialName: String, initialEmail: String, initialTrainingStart: String? = nil) {
-        _name = State(initialValue: initialName)
-        _email = State(initialValue: initialEmail)
-        let start = initialTrainingStart.flatMap(TrainingStartDate.date(from:))
-        _knowsTrainingStart = State(initialValue: start != nil)
-        _trainingStart = State(initialValue: start ?? Date())
-        self.initialTrainingStart = initialTrainingStart
-    }
-
-    /// The training start to save, as the API's "yyyy-MM-dd", or nil to clear it.
-    private var trainingStartValue: String? {
-        knowsTrainingStart ? TrainingStartDate.string(from: trainingStart) : nil
-    }
-
-    private var isValid: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty &&
-        !email.trimmingCharacters(in: .whitespaces).isEmpty
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Account") {
-                    TextField("Name", text: $name)
-                        .textContentType(.name)
-                    TextField("Email", text: $email)
-                        .textContentType(.emailAddress)
-                        .keyboardType(.emailAddress)
-                        .autocapitalization(.none)
-                }
-
-                Section {
-                    Toggle("I know when I started lifting", isOn: $knowsTrainingStart)
-                    if knowsTrainingStart {
-                        DatePicker("Started resistance training", selection: $trainingStart,
-                                   in: ...Date(), displayedComponents: .date)
-                    }
-                } header: {
-                    Text("Training")
-                } footer: {
-                    Text("Adaptive workouts change your loads more cautiously in your first year of training. Without a date, the app assumes you are new to lifting.")
-                }
-
-                if let errorMessage {
-                    Section { Text(errorMessage).foregroundStyle(Color.Theme.danger) }
-                }
-            }
-            .navigationTitle("Edit Profile")
-            .bugReportToolbarItem()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Save") { submit() }
-                        .disabled(!isValid || isSubmitting)
-                }
-            }
-        }
-    }
-
-    private func submit() {
-        isSubmitting = true
-        errorMessage = nil
-        let trimmedName = name.trimmingCharacters(in: .whitespaces)
-        let trimmedEmail = email.trimmingCharacters(in: .whitespaces)
-
-        Task {
-            do {
-                try await userSession.updateProfile(name: trimmedName, email: trimmedEmail)
-                if trainingStartValue != initialTrainingStart {
-                    try await userSession.updateTrainingStart(trainingStartValue)
-                }
-                await MainActor.run { dismiss() }
-            } catch {
-                await MainActor.run {
-                    errorMessage = "Failed to save. Please try again."
-                    isSubmitting = false
-                }
-            }
+        .onAppear { header.refreshWorkoutInProgress() }
+        .task { await userSession.loadCoachRelationships() }
+        // Again on every return to Profile, since the screens it opens change
+        // who follows whom.
+        .task(id: userSession.profile?.id) {
+            if let userID = userSession.profile?.id { await header.loadCounts(userID: userID) }
         }
     }
 }

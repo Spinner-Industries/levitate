@@ -52,7 +52,7 @@ where Tab.AllCases: RandomAccessCollection, Tab.RawValue == String {
                 .padding(.vertical, verticalPadding)
                 .background(isSelected ? Color.primary.opacity(0.1) : Color.clear)
                 .foregroundStyle(isSelected ? .primary : .secondary)
-                .clipShape(Capsule())
+                .clipShape(Capsule()) // capsule: exempt — a tab
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }

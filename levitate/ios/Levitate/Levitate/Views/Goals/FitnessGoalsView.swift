@@ -233,13 +233,7 @@ struct GoalCategoryBadge: View {
     private var opt: GoalCategoryOption { GoalCategoryOption.option(for: category) }
 
     var body: some View {
-        Text(opt.displayName)
-            .font(.caption2.weight(.medium))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(opt.color.opacity(0.15))
-            .foregroundStyle(opt.textColor)
-            .clipShape(Capsule())
+        PillBadge(text: opt.displayName, color: opt.color, textColor: opt.textColor)
     }
 }
 

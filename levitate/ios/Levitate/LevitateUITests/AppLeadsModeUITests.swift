@@ -196,18 +196,13 @@ final class AppLeadsModeUITests: XCTestCase {
         app.buttons["Log Set"].tap()
         let countdown = app.staticTexts["restSecondsRemaining"]
         XCTAssertTrue(countdown.waitForExistence(timeout: 3))
-        let before = seconds(countdown.label)
+        let before = restSeconds(countdown.label)
         XCTAssertGreaterThan(before, 0)
 
         app.buttons["restPlus15Button"].tap()
 
-        let after = seconds(countdown.label)
+        let after = restSeconds(countdown.label)
         XCTAssertGreaterThan(after, before + 10, "\(before)s → \(after)s")
-    }
-
-    /// "m:ss" as seconds.
-    private func seconds(_ label: String) -> Int {
-        label.split(separator: ":").reduce(0) { $0 * 60 + (Int($1) ?? 0) }
     }
 
     /// Reps sets are open-ended (4cee6cf4): logging Push-Up's 3 suggested sets
@@ -507,6 +502,14 @@ final class AppLeadsModeLargeTextUITests: XCTestCase {
         let setLabel = app.staticTexts.matching(NSPredicate(format: "label == 'Set 1'")).firstMatch
         XCTAssertTrue(setLabel.waitForExistence(timeout: 3))
         XCTAssertGreaterThan(setLabel.frame.width, setLabel.frame.height, "set indicator wrapped: \(setLabel.frame)")
+    }
+
+    /// The rest overlay's countdown and controls stay on screen and apart.
+    func testRestTimerFitsAtLargestText() throws {
+        let logSet = app.buttons["Log Set"].firstMatch
+        XCTAssertTrue(logSet.waitForExistence(timeout: 5))
+        logSet.tap()
+        assertRestTimerFits(in: app)
     }
 
     /// After a logged set, the reps field still scrolls into view above the bar.

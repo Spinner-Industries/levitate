@@ -226,7 +226,7 @@ struct WorkoutCompletionView: View {
                 .accessibilityAddTraits(.isHeader)
             ForEach(summary.participants) { entry in
                 HStack(spacing: 12) {
-                    ProfileAvatarView(userID: entry.user.id, version: entry.user.avatarUpdatedAt, size: 36)
+                    ProfileAvatarView(userID: entry.user.id, version: entry.user.avatarUpdatedAt, size: .listRow)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.id == userSession.profile?.id ? "You" : entry.user.name)
                             .font(.subheadline.weight(.semibold))

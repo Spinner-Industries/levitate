@@ -149,7 +149,7 @@ enum ClimbFormat {
     }
 }
 
-/// Profile → Integrations' Mountain Project row: it has no connection to
+/// Settings → Integrations' Mountain Project row: it has no connection to
 /// make, as its tick export is imported on the website.
 enum MountainProjectImport {
     static let websiteURL = WebHost.url("/settings/integrations")

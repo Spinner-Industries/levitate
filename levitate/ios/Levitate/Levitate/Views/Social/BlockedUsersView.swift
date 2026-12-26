@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Profile → Blocked: the people the user has blocked, each with an
+/// Settings → Blocked: the people the user has blocked, each with an
 /// Unblock button behind a confirmation.
 struct BlockedUsersView: View {
     @StateObject private var model = BlockedUsersModel()

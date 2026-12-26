@@ -236,7 +236,7 @@ private struct CommentRows: View {
     private func row(_ comment: PostComment) -> some View {
         let isMine = comment.author.id == myID
         return HStack(alignment: .top, spacing: 10) {
-            ProfileAvatarView(userID: comment.author.id, version: comment.author.avatarUpdatedAt, size: 28)
+            ProfileAvatarView(userID: comment.author.id, version: comment.author.avatarUpdatedAt, size: .listRow)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(comment.author.name)

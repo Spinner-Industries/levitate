@@ -161,22 +161,10 @@ struct MarketplaceWorkoutDetailView: View {
 
     private func exerciseRow(_ exercise: WorkoutExercise) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(exercise.displayName)
-                    .font(.body)
-                Spacer()
-                Text(exercise.exerciseTypeLabel)
-                    .font(.caption)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.Theme.accent.opacity(0.12))
-                    .foregroundStyle(Color.Theme.accent)
-                    .clipShape(Capsule())
-            }
-            if !exercise.summaryLine.isEmpty {
-                Text(exercise.summaryLine)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            ListRow(exercise.displayName, secondary: exercise.summaryLine) {
+                ExerciseIconView(exercise: exercise)
+            } badges: {
+                PillBadge(text: exercise.exerciseTypeLabel, color: Color.Theme.accent)
             }
             if let notes = exercise.notes, !notes.isEmpty {
                 Text(notes)
@@ -185,7 +173,6 @@ struct MarketplaceWorkoutDetailView: View {
                     .italic()
             }
         }
-        .padding(.vertical, 2)
     }
 
     private func load() async {

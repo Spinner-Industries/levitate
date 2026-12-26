@@ -191,6 +191,10 @@ struct WorkoutDraftStore {
         .urls(for: .documentDirectory, in: .userDomainMask).first?
         .appendingPathComponent("workout-draft.json"))
 
+    /// Posted when a draft is first written or is removed, not on every change
+    /// to it: a workout started, or was finished or cancelled.
+    static let presenceDidChange = Notification.Name("WorkoutDraftStore.presenceDidChange")
+
     let fileURL: URL?
 
     private struct Header: Decodable {
@@ -213,10 +217,12 @@ struct WorkoutDraftStore {
     /// Writes an encoded draft atomically, so a kill mid-write leaves the last one whole.
     func write(_ data: Data) {
         guard let fileURL else { return }
+        let isNew = !FileManager.default.fileExists(atPath: fileURL.path)
         do {
             try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)
             try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            if isNew { NotificationCenter.default.post(name: Self.presenceDidChange, object: nil) }
         } catch {
             // The session is still in memory; the next change tries again.
         }
@@ -238,8 +244,10 @@ struct WorkoutDraftStore {
 
     func remove() {
         guard let fileURL else { return }
+        let existed = FileManager.default.fileExists(atPath: fileURL.path)
         try? FileManager.default.removeItem(at: fileURL)
         if let ownerURL { try? FileManager.default.removeItem(at: ownerURL) }
+        if existed { NotificationCenter.default.post(name: Self.presenceDidChange, object: nil) }
     }
 
     /// Who signed out with the draft unsaved, so an expired token doesn't cost

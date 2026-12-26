@@ -492,7 +492,8 @@ private struct FinishShareUITestHost: View {
 /// Home with one You Lead workout scheduled today (reported as wrong), its
 /// detail served from the fixture, and one queued workout whose repeat
 /// and remove calls succeed. A mode remembered by an earlier run is
-/// cleared first.
+/// cleared first. `UI_TEST_HOME_TODAY` changes today: `none` schedules nothing,
+/// `done` has the workout logged, and `two` adds a second one.
 private struct HomePlanUITestHost: View {
     init() {
         UserDefaults.standard.removeObject(forKey: SessionModeMemory.keyPrefix + WorkoutDetail.uiTestYouLead.rootId)
@@ -501,7 +502,10 @@ private struct HomePlanUITestHost: View {
     var body: some View {
         NavigationStack {
             HomeView(
-                fetchPlan: { WeekPlan(queued: [.uiTestMobilityFlow], scheduled: [.uiTestToday]) },
+                fetchPlan: { WeekPlan(queued: [.uiTestMobilityFlow], scheduled: Self.scheduled) },
+                fetchSummaries: {
+                    [ScheduledWorkout.uiTestToday.id: PlannedWorkoutSummary(exerciseCount: 2, estimatedSeconds: 45 * 60)]
+                },
                 fetchDetail: { _ in .uiTestYouLead },
                 fetchLogs: { [] },
                 deleteQueued: { _ in },
@@ -510,9 +514,35 @@ private struct HomePlanUITestHost: View {
             )
         }
     }
+
+    private static var scheduled: [ScheduledWorkout] {
+        let today = ScheduledWorkout.uiTestToday
+        switch ProcessInfo.processInfo.environment["UI_TEST_HOME_TODAY"] {
+        case "none":
+            return []
+        case "done":
+            var done = today
+            done.completed = true
+            return [done]
+        case "two":
+            return [today, .uiTestTodaySecond]
+        default:
+            return [today]
+        }
+    }
 }
 
 extension ScheduledWorkout {
+    static var uiTestTodaySecond: ScheduledWorkout {
+        ScheduledWorkout(
+            id: "fixture-scheduled-second", workoutId: "fixture-workout", workoutName: "Evening Session",
+            enrollmentId: nil, weekNumber: nil, dayInWeek: nil, date: uiTestToday.date,
+            notes: nil, flagReason: nil, flagNote: nil,
+            createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
+            assignedByCoach: nil, coachName: nil, coachUserId: nil, coachClientRelationshipId: nil
+        )
+    }
+
     static var uiTestToday: ScheduledWorkout {
         let today = ScheduleWeek.dayKey(Date())
         return ScheduledWorkout(

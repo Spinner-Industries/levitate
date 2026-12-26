@@ -12,14 +12,8 @@ struct CoachAssignedBadge: View {
     }
 
     var body: some View {
-        Text(label)
-            .font(.caption2.weight(.semibold))
+        PillBadge(text: label, color: Color.Theme.coach)
             .lineLimit(1)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(Color.Theme.coach.opacity(0.15))
-            .foregroundStyle(Color.Theme.coach)
-            .clipShape(Capsule())
             .accessibilityLabel(coachName.map { "Assigned by \($0)" } ?? "Assigned by coach")
     }
 }

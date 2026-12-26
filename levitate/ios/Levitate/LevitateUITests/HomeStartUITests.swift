@@ -1,6 +1,6 @@
 import XCTest
 
-/// Start on Home's Today row. Boots with --ui-testing-home-plan, which
+/// Start on Home's hero card. Boots with --ui-testing-home-plan, which
 /// hosts Home with one You Lead workout scheduled today and serves its detail
 /// from a fixture, with no remembered mode.
 final class HomeStartUITests: XCTestCase {
@@ -31,7 +31,17 @@ final class HomeStartUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Combine with Other Workout"].exists)
     }
 
-    /// The Start button is its own element, separate from the row that opens
+    /// A long press on Start offers the modes, and the picked one opens.
+    func testPickingAppLeadsFromStartOpensAppLeads() throws {
+        let start = app.buttons["todayStartButton"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.press(forDuration: 1)
+        app.buttons["App Leads"].tapWhenHittable()
+
+        XCTAssertTrue(app.buttons["Log Set"].waitForExistence(timeout: 10), "App Leads did not open")
+    }
+
+    /// The Start button is its own element, separate from the name that opens
     /// the workout's detail.
     func testStartIsSeparateFromTheRow() throws {
         XCTAssertTrue(app.buttons["todayStartButton"].waitForExistence(timeout: 10))
