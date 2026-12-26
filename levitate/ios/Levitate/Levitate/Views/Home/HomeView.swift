@@ -185,7 +185,7 @@ struct HomeView: View {
         }
         .task {
             await loadThroughThisWeek()
-            offerTip()
+            await offerTip()
         }
         .task { latestStudies = await HomeScienceSection.load() }
         .task { await loadFriendsPosts() }
@@ -366,28 +366,23 @@ struct HomeView: View {
         thisWeekTip = nil
     }
 
-    /// Looks for the tip's place, once the cards are in.
-    private func offerTip() {
-        guard !Task.isCancelled else { return }
+    /// Looks for the tip's place, once the cards are in: Home never scrolls
+    /// for a tip already dismissed or used.
+    private func offerTip() async {
+        guard tipVisit, await HomeThisWeekTip.isDue(), !Task.isCancelled else { return }
         placesTip = tipVisit
     }
 
     /// Runs again whenever the header moves, so the tip waits for the cards to
-    /// settle and for the user to stop scrolling. Home never scrolls for a tip
-    /// already dismissed or used, but doesn't wait for TipKit to call it
-    /// displayable: on a fresh install's first launch that may never come.
+    /// settle and for the user to stop scrolling.
     private func placeTip(_ proxy: ScrollViewProxy) async {
         guard placesTip, let placement = tipSpace.placement(room: tipRoom) else { return }
         try? await Task.sleep(for: .milliseconds(400))
         guard placesTip, !Task.isCancelled else { return }
-        guard let tip = HomeThisWeekTip.unlessUsed() else {
-            placesTip = false
-            return
-        }
         switch placement {
         case .show:
             placesTip = false
-            thisWeekTip = tip
+            thisWeekTip = HomeThisWeekTip()
         case .scroll(let anchor):
             tipScrollRoom = tipRoom
             // The added space has to be laid out before Home can scroll into it.

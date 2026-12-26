@@ -212,22 +212,24 @@ final class ScreenTipsTests: XCTestCase {
         }
     }
 
-    /// A tip TipKit has never seen may still be pending: Home offers it anyway.
-    func testHomesTipIsOfferedUntilUsedAndAgainAfterShowAgain() async {
-        // Ids TipKit's store on this simulator has never seen.
-        defaults.set(Int.random(in: 1_000_000..<1_000_000_000), forKey: ScreenTips.generationKey)
-        let tip = HomeThisWeekTip.unlessUsed(defaults: defaults)
-        XCTAssertNotNil(tip)
+    func testHomesTipIsDueUnlessTipKitSettlesOnUsed() async {
+        let available = await HomeThisWeekTip.isDue { .available }
+        XCTAssertTrue(available)
+        let used = await HomeThisWeekTip.isDue { .invalidated(.actionPerformed) }
+        XCTAssertFalse(used)
+        let pending = await HomeThisWeekTip.isDue { .pending }
+        XCTAssertTrue(pending, "a fresh install's tip can stay pending")
+    }
 
-        tip?.invalidate(reason: .actionPerformed)
-        // TipKit may take a moment to record it.
-        for _ in 0..<50 where HomeThisWeekTip.unlessUsed(defaults: defaults) != nil {
-            try? await Task.sleep(for: .milliseconds(100))
+    func testHomesTipWaitsForAPendingStatusToSettle() async {
+        // A dismissed tip early in a relaunch.
+        var reads = 0
+        let isDue = await HomeThisWeekTip.isDue {
+            reads += 1
+            return reads < 5 ? .pending : .invalidated(.tipClosed)
         }
-        XCTAssertNil(HomeThisWeekTip.unlessUsed(defaults: defaults), "a used tip is offered")
-
-        ScreenTips.showAgain(in: defaults)
-        XCTAssertNotNil(HomeThisWeekTip.unlessUsed(defaults: defaults), "Show Tips Again does not bring it back")
+        XCTAssertFalse(isDue, "Home would scroll for a dismissed tip")
+        XCTAssertEqual(reads, 5)
     }
 
     func testTrainsTipIsOfferedUntilUsedAndAgainAfterShowAgain() async {

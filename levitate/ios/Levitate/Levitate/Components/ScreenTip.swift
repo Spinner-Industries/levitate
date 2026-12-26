@@ -15,12 +15,19 @@ struct HomeThisWeekTip: Tip {
         Text("A This Week entry takes how many times a week to do a workout and, if you like, the weekdays to do it on.")
     }
 
-    /// The tip, nil once it has been closed or used. A tip TipKit has yet to
-    /// make available counts: its popover comes up once it is.
-    static func unlessUsed(defaults: UserDefaults = .standard) -> HomeThisWeekTip? {
-        let tip = HomeThisWeekTip(defaults: defaults)
-        if case .invalidated = tip.status { return nil }
-        return tip
+    /// Whether the tip has yet to be closed or used. Early in a launch TipKit
+    /// can call any tip pending, a dismissed one too, so this gives it three
+    /// seconds to settle. One still pending then is due: on a fresh install's
+    /// first launch it may stay so until its popover is asked for.
+    static func isDue(status: () -> Tips.Status = { HomeThisWeekTip().status }) async -> Bool {
+        for _ in 0..<30 {
+            switch status() {
+            case .available: return true
+            case .invalidated: return false
+            default: try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        return true
     }
 
     /// The user tapped + or an entry's Edit days: they don't need it.
