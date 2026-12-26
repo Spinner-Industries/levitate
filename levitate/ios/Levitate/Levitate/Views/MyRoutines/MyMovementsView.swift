@@ -34,7 +34,10 @@ struct MyMovementsView: View {
     }
 
     var body: some View {
-        contentArea
+        // Stacked, so the pinned bar outlives a change of what contentArea shows.
+        VStack(spacing: 0) {
+            contentArea
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 InlineSearchBar(text: $searchText, prompt: "Search movements")

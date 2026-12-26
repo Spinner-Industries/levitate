@@ -22,7 +22,9 @@ struct TrainView: View {
     @State private var libraryVersion = 0
 
     var body: some View {
-        Group {
+        // A stack, not a Group: a modifier on a Group belongs to the case shown,
+        // so each change of sub-tab would build a new bar, scrolled to its start.
+        VStack(spacing: 0) {
             switch selectedTab {
             case .movements:
                 MyMovementsView()
