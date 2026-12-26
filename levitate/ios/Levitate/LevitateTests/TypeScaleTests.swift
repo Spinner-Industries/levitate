@@ -90,6 +90,23 @@ final class NavigationTitleModeTests: XCTestCase {
         XCTAssertEqual(missing.map(\.name), [], "add .navigationBarTitleDisplayMode(.inline) in these files")
     }
 
+    /// `.background(.bar)` runs up under the navigation bar and over a large
+    /// title, so a bar pinned above a tab's list uses `pinnedBarBackground()`.
+    func testBarsPinnedUnderALargeTitleLeaveItUncovered() throws {
+        let pinned: Set<String> = [
+            "TrainView.swift", "MyExercisesView.swift", "MyMovementsView.swift",
+            "ProgressOverviewView.swift",
+            "MarketplaceView.swift", "MarketplaceWorkoutsView.swift", "MarketplaceProgressionsView.swift",
+        ]
+        let sources = try sources().filter { pinned.contains($0.name) }
+        XCTAssertEqual(Set(sources.map(\.name)), pinned)
+        for source in sources {
+            XCTAssertEqual(count(".background(.bar)", in: source.text), 0, source.name)
+            XCTAssertEqual(count(".pinnedBarBackground()", in: source.text),
+                           count(".safeAreaInset(edge: .top", in: source.text), source.name)
+        }
+    }
+
     func testExemptFilesExist() throws {
         let names = Set(try sources().map(\.name))
         XCTAssertTrue(Self.exempt.isSubset(of: names), "stale exemption: \(Self.exempt.subtracting(names))")

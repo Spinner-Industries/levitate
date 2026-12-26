@@ -34,7 +34,7 @@ struct MarketplaceProgressionsView: View {
                 categoryFilter
                 Divider()
             }
-            .background(.bar)
+            .pinnedBarBackground()
         }
         .searchable(text: $searchText, prompt: "Search progressions")
         .navigationDestination(for: Progression.self) { progression in
