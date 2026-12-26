@@ -159,6 +159,14 @@ final class ScreenTipsTests: XCTestCase {
         XCTAssertFalse(ScreenTips.clearsStoreAtLaunch(arguments: ["Levitate", "--ui-testing"], environment: [:]))
     }
 
+    func testTipKitIsLeftUnconfiguredOnlyWhenATipsTestAsks() {
+        let unconfigured = [ScreenTips.unconfiguredEnvironmentKey: "1"]
+        let arguments = ["Levitate", "--ui-testing", ScreenTips.launchArgument]
+        XCTAssertFalse(ScreenTips.configuresTipKit(arguments: arguments, environment: unconfigured))
+        XCTAssertTrue(ScreenTips.configuresTipKit(arguments: arguments, environment: [:]))
+        XCTAssertTrue(ScreenTips.configuresTipKit(arguments: ["Levitate"], environment: unconfigured), "an ordinary launch")
+    }
+
     // MARK: - The setting
 
     func testTipsAreOnByDefault() {
@@ -213,18 +221,47 @@ final class ScreenTipsTests: XCTestCase {
     }
 
     func testHomesTipIsDueUnlessTipKitSettlesOnUsed() async {
-        let available = await HomeThisWeekTip.isDue { .available }
+        let available = await HomeThisWeekTip.isDue(defaults: defaults) { .available }
         XCTAssertTrue(available)
-        let used = await HomeThisWeekTip.isDue { .invalidated(.actionPerformed) }
+        let used = await HomeThisWeekTip.isDue(defaults: defaults) { .invalidated(.actionPerformed) }
         XCTAssertFalse(used)
-        let pending = await HomeThisWeekTip.isDue { .pending }
+        let pending = await HomeThisWeekTip.isDue(defaults: defaults) { .pending }
         XCTAssertTrue(pending, "a fresh install's tip can stay pending")
+    }
+
+    /// TipKit may still call a tip pending once it was closed on a fresh
+    /// install's first launch: Home goes by its own record.
+    func testHomesTipClosedOrUsedIsNotDueWhateverTipKitSays() async {
+        for closes in [true, false] {
+            if closes {
+                HomeThisWeekTip.closed(defaults: defaults)
+            } else {
+                HomeThisWeekTip.used(defaults: defaults)
+            }
+            for status in [Tips.Status.pending, .available] {
+                let isDue = await HomeThisWeekTip.isDue(defaults: defaults) { status }
+                XCTAssertFalse(isDue, "\(status)")
+            }
+
+            ScreenTips.showAgain(in: defaults)
+            let again = await HomeThisWeekTip.isDue(defaults: defaults) { .available }
+            XCTAssertTrue(again, "Show Tips Again does not bring it back")
+        }
+    }
+
+    func testAFinishedTipIsRecordedOnceAndAlone() {
+        XCTAssertFalse(ScreenTips.isFinished("homeTip.0", in: defaults))
+        ScreenTips.finish("homeTip.0", in: defaults)
+        ScreenTips.finish("homeTip.0", in: defaults)
+        XCTAssertTrue(ScreenTips.isFinished("homeTip.0", in: defaults))
+        XCTAssertFalse(ScreenTips.isFinished("homeTip.1", in: defaults))
+        XCTAssertEqual(defaults.stringArray(forKey: ScreenTips.finishedKey), ["homeTip.0"])
     }
 
     func testHomesTipWaitsForAPendingStatusToSettle() async {
         // A dismissed tip early in a relaunch.
         var reads = 0
-        let isDue = await HomeThisWeekTip.isDue {
+        let isDue = await HomeThisWeekTip.isDue(defaults: defaults) {
             reads += 1
             return reads < 5 ? .pending : .invalidated(.tipClosed)
         }

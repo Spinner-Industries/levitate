@@ -2,7 +2,9 @@ import SwiftUI
 import TipKit
 import UIKit
 
-/// Home's tip, on the This Week header's + button.
+/// Home's tip, on the This Week header's + button. Home shows it with
+/// `tipPopover`: on a fresh install's first launch TipKit can keep the tip
+/// pending, and `popoverTip` never shows a pending tip.
 struct HomeThisWeekTip: Tip {
     let id: String
 
@@ -18,8 +20,10 @@ struct HomeThisWeekTip: Tip {
     /// Whether the tip has yet to be closed or used. Early in a launch TipKit
     /// can call any tip pending, a dismissed one too, so this gives it three
     /// seconds to settle. One still pending then is due: on a fresh install's
-    /// first launch it may stay so until its popover is asked for.
-    static func isDue(status: () -> Tips.Status = { HomeThisWeekTip().status }) async -> Bool {
+    /// first launch it may stay so.
+    static func isDue(defaults: UserDefaults = .standard,
+                      status: () -> Tips.Status = { HomeThisWeekTip().status }) async -> Bool {
+        guard !ScreenTips.isFinished(HomeThisWeekTip(defaults: defaults).id, in: defaults) else { return false }
         for _ in 0..<30 {
             switch status() {
             case .available: return true
@@ -31,8 +35,18 @@ struct HomeThisWeekTip: Tip {
     }
 
     /// The user tapped + or an entry's Edit days: they don't need it.
-    static func used() {
-        HomeThisWeekTip().invalidate(reason: .actionPerformed)
+    static func used(defaults: UserDefaults = .standard) {
+        HomeThisWeekTip(defaults: defaults).finish(.actionPerformed, in: defaults)
+    }
+
+    /// The user tapped the tip's Close.
+    static func closed(defaults: UserDefaults = .standard) {
+        HomeThisWeekTip(defaults: defaults).finish(.tipClosed, in: defaults)
+    }
+
+    private func finish(_ reason: Tips.InvalidationReason, in defaults: UserDefaults) {
+        ScreenTips.finish(id, in: defaults)
+        invalidate(reason: reason)
     }
 }
 
@@ -188,9 +202,64 @@ extension View {
         }
     }
 
+    /// Shows `tip` under this control whenever `isPresented` is set, whatever
+    /// TipKit makes of it. A tap outside only puts it away; `onClose` is Close.
+    func tipPopover<T: Tip>(_ tip: T, isPresented: Binding<Bool>, onClose: @escaping () -> Void) -> some View {
+        popover(isPresented: isPresented, arrowEdge: .bottom) {
+            TipCard(title: tip.title, message: tip.message) {
+                onClose()
+                isPresented.wrappedValue = false
+            }
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
     /// Erased: a result typed by the opened tip would come back as `any View`.
     private func anchoredTip<T: Tip>(_ tip: T, arrowEdge: Edge) -> AnyView {
         AnyView(popoverTip(tip, arrowEdge: arrowEdge))
+    }
+}
+
+/// A tip's title, sentence and Close, laid out as TipKit's popover has them.
+private struct TipCard: View {
+    let title: Text
+    let message: Text?
+    let onClose: () -> Void
+
+    var body: some View {
+        // Scrolls only where the largest text sizes outgrow the popover.
+        ViewThatFits(in: .vertical) {
+            card
+            ScrollView { card }
+        }
+        .frame(width: 320)
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 0) {
+                title
+                    .font(.headline)
+                    .padding(.top, 12)
+                Spacer(minLength: 0)
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+            }
+            message
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.trailing, 16)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, 16)
+        .padding(.bottom, 16)
     }
 }
 

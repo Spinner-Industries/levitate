@@ -65,8 +65,11 @@ struct LevitateApp: App {
         if ScreenTips.clearsStoreAtLaunch() {
             try? Tips.resetDatastore()
             UserDefaults.standard.removeObject(forKey: ScreenTips.enabledKey)
+            UserDefaults.standard.removeObject(forKey: ScreenTips.finishedKey)
         }
-        try? Tips.configure([.displayFrequency(.immediate)])
+        if ScreenTips.configuresTipKit() {
+            try? Tips.configure([.displayFrequency(.immediate)])
+        }
 
         // Staging automated QA: start signed in with a token passed at launch.
         // Always nil outside the Staging build (see QALaunchToken).

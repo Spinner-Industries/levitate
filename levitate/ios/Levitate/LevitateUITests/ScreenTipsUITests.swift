@@ -65,6 +65,28 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
     }
 
+    /// On a fresh install's first launch TipKit can call every tip pending
+    /// and show none, as it does here, unconfigured: Home shows its tip
+    /// anyway, and keeps it closed on the next launch.
+    func testHomesTipShowsAndStaysClosedWhileTipKitCallsItPending() throws {
+        app.launchArguments += ["--ui-testing-getting-started"]
+        app.launchEnvironment["UI_TEST_UNCONFIGURED_TIPS"] = "1"
+        app.launch()
+
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 20), "no tip on Home while TipKit calls it pending")
+        XCTAssertTrue(app.staticTexts[homeTipMessage].exists, "the tip's sentence is not read")
+        closeTip()
+        XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5), "Close left the tip")
+
+        app.terminate()
+        app.launchEnvironment["UI_TEST_KEEP_TIPS"] = "1"
+        app.launch()
+        let dismissCard = app.buttons["Dismiss getting started"]
+        XCTAssertTrue(dismissCard.waitForExistence(timeout: 10))
+        XCTAssertFalse(homeTip.waitForExistence(timeout: 6), "the closed tip came back")
+        XCTAssertTrue(dismissCard.isHittable, "Home scrolled with no tip to show")
+    }
+
     func testHomeDoesNotScrollForADismissedTip() throws {
         app.launchArguments += ["--ui-testing-getting-started"]
         app.launch()

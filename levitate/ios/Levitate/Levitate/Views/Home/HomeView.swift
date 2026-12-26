@@ -72,7 +72,7 @@ struct HomeView: View {
     @State private var tipSpace = TipSpace()
     /// Blank space under Home's last section, so a short Home can scroll far enough.
     @State private var tipScrollRoom: CGFloat = 0
-    @State private var thisWeekTip: HomeThisWeekTip?
+    @State private var showsThisWeekTip = false
     /// The height of the tip with its arrow, and some to spare.
     @ScaledMetric(relativeTo: .subheadline) private var tipRoom: CGFloat = 160
     /// The getting started checklist; nil until its first load answers, and
@@ -374,7 +374,7 @@ struct HomeView: View {
     private func endTipVisit() {
         tipVisit = nil
         placesTip = false
-        thisWeekTip = nil
+        showsThisWeekTip = false
     }
 
     /// Looks for the tip's place, once the cards are in or have had their
@@ -395,7 +395,7 @@ struct HomeView: View {
         switch placement {
         case .show:
             placesTip = false
-            thisWeekTip = HomeThisWeekTip()
+            showsThisWeekTip = true
         case .scroll(let anchor):
             tipScrollRoom = tipRoom
             // The added space has to be laid out before Home can scroll into it.
@@ -1086,7 +1086,7 @@ struct HomeView: View {
                 }
                 .accessibilityLabel("Add to This Week")
                 .disabled(selection.isSelecting)
-                .screenTip(thisWeekTip)
+                .tipPopover(HomeThisWeekTip(), isPresented: $showsThisWeekTip) { HomeThisWeekTip.closed() }
             }
             .background {
                 // Read only while the tip needs it: it changes on every frame of a scroll.
