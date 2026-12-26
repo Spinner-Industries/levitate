@@ -257,7 +257,7 @@ struct WorkoutModeView: View {
                             .padding(.horizontal, 20)
                             .padding(.vertical, 12)
                             .background(.ultraThinMaterial)
-                            .clipShape(Capsule())
+                            .clipShape(Capsule()) // capsule: exempt — a toast
                             .padding(.bottom, 32)
                     }
                     .transition(.opacity)
@@ -1321,12 +1321,7 @@ struct WorkoutModeView: View {
         return HStack(spacing: 6) {
             Text(section.name)
             if section.isOptional {
-                Text("Optional")
-                    .font(.caption)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Color.secondary.opacity(0.15))
-                    .foregroundStyle(.secondary)
-                    .clipShape(Capsule())
+                PillBadge(text: "Optional", color: .secondary)
             }
             Spacer()
             if sectionHasUnloggedSets(section),
@@ -1499,12 +1494,7 @@ struct WorkoutModeView: View {
 
     private func optionalSkipHeader(isSkipped: Bool, toggle: @escaping () -> Void) -> some View {
         HStack(spacing: 6) {
-            Text("Optional")
-                .font(.caption)
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Color.secondary.opacity(0.15))
-                .foregroundStyle(.secondary)
-                .clipShape(Capsule())
+            PillBadge(text: "Optional", color: .secondary)
             Spacer()
             Button(isSkipped ? "Unskip" : "Skip", action: toggle)
                 .font(.caption)
@@ -1701,20 +1691,10 @@ struct WorkoutModeView: View {
                     .font(.subheadline.bold())
                     .foregroundStyle(Color.Theme.accent)
                 if superset.rounds > 1 {
-                    Text("\(min(completedRounds + 1, superset.rounds))/\(superset.rounds)")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.Theme.accent.opacity(0.15))
-                        .foregroundStyle(Color.Theme.accent)
-                        .clipShape(Capsule())
+                    PillBadge(text: "\(min(completedRounds + 1, superset.rounds))/\(superset.rounds)", color: Color.Theme.accent)
                 }
                 if superset.isOptional {
-                    Text("Optional")
-                        .font(.caption)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.secondary.opacity(0.15))
-                        .foregroundStyle(.secondary)
-                        .clipShape(Capsule())
+                    PillBadge(text: "Optional", color: .secondary)
                 }
                 Spacer()
                 if superset.isOptional {

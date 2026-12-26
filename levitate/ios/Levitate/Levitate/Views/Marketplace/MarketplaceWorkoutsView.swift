@@ -75,16 +75,9 @@ struct MarketplaceWorkoutsView: View {
     private var sportFilter: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button("All") { selectSport(nil) }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .tint(selectedSportId == nil ? .primary : .secondary)
-
+                FilterChip(title: "All", isSelected: selectedSportId == nil) { selectSport(nil) }
                 ForEach(allSports) { sport in
-                    Button(sport.label) { selectSport(sport.id) }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(selectedSportId == sport.id ? .primary : .secondary)
+                    FilterChip(title: sport.label, isSelected: selectedSportId == sport.id) { selectSport(sport.id) }
                 }
             }
             .padding(.horizontal)
@@ -119,55 +112,12 @@ struct MarketplaceWorkoutsView: View {
 
 struct WorkoutMarketRow: View {
     let workout: Workout
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    /// At accessibility sizes the Free badge and exercise count drop below the
-    /// name instead of squeezing it into a mid-word wrap beside them.
-    static func stacksDetails(at size: DynamicTypeSize) -> Bool {
-        size.isAccessibilitySize
-    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if Self.stacksDetails(at: dynamicTypeSize) {
-                Text(workout.name)
-                    .font(.body)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 8) {
-                    MarketplaceFreeBadge()
-                        .fixedSize()
-                    exerciseCount
-                }
-            } else {
-                HStack {
-                    Text(workout.name)
-                        .font(.body)
-                    Spacer()
-                    MarketplaceFreeBadge()
-                    exerciseCount
-                }
-            }
-            let tagsLayout = Self.stacksDetails(at: dynamicTypeSize)
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                : AnyLayout(HStackLayout(spacing: 8))
-            tagsLayout {
-                if let sportName = workout.sportName, !sportName.isEmpty {
-                    Label(sportName, systemImage: "medal")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Text(workout.sessionModeLabel)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+        ListRow(workout.name, secondary: workout.listDetail) {
+            ListRowPlaceholder(icon: .workout)
+        } badges: {
+            MarketplaceFreeBadge()
         }
-        .padding(.vertical, 2)
-    }
-
-    private var exerciseCount: some View {
-        Text("\(workout.exerciseCount) exercises")
-            .font(.caption)
-            .foregroundStyle(.secondary)
     }
 }

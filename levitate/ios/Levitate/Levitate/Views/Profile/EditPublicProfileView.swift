@@ -40,7 +40,7 @@ struct EditPublicProfileView: View {
                     ProfileAvatarView(
                         userID: model.original.id,
                         version: model.avatarChange == .remove ? nil : model.original.avatarUpdatedAt,
-                        size: 72,
+                        size: .header,
                         pending: pendingAvatar
                     )
                     VStack(alignment: .leading, spacing: 8) {
@@ -178,7 +178,7 @@ struct PublicProfileHeader: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            ProfileAvatarView(userID: profile.id, version: profile.avatarUpdatedAt)
+            ProfileAvatarView(userID: profile.id, version: profile.avatarUpdatedAt, size: .header)
             VStack(alignment: .leading, spacing: 2) {
                 Text(profile.displayName ?? profile.name)
                     .font(.headline)

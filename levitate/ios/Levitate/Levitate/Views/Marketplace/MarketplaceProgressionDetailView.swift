@@ -36,13 +36,7 @@ struct MarketplaceProgressionDetailView: View {
     private var headerSection: some View {
         Section("Details") {
             HStack(spacing: 8) {
-                Text(progression.categoryLabel)
-                    .font(.caption)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(Color.Theme.accent.opacity(0.1))
-                    .foregroundStyle(Color.Theme.accent)
-                    .clipShape(Capsule())
+                PillBadge(text: progression.categoryLabel, color: Color.Theme.accent)
                 Text(progression.difficulty)
                     .font(.caption)
                     .foregroundStyle(.secondary)

@@ -12,7 +12,7 @@ struct TogetherHomeSection: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(model.invites) { invite in
                 HStack(spacing: 10) {
-                    ProfileAvatarView(userID: invite.host.id, version: invite.host.avatarUpdatedAt, size: 36)
+                    ProfileAvatarView(userID: invite.host.id, version: invite.host.avatarUpdatedAt, size: .listRow)
                     Text(invite.headline)
                         .font(.subheadline.weight(.semibold))
                         .accessibilityIdentifier("togetherInviteHeadline-\(invite.sessionID.uuidString.lowercased())")
