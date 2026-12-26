@@ -31,11 +31,17 @@ struct LogSetButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label(kind.title, systemImage: kind.systemImage)
-                .font(.title3.bold())
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .frame(maxWidth: .infinity, minHeight: 44)
+            // Not a Label: You Lead's list restyles one, hiding its icon in the
+            // accent colour and leaving the title too little room.
+            HStack(spacing: 8) {
+                Image(systemName: kind.systemImage)
+                    .accessibilityHidden(true)
+                Text(kind.title)
+            }
+            .font(.title3.bold())
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
