@@ -10,15 +10,13 @@ struct TourCallout: View {
 
     let text: String
     let arrow: Arrow
-    /// Where along the callout the arrow sits, under or over its control.
-    var arrowAlignment: HorizontalAlignment = .center
     let onDismiss: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: onDismiss) {
-            VStack(alignment: arrowAlignment, spacing: 0) {
+            VStack(spacing: 0) {
                 if arrow == .up {
                     pointer.rotationEffect(.degrees(180))
                 }

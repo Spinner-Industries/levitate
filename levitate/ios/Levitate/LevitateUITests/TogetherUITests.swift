@@ -107,6 +107,48 @@ final class TogetherUITests: XCTestCase {
                       "the countdown runs to the stub's end: \(label) after \(waited) s")
     }
 
+    /// Once the group's last step is done, the header offers the large Finish
+    /// button under its own wording.
+    func testTheGroupFinishingShowsTheLargeFinishButton() throws {
+        let train = app.tabBars.buttons["Train"]
+        XCTAssertTrue(train.waitForExistence(timeout: 5))
+        train.tap()
+        let workout = app.staticTexts["Bea's Leg Day"]
+        XCTAssertTrue(workout.waitForExistence(timeout: 5))
+        workout.tap()
+        let start = app.buttons["Start Workout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        app.buttons["Work Out Together"].tap()
+
+        let invite = element("togetherInviteFriends")
+        XCTAssertTrue(invite.waitForExistence(timeout: 5))
+        invite.tap()
+        let pat = element("togetherFriend-\(patID)")
+        XCTAssertTrue(pat.waitForExistence(timeout: 5))
+        pat.tap()
+        app.buttons["togetherSendInvites"].firstMatch.tapWhenHittable()
+        XCTAssertTrue(element("togetherParticipant-joined-\(patID)").waitForExistence(timeout: 10))
+        element("togetherStart").tap()
+        XCTAssertTrue(element("togetherHeader").waitForExistence(timeout: 10), "App Leads follows the session")
+
+        // The host skips the group through the workout's sets; the control goes
+        // with the last one.
+        let finished = element("togetherFinished")
+        let skip = app.buttons["togetherSkip"]
+        for _ in 0..<6 where !finished.exists {
+            if skip.exists { skip.tap() }
+            _ = finished.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(finished.exists, "the group never finished")
+        XCTAssertEqual(finished.label, "The group has finished. Tap Finish to save your workout.")
+
+        let finish = app.buttons["finishWorkoutButton"]
+        XCTAssertEqual(finish.label, "Finish")
+        finish.tapWhenHittable()
+        XCTAssertTrue(app.buttons["saveAndFinish"].waitForExistence(timeout: 5))
+    }
+
     /// Tapping a partner's set line fist-bumps it: the tap is
     /// at the row's centre, as an accessibility tap is, which a plain button
     /// whose label is mostly a Spacer used to drop.
