@@ -604,6 +604,13 @@ extension Workout {
     )
 }
 
+extension Sport {
+    static let uiTestFixtures = [
+        Sport(id: "fixture-cycling", name: "cycling", label: "Cycling", sortOrder: 0, isActive: true),
+        Sport(id: "fixture-running", name: "running", label: "Running", sortOrder: 1, isActive: true),
+    ]
+}
+
 extension Superset {
     static let uiTestSupersetFixture = Superset(
         id: "fx-ss-1",

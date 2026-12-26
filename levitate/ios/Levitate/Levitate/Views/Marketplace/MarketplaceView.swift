@@ -20,7 +20,7 @@ struct MarketplaceView: View {
         VStack(spacing: 0) {
             switch selectedTab {
             case .workouts:
-                MarketplaceWorkoutsView()
+                workouts
             case .progressions:
                 MarketplaceProgressionsView()
             case .coaches:
@@ -31,7 +31,7 @@ struct MarketplaceView: View {
         // for a list that reaches the navigation bar.
         .safeAreaInset(edge: .top, spacing: 0) {
             SubTabBar(selection: $selectedTab, tip: progressionsTip, tipTab: .progressions)
-                .background(.bar)
+                .pinnedBarBackground()
         }
         .onAppear {
             let opensElsewhere = navigation?.libraryTab != nil
@@ -48,6 +48,15 @@ struct MarketplaceView: View {
             guard let tab else { return }
             selectedTab = tab
             navigation?.libraryTab = nil
+        }
+    }
+
+    /// Fixture sports and a workout under --ui-testing-library.
+    @ViewBuilder private var workouts: some View {
+        if ProcessInfo.processInfo.arguments.contains("--ui-testing-library") {
+            MarketplaceWorkoutsView(fetchSports: { Sport.uiTestFixtures }, fetchWorkouts: { _ in [.uiTestFixture] })
+        } else {
+            MarketplaceWorkoutsView()
         }
     }
 }
