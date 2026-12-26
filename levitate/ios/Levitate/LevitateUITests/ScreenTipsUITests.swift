@@ -87,6 +87,15 @@ final class ScreenTipsUITests: XCTestCase {
         selectTab("Home")
         XCTAssertTrue(app.buttons["Add to This Week"].waitForExistence(timeout: 10))
         XCTAssertFalse(homeTip.waitForExistence(timeout: 6), "the closed tip came back")
+
+        // A relaunch that keeps the store, TipKit still calling it pending.
+        app.terminate()
+        app.launchEnvironment["UI_TEST_KEEP_TIPS"] = "1"
+        app.launch()
+        let dismissCard = app.buttons["Dismiss getting started"]
+        XCTAssertTrue(dismissCard.waitForExistence(timeout: 10))
+        XCTAssertFalse(homeTip.waitForExistence(timeout: 6), "the closed tip came back after a relaunch")
+        XCTAssertTrue(dismissCard.isHittable, "Home scrolled with no tip to show")
     }
 
     func testHomeDoesNotScrollForADismissedTip() throws {
