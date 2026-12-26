@@ -232,6 +232,29 @@ final class ScreenTipsTests: XCTestCase {
         XCTAssertEqual(reads, 5)
     }
 
+    func testHomesTipWaitsForItsCards() async {
+        var reads = 0
+        await ScreenTips.wait(atMost: .seconds(60)) {
+            reads += 1
+            return reads == 3
+        }
+        XCTAssertEqual(reads, 3)
+    }
+
+    func testHomesTipStopsWaitingForACardThatNeverLoads() async {
+        let started = ContinuousClock.now
+        await ScreenTips.wait(atMost: .milliseconds(300)) { false }
+        XCTAssertGreaterThanOrEqual(ContinuousClock.now - started, .milliseconds(300))
+    }
+
+    func testHomesTipStopsWaitingWhenTheVisitEnds() async {
+        let started = ContinuousClock.now
+        let visit = Task { await ScreenTips.wait(atMost: .seconds(60)) { false } }
+        visit.cancel()
+        await visit.value
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(30))
+    }
+
     func testTrainsTipIsOfferedUntilUsedAndAgainAfterShowAgain() async {
         // Ids TipKit's store on this simulator has never seen.
         defaults.set(Int.random(in: 1_000_000..<1_000_000_000), forKey: ScreenTips.generationKey)

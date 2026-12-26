@@ -61,9 +61,12 @@ struct HomeView: View {
     @State private var latestStudies: [Study] = []
     /// The newest feed posts for the Friends card; for everyone.
     @State private var friendsPosts: [ActivityPost] = []
-    /// This visit may show its tip, decided as Home appears; the tip itself
-    /// waits for the cards above This Week, which move the button it points at.
-    @State private var tipVisit = false
+    /// Set while this visit may show its tip, decided once Home is on screen;
+    /// the tip itself waits for the cards above This Week, which move the
+    /// button it points at. New on every visit, so each one offers the tip afresh.
+    @State private var tipVisit: UUID?
+    /// The loads that decide where This Week sits have all answered.
+    @State private var cardsLoaded = false
     /// The cards are in: the tip is finding room under its button.
     @State private var placesTip = false
     @State private var tipSpace = TipSpace()
@@ -134,6 +137,8 @@ struct HomeView: View {
     var body: some View {
         ScrollViewReader { proxy in
             home
+                .background { ScreenDidAppearReader(perform: beginTipVisit) }
+                .task(id: tipVisit) { await offerTip() }
                 .task(id: tipSpace) { await placeTip(proxy) }
         }
     }
@@ -162,7 +167,13 @@ struct HomeView: View {
             .padding(.horizontal)
             .padding(.bottom, 24 + tipScrollRoom)
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tipSpace.viewport = $0 }
+        .background {
+            // With the header's, so each visit measures both.
+            if placesTip {
+                Color.clear
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tipSpace.viewport = $0 }
+            }
+        }
         .navigationTitle("Home")
         .bugReportToolbarItem()
         .navigationBarTitleDisplayMode(Theme.TypeScale.screenTitle)
@@ -176,7 +187,6 @@ struct HomeView: View {
             WorkoutDetailView(workoutId: q.workoutId ?? "", workoutName: q.workoutName)
         }
         .onAppear(perform: loadUnfinished)
-        .onAppear(perform: beginTipVisit)
         .onChange(of: isPresenting) { _, presenting in
             if presenting { endTipVisit() }
         }
@@ -184,8 +194,9 @@ struct HomeView: View {
             if phase == .active { reloadGettingStarted() }
         }
         .task {
+            cardsLoaded = false
             await loadThroughThisWeek()
-            await offerTip()
+            if !Task.isCancelled { cardsLoaded = true }
         }
         .task { latestStudies = await HomeScienceSection.load() }
         .task { await loadFriendsPosts() }
@@ -354,23 +365,25 @@ struct HomeView: View {
     /// Home's tip may show for this visit, never beside the tour or over a
     /// sheet; held back, it waits for the next visit.
     private func beginTipVisit() {
-        tipVisit = ScreenTips.mayShowOnHome(userID: tourUserID) && !isPresenting
-        tipSpace.header = .zero
-        tipSpace.hasScrolled = false
+        endTipVisit()
+        tipSpace = TipSpace()
         tipScrollRoom = 0
+        if ScreenTips.mayShowOnHome(userID: tourUserID) && !isPresenting { tipVisit = UUID() }
     }
 
     private func endTipVisit() {
-        tipVisit = false
+        tipVisit = nil
         placesTip = false
         thisWeekTip = nil
     }
 
-    /// Looks for the tip's place, once the cards are in: Home never scrolls
-    /// for a tip already dismissed or used.
+    /// Looks for the tip's place, once the cards are in or have had their
+    /// time: Home never scrolls for a tip already dismissed or used.
     private func offerTip() async {
-        guard tipVisit, await HomeThisWeekTip.isDue(), !Task.isCancelled else { return }
-        placesTip = tipVisit
+        guard let visit = tipVisit else { return }
+        await ScreenTips.wait { cardsLoaded }
+        guard await HomeThisWeekTip.isDue(), !Task.isCancelled, tipVisit == visit else { return }
+        placesTip = true
     }
 
     /// Runs again whenever the header moves, so the tip waits for the cards to

@@ -62,6 +62,15 @@ enum ScreenTips {
                 tourOnScreen: tourOnScreen, launchAllows: launchAllows)
     }
 
+    /// Waits for `isReady`, but no longer than `limit`: a slow or stuck
+    /// request must not cost the visit its tip.
+    static func wait(atMost limit: Duration = .seconds(8), until isReady: () -> Bool) async {
+        let deadline = ContinuousClock.now + limit
+        while !isReady(), !Task.isCancelled, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
     // MARK: - What the tips say
 
     /// Names Adaptive Changes only when the workout's screen shows its switch.
