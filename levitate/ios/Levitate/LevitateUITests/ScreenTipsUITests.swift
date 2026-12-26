@@ -52,6 +52,19 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertTrue(add.isHittable, "+ is not on screen")
     }
 
+    /// The launch a signed-in user gets: the tabs mount once the profile has
+    /// loaded, not with the app as under --ui-testing alone.
+    func testHomesTipShowsOnTheFirstVisitBehindTheProfileGate() throws {
+        app.launchArguments = ["--ui-testing", "--ui-testing-onboarding", "--ui-testing-getting-started", "--ui-testing-tips"]
+        app.launchEnvironment["UI_TEST_PROFILE"] = "accepted"
+        app.launch()
+
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 20), "no tip on the launch's first visit to Home")
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Plan your week'")).count, 1, "more than one tip")
+        let add = app.buttons["Add to This Week"]
+        XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
+    }
+
     func testHomeDoesNotScrollForADismissedTip() throws {
         app.launchArguments += ["--ui-testing-getting-started"]
         app.launch()
