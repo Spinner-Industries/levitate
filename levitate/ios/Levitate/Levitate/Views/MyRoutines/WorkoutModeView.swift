@@ -5,11 +5,6 @@ import UIKit
 // MARK: - Main View
 
 struct WorkoutModeView: View {
-    /// The toolbar holds Cancel and the bug button, the elapsed timer and four trailing controls; past the
-    /// default size the trailing group covers the timer. Like system bar
-    /// buttons, they stay at this size and offer the large content viewer instead.
-    static let toolbarTypeSizeLimit: DynamicTypeSize = .large
-
     let workout: Workout
     var sections: [WorkoutSection] = [.freeFormMain]
     let initialExercises: [WorkoutExercise]
@@ -406,7 +401,7 @@ struct WorkoutModeView: View {
                         .accessibilityIdentifier("elapsedTime")
                 }
                 .fixedSize()
-                .dynamicTypeSize(...Self.toolbarTypeSizeLimit)
+                .dynamicTypeSize(...SessionLayout.toolbarTypeSizeLimit)
                 .accessibilityShowsLargeContentViewer()
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -433,7 +428,7 @@ struct WorkoutModeView: View {
                         .disabled(isSaving)
                         .accessibilityShowsLargeContentViewer()
                 }
-                .dynamicTypeSize(...Self.toolbarTypeSizeLimit)
+                .dynamicTypeSize(...SessionLayout.toolbarTypeSizeLimit)
             }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()

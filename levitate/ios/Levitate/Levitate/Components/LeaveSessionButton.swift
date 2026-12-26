@@ -12,7 +12,7 @@ struct LeaveSessionButton: View {
         }
         .foregroundStyle(.secondary)
         .accessibilityLabel("Cancel")
-        .dynamicTypeSize(...WorkoutModeView.toolbarTypeSizeLimit)
+        .dynamicTypeSize(...SessionLayout.toolbarTypeSizeLimit)
         .accessibilityShowsLargeContentViewer { Label("Cancel", systemImage: "xmark") }
     }
 }

@@ -1985,7 +1985,7 @@ struct AppLeadsModeView: View {
                     .frame(width: 110, height: 110)
                 }
                 VStack(spacing: 4) {
-                    Text(isInterSideRest ? "Up next" : "Up next")
+                    Text("Up next")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(upNextName)
@@ -2110,7 +2110,7 @@ struct AppLeadsModeView: View {
                 .disabled(isSaving)
                 .accessibilityShowsLargeContentViewer()
             }
-            .dynamicTypeSize(...WorkoutModeView.toolbarTypeSizeLimit)
+            .dynamicTypeSize(...SessionLayout.toolbarTypeSizeLimit)
         }
     }
 

@@ -3,6 +3,11 @@ import SwiftUI
 /// The side-by-side layout of Workout Mode and App Leads: on a regular
 /// width or a phone in landscape, the session splits into two columns.
 enum SessionLayout {
+    /// Workout Mode's toolbar holds Cancel and the bug button, the elapsed timer and four trailing controls;
+    /// past the default size the trailing group covers the timer. Like system bar
+    /// buttons, they stay at this size and offer the large content viewer instead.
+    static let toolbarTypeSizeLimit: DynamicTypeSize = .large
+
     /// Accessibility text sizes keep the stacked layout: two columns would
     /// leave each too narrow for the enlarged text.
     static func isSideBySide(horizontal: UserInterfaceSizeClass?, vertical: UserInterfaceSizeClass?,
