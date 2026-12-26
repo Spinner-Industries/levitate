@@ -53,11 +53,8 @@ struct CombinedWorkoutPickerSheet: View {
                             onSelected(workout)
                             dismiss()
                         } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(workout.name).foregroundStyle(.primary)
-                                Text("\(workout.exerciseCount) exercise\(workout.exerciseCount == 1 ? "" : "s")")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                            ListRow(workout.name, secondary: workout.exerciseCountText) {
+                                ListRowPlaceholder(icon: .workout)
                             }
                         }
                     }

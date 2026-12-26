@@ -576,7 +576,7 @@ struct AppLeadsModeView: View {
                             .padding(.horizontal, 20)
                             .padding(.vertical, 12)
                             .background(.ultraThinMaterial)
-                            .clipShape(Capsule())
+                            .clipShape(Capsule()) // capsule: exempt — a toast
                             .padding(.bottom, 100)
                     }
                     .transition(.opacity)
@@ -599,7 +599,7 @@ struct AppLeadsModeView: View {
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
-                            .background(.ultraThinMaterial, in: Capsule())
+                            .background(.ultraThinMaterial, in: Capsule()) // capsule: exempt — a toast
                             .accessibilityIdentifier("togetherPartnerRecord")
                         Spacer()
                     }
@@ -3267,7 +3267,7 @@ struct AppLeadsModeView: View {
             HStack(spacing: 12) {
                 ForEach(entries) { entry in
                     HStack(spacing: 6) {
-                        ProfileAvatarView(userID: entry.user.id, version: entry.user.avatarUpdatedAt, size: 28)
+                        ProfileAvatarView(userID: entry.user.id, version: entry.user.avatarUpdatedAt, size: .listRow)
                         Text(entry.user.name)
                             .font(.footnote)
                         if entry.logged {

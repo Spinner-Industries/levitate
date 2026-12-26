@@ -83,16 +83,9 @@ struct MarketplaceProgressionsView: View {
     private var categoryFilter: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Button("All") { selectCategory(nil) }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .tint(selectedCategory == nil ? .primary : .secondary)
-
+                FilterChip(title: "All", isSelected: selectedCategory == nil) { selectCategory(nil) }
                 ForEach(categories, id: \.key) { cat in
-                    Button(cat.label) { selectCategory(cat.key) }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(selectedCategory == cat.key ? .primary : .secondary)
+                    FilterChip(title: cat.label, isSelected: selectedCategory == cat.key) { selectCategory(cat.key) }
                 }
             }
             .padding(.horizontal)
@@ -125,32 +118,11 @@ struct ProgressionMarketRow: View {
     let progression: Progression
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                if let icon = progression.icon {
-                    MovementIconView(icon: icon, size: 24)
-                }
-                Text(progression.name).font(.body)
-                Spacer()
-                MarketplaceFreeBadge()
-            }
-            HStack(spacing: 8) {
-                Text(progression.categoryLabel)
-                    .font(.caption)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(Color.Theme.accent.opacity(0.1))
-                    .foregroundStyle(Color.Theme.accent)
-                    .clipShape(Capsule())
-                Text(progression.difficulty)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text("·").foregroundStyle(.tertiary)
-                Text("\(progression.totalWeeks) weeks · \(progression.workoutsPerWeek)×/week")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+        ListRow(progression.name, secondary: progression.listDetail(
+            pace: "\(progression.totalWeeks) weeks · \(progression.workoutsPerWeek)×/week")) {
+            ProgressionPictureView(progression: progression)
+        } badges: {
+            MarketplaceFreeBadge()
         }
-        .padding(.vertical, 2)
     }
 }

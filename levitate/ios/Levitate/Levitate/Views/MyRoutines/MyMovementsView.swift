@@ -97,8 +97,13 @@ struct MyMovementsView: View {
                 List {
                     ForEach(filtered) { movement in
                         NavigationLink(value: movement) {
-                            MyMovementRow(movement: movement)
+                            ListRow(movement.name, secondary: movement.muscleTargeted.joined(separator: ", ")) {
+                                MovementPictureView(movement: movement)
+                            } badges: {
+                                CatalogStatusBadge(status: movement.catalogStatus)
+                            }
                         }
+                        .cardListRow()
                     }
                     .onDelete { offsets in
                         deleteMovements(at: offsets)
@@ -126,10 +131,7 @@ struct MyMovementsView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(categories, id: \.self) { cat in
-                    Button(cat) { selectedCategory = cat }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(selectedCategory == cat ? .primary : .secondary)
+                    FilterChip(title: cat, isSelected: selectedCategory == cat) { selectedCategory = cat }
                 }
             }
             .padding(.horizontal)
@@ -156,49 +158,5 @@ struct MyMovementsView: View {
             deleteError = result.error
             if result.error != nil { listVersion += 1 }
         }
-    }
-}
-
-// MARK: - Row
-
-private struct MyMovementRow: View {
-    let movement: Movement
-
-    private var photoURL: URL? {
-        guard movement.hasPhoto else { return nil }
-        return URL(string: AuthKit.config.apiBaseURL + "/movements/\(movement.id)/photo")
-    }
-
-    var body: some View {
-        HStack(spacing: 12) {
-            if let url = photoURL {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image): image.resizable().scaledToFill()
-                    default: iconPlaceholder
-                    }
-                }
-                .frame(width: 40, height: 40)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-            } else {
-                iconPlaceholder.frame(width: 40)
-            }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(movement.name).font(.body)
-                if !movement.muscleTargeted.isEmpty {
-                    Text(movement.muscleTargeted.joined(separator: ", "))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-
-            Spacer()
-            CatalogStatusBadge(status: movement.catalogStatus)
-        }
-        .padding(.vertical, 2)
-    }
-
-    private var iconPlaceholder: some View {
-        MovementIconView(icon: movement.icon, pose: movement.pose)
     }
 }

@@ -48,15 +48,6 @@ struct WorkoutDetailView: View {
         size.isAccessibilitySize
     }
 
-    /// The shape behind an exercise row's type and alternatives tags. A tag can
-    /// wrap at accessibility sizes, and a capsule's round ends then cut off the
-    /// first and last letters of its lines ("Sets & Rep"), so it squares
-    /// off there.
-    static func tagShape(at size: DynamicTypeSize) -> AnyShape {
-        size.isAccessibilitySize ? AnyShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                 : AnyShape(Capsule())
-    }
-
     /// The Exercise Rest sheet's fixed height clips its field and footer at
     /// accessibility sizes, so it opens full height there.
     static func restSheetDetents(at size: DynamicTypeSize) -> Set<PresentationDetent> {
@@ -1110,24 +1101,7 @@ struct WorkoutDetailView: View {
     }
 
     private func restTimerChipView(seconds: Int, label: String? = nil) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: "timer")
-                .font(.caption2)
-            if let label {
-                Text("\(seconds)s rest (\(label))")
-                    .font(.caption2.monospacedDigit())
-            } else {
-                Text("\(seconds)s rest")
-                    .font(.caption2.monospacedDigit())
-            }
-        }
-        // Secondary, not tertiary: tertiary on the chip's faint fill all but
-        // disappears in dark mode.
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(Color.secondary.opacity(0.08))
-        .clipShape(Capsule())
+        PillBadge(text: "\(seconds)s rest" + (label.map { " (\($0))" } ?? ""), color: .secondary, systemImage: "timer")
     }
 
     private var afterRoundLabel: some View {
@@ -1389,22 +1363,12 @@ struct WorkoutDetailView: View {
     @ViewBuilder
     private func supersetHeaderCapsules(_ superset: Superset) -> some View {
         if superset.rounds > 1 {
-            Text("\(superset.rounds) rounds")
-                .font(.caption)
+            PillBadge(text: "\(superset.rounds) rounds", color: Color.Theme.accent)
                 .fixedSize()
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Color.Theme.accent.opacity(0.15))
-                .foregroundStyle(Color.Theme.accent)
-                .clipShape(Capsule())
         }
         if superset.isOptional {
-            Text("Optional")
-                .font(.caption)
+            PillBadge(text: "Optional", color: .secondary)
                 .fixedSize()
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Color.secondary.opacity(0.15))
-                .foregroundStyle(.secondary)
-                .clipShape(Capsule())
         }
     }
 
@@ -1433,46 +1397,46 @@ struct WorkoutDetailView: View {
         .foregroundStyle(.secondary)
     }
 
+    /// The shared list row, with the exercise's alternatives, targets and slot
+    /// choices below it: the set table needs the row's full width, and a target
+    /// is a number to act on, not the row's secondary text.
     private func exerciseRow(_ exercise: WorkoutExercise) -> some View {
-        HStack(spacing: 10) {
-            if exercise.hasPhoto,
-               let url = URL(string: AuthKit.config.apiBaseURL + "/workout-exercises/\(exercise.id)/photo") {
-                AuthenticatedAsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Color.secondary.opacity(0.15)
-                        .overlay(Image(systemName: "photo").font(.caption).foregroundStyle(.secondary))
-                }
-                .frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+        VStack(alignment: .leading, spacing: 3) {
+            ListRow(exercise.displayName) {
+                exercisePicture(exercise)
+            } badges: {
+                lateralityIcon(exercise.laterality)
+                PillBadge(text: exercise.exerciseTypeLabel, color: Color.Theme.accent)
             }
+            if let alternativesTag = exercise.alternativesTag {
+                PillBadge(text: alternativesTag, color: .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let perSets = exercise.sets, !perSets.isEmpty {
+                SuggestedSetsView(sets: perSets, compact: true)
+            } else if !exercise.summaryLine.isEmpty {
+                Text(exercise.summaryLine).font(Theme.TypeScale.number)
+            }
+            if exercise.isSlot {
+                movementSlotSummary(exercise)
+            }
+        }
+    }
 
-            VStack(alignment: .leading, spacing: 3) {
-                // At accessibility sizes the capsules move below the name, which
-                // otherwise wraps a letter or two per line beside them.
-                if Self.stacksRowParts(at: dynamicTypeSize) {
-                    Text(exercise.displayName).font(.body)
-                    VStack(alignment: .leading, spacing: 4) {
-                        lateralityIcon(exercise.laterality)
-                        exerciseCapsules(exercise)
-                    }
-                } else {
-                    HStack {
-                        Text(exercise.displayName).font(.body)
-                        Spacer()
-                        lateralityIcon(exercise.laterality)
-                        exerciseCapsules(exercise)
-                    }
-                }
-                if let perSets = exercise.sets, !perSets.isEmpty {
-                    SuggestedSetsView(sets: perSets, compact: true)
-                } else if !exercise.summaryLine.isEmpty {
-                    Text(exercise.summaryLine).font(Theme.TypeScale.number)
-                }
-                if exercise.isSlot {
-                    movementSlotSummary(exercise)
-                }
+    /// The exercise's photo, else its icon or figure.
+    @ViewBuilder
+    private func exercisePicture(_ exercise: WorkoutExercise) -> some View {
+        if exercise.hasPhoto,
+           let url = URL(string: AuthKit.config.apiBaseURL + "/workout-exercises/\(exercise.id)/photo") {
+            AuthenticatedAsyncImage(url: url) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                ExerciseIconView(exercise: exercise)
             }
+            .frame(width: AvatarSize.listRow.points, height: AvatarSize.listRow.points)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
+        } else {
+            ExerciseIconView(exercise: exercise)
         }
     }
 
@@ -1485,26 +1449,6 @@ struct WorkoutDetailView: View {
             .foregroundStyle(Color.Theme.accent)
             .accessibilityLabel(laterality.accessibilityLabel)
             .accessibilityIdentifier("exerciseRowLaterality")
-    }
-
-    @ViewBuilder
-    private func exerciseCapsules(_ exercise: WorkoutExercise) -> some View {
-        Text(exercise.exerciseTypeLabel)
-            .font(.caption)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Color.Theme.accent.opacity(0.12))
-            .foregroundStyle(Color.Theme.accent)
-            .clipShape(Self.tagShape(at: dynamicTypeSize))
-        if let alternativesTag = exercise.alternativesTag {
-            Text(alternativesTag)
-                .font(.caption)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Color.secondary.opacity(0.12))
-                .foregroundStyle(Color.secondary)
-                .clipShape(Self.tagShape(at: dynamicTypeSize))
-        }
     }
 
     /// A slot's per-equipment loads and how many exercises it hides.

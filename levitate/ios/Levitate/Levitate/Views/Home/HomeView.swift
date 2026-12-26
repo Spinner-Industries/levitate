@@ -6,6 +6,8 @@ struct HomeView: View {
     @EnvironmentObject var userSession: UserSession
 
     @State private var plan = LoadState<WeekPlan>()
+    /// The hero card's summary line, by row id; empty on any load failure.
+    @State private var summaries: [String: PlannedWorkoutSummary] = [:]
     /// Together sessions the user was invited to, and a join opened from one.
     @StateObject private var togetherInvites = TogetherInvitesModel()
     @State private var togetherTarget: TogetherJoinTarget?
@@ -13,7 +15,7 @@ struct HomeView: View {
     @State private var selectedScheduledWorkout: ScheduledWorkout?
     @State private var selectedQueuedWorkout: QueuedWorkout?
     @State private var showFreeForm = false
-    // Start on a Today row: the row being fetched, the session it
+    // Start on the hero or a Today row: the workout being fetched, the session it
     // opened, and the workout to open in its detail screen for Combine.
     @State private var startingWorkoutID: String?
     @State private var homeSession: HomeSession?
@@ -61,7 +63,7 @@ struct HomeView: View {
     /// The newest feed posts for the Friends card; for everyone.
     @State private var friendsPosts: [ActivityPost] = []
     /// This visit may show its tip, decided as Home appears; the tip itself
-    /// waits for the cards above Today, which move the button it points at.
+    /// waits for the cards above This Week, which move the button it points at.
     @State private var tipVisit = false
     /// The cards are in and the tip is due: it is finding room under its button.
     @State private var placesTip = false
@@ -80,6 +82,7 @@ struct HomeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(AppNavigation.self) private var navigation: AppNavigation?
     private let fetchPlan: () async throws -> WeekPlan
+    private let fetchSummaries: () async throws -> [String: PlannedWorkoutSummary]
     private let fetchDetail: (String) async throws -> WorkoutDetail
     private let fetchLogs: () async throws -> [WorkoutLogSummary]
     private let deleteQueued: (String) async throws -> Void
@@ -92,6 +95,7 @@ struct HomeView: View {
     private let dismissGettingStarted: () async throws -> GettingStarted
 
     init(fetchPlan: @escaping () async throws -> WeekPlan = WeekPlan.fetch,
+         fetchSummaries: @escaping () async throws -> [String: PlannedWorkoutSummary] = PlannedWorkoutSummary.fetchToday,
          fetchDetail: @escaping (String) async throws -> WorkoutDetail = { try await APIClient.shared.fetchWorkoutDetail(id: $0) },
          fetchLogs: @escaping () async throws -> [WorkoutLogSummary] = { try await APIClient.shared.fetchWorkoutLogs() },
          deleteQueued: @escaping (String) async throws -> Void = { try await APIClient.shared.deleteQueuedWorkout(id: $0) },
@@ -107,6 +111,7 @@ struct HomeView: View {
          fetchGettingStarted: (() async throws -> GettingStarted)? = { try await APIClient.shared.fetchGettingStarted() },
          dismissGettingStarted: @escaping () async throws -> GettingStarted = { try await APIClient.shared.dismissGettingStarted() }) {
         self.fetchPlan = fetchPlan
+        self.fetchSummaries = fetchSummaries
         self.fetchDetail = fetchDetail
         self.fetchLogs = fetchLogs
         self.deleteQueued = deleteQueued
@@ -138,40 +143,17 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 greetingCard
-                if let tourUserID, let week = plan.value, let first = FirstWorkoutTour.firstWorkout(in: week) {
-                    FirstWorkoutTourGate(userID: tourUserID) {
-                        firstWorkoutCard(first, userID: tourUserID)
-                    }
-                }
-                gettingStartedSection
-                TogetherHomeSection(model: togetherInvites,
-                                    onJoin: { togetherTarget = $0 },
-                                    onJoinWithCode: { showJoinWorkout = true })
                 if let unfinished {
                     unfinishedWorkoutCard(unfinished)
                 }
-                if let deload {
-                    deloadCard(deload)
-                }
-                if let message = scheduleSuggestion?.shownMessage {
-                    scheduleSuggestionCard(message)
-                }
-                ForEach(PainSuggestion.visible(painSuggestions, dismissed: dismissedPainSuggestions)) { suggestion in
-                    painSuggestionCard(suggestion)
-                }
-                if let reminder = checkpointReminder {
-                    checkpointCard(reminder)
-                }
-                if showBodyweightPrompt {
-                    bodyweightPrompt
-                }
                 LoadStateView(plan, failedTitle: "Couldn't Load Your Week", retry: load) { plan in
-                    VStack(alignment: .leading, spacing: 20) {
-                        todaySection(plan)
-                        thisWeekSection(plan)
-                    }
+                    todaySection(plan)
                 } empty: {
                     EmptyView()
+                }
+                promptStack
+                if let week = plan.value {
+                    thisWeekSection(week)
                 }
                 // Independent of the workout feed, so it still shows if that fails.
                 HomeFriendsSection(posts: friendsPosts)
@@ -333,6 +315,37 @@ struct HomeView: View {
         .padding(.top, 8)
     }
 
+    /// Every other card, in one stack under the hero so none of them pushes
+    /// today's workout down.
+    private var promptStack: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.medium) {
+            if let tourUserID, let week = plan.value, let first = FirstWorkoutTour.firstWorkout(in: week) {
+                FirstWorkoutTourGate(userID: tourUserID) {
+                    firstWorkoutCard(first, userID: tourUserID)
+                }
+            }
+            gettingStartedSection
+            TogetherHomeSection(model: togetherInvites,
+                                onJoin: { togetherTarget = $0 },
+                                onJoinWithCode: { showJoinWorkout = true })
+            if let deload {
+                deloadCard(deload)
+            }
+            if let message = scheduleSuggestion?.shownMessage {
+                scheduleSuggestionCard(message)
+            }
+            ForEach(PainSuggestion.visible(painSuggestions, dismissed: dismissedPainSuggestions)) { suggestion in
+                painSuggestionCard(suggestion)
+            }
+            if let reminder = checkpointReminder {
+                checkpointCard(reminder)
+            }
+            if showBodyweightPrompt {
+                bodyweightPrompt
+            }
+        }
+    }
+
     /// The user whose first workout tour Home shows; nil under UI test
     /// launches that leave the tour out.
     private var tourUserID: UUID? {
@@ -396,7 +409,7 @@ struct HomeView: View {
         return (sessions + sheets + alerts).contains(true)
     }
 
-    /// "Your first workout": the workout the tour starts on, above Today.
+    /// "Your first workout": the workout the tour starts on.
     private func firstWorkoutCard(_ first: FirstWorkoutTour.FirstWorkout, userID: UUID) -> some View {
         let actions = Self.promptCardStacks(at: dynamicTypeSize)
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
@@ -442,7 +455,7 @@ struct HomeView: View {
         .accessibilityIdentifier("firstWorkoutTourCard")
     }
 
-    /// Starts today's workout in App Leads as the Today row's Start does; a
+    /// Starts today's workout in App Leads as the hero's Start does; a
     /// later day's opens its detail screen.
     private func startFirstWorkout(_ first: FirstWorkoutTour.FirstWorkout) {
         switch first.source {
@@ -454,7 +467,7 @@ struct HomeView: View {
             }
         case .queued(let item):
             if first.laterDay == nil {
-                startQueued(item)
+                startQueued(item, choice: .appLeads)
             } else {
                 selectedQueuedWorkout = item
             }
@@ -490,7 +503,7 @@ struct HomeView: View {
         size.isAccessibilitySize
     }
 
-    /// The shared layout of Home's prompt cards above Today.
+    /// The shared layout of Home's prompt cards.
     private func promptCard<Content: View, Actions: View>(
         systemImage: String,
         alignment: VerticalAlignment = .center,
@@ -683,24 +696,34 @@ struct HomeView: View {
         }
     }
 
-    /// "Workout in progress": the session the app was closed in the middle of,
-    /// with how long ago it started and the sets logged so far.
+    /// "Workout in progress", in the hero's place: the session the app was
+    /// closed in the middle of, with how long ago it started and the sets
+    /// logged so far.
     private func unfinishedWorkoutCard(_ draft: WorkoutDraft) -> some View {
-        promptCard(systemImage: AppIcon.train.systemImage, alignment: .top) {
+        HomeHeroCard(style: .emphasised()) {
             Text("Workout in progress")
-                .font(.subheadline.bold())
-            Text(draft.workout.name)
-                .font(.subheadline)
-            TimelineView(.periodic(from: .now, by: 60)) { context in
-                Text(draft.progressSummary(now: context.date))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.Theme.accent)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: Theme.Spacing.xSmall) {
+                Text(draft.workout.name)
+                    .font(.title2.bold())
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    Text(draft.progressSummary(now: context.date))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
-        } actions: {
-            Button("Resume") { resumedSession = ResumedSession(draft: draft) }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("resumeWorkoutButton")
+            Button { resumedSession = ResumedSession(draft: draft) } label: {
+                Label("Resume", systemImage: "play.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .accessibilityIdentifier("resumeWorkoutButton")
             Button("Discard", role: .destructive) { showDiscardUnfinished = true }
+                .font(.subheadline)
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("discardWorkoutButton")
                 .confirmationDialog("Discard this workout?", isPresented: $showDiscardUnfinished, titleVisibility: .visible) {
@@ -915,52 +938,34 @@ struct HomeView: View {
         ScheduleWeek.isWeekEmpty(scheduled: plan.scheduled, queuedCount: plan.queued.count)
     }
 
-    @ViewBuilder
+    /// The hero card, today's other workouts as rows under it, and Start Free
+    /// Form. A workout in progress shows its own card above this.
     private func todaySection(_ plan: WeekPlan) -> some View {
-        // Derive today from the client's scheduledWorkouts in the device's local
-        // time zone — same source/definition as the This Week section — instead
-        // of feed.todayScheduled, which the server computes in UTC (they
-        // disagree near midnight for non-UTC users).
-        let today = ScheduleWeek.today(plan.scheduled)
-        // Workouts pinned to today's weekday and not yet done or skipped.
-        let pinned = ScheduleWeek.pinnedToday(plan.queued)
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader("Today", systemImage: "calendar.day.timeline.left")
-
-            if isWeekEmpty(plan) {
-                emptyWeek
-            } else if today.isEmpty && pinned.isEmpty {
-                Text(ScheduleWeek.isTodayDone(plan.scheduled) ? "Done for today." : "Nothing scheduled for today.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, 4)
-            } else {
-                ForEach(today) { workout in
-                    HStack {
-                        if selection.isSelecting { selectionButton(for: source(workout)) }
-                        TodayWorkoutRow(
-                            scheduledWorkout: workout,
-                            onNavigate: { open(workout) },
-                            onStart: selection.isSelecting ? nil : { start(workout, choice: $0) },
-                            isStarting: startingWorkoutID == workout.id
-                        )
-                    }
-                    if workout.id != today.last?.id || !pinned.isEmpty {
-                        Divider()
-                    }
+        let today = HomeToday(plan, isResuming: unfinished != nil)
+        return VStack(alignment: .leading, spacing: 10) {
+            switch today.hero {
+            case .inProgress:
+                EmptyView()
+            case .workout(let item):
+                HStack {
+                    if selection.isSelecting { selectionButton(for: source(item)) }
+                    heroCard(item)
                 }
-                ForEach(pinned) { item in
-                    HStack {
-                        if selection.isSelecting { selectionButton(for: source(item)) }
-                        PinnedWorkoutRow(
-                            item: item,
-                            onOpen: item.workoutId == nil ? nil : { open(item) },
-                            onSkip: selection.isSelecting ? nil : { skipToday(item) }
-                        )
-                    }
-                    if item.id != pinned.last?.id {
-                        Divider()
-                    }
+            case .done:
+                HomeHeroNote(text: "Done for today.", systemImage: "checkmark.circle.fill", tint: Color.Theme.success)
+            case .nothingToday:
+                HomeHeroNote(text: "Nothing scheduled for today.", systemImage: "calendar", tint: Color.Theme.accent)
+            case .emptyWeek:
+                emptyWeek
+            }
+
+            ForEach(today.rows) { item in
+                HStack {
+                    if selection.isSelecting { selectionButton(for: source(item)) }
+                    todayRow(item)
+                }
+                if item.id != today.rows.last?.id {
+                    Divider()
                 }
             }
 
@@ -973,23 +978,76 @@ struct HomeView: View {
         }
     }
 
+    private func heroCard(_ item: HomeToday.Item) -> some View {
+        var onOpen: (() -> Void)?
+        var onSkip: (() -> Void)?
+        switch item {
+        case .scheduled(let workout):
+            onOpen = { open(workout) }
+        case .pinned(let queued):
+            if queued.workoutId != nil { onOpen = { open(queued) } }
+            onSkip = { skipToday(queued) }
+        }
+        return TodayHeroCard(
+            item: item,
+            summary: summaries[item.id]?.text,
+            isStarting: startingWorkoutID == item.id,
+            isSelecting: selection.isSelecting,
+            onOpen: onOpen,
+            onStart: { choice in
+                switch item {
+                case .scheduled(let workout): start(workout, choice: choice)
+                case .pinned(let queued): startQueued(queued, choice: choice)
+                }
+            },
+            onSkip: onSkip
+        )
+    }
+
+    @ViewBuilder
+    private func todayRow(_ item: HomeToday.Item) -> some View {
+        switch item {
+        case .scheduled(let workout):
+            TodayWorkoutRow(
+                scheduledWorkout: workout,
+                onNavigate: { open(workout) },
+                onStart: selection.isSelecting ? nil : { start(workout, choice: $0) },
+                isStarting: startingWorkoutID == workout.id
+            )
+        case .pinned(let queued):
+            PinnedWorkoutRow(
+                item: queued,
+                onOpen: queued.workoutId == nil ? nil : { open(queued) },
+                onSkip: selection.isSelecting ? nil : { skipToday(queued) }
+            )
+        }
+    }
+
     /// A new account's Home: somewhere to go rather than a blank week.
     private var emptyWeek: some View {
-        ContentUnavailableView {
-            Label("Nothing scheduled this week", systemImage: "calendar.badge.plus")
-        } description: {
+        HomeHeroCard {
+            Text("Nothing scheduled this week")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
             Text("Start a program from the Library, or build a workout of your own.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
             if let tourUserID {
                 FirstWorkoutTourGate(userID: tourUserID) {
                     Text("Pick a program or build a workout, and the app walks you through your first session.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                         .accessibilityIdentifier("firstWorkoutTourEmptyWeek")
                 }
             }
-        } actions: {
-            Button("Browse programs") { navigation?.browseLibrary(.progressions) }
-                .buttonStyle(.borderedProminent)
-            Button("Create a workout") { navigation?.createWorkoutInTrain() }
-                .buttonStyle(.bordered)
+            Button { navigation?.browseLibrary(.progressions) } label: {
+                Text("Browse programs").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            Button { navigation?.createWorkoutInTrain() } label: {
+                Text("Create a workout").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
         }
     }
 
@@ -1176,6 +1234,13 @@ struct HomeView: View {
         return CombinedQueueSource(id: "queued-\(queued.id)", workoutID: workoutID, scheduledWorkoutID: nil)
     }
 
+    private func source(_ item: HomeToday.Item) -> CombinedQueueSource? {
+        switch item {
+        case .scheduled(let workout): return source(workout)
+        case .pinned(let queued): return source(queued)
+        }
+    }
+
     private var availableSources: [CombinedQueueSource] {
         let scheduled = plan.value?.scheduled ?? []
         return ScheduleWeek.today(scheduled).compactMap { source($0) }
@@ -1246,9 +1311,10 @@ struct HomeView: View {
         }
     }
 
-    /// Opens a queued workout straight into App Leads, for the first workout
-    /// tour; one that won't load or has no exercises opens its detail screen.
-    private func startQueued(_ item: QueuedWorkout) {
+    /// Opens a queued workout's session in `picked`, or else as `start` picks
+    /// the mode. One that won't load, has no exercises, or was last combined
+    /// opens its detail screen.
+    private func startQueued(_ item: QueuedWorkout, choice picked: WorkoutDetailView.StartChoice?) {
         guard startingWorkoutID == nil else { return }
         guard let workoutId = item.workoutId else {
             selectedQueuedWorkout = item
@@ -1262,9 +1328,13 @@ struct HomeView: View {
                 selectedQueuedWorkout = item
                 return
             }
-            SessionModeMemory.record(.appLeads, rootId: detail.rootId)
-            let session = HomeSession(launch: .single(detail, mode: WorkoutDetailView.StartChoice.appLeads.rawValue),
-                                      scheduledWorkoutID: nil)
+            let choice = picked ?? SessionModeMemory.choice(rootId: detail.rootId, defaultMode: detail.defaultSessionMode)
+            guard choice != .combine else {
+                selectedQueuedWorkout = item
+                return
+            }
+            SessionModeMemory.record(choice, rootId: detail.rootId)
+            let session = HomeSession(launch: .single(detail, mode: choice.rawValue), scheduledWorkoutID: nil)
             pendingStart = PendingSessionStart.gate { homeSession = session }
         }
     }
@@ -1307,6 +1377,18 @@ struct HomeView: View {
     }
 
     private func load() async {
+        async let summaries: Void = loadSummaries()
+        await loadPlan()
+        await summaries
+    }
+
+    /// A failed load keeps the summaries there were.
+    private func loadSummaries() async {
+        guard let loaded = try? await fetchSummaries() else { return }
+        summaries = loaded
+    }
+
+    private func loadPlan() async {
         plan.begin()
         do {
             plan.finish(.success(try await fetchPlan()), isEmpty: { _ in false })
@@ -1343,7 +1425,7 @@ struct HomeView: View {
     }
 }
 
-/// A saved session reopened from Home's "Workout in progress" card.
+/// A saved session reopened from Home's "Workout in progress" hero.
 private struct ResumedSession: Identifiable {
     let id = UUID()
     let draft: WorkoutDraft

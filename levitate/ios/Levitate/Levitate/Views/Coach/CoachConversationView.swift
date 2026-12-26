@@ -185,13 +185,7 @@ struct CoachUnreadBadge: View {
     let count: Int
 
     var body: some View {
-        Text("\(count)")
-            .font(.caption2.weight(.bold))
-            .foregroundStyle(Color.Theme.onTint)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(Color.Theme.danger)
-            .clipShape(Capsule())
+        PillBadge(text: "\(count)", color: Color.Theme.danger, isFilled: true)
             .accessibilityLabel("\(count) unread message\(count == 1 ? "" : "s")")
     }
 }

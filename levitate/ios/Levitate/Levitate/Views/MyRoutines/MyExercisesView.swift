@@ -98,8 +98,9 @@ struct MyExercisesView: View {
                 List {
                     ForEach(filtered) { exercise in
                         NavigationLink(value: exercise) {
-                            MyExerciseRow(exercise: exercise, matchedAlias: exercise.matchedAlias(searchText))
+                            ExerciseRow(exercise: exercise, matchedAlias: exercise.matchedAlias(searchText), showsStatus: true)
                         }
+                        .cardListRow()
                     }
                     .onDelete { offsets in
                         deleteExercises(at: offsets)
@@ -126,10 +127,7 @@ struct MyExercisesView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(types, id: \.self) { type in
-                    Button(type) { selectedType = type }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(selectedType == type ? .primary : .secondary)
+                    FilterChip(title: type, isSelected: selectedType == type) { selectedType = type }
                 }
             }
             .padding(.horizontal)
@@ -182,42 +180,4 @@ struct MyExercisesEmptyCopy {
         default: "Tap + to create your first custom exercise."
         }
     }
-}
-
-// MARK: - Row
-
-private struct MyExerciseRow: View {
-    let exercise: Exercise
-    /// The alias the search found this row through.
-    let matchedAlias: String?
-
-    var body: some View {
-        HStack(spacing: 12) {
-            ExerciseIconView(exercise: exercise)
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(exercise.displayName).font(.body)
-                    ExerciseWeightIcon(exercise: exercise)
-                }
-                if let matchedAlias {
-                    Text(ExerciseAliasCopy.alsoCalled(matchedAlias))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                if !exercise.movementName.isEmpty {
-                    Text(exercise.movementName)
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                if !exercise.summaryLine.isEmpty {
-                    Text(exercise.summaryLine)
-                        .font(.caption2).foregroundStyle(.tertiary)
-                }
-            }
-
-            Spacer()
-            CatalogStatusBadge(status: exercise.catalogStatus)
-        }
-        .padding(.vertical, 2)
-    }
-
 }

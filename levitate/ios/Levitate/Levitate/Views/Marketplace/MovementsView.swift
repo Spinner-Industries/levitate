@@ -93,6 +93,7 @@ struct MovementsView: View {
                         NavigationLink(value: movement) {
                             MovementRow(movement: movement)
                         }
+                        .cardListRow()
                     }
                     .onDelete { offsets in
                         if userSession.isAdmin { deleteMovements(at: offsets) }
@@ -122,21 +123,15 @@ struct MovementsView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(categories, id: \.self) { cat in
-                    Button(cat) { selectedCategory = cat }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(selectedCategory == cat ? .primary : .secondary)
+                    FilterChip(title: cat, isSelected: selectedCategory == cat) { selectedCategory = cat }
                 }
                 Divider().frame(height: 20)
                 if let muscle = selectedMuscle {
                     MuscleFilterChip(region: muscle) { selectedMuscle = nil }
                 } else {
-                    Button { showMusclePicker = true } label: {
-                        Label("Muscle", systemImage: AppIcon.muscle.systemImage)
+                    FilterChip(title: "Muscle", systemImage: AppIcon.muscle.systemImage, isSelected: false) {
+                        showMusclePicker = true
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .tint(.secondary)
                 }
             }
             .padding(.horizontal)
@@ -175,47 +170,10 @@ struct MovementsView: View {
 private struct MovementRow: View {
     let movement: Movement
 
-    private var photoURL: URL? {
-        guard movement.hasPhoto else { return nil }
-        return URL(string: AuthKit.config.apiBaseURL + "/movements/\(movement.id)/photo")
-    }
-
     var body: some View {
-        HStack(spacing: 12) {
-            if let url = photoURL {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image.resizable().scaledToFill()
-                    default:
-                        iconPlaceholder
-                    }
-                }
-                .frame(width: 40, height: 40)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-            } else {
-                iconPlaceholder
-                    .frame(width: 40)
-            }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(movement.name)
-                    .font(.body)
-                if !movement.muscleTargeted.isEmpty {
-                    Text(movement.muscleTargeted.joined(separator: ", "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else if !movement.category.isEmpty {
-                    Text(movement.category)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+        ListRow(movement.name, secondary: movement.muscleTargeted.isEmpty
+                ? movement.category : movement.muscleTargeted.joined(separator: ", ")) {
+            MovementPictureView(movement: movement)
         }
-        .padding(.vertical, 2)
-    }
-
-    private var iconPlaceholder: some View {
-        MovementIconView(icon: movement.icon, pose: movement.pose)
     }
 }

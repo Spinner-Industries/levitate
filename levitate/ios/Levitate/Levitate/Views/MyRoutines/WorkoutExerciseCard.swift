@@ -634,19 +634,10 @@ struct ExerciseCard: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(cardioModalityOptions, id: \.0) { option in
-                                Button {
+                                FilterChip(title: option.1, isSelected: cardioModality == option.0) {
                                     cardioModality = option.0
                                     onSelectCardioModality?(option.0)
-                                } label: {
-                                    Text(option.1)
-                                        .font(.subheadline)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 6)
-                                        .background(cardioModality == option.0 ? Color.Theme.accent : Color(.tertiarySystemFill))
-                                        .foregroundStyle(cardioModality == option.0 ? Color.Theme.onTint : Color.primary)
-                                        .clipShape(Capsule())
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
                         .padding(.vertical, 2)

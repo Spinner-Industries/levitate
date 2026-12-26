@@ -103,7 +103,7 @@ struct LogPainSheet: View {
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
                             .background(Color.Theme.danger.opacity(0.85))
-                            .clipShape(Capsule())
+                            .clipShape(Capsule()) // capsule: exempt — a toast
                             .padding(.bottom, 24)
                     }
                 }
