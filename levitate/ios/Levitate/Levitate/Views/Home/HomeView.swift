@@ -1086,7 +1086,7 @@ struct HomeView: View {
                 }
                 .accessibilityLabel("Add to This Week")
                 .disabled(selection.isSelecting)
-                .screenTip(thisWeekTip)
+                .homeTipPopover($thisWeekTip)
             }
             .background {
                 // Read only while the tip needs it: it changes on every frame of a scroll.

@@ -213,23 +213,53 @@ final class ScreenTipsTests: XCTestCase {
     }
 
     func testHomesTipIsDueUnlessTipKitSettlesOnUsed() async {
-        let available = await HomeThisWeekTip.isDue { .available }
+        let available = await HomeThisWeekTip.isDue(in: defaults) { .available }
         XCTAssertTrue(available)
-        let used = await HomeThisWeekTip.isDue { .invalidated(.actionPerformed) }
+        let used = await HomeThisWeekTip.isDue(in: defaults) { .invalidated(.actionPerformed) }
         XCTAssertFalse(used)
-        let pending = await HomeThisWeekTip.isDue { .pending }
+        let pending = await HomeThisWeekTip.isDue(in: defaults) { .pending }
         XCTAssertTrue(pending, "a fresh install's tip can stay pending")
     }
 
     func testHomesTipWaitsForAPendingStatusToSettle() async {
         // A dismissed tip early in a relaunch.
         var reads = 0
-        let isDue = await HomeThisWeekTip.isDue {
+        let isDue = await HomeThisWeekTip.isDue(in: defaults) {
             reads += 1
             return reads < 5 ? .pending : .invalidated(.tipClosed)
         }
         XCTAssertFalse(isDue, "Home would scroll for a dismissed tip")
         XCTAssertEqual(reads, 5)
+    }
+
+    /// On a fresh install's first launch TipKit may call the tip pending for
+    /// as long as the app runs, closed or not.
+    func testHomesTipIsNotDueOnceClosedOrUsedWhateverTipKitSays() async {
+        for closes in [true, false] {
+            // Ids TipKit's store on this simulator has never seen.
+            defaults.set(Int.random(in: 1_000_000..<1_000_000_000), forKey: ScreenTips.generationKey)
+            let before = await HomeThisWeekTip.isDue(in: defaults) { .available }
+            XCTAssertTrue(before)
+
+            if closes {
+                HomeThisWeekTip.closed(in: defaults)
+            } else {
+                HomeThisWeekTip.used(in: defaults)
+            }
+            for status in [Tips.Status.pending, .available] {
+                let after = await HomeThisWeekTip.isDue(in: defaults) { status }
+                XCTAssertFalse(after, "a finished tip is due while TipKit says \(status)")
+            }
+
+            ScreenTips.showAgain(in: defaults)
+            let again = await HomeThisWeekTip.isDue(in: defaults) { .available }
+            XCTAssertTrue(again, "Show Tips Again does not bring it back")
+        }
+    }
+
+    func testTipKitIsSetUpUnlessATestLeavesItOut() {
+        XCTAssertTrue(ScreenTips.configuresTipKit(environment: [:]))
+        XCTAssertFalse(ScreenTips.configuresTipKit(environment: [ScreenTips.withoutTipKitEnvironmentKey: "1"]))
     }
 
     func testHomesTipWaitsForItsCards() async {
