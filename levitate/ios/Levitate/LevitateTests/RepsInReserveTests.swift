@@ -38,8 +38,8 @@ final class RepsInReserveTests: XCTestCase {
     /// The Workout Mode toolbar stays at the default size so the trailing buttons never
     /// cover the elapsed timer at accessibility sizes.
     func testWorkoutModeToolbarCapsAtDefaultSize() {
-        XCTAssertEqual(WorkoutModeView.toolbarTypeSizeLimit, .large)
-        XCTAssertFalse(WorkoutModeView.toolbarTypeSizeLimit.isAccessibilitySize)
+        XCTAssertEqual(SessionLayout.toolbarTypeSizeLimit, .large)
+        XCTAssertFalse(SessionLayout.toolbarTypeSizeLimit.isAccessibilitySize)
     }
 
     /// A logged set's description sits beside "Set n" up to the largest standard size
