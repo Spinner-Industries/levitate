@@ -1027,7 +1027,7 @@ struct WorkoutDetailView: View {
                     restEditTarget = .exercise(exercise, defaultRest: defaultRest)
                 }
             } label: {
-                restTimerChipView(
+                Self.restTimerChipView(
                     seconds: exercise.restDuration ?? defaultRest,
                     label: exercise.restDuration != nil ? nil : "default"
                 )
@@ -1100,8 +1100,12 @@ struct WorkoutDetailView: View {
         }
     }
 
-    private func restTimerChipView(seconds: Int, label: String? = nil) -> some View {
+    /// Takes the height its text needs, so at accessibility sizes the chip wraps
+    /// where the list row squeezed it to "60s rest (def…".
+    static func restTimerChipView(seconds: Int, label: String? = nil) -> some View {
         PillBadge(text: "\(seconds)s rest" + (label.map { " (\($0))" } ?? ""), color: .secondary, systemImage: "timer")
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var afterRoundLabel: some View {
@@ -1171,7 +1175,7 @@ struct WorkoutDetailView: View {
             } else {
                 if superset.setupSec > 0 {
                     // The setup countdown before the first exercise (display only — edit via header).
-                    restTimerChipView(seconds: superset.setupSec, label: "setup")
+                    Self.restTimerChipView(seconds: superset.setupSec, label: "setup")
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 4)
                         .padding(.horizontal, 12)
@@ -1180,7 +1184,7 @@ struct WorkoutDetailView: View {
                 ForEach(Array(exercises.enumerated()), id: \.element.id) { index, exercise in
                     if index > 0 {
                         // Rest timer between exercises within the superset (display only — edit via header).
-                        restTimerChipView(seconds: superset.restBetweenExercisesSec)
+                        Self.restTimerChipView(seconds: superset.restBetweenExercisesSec)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4)
                             .padding(.horizontal, 12)
@@ -1240,13 +1244,13 @@ struct WorkoutDetailView: View {
             // fit at full width.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) {
-                    restTimerChipView(seconds: superset.restAfterRoundSec)
+                    Self.restTimerChipView(seconds: superset.restAfterRoundSec)
                         .fixedSize()
                     afterRoundLabel
                         .fixedSize()
                 }
                 VStack(spacing: 2) {
-                    restTimerChipView(seconds: superset.restAfterRoundSec)
+                    Self.restTimerChipView(seconds: superset.restAfterRoundSec)
                     afterRoundLabel
                 }
             }
