@@ -2,7 +2,10 @@ import SwiftUI
 import TipKit
 import UIKit
 
-/// Home's tip, on the This Week header's + button.
+/// Home's tip, on the This Week header's + button. Home shows it in a popover
+/// of its own (`homeTipPopover`) and keeps its dismissal in `ScreenTips`: on a
+/// fresh install's first launch TipKit can call it pending the whole time, and
+/// `popoverTip` shows nothing until a tip is available.
 struct HomeThisWeekTip: Tip {
     let id: String
 
@@ -15,11 +18,13 @@ struct HomeThisWeekTip: Tip {
         Text("A This Week entry takes how many times a week to do a workout and, if you like, the weekdays to do it on.")
     }
 
-    /// Whether the tip has yet to be closed or used. Early in a launch TipKit
-    /// can call any tip pending, a dismissed one too, so this gives it three
-    /// seconds to settle. One still pending then is due: on a fresh install's
-    /// first launch it may stay so until its popover is asked for.
-    static func isDue(status: () -> Tips.Status = { HomeThisWeekTip().status }) async -> Bool {
+    /// Whether the tip has yet to be closed or used. TipKit alone knows of a
+    /// dismissal from before `ScreenTips` kept it. Early in a launch it can
+    /// call any tip pending, a dismissed one too, so this gives it three
+    /// seconds to settle. One still pending then is due.
+    static func isDue(in defaults: UserDefaults = .standard,
+                      status: () -> Tips.Status = { HomeThisWeekTip().status }) async -> Bool {
+        guard defaults.string(forKey: ScreenTips.finishedHomeTipKey) != ScreenTips.tipID(.home, in: defaults) else { return false }
         for _ in 0..<30 {
             switch status() {
             case .available: return true
@@ -31,8 +36,19 @@ struct HomeThisWeekTip: Tip {
     }
 
     /// The user tapped + or an entry's Edit days: they don't need it.
-    static func used() {
-        HomeThisWeekTip().invalidate(reason: .actionPerformed)
+    static func used(in defaults: UserDefaults = .standard) {
+        finish(.actionPerformed, in: defaults)
+    }
+
+    /// The tip's Close was tapped.
+    static func closed(in defaults: UserDefaults = .standard) {
+        finish(.tipClosed, in: defaults)
+    }
+
+    private static func finish(_ reason: Tips.InvalidationReason, in defaults: UserDefaults) {
+        let tip = HomeThisWeekTip(defaults: defaults)
+        defaults.set(tip.id, forKey: ScreenTips.finishedHomeTipKey)
+        tip.invalidate(reason: reason)
     }
 }
 
@@ -165,7 +181,58 @@ struct TipSpace: Equatable {
     }
 }
 
+/// Home's tip as TipKit lays one out: the title, the message and Close.
+private struct HomeTipContent: View {
+    let tip: HomeThisWeekTip
+    let onClose: () -> Void
+
+    var body: some View {
+        // The largest text sizes can need more height than the screen has.
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
+        .frame(width: 320)
+    }
+
+    private var content: some View {
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                tip.title
+                    .font(.headline)
+                tip.message
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding([.vertical, .leading], 16)
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close")
+        }
+    }
+}
+
 extension View {
+    /// Shows Home's tip under this control while `tip` is set. Close ends it
+    /// for good; a tap outside puts it away until the next visit.
+    func homeTipPopover(_ tip: Binding<HomeThisWeekTip?>) -> some View {
+        popover(item: tip, arrowEdge: .top) { shown in
+            HomeTipContent(tip: shown) {
+                HomeThisWeekTip.closed()
+                tip.wrappedValue = nil
+            }
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
     /// Anchors a screen's tip to this control for the visit it was given
     /// for; nil leaves the control as it is. `arrowEdge` is the tip's edge
     /// that points at the control.
