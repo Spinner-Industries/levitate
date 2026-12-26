@@ -1,8 +1,8 @@
 import Foundation
 
 /// Tips in place: a short pointer on a screen the first time it is seen.
-/// TipKit keeps each dismissal on this device; this decides whether a screen
-/// may show its tip at all, once, when the screen appears.
+/// TipKit keeps each dismissal on this device (Home's is kept here too); this
+/// decides whether a screen may show its tip at all, once, when the screen appears.
 enum ScreenTips {
     /// The Profile switch for tips, on by default.
     static let enabledKey = "showTips"
@@ -13,6 +13,11 @@ enum ScreenTips {
     /// `UI_TEST_KEEP_TIPS=1` keeps the tip store as an earlier launch left
     /// it, for a test that relaunches.
     static let keepStoreEnvironmentKey = "UI_TEST_KEEP_TIPS"
+    /// `UI_TEST_WITHOUT_TIPKIT=1` never sets TipKit up, so it makes no tip
+    /// available, as on a fresh install's first launch.
+    static let withoutTipKitEnvironmentKey = "UI_TEST_WITHOUT_TIPKIT"
+    /// The id of Home's tip once it has been closed or used.
+    static let finishedHomeTipKey = "finishedHomeTip"
 
     enum Screen: String {
         case home, train, workout, progress, library, integrations
@@ -122,6 +127,10 @@ enum ScreenTips {
     static func clearsStoreAtLaunch(arguments: [String] = ProcessInfo.processInfo.arguments,
                                     environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
         arguments.contains(launchArgument) && environment[keepStoreEnvironmentKey] != "1"
+    }
+
+    static func configuresTipKit(environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
+        environment[withoutTipKitEnvironmentKey] != "1"
     }
 
     // MARK: - Showing them all again
