@@ -43,7 +43,7 @@ struct MyExercisesView: View {
                 typeFilter
                 Divider()
             }
-            .background(.bar)
+            .pinnedBarBackground()
         }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
