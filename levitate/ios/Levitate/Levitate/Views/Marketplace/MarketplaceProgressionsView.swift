@@ -8,6 +8,14 @@ struct MarketplaceProgressionsView: View {
     @State private var searchText = ""
     @State private var selectedCategory: String? = nil
 
+    private let fetchProgressions: (_ category: String?) async throws -> [Progression]
+
+    init(fetchProgressions: @escaping (_ category: String?) async throws -> [Progression] = {
+        try await APIClient.shared.fetchMarketplaceProgressions(category: $0)
+    }) {
+        self.fetchProgressions = fetchProgressions
+    }
+
     private let categories: [(key: String, label: String)] = [
         ("upper body",  "Upper Body"),
         ("lower body",  "Lower Body"),
@@ -31,12 +39,13 @@ struct MarketplaceProgressionsView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
+                InlineSearchBar(text: $searchText, prompt: "Search progressions")
+                    .padding(.horizontal, 8)
                 categoryFilter
                 Divider()
             }
             .pinnedBarBackground()
         }
-        .searchable(text: $searchText, prompt: "Search progressions")
         .navigationDestination(for: Progression.self) { progression in
             MarketplaceProgressionDetailView(progression: progression)
         }
@@ -46,35 +55,36 @@ struct MarketplaceProgressionsView: View {
 
     // MARK: - Content
 
-    @ViewBuilder
     private var contentArea: some View {
-        if isLoading && progressions.isEmpty {
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if let msg = loadError {
-            ContentUnavailableView(
-                "Couldn't Load",
-                systemImage: "exclamationmark.triangle",
-                description: Text(msg)
-            )
-        } else if filtered.isEmpty {
-            ContentUnavailableView(
-                "No Progressions",
-                systemImage: AppIcon.progression.systemImage,
-                description: Text(searchText.isEmpty
-                    ? (selectedCategory == nil
-                        ? "No marketplace progressions yet."
-                        : "No progressions for this category.")
-                    : "No results for \"\(searchText)\".")
-            )
-        } else {
-            List(filtered) { progression in
-                NavigationLink(value: progression) {
-                    ProgressionMarketRow(progression: progression)
-                }
-                .cardListRow()
+        // Always a list, with the other states over it: the large title goes
+        // with the scroll view when a change of state or sub-tab removes it.
+        List(loadError == nil ? filtered : []) { progression in
+            NavigationLink(value: progression) {
+                ProgressionMarketRow(progression: progression)
             }
-            .listStyle(.plain)
+            .cardListRow()
+        }
+        .listStyle(.plain)
+        .overlay {
+            if isLoading && progressions.isEmpty {
+                ProgressView()
+            } else if let msg = loadError {
+                ContentUnavailableView(
+                    "Couldn't Load",
+                    systemImage: "exclamationmark.triangle",
+                    description: Text(msg)
+                )
+            } else if filtered.isEmpty {
+                ContentUnavailableView(
+                    "No Progressions",
+                    systemImage: AppIcon.progression.systemImage,
+                    description: Text(searchText.isEmpty
+                        ? (selectedCategory == nil
+                            ? "No marketplace progressions yet."
+                            : "No progressions for this category.")
+                        : "No results for \"\(searchText)\".")
+                )
+            }
         }
     }
 
@@ -90,8 +100,6 @@ struct MarketplaceProgressionsView: View {
             }
             .padding(.horizontal)
         }
-        // Outside the scroll view: one that touches the sub-tab bar above it
-        // extends up behind that bar.
         .padding(.vertical, 8)
     }
 
@@ -107,7 +115,7 @@ struct MarketplaceProgressionsView: View {
         loadError = nil
         defer { isLoading = false }
         do {
-            progressions = try await APIClient.shared.fetchMarketplaceProgressions(category: selectedCategory)
+            progressions = try await fetchProgressions(selectedCategory)
         } catch {
             loadError = "Failed to load progressions."
         }

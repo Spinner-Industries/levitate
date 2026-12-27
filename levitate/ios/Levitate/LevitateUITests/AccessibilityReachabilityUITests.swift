@@ -106,11 +106,13 @@ final class AccessibilityReachabilityUITests: XCTestCase {
 
     /// Home's tip on a fresh install's first visit, signed in, where TipKit
     /// never calls it available: its title, message and Close are whole,
-    /// between This Week's + and the tab bar. Here because this class runs on
-    /// the iPhone 13 too on pull requests.
+    /// between This Week's + and the tab bar. The profile takes a moment, as
+    /// over a network, so the tabs mount in a window already on screen. Here
+    /// because this class runs on the iPhone 13 too on pull requests.
     func testHomesFirstVisitTipIsWhollyOnScreen() throws {
         app.launchArguments = ["--ui-testing", "--ui-testing-onboarding", "--ui-testing-getting-started", "--ui-testing-tips"]
         app.launchEnvironment["UI_TEST_PROFILE"] = "accepted"
+        app.launchEnvironment["UI_TEST_PROFILE_DELAY"] = "3"
         app.launchEnvironment["UI_TEST_WITHOUT_TIPKIT"] = "1"
         app.launch()
 
@@ -130,7 +132,7 @@ final class AccessibilityReachabilityUITests: XCTestCase {
 
     private func assertHomesTipIsWhollyOnScreenUntilClosed() {
         let title = app.staticTexts["Plan your week"]
-        XCTAssertTrue(title.waitForExistence(timeout: 20), "no tip on the first visit to Home")
+        XCTAssertTrue(title.waitForExistence(timeout: 30), "no tip on the first visit to Home")
         let message = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'A This Week entry takes'")).firstMatch
         let close = app.buttons["Close"].firstMatch
         XCTAssertTrue(message.exists, "no message")
@@ -171,22 +173,16 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         app.launchEnvironment["UIAnimationDurationScale"] = nil
         app.launch()
 
-        let title = app.staticTexts["Plan your week"]
-        XCTAssertTrue(title.waitForExistence(timeout: 20), "no tip on the first visit to Home")
-        let add = app.buttons["Add to This Week"]
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(add.waitToSettle(above: tabBar.frame.minY), "Home did not scroll to its tip")
-        XCTAssertTrue(add.isHittable, "+ is not on screen")
-        app.buttons["Close"].firstMatch.tapWhenHittable()
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Close left the tip")
+        assertHomesTipIsWhollyOnScreenUntilClosed()
 
         // With the tip closed Home stays at its top, which shows where This Week starts.
         app.terminate()
         app.launchEnvironment["UI_TEST_KEEP_TIPS"] = "1"
         app.launch()
         XCTAssertTrue(app.buttons["Dismiss getting started"].waitForExistence(timeout: 10))
+        let add = app.buttons["Add to This Week"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
-        XCTAssertGreaterThanOrEqual(add.frame.minY, tabBar.frame.minY, "This Week starts on screen, so this test proves nothing")
+        XCTAssertGreaterThanOrEqual(add.frame.minY, app.tabBars.firstMatch.frame.minY, "This Week starts on screen, so this test proves nothing")
     }
 
     /// At the largest text size the workout page shows the workout's whole name

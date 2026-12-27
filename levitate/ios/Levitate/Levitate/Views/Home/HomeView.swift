@@ -65,6 +65,8 @@ struct HomeView: View {
     /// the tip itself waits for the cards above This Week, which move the
     /// header it sits under. New on every visit, so each one offers the tip afresh.
     @State private var tipVisit: UUID?
+    /// Whether this visit has been decided on, tip or no tip.
+    @State private var tipVisitDecided = false
     /// The loads that decide where This Week sits have all answered.
     @State private var cardsLoaded = false
     /// The tip is up, and Home has yet to see whether to scroll to it.
@@ -137,6 +139,7 @@ struct HomeView: View {
                     tipSpace.isUserScrolling = [.tracking, .interacting, .decelerating].contains(phase)
                 }
                 .background { ScreenDidAppearReader(perform: beginTipVisit) }
+                .task { await beginMissedTipVisit() }
                 .task(id: tipVisit) { await offerTip(proxy) }
         }
     }
@@ -303,10 +306,8 @@ struct HomeView: View {
         .errorAlert("Couldn't Skip Workout", error: $skipError)
         .onDisappear {
             selection.cancel()
-            // Not `endTipVisit`: the visit's task starts again if Home comes
-            // back without a new `viewDidAppear`, which begins the next visit.
-            placesTip = false
-            thisWeekTip = nil
+            endTipVisit()
+            tipVisitDecided = false
         }
     }
 
@@ -367,8 +368,20 @@ struct HomeView: View {
     /// sheet; held back, it waits for the next visit.
     private func beginTipVisit() {
         endTipVisit()
+        tipVisitDecided = true
         tipSpace = TipSpace()
         if ScreenTips.mayShowOnHome(userID: tourUserID) && !isPresenting { tipVisit = UUID() }
+    }
+
+    /// The visit begins with UIKit's `viewDidAppear` but ends with SwiftUI's
+    /// `onDisappear`: should the two come out of order as the tabs mount, or
+    /// the first not come, Home would be on screen with no visit. This starts
+    /// over each time Home appears, and a second later, past any transition,
+    /// begins the visit if nothing has.
+    private func beginMissedTipVisit() async {
+        try? await Task.sleep(for: .seconds(1))
+        guard !Task.isCancelled, !tipVisitDecided else { return }
+        beginTipVisit()
     }
 
     private func endTipVisit() {
