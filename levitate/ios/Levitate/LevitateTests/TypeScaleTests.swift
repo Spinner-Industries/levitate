@@ -35,6 +35,18 @@ final class TypeScaleTests: XCTestCase {
             XCTAssertEqual(SessionLayout.fieldPlaceholder("Weight", typeSize: size), "—", "\(size)")
         }
     }
+
+    /// A field whose hint is a phrase holds it at standard sizes; at
+    /// accessibility sizes, where a placeholder is cut to one line, the hint is
+    /// text above the field and the field holds none (#264).
+    func testAPhraseHintLeavesTheFieldAtAccessibilitySizes() {
+        for size in [DynamicTypeSize.xSmall, .large, .xxxLarge] {
+            XCTAssertFalse(SessionLayout.showsHintAboveField(typeSize: size), "\(size)")
+        }
+        for size in [DynamicTypeSize.accessibility1, .accessibility3, .accessibility5] {
+            XCTAssertTrue(SessionLayout.showsHintAboveField(typeSize: size), "\(size)")
+        }
+    }
 }
 
 /// Only the five tab roots have a large title. A pushed screen that sets no

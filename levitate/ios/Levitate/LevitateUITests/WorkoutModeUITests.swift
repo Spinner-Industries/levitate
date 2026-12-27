@@ -95,7 +95,7 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["logSetButton"].firstMatch.isHittable,
                       "Log Set must be visible without scrolling")
         XCTAssertFalse(youTubeLink.exists)
-        XCTAssertFalse(app.textFields["Pain, feedback, anything…"].exists,
+        XCTAssertFalse(app.descendants(matching: .any)["sessionNoteField"].exists,
                        "The session note lives in the ellipsis menu, not on the card")
     }
 
@@ -146,11 +146,23 @@ final class WorkoutModeUITests: XCTestCase {
         // until the item's effect shows.
         // The ellipsis is tapped at its centre: the iOS 26 simulator reports its
         // Menu as not hittable, as it does the Why-short chip's, so tap() fails.
-        for _ in 0..<3 where !done() {
+        let item = app.buttons[name]
+        for _ in 0..<5 where !done() {
+            // A pick that landed on a neighbour leaves the card covered, and
+            // every later try would miss the menu: come back from the browser
+            // the YouTube link opens, and close the sheet Add Note opens.
+            if app.state != .runningForeground { app.activate() }
+            let strayDone = app.buttons["Done"].firstMatch
+            if strayDone.exists, strayDone.isHittable {
+                strayDone.tap()
+                _ = strayDone.waitForNonExistence(timeout: 5)
+            }
             XCTAssertTrue(actions.waitForExistence(timeout: 5), "the card lost its ellipsis menu",
                           file: file, line: line)
-            actions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            let item = app.buttons[name]
+            // A menu still open from the last try would be closed by this tap.
+            if !item.exists {
+                actions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
             guard item.waitForExistence(timeout: 3) else {
                 // The last pick took and the menu now offers its opposite:
                 // close the menu with a tap on the clock, which does nothing
@@ -172,6 +184,8 @@ final class WorkoutModeUITests: XCTestCase {
             // tap that frame, offset from the app's origin.
             var frame = CGRect.infinite
             let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                // Reading the frame of an item whose menu has closed fails the test.
+                guard item.exists else { return false }
                 let now = item.frame
                 defer { frame = now }
                 return !now.isInfinite && !now.isEmpty && now == frame
@@ -184,7 +198,11 @@ final class WorkoutModeUITests: XCTestCase {
             let tookEffect = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in done() }, object: nil)
             if XCTWaiter().wait(for: [tookEffect], timeout: 10) == .completed { return }
         }
-        if !done() { XCTFail("picking \(name) from the ellipsis menu never took effect", file: file, line: line) }
+        if !done() {
+            let onScreen = app.buttons.allElementsBoundByIndex.map(\.label)
+            XCTFail("picking \(name) from the ellipsis menu never took effect; app state \(app.state.rawValue), buttons: \(onScreen)",
+                    file: file, line: line)
+        }
     }
 
     // MARK: - Rest Timer

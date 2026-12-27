@@ -1139,10 +1139,21 @@ struct AppLeadsModeView: View {
                     get: { exerciseNotes[ex.id] ?? "" },
                     set: { exerciseNotes[ex.id] = $0 }
                 )
-                TextField("Pain, feedback, anything…", text: noteBinding, axis: .vertical)
+                let hint = "Pain, feedback, anything"
+                let hintAbove = SessionLayout.showsHintAboveField(typeSize: dynamicTypeSize)
+                if hintAbove {
+                    Text(hint)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("sessionNoteHint")
+                }
+                TextField(hintAbove ? "" : hint, text: noteBinding, axis: .vertical)
                     .font(.subheadline)
                     .lineLimit(2...4)
                     .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel("Session Note")
+                    .accessibilityIdentifier("sessionNoteField")
                     .focused($focusedInput, equals: SetInputFocus(exerciseID: ex.id, field: .note))
             }
 

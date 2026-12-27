@@ -35,6 +35,12 @@ enum SessionLayout {
         typeSize.isAccessibilitySize ? "—" : word
     }
 
+    /// A placeholder never wraps, so at accessibility text sizes a field's
+    /// longer hint is text above the field instead.
+    static func showsHintAboveField(typeSize: DynamicTypeSize) -> Bool {
+        typeSize.isAccessibilitySize
+    }
+
     /// The row Workout Mode's right column shows: the one picked in the left
     /// column, else the current row, else the last row.
     static func activeRowID(selected: String?, current: String?, rowIDs: [String]) -> String? {

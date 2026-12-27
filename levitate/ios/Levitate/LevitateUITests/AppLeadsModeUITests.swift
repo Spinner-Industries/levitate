@@ -504,6 +504,21 @@ final class AppLeadsModeLargeTextUITests: XCTestCase {
         XCTAssertGreaterThan(setLabel.frame.width, setLabel.frame.height, "set indicator wrapped: \(setLabel.frame)")
     }
 
+    /// The session note's hint wraps above its field, which holds no
+    /// placeholder to cut short (#264).
+    func testSessionNoteHintWrapsAboveItsField() throws {
+        let hint = app.staticTexts["sessionNoteHint"].firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 5))
+        XCTAssertEqual(hint.label, "Pain, feedback, anything")
+        let field = app.descendants(matching: .any).matching(identifier: "sessionNoteField").firstMatch
+        XCTAssertTrue(field.exists)
+        XCTAssertNotEqual(field.placeholderValue, hint.label, "the field still holds the hint")
+        XCTAssertGreaterThanOrEqual(field.frame.minY, hint.frame.maxY, "the hint is not above its field")
+        let screen = app.windows.firstMatch.frame
+        XCTAssertGreaterThanOrEqual(hint.frame.minX, screen.minX)
+        XCTAssertLessThanOrEqual(hint.frame.maxX, screen.maxX, "the hint runs off the screen: \(hint.frame)")
+    }
+
     /// The rest overlay's countdown and controls stay on screen and apart.
     func testRestTimerFitsAtLargestText() throws {
         let logSet = app.buttons["Log Set"].firstMatch
