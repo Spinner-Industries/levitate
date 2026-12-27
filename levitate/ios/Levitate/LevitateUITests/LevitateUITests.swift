@@ -32,6 +32,18 @@ extension XCUIElement {
         _ = XCTWaiter().wait(for: [hittable], timeout: timeout)
         tap()
     }
+
+    /// Waits up to `timeout` for the element to stop moving with its bottom
+    /// edge no lower than `bottom`, as after its screen scrolls to it.
+    func waitToSettle(above bottom: CGFloat, timeout: TimeInterval = 10) -> Bool {
+        var last = CGRect.null
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let frame = self.frame
+            defer { last = frame }
+            return frame == last && frame.maxY <= bottom
+        }, object: nil)
+        return XCTWaiter().wait(for: [settled], timeout: timeout) == .completed
+    }
 }
 
 extension XCUIApplication {

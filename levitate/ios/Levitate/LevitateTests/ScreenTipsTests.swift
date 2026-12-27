@@ -262,20 +262,6 @@ final class ScreenTipsTests: XCTestCase {
         XCTAssertFalse(ScreenTips.configuresTipKit(environment: [ScreenTips.withoutTipKitEnvironmentKey: "1"]))
     }
 
-    func testHomesTipIsAskedForAgainOnlySoManyTimes() {
-        XCTAssertFalse(ScreenTips.asksAgain(afterAttempt: 0), "it has yet to be asked for")
-        XCTAssertTrue(ScreenTips.asksAgain(afterAttempt: 1))
-        XCTAssertTrue(ScreenTips.asksAgain(afterAttempt: ScreenTips.homeTipAttempts - 1))
-        XCTAssertFalse(ScreenTips.asksAgain(afterAttempt: ScreenTips.homeTipAttempts))
-    }
-
-    func testOnlyATestDropsHomesTipAndOnlyTheFirstTime() {
-        let dropping = [ScreenTips.dropFirstEnvironmentKey: "1"]
-        XCTAssertFalse(ScreenTips.dropsHomeTip(attempt: 1, environment: [:]))
-        XCTAssertTrue(ScreenTips.dropsHomeTip(attempt: 1, environment: dropping))
-        XCTAssertFalse(ScreenTips.dropsHomeTip(attempt: 2, environment: dropping))
-    }
-
     func testHomesTipWaitsForItsCards() async {
         var reads = 0
         await ScreenTips.wait(atMost: .seconds(60)) {

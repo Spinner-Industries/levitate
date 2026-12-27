@@ -2,10 +2,10 @@ import SwiftUI
 import TipKit
 import UIKit
 
-/// Home's tip, on the This Week header's + button. Home shows it in a popover
-/// of its own (`homeTipPopover`) and keeps its dismissal in `ScreenTips`: on a
-/// fresh install's first launch TipKit can call it pending the whole time, and
-/// `popoverTip` shows nothing until a tip is available.
+/// Home's tip, under the This Week header and its + button. Home lays it out
+/// as a card of its own (`HomeTipCard`) and keeps its dismissal in
+/// `ScreenTips`: on a fresh install's first launch TipKit can call it pending
+/// the whole time, and shows nothing until a tip is available.
 struct HomeThisWeekTip: Tip {
     let id: String
 
@@ -157,58 +157,33 @@ struct IntegrationsConnectTip: Tip {
     }
 }
 
-/// The room Home's tip has under the This Week header. A tip's popover dims
-/// and blocks the screen, so the header has to be in place before it shows.
+/// Where the This Week header and Home's tip under it are on screen.
 struct TipSpace: Equatable {
     enum Placement: Equatable {
-        case show
+        case stay
         case scroll(to: UnitPoint)
     }
 
     /// The screen between the navigation bar and the tab bar.
     var viewport = CGRect.zero
-    /// The control's row, in the same coordinates; zero until it is laid out.
-    var header = CGRect.zero
-    /// Home has scrolled to the header.
-    var hasScrolled = false
-    /// The user has scrolled since.
-    var userScrolled = false
+    /// The header and the tip, in the same coordinates; zero until they are laid out.
+    var tip = CGRect.zero
 
-    /// Forgets where things are, not what has scrolled.
-    mutating func measureAgain() {
-        viewport = .zero
-        header = .zero
-    }
-
-    /// Shows a tip that needs `room` under the header where it is, or else
-    /// scrolls once: to the middle, or to the top for a tip too tall for that.
-    func placement(room: CGFloat) -> Placement? {
-        guard viewport.height > 0, header.height > 0 else { return nil }
-        // Home's own scroll put the header on screen, even if it has yet to be
-        // measured there. Scrolled away again by the user: the tip waits for its button.
-        if hasScrolled { return userScrolled && !viewport.intersects(header) ? nil : .show }
-        let isBelowTheTop = header.minY >= viewport.minY - 1
-        if isBelowTheTop && viewport.maxY - header.maxY >= room { return .show }
-        return .scroll(to: (viewport.height - header.height) / 2 >= room ? .center : .top)
+    /// Home stays put for a tip wholly on screen, or else scrolls it to the
+    /// middle, or its header to the top when it is taller than the screen.
+    var placement: Placement? {
+        guard viewport.height > 0, tip.height > 0 else { return nil }
+        if tip.minY >= viewport.minY - 1 && tip.maxY <= viewport.maxY { return .stay }
+        return .scroll(to: tip.height <= viewport.height ? .center : .top)
     }
 }
 
 /// Home's tip as TipKit lays one out: the title, the message and Close.
-private struct HomeTipContent: View {
+struct HomeTipCard: View {
     let tip: HomeThisWeekTip
     let onClose: () -> Void
 
     var body: some View {
-        // The largest text sizes can need more height than the screen has.
-        ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }
-        }
-        // Fits the narrowest iPhone, 375 points, with the popover's margins.
-        .frame(width: 320)
-    }
-
-    private var content: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 tip.title
@@ -230,25 +205,11 @@ private struct HomeTipContent: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
         }
+        .cardStyle()
     }
 }
 
 extension View {
-    /// Shows Home's tip under this control while `tip` is set. Close ends it
-    /// for good; a tap outside puts it away until the next visit. `onShown`
-    /// runs once the popover is in a window: setting `tip` only asks for it.
-    func homeTipPopover(_ tip: Binding<HomeThisWeekTip?>, onShown: @escaping () -> Void) -> some View {
-        popover(item: tip, arrowEdge: .top) { shown in
-            HomeTipContent(tip: shown) {
-                HomeThisWeekTip.closed()
-                tip.wrappedValue = nil
-            }
-            // The window can come during a view update, too early to set state.
-            .background { AppWindowReader { _ in Task { onShown() } } }
-            .presentationCompactAdaptation(.popover)
-        }
-    }
-
     /// Anchors a screen's tip to this control for the visit it was given
     /// for; nil leaves the control as it is. `arrowEdge` is the tip's edge
     /// that points at the control.

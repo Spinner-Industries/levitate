@@ -16,9 +16,6 @@ enum ScreenTips {
     /// `UI_TEST_WITHOUT_TIPKIT=1` never sets TipKit up, so it makes no tip
     /// available, as on a fresh install's first launch.
     static let withoutTipKitEnvironmentKey = "UI_TEST_WITHOUT_TIPKIT"
-    /// `UI_TEST_DROP_FIRST_TIP=1` drops the first popover Home asks for on
-    /// each visit, for a test of its second try.
-    static let dropFirstEnvironmentKey = "UI_TEST_DROP_FIRST_TIP"
     /// The id of Home's tip once it has been closed or used.
     static let finishedHomeTipKey = "finishedHomeTip"
 
@@ -79,15 +76,6 @@ enum ScreenTips {
         }
     }
 
-    /// How many times one visit asks for Home's tip before giving up.
-    static let homeTipAttempts = 6
-
-    /// Whether Home asks for its tip again when the popover of its
-    /// `attempt`th try, counted from 1, never came up.
-    static func asksAgain(afterAttempt attempt: Int) -> Bool {
-        (1..<homeTipAttempts).contains(attempt)
-    }
-
     // MARK: - What the tips say
 
     /// Names Adaptive Changes only when the workout's screen shows its switch.
@@ -143,10 +131,6 @@ enum ScreenTips {
 
     static func configuresTipKit(environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
         environment[withoutTipKitEnvironmentKey] != "1"
-    }
-
-    static func dropsHomeTip(attempt: Int, environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
-        attempt == 1 && environment[dropFirstEnvironmentKey] == "1"
     }
 
     // MARK: - Showing them all again
