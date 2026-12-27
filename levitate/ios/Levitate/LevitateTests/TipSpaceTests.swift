@@ -56,6 +56,33 @@ final class TipSpaceTests: XCTestCase {
         XCTAssertEqual(space(headerY: 300, hasScrolled: true, userScrolled: true).placement(room: 160), .show)
     }
 
+    /// A tip whose popover never came up is placed again from new measurements.
+    func testMeasuringAgainWaitsForBothMeasurements() {
+        var tipSpace = space(headerY: 400)
+        tipSpace.measureAgain()
+        XCTAssertNil(tipSpace.placement(room: 160))
+        tipSpace.viewport = viewport
+        XCTAssertNil(tipSpace.placement(room: 160), "the header is yet to be measured")
+        tipSpace.header = space(headerY: 400).header
+        XCTAssertEqual(tipSpace.placement(room: 160), .show)
+    }
+
+    func testMeasuringAgainNeverScrollsHomeASecondTime() {
+        var tipSpace = space(headerY: 417, hasScrolled: true)
+        tipSpace.measureAgain()
+        tipSpace.viewport = viewport
+        tipSpace.header = space(headerY: 730).header
+        XCTAssertEqual(tipSpace.placement(room: 160), .show)
+    }
+
+    func testMeasuringAgainStillWaitsForAHeaderTheUserScrolledAway() {
+        var tipSpace = space(headerY: 417, hasScrolled: true, userScrolled: true)
+        tipSpace.measureAgain()
+        tipSpace.viewport = viewport
+        tipSpace.header = space(headerY: 1100).header
+        XCTAssertNil(tipSpace.placement(room: 160))
+    }
+
     func testNothingIsPlacedBeforeTheHeaderIsMeasured() {
         XCTAssertNil(TipSpace().placement(room: 160))
         XCTAssertNil(TipSpace(viewport: viewport).placement(room: 160), "the week has not loaded")

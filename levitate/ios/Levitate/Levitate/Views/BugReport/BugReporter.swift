@@ -49,7 +49,8 @@ final class BugReporter: NSObject, UIAdaptivePresentationControllerDelegate {
     }
 }
 
-/// Hands the window it ends up in to `onWindow`, for the bug reporter.
+/// Hands the window it ends up in to `onWindow`: for the bug reporter, and to
+/// tell that Home's tip came up.
 struct AppWindowReader: UIViewRepresentable {
     let onWindow: (UIWindow) -> Void
 

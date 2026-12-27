@@ -174,6 +174,12 @@ struct TipSpace: Equatable {
     /// The user has scrolled since.
     var userScrolled = false
 
+    /// Forgets where things are, not what has scrolled.
+    mutating func measureAgain() {
+        viewport = .zero
+        header = .zero
+    }
+
     /// Shows a tip that needs `room` under the header where it is, or else
     /// scrolls once: to the middle, or to the top for a tip too tall for that.
     func placement(room: CGFloat) -> Placement? {
@@ -229,13 +235,16 @@ private struct HomeTipContent: View {
 
 extension View {
     /// Shows Home's tip under this control while `tip` is set. Close ends it
-    /// for good; a tap outside puts it away until the next visit.
-    func homeTipPopover(_ tip: Binding<HomeThisWeekTip?>) -> some View {
+    /// for good; a tap outside puts it away until the next visit. `onShown`
+    /// runs once the popover is in a window: setting `tip` only asks for it.
+    func homeTipPopover(_ tip: Binding<HomeThisWeekTip?>, onShown: @escaping () -> Void) -> some View {
         popover(item: tip, arrowEdge: .top) { shown in
             HomeTipContent(tip: shown) {
                 HomeThisWeekTip.closed()
                 tip.wrappedValue = nil
             }
+            // The window can come during a view update, too early to set state.
+            .background { AppWindowReader { _ in Task { onShown() } } }
             .presentationCompactAdaptation(.popover)
         }
     }

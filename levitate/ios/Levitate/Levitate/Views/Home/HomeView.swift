@@ -73,6 +73,10 @@ struct HomeView: View {
     /// Blank space under Home's last section, so a short Home can scroll far enough.
     @State private var tipScrollRoom: CGFloat = 0
     @State private var thisWeekTip: HomeThisWeekTip?
+    /// How many times this visit has asked for the tip's popover.
+    @State private var tipAttempt = 0
+    /// The popover last asked for came up.
+    @State private var tipAppeared = false
     /// The height of the tip with its arrow, and some to spare.
     @ScaledMetric(relativeTo: .subheadline) private var tipRoom: CGFloat = 160
     /// The getting started checklist; nil until its first load answers, and
@@ -138,11 +142,12 @@ struct HomeView: View {
         ScrollViewReader { proxy in
             home
                 .onScrollPhaseChange { _, phase in
-                    if phase == .interacting && placesTip && tipSpace.hasScrolled { tipSpace.userScrolled = true }
+                    if phase == .interacting && tipVisit != nil && tipSpace.hasScrolled { tipSpace.userScrolled = true }
                 }
                 .background { ScreenDidAppearReader(perform: beginTipVisit) }
                 .task(id: tipVisit) { await offerTip() }
                 .task(id: tipSpace) { await placeTip(proxy) }
+                .task(id: tipAttempt) { await retryTip() }
         }
     }
 
@@ -371,6 +376,7 @@ struct HomeView: View {
         endTipVisit()
         tipSpace = TipSpace()
         tipScrollRoom = 0
+        tipAttempt = 0
         if ScreenTips.mayShowOnHome(userID: tourUserID) && !isPresenting { tipVisit = UUID() }
     }
 
@@ -398,7 +404,9 @@ struct HomeView: View {
         switch placement {
         case .show:
             placesTip = false
-            thisWeekTip = HomeThisWeekTip()
+            tipAppeared = false
+            tipAttempt += 1
+            thisWeekTip = ScreenTips.dropsHomeTip(attempt: tipAttempt) ? nil : HomeThisWeekTip()
         case .scroll(let anchor):
             tipScrollRoom = tipRoom
             // The added space has to be laid out before Home can scroll into it.
@@ -409,6 +417,18 @@ struct HomeView: View {
                 proxy.scrollTo(Self.thisWeekHeaderID, anchor: anchor)
             }
         }
+    }
+
+    /// Setting `thisWeekTip` only asks for the popover: should SwiftUI not
+    /// bring it up, nothing says so. One that isn't up within three seconds
+    /// is measured for and asked for again, as the next visit would.
+    private func retryTip() async {
+        guard let visit = tipVisit, ScreenTips.asksAgain(afterAttempt: tipAttempt) else { return }
+        await ScreenTips.wait(atMost: .seconds(3)) { tipAppeared }
+        guard !tipAppeared, !Task.isCancelled, tipVisit == visit else { return }
+        thisWeekTip = nil
+        tipSpace.measureAgain()
+        placesTip = true
     }
 
     /// A sheet, dialog or full-screen cover of Home's own is up.
@@ -1089,7 +1109,7 @@ struct HomeView: View {
                 }
                 .accessibilityLabel("Add to This Week")
                 .disabled(selection.isSelecting)
-                .homeTipPopover($thisWeekTip)
+                .homeTipPopover($thisWeekTip) { tipAppeared = true }
             }
             .background {
                 // Read only while the tip needs it: it changes on every frame of a scroll.

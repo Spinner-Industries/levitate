@@ -98,6 +98,35 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertTrue(dismissCard.isHittable, "Home scrolled with no tip to show")
     }
 
+    /// The first popover Home asks for never comes up: the same visit asks
+    /// again, with nothing touched.
+    func testHomesTipShowsOnTheSameVisitWhenItsFirstPopoverIsDropped() throws {
+        app.launchArguments = ["--ui-testing", "--ui-testing-onboarding", "--ui-testing-getting-started", "--ui-testing-tips"]
+        app.launchEnvironment["UI_TEST_PROFILE"] = "accepted"
+        app.launchEnvironment["UI_TEST_DROP_FIRST_TIP"] = "1"
+        app.launch()
+
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 30), "no tip on the first visit to Home")
+        let add = app.buttons["Add to This Week"]
+        XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
+
+        // Longer than Home waits for a popover: one that is up stays closed.
+        closeTip()
+        XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5), "Close left the tip")
+        XCTAssertFalse(homeTip.waitForExistence(timeout: 6), "the closed tip came back")
+    }
+
+    /// A tap outside the tip puts it away for the visit: Home asks again only
+    /// for a popover that never came up.
+    func testATipPutAwayByATapOutsideStaysAwayForTheVisit() throws {
+        app.launch()
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 10))
+
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5), "a tap outside left the tip")
+        XCTAssertFalse(homeTip.waitForExistence(timeout: 6), "the tip came back during the visit")
+    }
+
     func testHomeDoesNotScrollForADismissedTip() throws {
         app.launchArguments += ["--ui-testing-getting-started"]
         app.launch()
