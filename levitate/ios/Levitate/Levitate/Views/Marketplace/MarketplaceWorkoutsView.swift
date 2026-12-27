@@ -36,12 +36,13 @@ struct MarketplaceWorkoutsView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
+                InlineSearchBar(text: $searchText, prompt: "Search workouts")
+                    .padding(.horizontal, 8)
                 sportFilter
                 Divider()
             }
             .pinnedBarBackground()
         }
-        .searchable(text: $searchText, prompt: "Search workouts")
         .navigationDestination(for: Workout.self) { workout in
             MarketplaceWorkoutDetailView(workout: workout)
                 .onAppear(perform: LibraryProgressionsTip.used)
@@ -88,8 +89,6 @@ struct MarketplaceWorkoutsView: View {
             }
             .padding(.horizontal)
         }
-        // Outside the scroll view: one that touches the sub-tab bar above it
-        // extends up behind that bar.
         .padding(.vertical, 8)
     }
 
