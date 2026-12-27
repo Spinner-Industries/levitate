@@ -168,11 +168,13 @@ struct TipSpace: Equatable {
     var viewport = CGRect.zero
     /// The header and the tip, in the same coordinates; zero until they are laid out.
     var tip = CGRect.zero
+    /// The user is scrolling now; Home doesn't move under their finger.
+    var isUserScrolling = false
 
     /// Home stays put for a tip wholly on screen, or else scrolls it to the
     /// middle, or its header to the top when it is taller than the screen.
     var placement: Placement? {
-        guard viewport.height > 0, tip.height > 0 else { return nil }
+        guard viewport.height > 0, tip.height > 0, !isUserScrolling else { return nil }
         if tip.minY >= viewport.minY - 1 && tip.maxY <= viewport.maxY { return .stay }
         return .scroll(to: tip.height <= viewport.height ? .center : .top)
     }

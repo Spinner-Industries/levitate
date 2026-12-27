@@ -36,6 +36,16 @@ final class TipSpaceTests: XCTestCase {
         XCTAssertEqual(space(tipY: 320, height: 665).placement, .scroll(to: .top))
     }
 
+    func testHomeDoesNotScrollWhileTheUserDoes() {
+        for tipY: CGFloat in [400, 1100] {
+            var tipSpace = space(tipY: tipY)
+            tipSpace.isUserScrolling = true
+            XCTAssertNil(tipSpace.placement, "tip at \(tipY)")
+            tipSpace.isUserScrolling = false
+            XCTAssertNotNil(tipSpace.placement, "tip at \(tipY)")
+        }
+    }
+
     func testHomeDoesNotScrollBeforeTheTipIsMeasured() {
         XCTAssertNil(TipSpace().placement)
         XCTAssertNil(TipSpace(viewport: viewport).placement, "the week has not loaded")

@@ -135,10 +135,12 @@ struct HomeView: View {
     var body: some View {
         ScrollViewReader { proxy in
             home
+                .onScrollPhaseChange { _, phase in
+                    tipSpace.isUserScrolling = [.tracking, .interacting, .decelerating].contains(phase)
+                }
                 .background { ScreenDidAppearReader(perform: beginTipVisit) }
                 .task { await beginMissedTipVisit() }
-                .task(id: tipVisit) { await offerTip() }
-                .task(id: tipSpace) { await placeTip(proxy) }
+                .task(id: tipVisit) { await offerTip(proxy) }
         }
     }
 
@@ -388,28 +390,28 @@ struct HomeView: View {
         thisWeekTip = nil
     }
 
-    /// Puts the tip up, once the cards are in or have had their time: Home
-    /// never scrolls for a tip already dismissed or used.
-    private func offerTip() async {
+    /// Puts the tip up, once the cards are in or have had their time, then
+    /// scrolls once to a tip not wholly on screen: Home never scrolls for a
+    /// tip already dismissed or used. One task from start to end, so a tip that
+    /// keeps moving can delay the scroll but not start it over.
+    private func offerTip(_ proxy: ScrollViewProxy) async {
         guard let visit = tipVisit else { return }
         await ScreenTips.wait { cardsLoaded }
         guard await HomeThisWeekTip.isDue(), !Task.isCancelled, tipVisit == visit else { return }
         thisWeekTip = HomeThisWeekTip()
         placesTip = true
-    }
-
-    /// Scrolls once to a tip not wholly on screen. Runs again whenever the tip
-    /// moves, so it waits for the cards to settle and for the user to stop
-    /// scrolling.
-    private func placeTip(_ proxy: ScrollViewProxy) async {
-        guard placesTip, let placement = tipSpace.placement else { return }
-        try? await Task.sleep(for: .milliseconds(400))
-        guard placesTip, !Task.isCancelled else { return }
-        placesTip = false
-        if case .scroll(let anchor) = placement {
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
-                proxy.scrollTo(Self.thisWeekHeaderID, anchor: anchor)
+        while true {
+            await ScreenTips.settle { tipSpace }
+            guard placesTip, !Task.isCancelled, tipVisit == visit else { return }
+            // Nil until the tip is laid out, and while the user scrolls.
+            guard let placement = tipSpace.placement else { continue }
+            placesTip = false
+            if case .scroll(let anchor) = placement {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+                    proxy.scrollTo(Self.thisWeekHeaderID, anchor: anchor)
+                }
             }
+            return
         }
     }
 
