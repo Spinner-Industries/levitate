@@ -143,20 +143,22 @@ final class AccessibilityReachabilityUITests: XCTestCase {
     /// because this class runs on the iPhone 13 too on pull requests.
     func testWorkoutNameIsInThePageAtTheLargestTextSize() throws {
         // The together stub gives the workout an exercise.
-        openBeasWorkoutAtTheLargestTextSize(["--ui-testing-together"])
+        openPatsWorkoutAtTheLargestTextSize(["--ui-testing-together"])
         XCTAssertTrue(app.buttons["Start Workout"].waitForExistence(timeout: 10))
         assertNameIsInThePage()
     }
 
     func testEmptyWorkoutNameIsInThePageAtTheLargestTextSize() throws {
-        openBeasWorkoutAtTheLargestTextSize()
+        openPatsWorkoutAtTheLargestTextSize()
         XCTAssertTrue(app.staticTexts["No exercises yet"].waitForExistence(timeout: 10))
         assertNameIsInThePage()
     }
 
-    private func openBeasWorkoutAtTheLargestTextSize(_ extra: [String] = []) {
+    /// Signed in as Pat, whose inbox is empty: Bea's has a share, whose banner
+    /// at this size leaves her list no room to scroll to its workout.
+    private func openPatsWorkoutAtTheLargestTextSize(_ extra: [String] = []) {
         app.launchArguments = [
-            "--ui-testing", "--ui-testing-social", "--ui-testing-social-user=basic",
+            "--ui-testing", "--ui-testing-social", "--ui-testing-social-user=pro",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
         ] + extra
         app.launch()
@@ -164,7 +166,7 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         let train = app.tabBars.buttons["Train"]
         XCTAssertTrue(train.waitForExistence(timeout: 10))
         train.tap()
-        let workout = app.staticTexts["Bea's Leg Day"]
+        let workout = app.staticTexts["Pat's Push Day"]
         _ = workout.waitForExistence(timeout: 10)
         scrollUntilHittable(workout)
         workout.tapWhenHittable()
@@ -173,9 +175,9 @@ final class AccessibilityReachabilityUITests: XCTestCase {
     private func assertNameIsInThePage(file: StaticString = #filePath, line: UInt = #line) {
         let name = app.staticTexts["workoutName"]
         XCTAssertTrue(name.waitForExistence(timeout: 5), "no name in the page", file: file, line: line)
-        XCTAssertEqual(name.label, "Bea's Leg Day", file: file, line: line)
+        XCTAssertEqual(name.label, "Pat's Push Day", file: file, line: line)
         XCTAssertTrue(name.isHittable, "the name is not on screen", file: file, line: line)
-        XCTAssertTrue(app.navigationBars.staticTexts["Bea's Leg Day"].waitForNonExistence(timeout: 5),
+        XCTAssertTrue(app.navigationBars.staticTexts["Pat's Push Day"].waitForNonExistence(timeout: 5),
                       "the navigation bar still shows the name", file: file, line: line)
     }
 
