@@ -52,20 +52,21 @@ struct MarketplaceWorkoutsView: View {
     }
 
     private var contentArea: some View {
-        LoadStateView(workoutsState, failedTitle: "Couldn't Load Workouts", retry: load) { _ in
-            if filtered.isEmpty {
-                noMatches
-            } else {
-                List(filtered) { workout in
-                    NavigationLink(value: workout) {
-                        WorkoutMarketRow(workout: workout)
-                    }
-                    .cardListRow()
-                }
-                .listStyle(.plain)
+        // Always a list, with the other states over it: the large title goes
+        // with the scroll view when a change of state or sub-tab removes it.
+        List(filtered) { workout in
+            NavigationLink(value: workout) {
+                WorkoutMarketRow(workout: workout)
             }
-        } empty: {
-            noMatches
+            .cardListRow()
+        }
+        .listStyle(.plain)
+        .overlay {
+            LoadStateView(workoutsState, failedTitle: "Couldn't Load Workouts", retry: load) { _ in
+                if filtered.isEmpty { noMatches }
+            } empty: {
+                noMatches
+            }
         }
     }
 

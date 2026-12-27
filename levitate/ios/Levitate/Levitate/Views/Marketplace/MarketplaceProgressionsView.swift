@@ -55,35 +55,36 @@ struct MarketplaceProgressionsView: View {
 
     // MARK: - Content
 
-    @ViewBuilder
     private var contentArea: some View {
-        if isLoading && progressions.isEmpty {
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if let msg = loadError {
-            ContentUnavailableView(
-                "Couldn't Load",
-                systemImage: "exclamationmark.triangle",
-                description: Text(msg)
-            )
-        } else if filtered.isEmpty {
-            ContentUnavailableView(
-                "No Progressions",
-                systemImage: AppIcon.progression.systemImage,
-                description: Text(searchText.isEmpty
-                    ? (selectedCategory == nil
-                        ? "No marketplace progressions yet."
-                        : "No progressions for this category.")
-                    : "No results for \"\(searchText)\".")
-            )
-        } else {
-            List(filtered) { progression in
-                NavigationLink(value: progression) {
-                    ProgressionMarketRow(progression: progression)
-                }
-                .cardListRow()
+        // Always a list, with the other states over it: the large title goes
+        // with the scroll view when a change of state or sub-tab removes it.
+        List(loadError == nil ? filtered : []) { progression in
+            NavigationLink(value: progression) {
+                ProgressionMarketRow(progression: progression)
             }
-            .listStyle(.plain)
+            .cardListRow()
+        }
+        .listStyle(.plain)
+        .overlay {
+            if isLoading && progressions.isEmpty {
+                ProgressView()
+            } else if let msg = loadError {
+                ContentUnavailableView(
+                    "Couldn't Load",
+                    systemImage: "exclamationmark.triangle",
+                    description: Text(msg)
+                )
+            } else if filtered.isEmpty {
+                ContentUnavailableView(
+                    "No Progressions",
+                    systemImage: AppIcon.progression.systemImage,
+                    description: Text(searchText.isEmpty
+                        ? (selectedCategory == nil
+                            ? "No marketplace progressions yet."
+                            : "No progressions for this category.")
+                        : "No results for \"\(searchText)\".")
+                )
+            }
         }
     }
 

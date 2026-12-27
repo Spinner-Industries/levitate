@@ -49,7 +49,7 @@ final class LibraryTitleUITests: XCTestCase {
         XCTAssertTrue(app.buttons["subTab.Progressions"].isSelected)
         try assertLargeTitleIsDrawn(above: "Search progressions", on: "Progressions, reopened")
 
-        // Coaches has no search field.
+        // Coaches has no search field, and no rows here: its fetch fails.
         app.buttons["subTab.Coaches"].tap()
         XCTAssertTrue(app.searchFields["Search progressions"].waitForNonExistence(timeout: 5))
         try assertLargeTitleIsDrawn(on: "Coaches")
@@ -69,7 +69,8 @@ final class LibraryTitleUITests: XCTestCase {
         search.tap()
         search.typeText("zzqx")
         XCTAssertTrue(app.staticTexts["No results for \"zzqx\"."].waitForExistence(timeout: 5))
-        XCTAssertFalse(row.exists)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        try assertLargeTitleIsDrawn(above: "Search progressions", on: "Progressions with no results")
 
         search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
         XCTAssertTrue(row.waitForExistence(timeout: 5))
