@@ -48,6 +48,13 @@ struct WorkoutDetailView: View {
         size.isAccessibilitySize
     }
 
+    /// The navigation bar keeps its title to one line, which cuts a workout's name
+    /// to "QA 17 Worko…" at accessibility sizes, so the page opens with the name
+    /// there and the bar leaves it out.
+    static func showsNameInPage(at size: DynamicTypeSize) -> Bool {
+        size.isAccessibilitySize
+    }
+
     /// The Exercise Rest sheet's fixed height clips its field and footer at
     /// accessibility sizes, so it opens full height there.
     static func restSheetDetents(at size: DynamicTypeSize) -> Set<PresentationDetent> {
@@ -173,6 +180,10 @@ struct WorkoutDetailView: View {
         editPermission == "full" && (detail?.isOwned(by: userSession.profile?.id) ?? true)
     }
     private var displayName: String { detail?.name ?? initialName }
+    /// Only the loaded page shows the name itself; until then the bar keeps it.
+    private var removedBarItem: ToolbarDefaultItemKind? {
+        detail != nil && Self.showsNameInPage(at: dynamicTypeSize) ? .title : nil
+    }
     private var sessionDefaultMode: String { detail?.defaultSessionMode ?? initialWorkout?.defaultSessionMode ?? "youLead" }
     private var detailRootId: String { detail?.rootId ?? initialWorkout?.rootId ?? "" }
     private var lastUsedChoice: StartChoice? { SessionModeMemory.lastUsed(rootId: detailRootId) }
@@ -569,6 +580,7 @@ struct WorkoutDetailView: View {
         .navigationTitle(displayName)
         .bugReportToolbarItem()
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(removing: removedBarItem)
         .safeAreaInset(edge: .top) {
             if let guideUserID {
                 FirstWorkoutGuideStrip(userID: guideUserID, workoutRootID: detailRootId)
@@ -781,21 +793,32 @@ struct WorkoutDetailView: View {
     @ViewBuilder
     private func exerciseList(_ detail: WorkoutDetail) -> some View {
         if detail.exercises.isEmpty && detail.supersets.isEmpty {
-            VStack(spacing: 16) {
-                Spacer()
-                Image(systemName: "plus.circle")
-                    .resizable().scaledToFit()
-                    .frame(width: 48, height: 48)
-                    .foregroundStyle(.secondary)
-                Text("No exercises yet")
-                    .font(.title3.bold())
-                Text("Tap + to add your first exercise.")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                Spacer()
+            if Self.showsNameInPage(at: dynamicTypeSize) {
+                // Scrolls, so a long name can't squeeze the text below it.
+                ScrollView {
+                    VStack(spacing: 16) {
+                        Self.nameHeader(detail.name)
+                        noExercisesMessage
+                    }
+                    .padding()
+                }
+            } else {
+                VStack(spacing: 16) {
+                    Spacer()
+                    noExercisesMessage
+                    Spacer()
+                }
+                .padding()
             }
-            .padding()
         } else {
             List {
+                if Self.showsNameInPage(at: dynamicTypeSize) {
+                    Section {
+                        Self.nameHeader(detail.name)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
                 if scheduledWorkout != nil {
                     scheduledSection
                 }
@@ -907,6 +930,28 @@ struct WorkoutDetailView: View {
                 movements = Movement.ordered(await MovementCache.shared.movements(ids: Set(ids)), by: ids)
             }
         }
+    }
+
+    /// The workout's name in the page, wrapping to as many lines as it needs.
+    static func nameHeader(_ name: String) -> some View {
+        Text(name)
+            .font(.title2.bold())
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("workoutName")
+    }
+
+    @ViewBuilder
+    private var noExercisesMessage: some View {
+        Image(systemName: "plus.circle")
+            .resizable().scaledToFit()
+            .frame(width: 48, height: 48)
+            .foregroundStyle(.secondary)
+        Text("No exercises yet")
+            .font(.title3.bold())
+        Text("Tap + to add your first exercise.")
+            .font(.subheadline).foregroundStyle(.secondary)
     }
 
     // Schedule context header — date, week/day, notes, and completion status. Only
