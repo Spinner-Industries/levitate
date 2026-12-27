@@ -27,6 +27,7 @@ final class ScreenTipsUITests: XCTestCase {
         let add = app.buttons["Add to This Week"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         XCTAssertTrue(homeTip.waitForExistence(timeout: 10), "no tip on Home")
+        XCTAssertTrue(homeTip.waitUntilStill(), "the tip is not on screen")
         XCTAssertTrue(app.staticTexts[homeTipMessage].exists, "the tip's sentence is not read")
         XCTAssertFalse(homeTip.frame.intersects(add.frame), "the tip covers its button")
         XCTAssertFalse(app.staticTexts[homeTipMessage].frame.intersects(add.frame), "the tip covers its button")
@@ -39,6 +40,7 @@ final class ScreenTipsUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(homeTip.waitForExistence(timeout: 15), "no tip on Home")
+        XCTAssertTrue(homeTip.waitUntilStill(), "Home did not scroll to the tip")
         let message = app.staticTexts[homeTipMessage]
         let add = app.buttons["Add to This Week"]
         let close = app.buttons["Close"].firstMatch
@@ -60,9 +62,32 @@ final class ScreenTipsUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(homeTip.waitForExistence(timeout: 20), "no tip on the launch's first visit to Home")
+        XCTAssertTrue(homeTip.waitUntilStill(), "Home did not scroll to the tip")
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Plan your week'")).count, 1, "more than one tip")
         let add = app.buttons["Add to This Week"]
         XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
+    }
+
+    /// A Home as full as a long-time user's: cards above This Week, and
+    /// friends' posts and studies under it. The tip shows, is the only one,
+    /// and stays for as long as the user stays on Home.
+    func testHomesTipShowsAndStaysOnAFullHome() throws {
+        app.launchArguments = ["--ui-testing", "--ui-testing-onboarding", "--ui-testing-getting-started",
+                               "--ui-testing-social", "--ui-testing-science", "--ui-testing-tips"]
+        app.launchEnvironment["UI_TEST_PROFILE"] = "accepted"
+        app.launchEnvironment["UI_TEST_WITHOUT_TIPKIT"] = "1"
+        app.launch()
+
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 20), "no tip on Home")
+        XCTAssertTrue(homeTip.waitUntilStill(), "Home did not scroll to the tip")
+        XCTAssertTrue(app.buttons["science-see-all"].exists, "Home has nothing under This Week")
+        let add = app.buttons["Add to This Week"]
+        XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
+        XCTAssertLessThanOrEqual(app.staticTexts[homeTipMessage].frame.maxY, app.tabBars.firstMatch.frame.minY,
+                                 "the tip runs behind the tab bar")
+
+        XCTAssertFalse(homeTip.waitForNonExistence(timeout: 5), "the tip went away by itself")
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Plan your week'")).count, 1, "more than one tip")
     }
 
     /// A fresh install's first launch, where TipKit never calls the tip
@@ -73,6 +98,7 @@ final class ScreenTipsUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(homeTip.waitForExistence(timeout: 20), "no tip on Home")
+        XCTAssertTrue(homeTip.waitUntilStill(), "Home did not scroll to the tip")
         let message = app.staticTexts[homeTipMessage]
         let add = app.buttons["Add to This Week"]
         let close = app.buttons["Close"].firstMatch

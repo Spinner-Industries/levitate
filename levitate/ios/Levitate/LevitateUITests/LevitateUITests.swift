@@ -32,6 +32,20 @@ extension XCUIElement {
         _ = XCTWaiter().wait(for: [hittable], timeout: timeout)
         tap()
     }
+
+    /// Waits until the element is hittable and has stopped moving, for a test
+    /// that reads its frame: Home's tip exists just before Home scrolls to it.
+    func waitUntilStill(timeout: TimeInterval = 10) -> Bool {
+        let deadline = Date(timeIntervalSinceNow: timeout)
+        var last = CGRect.null
+        while Date() < deadline {
+            let current = exists ? frame : .null
+            if !current.isNull, current == last, isHittable { return true }
+            last = current
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5))
+        }
+        return false
+    }
 }
 
 extension XCUIApplication {

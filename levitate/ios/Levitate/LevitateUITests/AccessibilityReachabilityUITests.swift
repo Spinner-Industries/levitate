@@ -116,6 +116,7 @@ final class AccessibilityReachabilityUITests: XCTestCase {
 
         let title = app.staticTexts["Plan your week"]
         XCTAssertTrue(title.waitForExistence(timeout: 20), "no tip on the first visit to Home")
+        XCTAssertTrue(title.waitUntilStill(), "Home did not scroll to the tip")
         let message = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'A This Week entry takes'")).firstMatch
         let close = app.buttons["Close"].firstMatch
         XCTAssertTrue(message.exists, "no message")

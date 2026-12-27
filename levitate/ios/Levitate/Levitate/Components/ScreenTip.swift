@@ -2,10 +2,10 @@ import SwiftUI
 import TipKit
 import UIKit
 
-/// Home's tip, on the This Week header's + button. Home shows it in a popover
-/// of its own (`homeTipPopover`) and keeps its dismissal in `ScreenTips`: on a
-/// fresh install's first launch TipKit can call it pending the whole time, and
-/// `popoverTip` shows nothing until a tip is available.
+/// Home's tip, under the This Week header's + button. Home draws it in place
+/// (`HomeTipBubble`) and keeps its dismissal in `ScreenTips`: on a fresh
+/// install's first launch TipKit can call it pending the whole time, and a
+/// popover the system does not present leaves the visit with no tip.
 struct HomeThisWeekTip: Tip {
     let id: String
 
@@ -157,45 +157,27 @@ struct IntegrationsConnectTip: Tip {
     }
 }
 
-/// The room Home's tip has under the This Week header. A tip's popover dims
-/// and blocks the screen, so the header has to be in place before it shows.
-struct TipSpace: Equatable {
-    enum Placement: Equatable {
-        case show
-        case scroll(to: UnitPoint)
-    }
-
-    /// The screen between the navigation bar and the tab bar.
-    var viewport = CGRect.zero
-    /// The control's row, in the same coordinates; zero until it is laid out.
-    var header = CGRect.zero
-    var hasScrolled = false
-
-    /// Shows a tip that needs `room` under the header where it is, or else
-    /// scrolls once: to the middle, or to the top for a tip too tall for that.
-    func placement(room: CGFloat) -> Placement? {
-        guard viewport.height > 0, header.height > 0 else { return nil }
-        // Scrolled away again by the user: the tip waits for its button.
-        if hasScrolled { return viewport.intersects(header) ? .show : nil }
-        let isBelowTheTop = header.minY >= viewport.minY - 1
-        if isBelowTheTop && viewport.maxY - header.maxY >= room { return .show }
-        return .scroll(to: (viewport.height - header.height) / 2 >= room ? .center : .top)
-    }
-}
-
-/// Home's tip as TipKit lays one out: the title, the message and Close.
-private struct HomeTipContent: View {
+/// Home's tip as TipKit lays one out: the title, the message and Close, in a
+/// bubble whose arrow points up at the + at the trailing end of the row above.
+struct HomeTipBubble: View {
     let tip: HomeThisWeekTip
     let onClose: () -> Void
+    /// From the bubble's trailing edge, so that the arrow is centred under +.
+    @ScaledMetric(relativeTo: .body) private var arrowInset: CGFloat = 10
 
     var body: some View {
-        // The largest text sizes can need more height than the screen has.
-        ViewThatFits(in: .vertical) {
+        VStack(alignment: .trailing, spacing: 0) {
+            TipArrow()
+                .fill(Color.Theme.accent.opacity(0.5))
+                .frame(width: 16, height: 8)
+                .padding(.trailing, arrowInset)
+                .accessibilityHidden(true)
             content
-            ScrollView { content }
+                .cardStyle(.emphasised())
         }
-        // Fits the narrowest iPhone, 375 points, with the popover's margins.
-        .frame(width: 320)
+        // Past the row's end, to leave the bubble's corner room beside the arrow.
+        .padding(.horizontal, -Theme.Spacing.small)
+        .accessibilityElement(children: .contain)
     }
 
     private var content: some View {
@@ -223,19 +205,18 @@ private struct HomeTipContent: View {
     }
 }
 
-extension View {
-    /// Shows Home's tip under this control while `tip` is set. Close ends it
-    /// for good; a tap outside puts it away until the next visit.
-    func homeTipPopover(_ tip: Binding<HomeThisWeekTip?>) -> some View {
-        popover(item: tip, arrowEdge: .top) { shown in
-            HomeTipContent(tip: shown) {
-                HomeThisWeekTip.closed()
-                tip.wrappedValue = nil
-            }
-            .presentationCompactAdaptation(.popover)
+private struct TipArrow: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
         }
     }
+}
 
+extension View {
     /// Anchors a screen's tip to this control for the visit it was given
     /// for; nil leaves the control as it is. `arrowEdge` is the tip's edge
     /// that points at the control.
