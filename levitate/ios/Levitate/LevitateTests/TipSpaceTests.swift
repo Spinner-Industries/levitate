@@ -9,8 +9,9 @@ final class TipSpaceTests: XCTestCase {
     /// An iPhone 13's Home between its navigation bar and tab bar.
     private let viewport = CGRect(x: 0, y: 97, width: 390, height: 664)
 
-    private func space(headerY: CGFloat, hasScrolled: Bool = false) -> TipSpace {
-        TipSpace(viewport: viewport, header: CGRect(x: 16, y: headerY, width: 358, height: 24), hasScrolled: hasScrolled)
+    private func space(headerY: CGFloat, hasScrolled: Bool = false, userScrolled: Bool = false) -> TipSpace {
+        TipSpace(viewport: viewport, header: CGRect(x: 16, y: headerY, width: 358, height: 24),
+                 hasScrolled: hasScrolled, userScrolled: userScrolled)
     }
 
     func testAHeaderWithRoomUnderItShowsTheTipWhereItIs() {
@@ -38,9 +39,21 @@ final class TipSpaceTests: XCTestCase {
         XCTAssertEqual(space(headerY: 97, hasScrolled: true).placement(room: 900), .show, "a tip taller than the screen still shows")
     }
 
+    /// The header can still be measured where it was before Home scrolled to it.
+    func testAHeaderNotMeasuredAgainAfterHomesScrollStillShowsTheTip() {
+        var tipSpace = space(headerY: 1100)
+        XCTAssertEqual(tipSpace.placement(room: 160), .scroll(to: .center))
+        tipSpace.hasScrolled = true
+        XCTAssertEqual(tipSpace.placement(room: 160), .show)
+    }
+
     func testAHeaderTheUserScrolledAwayHoldsTheTipBack() {
-        XCTAssertNil(space(headerY: -200, hasScrolled: true).placement(room: 160), "above the screen")
-        XCTAssertNil(space(headerY: 1100, hasScrolled: true).placement(room: 160), "below the screen")
+        XCTAssertNil(space(headerY: -200, hasScrolled: true, userScrolled: true).placement(room: 160), "above the screen")
+        XCTAssertNil(space(headerY: 1100, hasScrolled: true, userScrolled: true).placement(room: 160), "below the screen")
+    }
+
+    func testAHeaderTheUserLeftOnScreenShowsTheTip() {
+        XCTAssertEqual(space(headerY: 300, hasScrolled: true, userScrolled: true).placement(room: 160), .show)
     }
 
     func testNothingIsPlacedBeforeTheHeaderIsMeasured() {
