@@ -2,9 +2,10 @@ import SwiftUI
 import UIKit
 
 /// A system search bar laid out in the view itself, for a list shown under a
-/// sub-tab bar. `.searchable` there never reaches the navigation bar: Train
-/// swaps its sub-tabs' views under a `switch`, and the stack only takes search
-/// from its root content, so the field never appeared.
+/// sub-tab bar. `.searchable` there fails: Train and Library swap their
+/// sub-tabs' views under a `switch`, and the stack only takes search from its
+/// root content. In Train the field never appeared; in Library a change of
+/// sub-tab blanked the large title, and later the field (#293).
 struct InlineSearchBar: UIViewRepresentable {
     @Binding var text: String
     let prompt: String

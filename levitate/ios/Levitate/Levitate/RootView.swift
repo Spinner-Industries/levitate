@@ -604,6 +604,27 @@ extension Workout {
     )
 }
 
+extension Progression {
+    static let uiTestFixture = Progression(
+        id: "fixture-progression",
+        rootId: "fixture-progression",
+        version: 1,
+        name: "Test Progression",
+        description: nil,
+        goal: nil,
+        category: "full body",
+        difficulty: "beginner",
+        totalWeeks: 4,
+        workoutsPerWeek: 3,
+        source: "marketplace",
+        structure: "{}",
+        icon: nil,
+        isMarketplace: true,
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: "2026-01-01T00:00:00Z"
+    )
+}
+
 extension Sport {
     static let uiTestFixtures = [
         Sport(id: "fixture-cycling", name: "cycling", label: "Cycling", sortOrder: 0, isActive: true),
