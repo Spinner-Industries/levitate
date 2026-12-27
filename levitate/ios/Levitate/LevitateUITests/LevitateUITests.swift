@@ -33,18 +33,16 @@ extension XCUIElement {
         tap()
     }
 
-    /// Waits until the element is hittable and has stopped moving, for a test
-    /// that reads its frame: Home's tip exists just before Home scrolls to it.
-    func waitUntilStill(timeout: TimeInterval = 10) -> Bool {
-        let deadline = Date(timeIntervalSinceNow: timeout)
+    /// Waits up to `timeout` for the element to stop moving with its bottom
+    /// edge no lower than `bottom`, as after its screen scrolls to it.
+    func waitToSettle(above bottom: CGFloat, timeout: TimeInterval = 10) -> Bool {
         var last = CGRect.null
-        while Date() < deadline {
-            let current = exists ? frame : .null
-            if !current.isNull, current == last, isHittable { return true }
-            last = current
-            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5))
-        }
-        return false
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let frame = self.frame
+            defer { last = frame }
+            return frame == last && frame.maxY <= bottom
+        }, object: nil)
+        return XCTWaiter().wait(for: [settled], timeout: timeout) == .completed
     }
 }
 

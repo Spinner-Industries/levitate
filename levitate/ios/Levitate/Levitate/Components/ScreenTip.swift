@@ -2,10 +2,10 @@ import SwiftUI
 import TipKit
 import UIKit
 
-/// Home's tip, under the This Week header's + button. Home draws it in place
-/// (`HomeTipBubble`) and keeps its dismissal in `ScreenTips`: on a fresh
-/// install's first launch TipKit can call it pending the whole time, and a
-/// popover the system does not present leaves the visit with no tip.
+/// Home's tip, under the This Week header and its + button. Home lays it out
+/// as a card of its own (`HomeTipCard`) and keeps its dismissal in
+/// `ScreenTips`: on a fresh install's first launch TipKit can call it pending
+/// the whole time, and shows nothing until a tip is available.
 struct HomeThisWeekTip: Tip {
     let id: String
 
@@ -157,27 +157,47 @@ struct IntegrationsConnectTip: Tip {
     }
 }
 
-/// Home's tip as TipKit lays one out: the title, the message and Close, in a
-/// bubble whose arrow points up at the + at the trailing end of the row above.
-struct HomeTipBubble: View {
+/// Where the This Week header and Home's tip under it are on screen.
+struct TipSpace: Equatable {
+    enum Placement: Equatable {
+        case stay
+        case scroll(to: UnitPoint)
+    }
+
+    /// The screen between the navigation bar and the tab bar.
+    var viewport = CGRect.zero
+    /// The header and the tip, in the same coordinates; zero until they are laid out.
+    var tip = CGRect.zero
+
+    /// Home stays put for a tip wholly on screen, or else scrolls it to the
+    /// middle, or its header to the top when it is taller than the screen.
+    var placement: Placement? {
+        guard viewport.height > 0, tip.height > 0 else { return nil }
+        if tip.minY >= viewport.minY - 1 && tip.maxY <= viewport.maxY { return .stay }
+        return .scroll(to: tip.height <= viewport.height ? .center : .top)
+    }
+}
+
+/// Home's tip as TipKit lays one out: the title, the message and Close, under
+/// an arrow that points up at the + at the trailing end of the row above.
+struct HomeTipCard: View {
     let tip: HomeThisWeekTip
     let onClose: () -> Void
-    /// From the bubble's trailing edge, so that the arrow is centred under +.
+    /// From the card's trailing edge, so that the arrow is centred under +.
     @ScaledMetric(relativeTo: .body) private var arrowInset: CGFloat = 10
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
             TipArrow()
-                .fill(Color.Theme.accent.opacity(0.5))
+                .fill(CardStyle.emphasised().stroke)
                 .frame(width: 16, height: 8)
                 .padding(.trailing, arrowInset)
                 .accessibilityHidden(true)
             content
                 .cardStyle(.emphasised())
         }
-        // Past the row's end, to leave the bubble's corner room beside the arrow.
+        // Past the row's end, to leave the card's corner room beside the arrow.
         .padding(.horizontal, -Theme.Spacing.small)
-        .accessibilityElement(children: .contain)
     }
 
     private var content: some View {

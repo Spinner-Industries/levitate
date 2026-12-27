@@ -55,6 +55,34 @@ final class WorkoutDetailLayoutTests: XCTestCase {
                              "the chip should need a second line at this width")
     }
 
+    /// The navigation bar keeps its title to one line, which cut a workout's name
+    /// to "QA 17 Worko…" at the largest text size (#285): at accessibility sizes
+    /// the page itself shows the name.
+    func testNameMovesIntoThePageOnlyAtAccessibilitySizes() {
+        for size in standardSizes {
+            XCTAssertFalse(WorkoutDetailView.showsNameInPage(at: size), "\(size)")
+        }
+        for size in accessibilitySizes {
+            XCTAssertTrue(WorkoutDetailView.showsNameInPage(at: size), "\(size)")
+        }
+    }
+
+    /// The name in the page wraps, and keeps every line when offered less height.
+    @MainActor
+    func testNameInThePageWrapsInsteadOfTruncating() {
+        let rowWidth: CGFloat = 320
+        for size in accessibilitySizes {
+            let name = WorkoutDetailView.nameHeader("QA 17 Workout page large text").dynamicTypeSize(size)
+            XCTAssertEqual(renderedHeight(of: name, width: rowWidth, height: 20),
+                           renderedHeight(of: name, width: rowWidth, height: nil),
+                           accuracy: 0.5, "\(size)")
+        }
+        let largest = WorkoutDetailView.nameHeader("QA 17 Workout page large text").dynamicTypeSize(.accessibility5)
+        XCTAssertGreaterThan(renderedHeight(of: largest, width: rowWidth, height: 20),
+                             renderedHeight(of: largest, width: 2000, height: nil) * 1.5,
+                             "the name should need a second line at this width")
+    }
+
     /// The height `view` takes when offered `width` by `height`.
     @MainActor
     private func renderedHeight(of view: some View, width: CGFloat, height: CGFloat?) -> CGFloat {

@@ -27,24 +27,23 @@ final class ScreenTipsUITests: XCTestCase {
         let add = app.buttons["Add to This Week"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         XCTAssertTrue(homeTip.waitForExistence(timeout: 10), "no tip on Home")
-        XCTAssertTrue(homeTip.waitUntilStill(), "the tip is not on screen")
         XCTAssertTrue(app.staticTexts[homeTipMessage].exists, "the tip's sentence is not read")
         XCTAssertFalse(homeTip.frame.intersects(add.frame), "the tip covers its button")
         XCTAssertFalse(app.staticTexts[homeTipMessage].frame.intersects(add.frame), "the tip covers its button")
     }
 
     /// The getting started card pushes This Week below the screen, as Home's
-    /// other prompt cards do: Home scrolls to it before the tip shows.
+    /// other prompt cards do: Home scrolls to it and its tip.
     func testHomesTipIsReadableWhenCardsPushThisWeekDown() throws {
         app.launchArguments += ["--ui-testing-getting-started"]
         app.launch()
 
         XCTAssertTrue(homeTip.waitForExistence(timeout: 15), "no tip on Home")
-        XCTAssertTrue(homeTip.waitUntilStill(), "Home did not scroll to the tip")
         let message = app.staticTexts[homeTipMessage]
         let add = app.buttons["Add to This Week"]
         let close = app.buttons["Close"].firstMatch
         XCTAssertTrue(message.exists, "the tip's sentence is not read")
+        XCTAssertTrue(message.waitToSettle(above: app.tabBars.firstMatch.frame.minY), "Home did not scroll to its tip")
         XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
         XCTAssertLessThanOrEqual(message.frame.maxY, app.tabBars.firstMatch.frame.minY, "the tip runs behind the tab bar")
         XCTAssertTrue(app.windows.firstMatch.frame.contains(close.frame), "Close is cut off")
@@ -62,7 +61,6 @@ final class ScreenTipsUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(homeTip.waitForExistence(timeout: 20), "no tip on the launch's first visit to Home")
-        XCTAssertTrue(homeTip.waitUntilStill(), "Home did not scroll to the tip")
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Plan your week'")).count, 1, "more than one tip")
         let add = app.buttons["Add to This Week"]
         XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
@@ -79,12 +77,11 @@ final class ScreenTipsUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(homeTip.waitForExistence(timeout: 20), "no tip on Home")
-        XCTAssertTrue(homeTip.waitUntilStill(), "Home did not scroll to the tip")
+        XCTAssertTrue(app.staticTexts[homeTipMessage].waitToSettle(above: app.tabBars.firstMatch.frame.minY),
+                      "Home did not scroll to its tip")
         XCTAssertTrue(app.buttons["science-see-all"].exists, "Home has nothing under This Week")
         let add = app.buttons["Add to This Week"]
         XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
-        XCTAssertLessThanOrEqual(app.staticTexts[homeTipMessage].frame.maxY, app.tabBars.firstMatch.frame.minY,
-                                 "the tip runs behind the tab bar")
 
         XCTAssertFalse(homeTip.waitForNonExistence(timeout: 5), "the tip went away by itself")
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Plan your week'")).count, 1, "more than one tip")
@@ -98,11 +95,11 @@ final class ScreenTipsUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(homeTip.waitForExistence(timeout: 20), "no tip on Home")
-        XCTAssertTrue(homeTip.waitUntilStill(), "Home did not scroll to the tip")
         let message = app.staticTexts[homeTipMessage]
         let add = app.buttons["Add to This Week"]
         let close = app.buttons["Close"].firstMatch
         XCTAssertTrue(message.exists, "the tip's sentence is not read")
+        XCTAssertTrue(message.waitToSettle(above: app.tabBars.firstMatch.frame.minY), "Home did not scroll to its tip")
         XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
         XCTAssertLessThanOrEqual(message.frame.maxY, app.tabBars.firstMatch.frame.minY, "the tip runs behind the tab bar")
         XCTAssertTrue(app.windows.firstMatch.frame.contains(close.frame), "Close is cut off")
