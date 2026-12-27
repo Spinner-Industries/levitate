@@ -106,16 +106,18 @@ final class AccessibilityReachabilityUITests: XCTestCase {
 
     /// Home's tip on a fresh install's first visit, signed in, where TipKit
     /// never calls it available: its title, message and Close are whole,
-    /// between This Week's + and the tab bar. Here because this class runs on
-    /// the iPhone 13 too on pull requests.
+    /// between This Week's + and the tab bar. The profile takes a moment, as
+    /// over a network, so the tabs mount in a window already on screen. Here
+    /// because this class runs on the iPhone 13 too on pull requests.
     func testHomesFirstVisitTipIsWhollyOnScreen() throws {
         app.launchArguments = ["--ui-testing", "--ui-testing-onboarding", "--ui-testing-getting-started", "--ui-testing-tips"]
         app.launchEnvironment["UI_TEST_PROFILE"] = "accepted"
+        app.launchEnvironment["UI_TEST_PROFILE_DELAY"] = "3"
         app.launchEnvironment["UI_TEST_WITHOUT_TIPKIT"] = "1"
         app.launch()
 
         let title = app.staticTexts["Plan your week"]
-        XCTAssertTrue(title.waitForExistence(timeout: 20), "no tip on the first visit to Home")
+        XCTAssertTrue(title.waitForExistence(timeout: 30), "no tip on the first visit to Home")
         let message = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'A This Week entry takes'")).firstMatch
         let close = app.buttons["Close"].firstMatch
         XCTAssertTrue(message.exists, "no message")

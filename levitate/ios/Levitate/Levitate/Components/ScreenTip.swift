@@ -272,6 +272,10 @@ extension View {
 /// screen: `onAppear` comes before a tab's navigation bar is back in the
 /// window, too early for a tip on a bar button.
 struct ScreenDidAppearReader: UIViewControllerRepresentable {
+    /// `UI_TEST_WITHOUT_DID_APPEAR=1` never runs `perform`, for a test of what
+    /// a screen does without it.
+    static let isMissed = ProcessInfo.processInfo.environment["UI_TEST_WITHOUT_DID_APPEAR"] == "1"
+
     let perform: () -> Void
 
     func makeUIViewController(context: Context) -> ReaderController {
@@ -290,7 +294,7 @@ struct ScreenDidAppearReader: UIViewControllerRepresentable {
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-            perform?()
+            if !ScreenDidAppearReader.isMissed { perform?() }
         }
     }
 }

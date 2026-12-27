@@ -65,6 +65,19 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
     }
 
+    /// Nothing begins the visit as Home comes on screen: the same visit still
+    /// gets its tip, once, with nothing touched.
+    func testHomesTipShowsOnTheFirstVisitWhenDidAppearIsMissed() throws {
+        app.launchArguments += ["--ui-testing-getting-started"]
+        app.launchEnvironment["UI_TEST_WITHOUT_DID_APPEAR"] = "1"
+        app.launch()
+
+        XCTAssertTrue(homeTip.waitForExistence(timeout: 20), "no tip on the first visit to Home")
+        closeTip()
+        XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5), "Close left the tip")
+        XCTAssertFalse(homeTip.waitForExistence(timeout: 3), "the closed tip came back")
+    }
+
     /// A fresh install's first launch, where TipKit never calls the tip
     /// available: Home shows it, and keeps it closed, all the same.
     func testHomesTipShowsAndStaysClosedWhenTipKitNeverMakesItAvailable() throws {
