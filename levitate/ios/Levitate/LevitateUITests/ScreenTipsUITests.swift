@@ -33,7 +33,7 @@ final class ScreenTipsUITests: XCTestCase {
     }
 
     /// The getting started card pushes This Week below the screen, as Home's
-    /// other prompt cards do: Home scrolls to it before the tip shows.
+    /// other prompt cards do: Home scrolls to it and its tip.
     func testHomesTipIsReadableWhenCardsPushThisWeekDown() throws {
         app.launchArguments += ["--ui-testing-getting-started"]
         app.launch()
@@ -43,6 +43,7 @@ final class ScreenTipsUITests: XCTestCase {
         let add = app.buttons["Add to This Week"]
         let close = app.buttons["Close"].firstMatch
         XCTAssertTrue(message.exists, "the tip's sentence is not read")
+        XCTAssertTrue(message.waitToSettle(above: app.tabBars.firstMatch.frame.minY), "Home did not scroll to its tip")
         XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
         XCTAssertLessThanOrEqual(message.frame.maxY, app.tabBars.firstMatch.frame.minY, "the tip runs behind the tab bar")
         XCTAssertTrue(app.windows.firstMatch.frame.contains(close.frame), "Close is cut off")
@@ -77,6 +78,7 @@ final class ScreenTipsUITests: XCTestCase {
         let add = app.buttons["Add to This Week"]
         let close = app.buttons["Close"].firstMatch
         XCTAssertTrue(message.exists, "the tip's sentence is not read")
+        XCTAssertTrue(message.waitToSettle(above: app.tabBars.firstMatch.frame.minY), "Home did not scroll to its tip")
         XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
         XCTAssertLessThanOrEqual(message.frame.maxY, app.tabBars.firstMatch.frame.minY, "the tip runs behind the tab bar")
         XCTAssertTrue(app.windows.firstMatch.frame.contains(close.frame), "Close is cut off")

@@ -285,18 +285,18 @@ final class ScreenTipsTests: XCTestCase {
         XCTAssertLessThan(ContinuousClock.now - started, .seconds(30))
     }
 
-    func testHomesTipWaitsForTheHeaderToHoldStill() async {
+    func testHomesScrollWaitsForTheTipToHoldStill() async {
         var reads = 0
         // Moves for its first five reads, then stays put.
         await ScreenTips.settle(for: .milliseconds(200), atMost: .seconds(60)) {
             reads += 1
             return min(reads, 5)
         }
-        XCTAssertGreaterThan(reads, 5, "it did not wait for the header to stop")
+        XCTAssertGreaterThan(reads, 5, "it did not wait for the tip to stop")
     }
 
-    /// A header that never stops moving once kept the tip away for good.
-    func testHomesTipStopsWaitingForAHeaderThatNeverHoldsStill() async {
+    /// A tip that never stops moving would otherwise hold the scroll off for good.
+    func testHomesScrollStopsWaitingForATipThatNeverHoldsStill() async {
         var reads = 0
         let started = ContinuousClock.now
         await ScreenTips.settle(for: .seconds(30), atMost: .milliseconds(300)) {
@@ -307,7 +307,7 @@ final class ScreenTipsTests: XCTestCase {
         XCTAssertLessThan(ContinuousClock.now - started, .seconds(20))
     }
 
-    func testHomesTipStopsSettlingWhenTheVisitEnds() async {
+    func testHomesScrollStopsWaitingWhenTheVisitEnds() async {
         let started = ContinuousClock.now
         let visit = Task { await ScreenTips.settle(for: .seconds(60), atMost: .seconds(60)) { 0 } }
         visit.cancel()

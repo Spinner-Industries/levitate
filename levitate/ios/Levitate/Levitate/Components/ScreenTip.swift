@@ -2,10 +2,10 @@ import SwiftUI
 import TipKit
 import UIKit
 
-/// Home's tip, on the This Week header's + button. Home lays it out itself
-/// (`HomeTipCallout`) and keeps its dismissal in `ScreenTips`: on a fresh
-/// install's first launch TipKit can call it pending the whole time, and
-/// `popoverTip` shows nothing until a tip is available.
+/// Home's tip, under the This Week header and its + button. Home lays it out
+/// as a card of its own (`HomeTipCard`) and keeps its dismissal in
+/// `ScreenTips`: on a fresh install's first launch TipKit can call it pending
+/// the whole time, and shows nothing until a tip is available.
 struct HomeThisWeekTip: Tip {
     let id: String
 
@@ -157,76 +157,57 @@ struct IntegrationsConnectTip: Tip {
     }
 }
 
-/// The room Home's tip has under the This Week header, so that the header and
-/// the whole tip are on screen when it shows.
+/// Where the This Week header and Home's tip under it are on screen.
 struct TipSpace: Equatable {
     enum Placement: Equatable {
-        case show
+        case stay
         case scroll(to: UnitPoint)
     }
 
     /// The screen between the navigation bar and the tab bar.
     var viewport = CGRect.zero
-    /// The control's row, in the same coordinates; zero until it is laid out.
-    var header = CGRect.zero
-    /// Home has scrolled to the header.
-    var hasScrolled = false
-    /// The user has scrolled since.
-    var userScrolled = false
+    /// The header and the tip, in the same coordinates; zero until they are laid out.
+    var tip = CGRect.zero
     /// The user is scrolling now; Home doesn't move under their finger.
     var isUserScrolling = false
 
-    /// Shows a tip that needs `room` under the header where it is, or else
-    /// scrolls once: to the middle, or to the top for a tip too tall for that.
-    func placement(room: CGFloat) -> Placement? {
-        guard viewport.height > 0, header.height > 0, !isUserScrolling else { return nil }
-        // Home's own scroll put the header on screen, even if it has yet to be
-        // measured there. Scrolled away again by the user: the tip waits for its button.
-        if hasScrolled { return userScrolled && !viewport.intersects(header) ? nil : .show }
-        let isBelowTheTop = header.minY >= viewport.minY - 1
-        if isBelowTheTop && viewport.maxY - header.maxY >= room { return .show }
-        return .scroll(to: (viewport.height - header.height) / 2 >= room ? .center : .top)
+    /// Home stays put for a tip wholly on screen, or else scrolls it to the
+    /// middle, or its header to the top when it is taller than the screen.
+    var placement: Placement? {
+        guard viewport.height > 0, tip.height > 0, !isUserScrolling else { return nil }
+        if tip.minY >= viewport.minY - 1 && tip.maxY <= viewport.maxY { return .stay }
+        return .scroll(to: tip.height <= viewport.height ? .center : .top)
     }
 }
 
-/// Home's tip: the title, the message and Close, with an arrow up to the + at
-/// the trailing end of the header above it. It is laid out in Home, as a
-/// `TourCallout` is, not presented over it: nothing has to agree to present
-/// it, and Home stays usable around it.
-struct HomeTipCallout: View {
+/// Home's tip as TipKit lays one out: the title, the message and Close.
+struct HomeTipCard: View {
     let tip: HomeThisWeekTip
     let onClose: () -> Void
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            TourCalloutPointer()
-                .fill(Color.Theme.accent)
-                .frame(width: 18, height: 9)
-                .rotationEffect(.degrees(180))
-                .padding(.trailing, Theme.Spacing.small)
-                .accessibilityHidden(true)
-            HStack(alignment: .top, spacing: 0) {
-                VStack(alignment: .leading, spacing: 4) {
-                    tip.title
-                        .font(.headline)
-                    tip.message
-                        .font(.subheadline)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding([.vertical, .leading], Theme.Spacing.large)
-                Button(action: onClose) {
-                    Image(systemName: "xmark")
-                        .font(.caption.bold())
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close")
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                tip.title
+                    .font(.headline)
+                tip.message
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
-            .background(Color.Theme.accent, in: RoundedRectangle(cornerRadius: Theme.Radius.medium))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding([.vertical, .leading], 16)
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close")
         }
-        .foregroundStyle(Color.Theme.onTint)
+        .cardStyle()
     }
 }
 

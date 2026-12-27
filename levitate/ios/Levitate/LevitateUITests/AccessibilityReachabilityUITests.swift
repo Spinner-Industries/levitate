@@ -114,6 +114,21 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         app.launchEnvironment["UI_TEST_WITHOUT_TIPKIT"] = "1"
         app.launch()
 
+        assertHomesTipIsWhollyOnScreenUntilClosed()
+    }
+
+    /// The same over a week with workouts in it, two of them today, which
+    /// push This Week down.
+    func testHomesTipIsWhollyOnScreenOverAPopulatedWeek() throws {
+        app.launchArguments = ["--ui-testing-home-plan", "--ui-testing-tips"]
+        app.launchEnvironment["UI_TEST_HOME_TODAY"] = "two"
+        app.launchEnvironment["UI_TEST_WITHOUT_TIPKIT"] = "1"
+        app.launch()
+
+        assertHomesTipIsWhollyOnScreenUntilClosed()
+    }
+
+    private func assertHomesTipIsWhollyOnScreenUntilClosed() {
         let title = app.staticTexts["Plan your week"]
         XCTAssertTrue(title.waitForExistence(timeout: 20), "no tip on the first visit to Home")
         let message = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'A This Week entry takes'")).firstMatch
@@ -121,20 +136,24 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         XCTAssertTrue(message.exists, "no message")
         XCTAssertTrue(close.exists, "no Close")
 
+        // The tip is laid out before Home scrolls to it.
         let window = app.windows.firstMatch.frame
-        let addBottom = app.buttons["Add to This Week"].frame.maxY
-        let tabBarTop = app.tabBars.firstMatch.frame.minY
+        let tabBar = app.tabBars.firstMatch
+        let bottom = tabBar.exists ? tabBar.frame.minY : window.maxY
+        XCTAssertTrue(message.waitToSettle(above: bottom), "Home did not scroll to its tip")
+
+        let add = app.buttons["Add to This Week"]
+        let addBottom = add.frame.maxY
         for (name, part) in [("title", title), ("message", message), ("Close", close)] {
             let frame = part.frame
             XCTAssertGreaterThanOrEqual(frame.minX, window.minX, "the tip's \(name) is cut off")
             XCTAssertLessThanOrEqual(frame.maxX, window.maxX, "the tip's \(name) is cut off")
             XCTAssertGreaterThanOrEqual(frame.minY, addBottom, "the tip's \(name) is not under +")
-            XCTAssertLessThanOrEqual(frame.maxY, tabBarTop, "the tip's \(name) is behind the tab bar")
+            XCTAssertLessThanOrEqual(frame.maxY, bottom, "the tip's \(name) is behind the tab bar")
         }
         XCTAssertFalse(title.frame.intersects(close.frame), "Close covers the title")
         XCTAssertFalse(message.frame.intersects(close.frame), "Close covers the message")
-        // Laid out in Home, not presented over it.
-        XCTAssertTrue(app.buttons["Add to This Week"].isHittable, "the tip blocks +")
+        XCTAssertTrue(add.isHittable, "the tip blocks the rest of Home")
 
         close.tapWhenHittable()
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Close left the tip")
@@ -156,7 +175,8 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 20), "no tip on the first visit to Home")
         let add = app.buttons["Add to This Week"]
         let tabBar = app.tabBars.firstMatch
-        XCTAssertLessThanOrEqual(add.frame.maxY, tabBar.frame.minY, "+ is not on screen")
+        XCTAssertTrue(add.waitToSettle(above: tabBar.frame.minY), "Home did not scroll to its tip")
+        XCTAssertTrue(add.isHittable, "+ is not on screen")
         app.buttons["Close"].firstMatch.tapWhenHittable()
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Close left the tip")
 
@@ -167,6 +187,49 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Dismiss getting started"].waitForExistence(timeout: 10))
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         XCTAssertGreaterThanOrEqual(add.frame.minY, tabBar.frame.minY, "This Week starts on screen, so this test proves nothing")
+    }
+
+    /// At the largest text size the workout page shows the workout's whole name
+    /// itself, and the navigation bar no longer shows it cut off (#285). Here
+    /// because this class runs on the iPhone 13 too on pull requests.
+    func testWorkoutNameIsInThePageAtTheLargestTextSize() throws {
+        // The together stub gives the workout an exercise.
+        openPatsWorkoutAtTheLargestTextSize(["--ui-testing-together"])
+        XCTAssertTrue(app.buttons["Start Workout"].waitForExistence(timeout: 10))
+        assertNameIsInThePage()
+    }
+
+    func testEmptyWorkoutNameIsInThePageAtTheLargestTextSize() throws {
+        openPatsWorkoutAtTheLargestTextSize()
+        XCTAssertTrue(app.staticTexts["No exercises yet"].waitForExistence(timeout: 10))
+        assertNameIsInThePage()
+    }
+
+    /// Signed in as Pat, whose inbox is empty: Bea's has a share, whose banner
+    /// at this size leaves her list no room to scroll to its workout.
+    private func openPatsWorkoutAtTheLargestTextSize(_ extra: [String] = []) {
+        app.launchArguments = [
+            "--ui-testing", "--ui-testing-social", "--ui-testing-social-user=pro",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ] + extra
+        app.launch()
+
+        let train = app.tabBars.buttons["Train"]
+        XCTAssertTrue(train.waitForExistence(timeout: 10))
+        train.tap()
+        let workout = app.staticTexts["Pat's Push Day"]
+        _ = workout.waitForExistence(timeout: 10)
+        scrollUntilHittable(workout)
+        workout.tapWhenHittable()
+    }
+
+    private func assertNameIsInThePage(file: StaticString = #filePath, line: UInt = #line) {
+        let name = app.staticTexts["workoutName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "no name in the page", file: file, line: line)
+        XCTAssertEqual(name.label, "Pat's Push Day", file: file, line: line)
+        XCTAssertTrue(name.isHittable, "the name is not on screen", file: file, line: line)
+        XCTAssertTrue(app.navigationBars.staticTexts["Pat's Push Day"].waitForNonExistence(timeout: 5),
+                      "the navigation bar still shows the name", file: file, line: line)
     }
 
     private func scrollUntilHittable(_ element: XCUIElement) {

@@ -77,7 +77,7 @@ enum ScreenTips {
     }
 
     /// Waits until `value` has held still for `quiet`, but no longer than
-    /// `limit`: a screen that never stops moving must not cost the visit its tip.
+    /// `limit`: Home still scrolls to a tip that never stops moving.
     static func settle<Value: Equatable>(for quiet: Duration = .milliseconds(400), atMost limit: Duration = .seconds(3),
                                          _ value: () -> Value) async {
         let deadline = ContinuousClock.now + limit
