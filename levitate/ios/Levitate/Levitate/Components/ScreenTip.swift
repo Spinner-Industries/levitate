@@ -180,12 +180,29 @@ struct TipSpace: Equatable {
     }
 }
 
-/// Home's tip as TipKit lays one out: the title, the message and Close.
+/// Home's tip as TipKit lays one out: the title, the message and Close, under
+/// an arrow that points up at the + at the trailing end of the row above.
 struct HomeTipCard: View {
     let tip: HomeThisWeekTip
     let onClose: () -> Void
+    /// From the card's trailing edge, so that the arrow is centred under +.
+    @ScaledMetric(relativeTo: .body) private var arrowInset: CGFloat = 10
 
     var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            TipArrow()
+                .fill(CardStyle.emphasised().stroke)
+                .frame(width: 16, height: 8)
+                .padding(.trailing, arrowInset)
+                .accessibilityHidden(true)
+            content
+                .cardStyle(.emphasised())
+        }
+        // Past the row's end, to leave the card's corner room beside the arrow.
+        .padding(.horizontal, -Theme.Spacing.small)
+    }
+
+    private var content: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 tip.title
@@ -207,7 +224,17 @@ struct HomeTipCard: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
         }
-        .cardStyle()
+    }
+}
+
+private struct TipArrow: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
+        }
     }
 }
 
