@@ -176,6 +176,8 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         assertHomesTipIsWhollyOnScreenUntilClosed()
 
         // With the tip closed Home stays at its top, which shows where This Week starts.
+        let add = app.buttons["Add to This Week"]
+        let tabBar = app.tabBars.firstMatch
         app.terminate()
         app.launchEnvironment["UI_TEST_KEEP_TIPS"] = "1"
         app.launch()
