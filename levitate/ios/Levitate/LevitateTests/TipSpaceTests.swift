@@ -2,49 +2,43 @@ import XCTest
 import SwiftUI
 @testable import Levitate
 
-/// Where Home's tip finds room under the This Week header: as the header
-/// stands, or once Home has scrolled to it.
+/// Whether Home has to scroll for its tip: only when the This Week header and
+/// the tip under it are not both wholly on screen.
 @MainActor
 final class TipSpaceTests: XCTestCase {
     /// An iPhone 13's Home between its navigation bar and tab bar.
     private let viewport = CGRect(x: 0, y: 97, width: 390, height: 664)
 
-    private func space(headerY: CGFloat, hasScrolled: Bool = false) -> TipSpace {
-        TipSpace(viewport: viewport, header: CGRect(x: 16, y: headerY, width: 358, height: 24), hasScrolled: hasScrolled)
+    private func space(tipY: CGFloat, height: CGFloat = 160) -> TipSpace {
+        TipSpace(viewport: viewport, tip: CGRect(x: 16, y: tipY, width: 358, height: height))
     }
 
-    func testAHeaderWithRoomUnderItShowsTheTipWhereItIs() {
-        XCTAssertEqual(space(headerY: 400).placement(room: 160), .show)
-        XCTAssertEqual(space(headerY: 577).placement(room: 160), .show, "exactly enough room")
-        XCTAssertEqual(space(headerY: 97).placement(room: 160), .show, "right under the navigation bar")
+    func testATipWhollyOnScreenLeavesHomeWhereItIs() {
+        XCTAssertEqual(space(tipY: 400).placement, .stay)
+        XCTAssertEqual(space(tipY: 601).placement, .stay, "right above the tab bar")
+        XCTAssertEqual(space(tipY: 97).placement, .stay, "right under the navigation bar")
     }
 
-    func testAHeaderAtTheBottomEdgeScrollsToTheMiddleFirst() {
-        XCTAssertEqual(space(headerY: 578).placement(room: 160), .scroll(to: .center))
-        XCTAssertEqual(space(headerY: 730).placement(room: 160), .scroll(to: .center), "just above the tab bar")
-        XCTAssertEqual(space(headerY: 1100).placement(room: 160), .scroll(to: .center), "below the screen")
+    func testATipBehindTheTabBarScrollsToTheMiddle() {
+        XCTAssertEqual(space(tipY: 602).placement, .scroll(to: .center), "its last line is cut off")
+        XCTAssertEqual(space(tipY: 730).placement, .scroll(to: .center), "only the header shows")
+        XCTAssertEqual(space(tipY: 1100).placement, .scroll(to: .center), "below the screen")
     }
 
-    func testAHeaderScrolledOffTheTopScrollsBackFirst() {
-        XCTAssertEqual(space(headerY: -200).placement(room: 160), .scroll(to: .center))
+    func testATipScrolledOffTheTopScrollsBack() {
+        XCTAssertEqual(space(tipY: 60).placement, .scroll(to: .center), "the header is behind the navigation bar")
+        XCTAssertEqual(space(tipY: -300).placement, .scroll(to: .center))
     }
 
-    func testATipTallerThanHalfTheScreenScrollsTheHeaderToTheTop() {
-        XCTAssertEqual(space(headerY: 320).placement(room: 520), .scroll(to: .top))
+    func testATipTallerThanTheScreenScrollsItsHeaderToTheTop() {
+        XCTAssertEqual(space(tipY: 97, height: 664).placement, .stay, "exactly the screen")
+        XCTAssertEqual(space(tipY: 320, height: 664).placement, .scroll(to: .center))
+        XCTAssertEqual(space(tipY: 320, height: 665).placement, .scroll(to: .top))
     }
 
-    func testHomeScrollsOnlyOnce() {
-        XCTAssertEqual(space(headerY: 730, hasScrolled: true).placement(room: 160), .show)
-        XCTAssertEqual(space(headerY: 97, hasScrolled: true).placement(room: 900), .show, "a tip taller than the screen still shows")
-    }
-
-    func testAHeaderTheUserScrolledAwayHoldsTheTipBack() {
-        XCTAssertNil(space(headerY: -200, hasScrolled: true).placement(room: 160), "above the screen")
-        XCTAssertNil(space(headerY: 1100, hasScrolled: true).placement(room: 160), "below the screen")
-    }
-
-    func testNothingIsPlacedBeforeTheHeaderIsMeasured() {
-        XCTAssertNil(TipSpace().placement(room: 160))
-        XCTAssertNil(TipSpace(viewport: viewport).placement(room: 160), "the week has not loaded")
+    func testHomeDoesNotScrollBeforeTheTipIsMeasured() {
+        XCTAssertNil(TipSpace().placement)
+        XCTAssertNil(TipSpace(viewport: viewport).placement, "the week has not loaded")
+        XCTAssertNil(TipSpace(tip: CGRect(x: 16, y: 400, width: 358, height: 160)).placement)
     }
 }
