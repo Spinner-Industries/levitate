@@ -119,6 +119,23 @@ final class NavigationTitleModeTests: XCTestCase {
         }
     }
 
+    /// Swapping views that each have a `.searchable` leaves the navigation bar
+    /// without its large title or its search field, so a list under a sub-tab
+    /// bar uses `InlineSearchBar` (#293).
+    func testSubTabsSearchInline() throws {
+        let subTabs: Set<String> = [
+            "TrainView.swift", "MyWorkoutsView.swift", "MyProgressionsView.swift", "CalendarView.swift",
+            "WorkoutHistoryView.swift", "MyExercisesView.swift", "MyMovementsView.swift",
+            "MarketplaceView.swift", "MarketplaceWorkoutsView.swift", "MarketplaceProgressionsView.swift",
+            "MarketplaceCoachesView.swift",
+        ]
+        let sources = try sources().filter { subTabs.contains($0.name) }
+        XCTAssertEqual(Set(sources.map(\.name)), subTabs)
+        for source in sources {
+            XCTAssertEqual(count(".searchable(", in: source.text), 0, source.name)
+        }
+    }
+
     func testExemptFilesExist() throws {
         let names = Set(try sources().map(\.name))
         XCTAssertTrue(Self.exempt.isSubset(of: names), "stale exemption: \(Self.exempt.subtracting(names))")

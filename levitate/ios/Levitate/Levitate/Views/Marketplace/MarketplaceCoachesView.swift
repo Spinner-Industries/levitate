@@ -7,10 +7,18 @@ struct MarketplaceCoachesView: View {
     @State private var loadError: String?
 
     var body: some View {
-        Group {
+        // Always a list, with the other states over it: the large title goes
+        // with the scroll view when a change of state or sub-tab removes it.
+        List(loadError == nil ? coaches : []) { coach in
+            NavigationLink(value: coach) {
+                CoachMarketplaceRow(coach: coach)
+            }
+            .cardListRow()
+        }
+        .listStyle(.plain)
+        .overlay {
             if isLoading && coaches.isEmpty {
                 ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let loadError {
                 ContentUnavailableView(
                     "Couldn't Load",
@@ -23,14 +31,6 @@ struct MarketplaceCoachesView: View {
                     systemImage: "person.2",
                     description: Text("No coaches are available yet.")
                 )
-            } else {
-                List(coaches) { coach in
-                    NavigationLink(value: coach) {
-                        CoachMarketplaceRow(coach: coach)
-                    }
-                    .cardListRow()
-                }
-                .listStyle(.plain)
             }
         }
         .navigationDestination(for: CoachProfile.self) { coach in

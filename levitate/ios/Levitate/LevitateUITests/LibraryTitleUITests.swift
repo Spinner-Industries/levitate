@@ -1,6 +1,6 @@
 import XCTest
 
-/// What Library draws above its Workouts list. A covered title or chip keeps
+/// What Library draws above its sub-tabs' lists. A covered title or chip keeps
 /// its frame and its place in the accessibility tree, so these look at the
 /// pixels.
 final class LibraryTitleUITests: XCTestCase {
@@ -30,11 +30,50 @@ final class LibraryTitleUITests: XCTestCase {
     }
 
     func testWorkoutsOpensWithItsLargeTitleUncovered() throws {
-        let bar = app.navigationBars["Library"].frame
-        XCTAssertGreaterThan(bar.height, 80, "the title is not large")
-        // The leading half of the bar, between its row of buttons and the search field.
-        let title = CGRect(x: bar.minX, y: bar.minY + 50, width: bar.width / 2, height: 44)
-        try assertTextIsDrawn(in: title, "Library's large title")
+        try assertLargeTitleIsDrawn(above: "Search workouts", on: "Workouts")
+    }
+
+    /// Changing sub-tab, or leaving Library and coming back, keeps the title
+    /// and the sub-tab's search field (#293).
+    func testEachSubTabKeepsTheLargeTitleAndItsSearchField() throws {
+        app.buttons["subTab.Progressions"].tap()
+        let row = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Test Progression")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no progressions in Library")
+        try assertLargeTitleIsDrawn(above: "Search progressions", on: "Progressions")
+
+        app.tabBars.firstMatch.buttons["Home"].tap()
+        XCTAssertTrue(app.navigationBars["Library"].waitForNonExistence(timeout: 5))
+        app.tabBars.firstMatch.buttons["Library"].tap()
+        XCTAssertTrue(app.buttons["subTab.Progressions"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["subTab.Progressions"].isSelected)
+        try assertLargeTitleIsDrawn(above: "Search progressions", on: "Progressions, reopened")
+
+        // Coaches has no search field, and no rows here: its fetch fails.
+        app.buttons["subTab.Coaches"].tap()
+        XCTAssertTrue(app.searchFields["Search progressions"].waitForNonExistence(timeout: 5))
+        try assertLargeTitleIsDrawn(on: "Coaches")
+
+        app.buttons["subTab.Workouts"].tap()
+        try assertLargeTitleIsDrawn(above: "Search workouts", on: "Workouts, reopened")
+    }
+
+    func testSearchFiltersProgressions() throws {
+        app.buttons["subTab.Progressions"].tap()
+        let row = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Test Progression")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no progressions in Library")
+
+        let search = app.searchFields["Search progressions"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("zzqx")
+        XCTAssertTrue(app.staticTexts["No results for \"zzqx\"."].waitForExistence(timeout: 5))
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        try assertLargeTitleIsDrawn(above: "Search progressions", on: "Progressions with no results")
+
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
     }
 
     func testSportChipsAreDrawnUnderTheSubTabs() throws {
@@ -44,6 +83,23 @@ final class LibraryTitleUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(all.frame.minY, app.buttons["subTab.Workouts"].frame.maxY,
                                     "the chips are behind the sub-tab bar")
         try assertTextIsDrawn(in: all.frame, "the All chip")
+    }
+
+    private func assertLargeTitleIsDrawn(above field: String? = nil, on subTab: String,
+                                         file: StaticString = #filePath, line: UInt = #line) throws {
+        let navigationBar = app.navigationBars["Library"]
+        XCTAssertTrue(navigationBar.waitForExistence(timeout: 5), "\(subTab) has no navigation bar", file: file, line: line)
+        let bar = navigationBar.frame
+        XCTAssertGreaterThan(bar.height, 80, "\(subTab)'s title is not large", file: file, line: line)
+        // The leading half of the bar, below its row of buttons.
+        let title = CGRect(x: bar.minX, y: bar.minY + 50, width: bar.width / 2, height: min(bar.height - 50, 44))
+        try assertTextIsDrawn(in: title, "\(subTab)'s large title", file: file, line: line)
+        guard let field else { return }
+        let search = app.searchFields[field]
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "\(subTab) has no search field", file: file, line: line)
+        XCTAssertTrue(search.isHittable, "\(subTab)'s search field can't be reached", file: file, line: line)
+        XCTAssertGreaterThanOrEqual(search.frame.minY, title.maxY - 1, "\(subTab)'s search field is over the title",
+                                    file: file, line: line)
     }
 
     private func assertTextIsDrawn(in rect: CGRect, _ name: String,

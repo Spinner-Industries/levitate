@@ -22,7 +22,7 @@ struct MarketplaceView: View {
             case .workouts:
                 workouts
             case .progressions:
-                MarketplaceProgressionsView()
+                progressions
             case .coaches:
                 MarketplaceCoachesView()
             }
@@ -57,6 +57,15 @@ struct MarketplaceView: View {
             MarketplaceWorkoutsView(fetchSports: { Sport.uiTestFixtures }, fetchWorkouts: { _ in [.uiTestFixture] })
         } else {
             MarketplaceWorkoutsView()
+        }
+    }
+
+    /// A fixture progression under --ui-testing-library.
+    @ViewBuilder private var progressions: some View {
+        if ProcessInfo.processInfo.arguments.contains("--ui-testing-library") {
+            MarketplaceProgressionsView(fetchProgressions: { _ in [.uiTestFixture] })
+        } else {
+            MarketplaceProgressionsView()
         }
     }
 }
