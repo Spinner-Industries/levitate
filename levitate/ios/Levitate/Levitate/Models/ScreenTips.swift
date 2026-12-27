@@ -76,6 +76,23 @@ enum ScreenTips {
         }
     }
 
+    /// Waits until `value` has held still for `quiet`, but no longer than
+    /// `limit`: a screen that never stops moving must not cost the visit its tip.
+    static func settle<Value: Equatable>(for quiet: Duration = .milliseconds(400), atMost limit: Duration = .seconds(3),
+                                         _ value: () -> Value) async {
+        let deadline = ContinuousClock.now + limit
+        var last = value()
+        var heldSince = ContinuousClock.now
+        while !Task.isCancelled, ContinuousClock.now < deadline, ContinuousClock.now - heldSince < quiet {
+            try? await Task.sleep(for: .milliseconds(50))
+            let current = value()
+            if current != last {
+                last = current
+                heldSince = ContinuousClock.now
+            }
+        }
+    }
+
     // MARK: - What the tips say
 
     /// Names Adaptive Changes only when the workout's screen shows its switch.

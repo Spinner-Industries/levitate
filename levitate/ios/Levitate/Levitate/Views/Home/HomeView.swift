@@ -139,10 +139,10 @@ struct HomeView: View {
             home
                 .onScrollPhaseChange { _, phase in
                     if phase == .interacting && placesTip && tipSpace.hasScrolled { tipSpace.userScrolled = true }
+                    tipSpace.isUserScrolling = [.tracking, .interacting, .decelerating].contains(phase)
                 }
                 .background { ScreenDidAppearReader(perform: beginTipVisit) }
-                .task(id: tipVisit) { await offerTip() }
-                .task(id: tipSpace) { await placeTip(proxy) }
+                .task(id: tipVisit) { await offerTip(proxy) }
         }
     }
 
@@ -308,7 +308,10 @@ struct HomeView: View {
         .errorAlert("Couldn't Skip Workout", error: $skipError)
         .onDisappear {
             selection.cancel()
-            endTipVisit()
+            // Not `endTipVisit`: the visit's task starts again if Home comes
+            // back without a new `viewDidAppear`, which begins the next visit.
+            placesTip = false
+            thisWeekTip = nil
         }
     }
 
@@ -380,33 +383,35 @@ struct HomeView: View {
         thisWeekTip = nil
     }
 
-    /// Looks for the tip's place, once the cards are in or have had their
-    /// time: Home never scrolls for a tip already dismissed or used.
-    private func offerTip() async {
+    /// Finds the tip's place and shows it, once the cards are in or have had
+    /// their time: Home never scrolls for a tip already dismissed or used.
+    /// One task from start to end, so a header that keeps moving can delay the
+    /// tip but not start it over.
+    private func offerTip(_ proxy: ScrollViewProxy) async {
         guard let visit = tipVisit else { return }
         await ScreenTips.wait { cardsLoaded }
         guard await HomeThisWeekTip.isDue(), !Task.isCancelled, tipVisit == visit else { return }
         placesTip = true
-    }
-
-    /// Runs again whenever the header moves, so the tip waits for the cards to
-    /// settle and for the user to stop scrolling.
-    private func placeTip(_ proxy: ScrollViewProxy) async {
-        guard placesTip, let placement = tipSpace.placement(room: tipRoom) else { return }
-        try? await Task.sleep(for: .milliseconds(400))
-        guard placesTip, !Task.isCancelled else { return }
-        switch placement {
-        case .show:
-            placesTip = false
-            thisWeekTip = HomeThisWeekTip()
-        case .scroll(let anchor):
-            tipScrollRoom = tipRoom
-            // The added space has to be laid out before Home can scroll into it.
-            try? await Task.sleep(for: .milliseconds(50))
-            guard placesTip, !Task.isCancelled else { return }
-            tipSpace.hasScrolled = true
-            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
-                proxy.scrollTo(Self.thisWeekHeaderID, anchor: anchor)
+        while true {
+            await ScreenTips.settle { tipSpace }
+            guard placesTip, !Task.isCancelled, tipVisit == visit else { return }
+            switch tipSpace.placement(room: tipRoom) {
+            case .show:
+                placesTip = false
+                withAnimation(reduceMotion ? nil : .default) { thisWeekTip = HomeThisWeekTip() }
+                return
+            case .scroll(let anchor):
+                tipScrollRoom = tipRoom
+                // The added space has to be laid out before Home can scroll into it.
+                try? await Task.sleep(for: .milliseconds(50))
+                guard placesTip, !Task.isCancelled, tipVisit == visit else { return }
+                tipSpace.hasScrolled = true
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
+                    proxy.scrollTo(Self.thisWeekHeaderID, anchor: anchor)
+                }
+            case nil:
+                // Not laid out yet, or the user is scrolling or has scrolled away.
+                continue
             }
         }
     }
@@ -1089,7 +1094,6 @@ struct HomeView: View {
                 }
                 .accessibilityLabel("Add to This Week")
                 .disabled(selection.isSelecting)
-                .homeTipPopover($thisWeekTip)
             }
             .background {
                 // Read only while the tip needs it: it changes on every frame of a scroll.
@@ -1099,6 +1103,14 @@ struct HomeView: View {
                 }
             }
             .id(Self.thisWeekHeaderID)
+
+            if let thisWeekTip {
+                HomeTipCallout(tip: thisWeekTip) {
+                    HomeThisWeekTip.closed()
+                    withAnimation(reduceMotion ? nil : .default) { self.thisWeekTip = nil }
+                }
+                .transition(.opacity)
+            }
 
             if scheduled.isEmpty && queuedWorkouts.isEmpty {
                 if !isWeekEmpty(plan) {

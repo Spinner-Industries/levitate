@@ -2,9 +2,9 @@ import SwiftUI
 import TipKit
 import UIKit
 
-/// Home's tip, on the This Week header's + button. Home shows it in a popover
-/// of its own (`homeTipPopover`) and keeps its dismissal in `ScreenTips`: on a
-/// fresh install's first launch TipKit can call it pending the whole time, and
+/// Home's tip, on the This Week header's + button. Home lays it out itself
+/// (`HomeTipCallout`) and keeps its dismissal in `ScreenTips`: on a fresh
+/// install's first launch TipKit can call it pending the whole time, and
 /// `popoverTip` shows nothing until a tip is available.
 struct HomeThisWeekTip: Tip {
     let id: String
@@ -157,8 +157,8 @@ struct IntegrationsConnectTip: Tip {
     }
 }
 
-/// The room Home's tip has under the This Week header. A tip's popover dims
-/// and blocks the screen, so the header has to be in place before it shows.
+/// The room Home's tip has under the This Week header, so that the header and
+/// the whole tip are on screen when it shows.
 struct TipSpace: Equatable {
     enum Placement: Equatable {
         case show
@@ -173,11 +173,13 @@ struct TipSpace: Equatable {
     var hasScrolled = false
     /// The user has scrolled since.
     var userScrolled = false
+    /// The user is scrolling now; Home doesn't move under their finger.
+    var isUserScrolling = false
 
     /// Shows a tip that needs `room` under the header where it is, or else
     /// scrolls once: to the middle, or to the top for a tip too tall for that.
     func placement(room: CGFloat) -> Placement? {
-        guard viewport.height > 0, header.height > 0 else { return nil }
+        guard viewport.height > 0, header.height > 0, !isUserScrolling else { return nil }
         // Home's own scroll put the header on screen, even if it has yet to be
         // measured there. Scrolled away again by the user: the tip waits for its button.
         if hasScrolled { return userScrolled && !viewport.intersects(header) ? nil : .show }
@@ -187,59 +189,48 @@ struct TipSpace: Equatable {
     }
 }
 
-/// Home's tip as TipKit lays one out: the title, the message and Close.
-private struct HomeTipContent: View {
+/// Home's tip: the title, the message and Close, with an arrow up to the + at
+/// the trailing end of the header above it. It is laid out in Home, as a
+/// `TourCallout` is, not presented over it: nothing has to agree to present
+/// it, and Home stays usable around it.
+struct HomeTipCallout: View {
     let tip: HomeThisWeekTip
     let onClose: () -> Void
 
     var body: some View {
-        // The largest text sizes can need more height than the screen has.
-        ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }
-        }
-        // Fits the narrowest iPhone, 375 points, with the popover's margins.
-        .frame(width: 320)
-    }
-
-    private var content: some View {
-        HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 4) {
-                tip.title
-                    .font(.headline)
-                tip.message
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .trailing, spacing: 0) {
+            TourCalloutPointer()
+                .fill(Color.Theme.accent)
+                .frame(width: 18, height: 9)
+                .rotationEffect(.degrees(180))
+                .padding(.trailing, Theme.Spacing.small)
+                .accessibilityHidden(true)
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 4) {
+                    tip.title
+                        .font(.headline)
+                    tip.message
+                        .font(.subheadline)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding([.vertical, .leading], Theme.Spacing.large)
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.caption.bold())
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding([.vertical, .leading], 16)
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.caption.bold())
-                    .foregroundStyle(.secondary)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close")
+            .background(Color.Theme.accent, in: RoundedRectangle(cornerRadius: Theme.Radius.medium))
         }
+        .foregroundStyle(Color.Theme.onTint)
     }
 }
 
 extension View {
-    /// Shows Home's tip under this control while `tip` is set. Close ends it
-    /// for good; a tap outside puts it away until the next visit.
-    func homeTipPopover(_ tip: Binding<HomeThisWeekTip?>) -> some View {
-        popover(item: tip, arrowEdge: .top) { shown in
-            HomeTipContent(tip: shown) {
-                HomeThisWeekTip.closed()
-                tip.wrappedValue = nil
-            }
-            .presentationCompactAdaptation(.popover)
-        }
-    }
-
     /// Anchors a screen's tip to this control for the visit it was given
     /// for; nil leaves the control as it is. `arrowEdge` is the tip's edge
     /// that points at the control.

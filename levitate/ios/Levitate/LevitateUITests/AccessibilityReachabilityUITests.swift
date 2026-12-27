@@ -133,6 +133,8 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         }
         XCTAssertFalse(title.frame.intersects(close.frame), "Close covers the title")
         XCTAssertFalse(message.frame.intersects(close.frame), "Close covers the message")
+        // Laid out in Home, not presented over it.
+        XCTAssertTrue(app.buttons["Add to This Week"].isHittable, "the tip blocks +")
 
         close.tapWhenHittable()
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Close left the tip")

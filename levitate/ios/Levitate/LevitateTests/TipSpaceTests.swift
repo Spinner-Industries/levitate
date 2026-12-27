@@ -56,6 +56,16 @@ final class TipSpaceTests: XCTestCase {
         XCTAssertEqual(space(headerY: 300, hasScrolled: true, userScrolled: true).placement(room: 160), .show)
     }
 
+    func testNothingIsPlacedWhileTheUserScrolls() {
+        for hasScrolled in [false, true] {
+            var tipSpace = space(headerY: 300, hasScrolled: hasScrolled)
+            tipSpace.isUserScrolling = true
+            XCTAssertNil(tipSpace.placement(room: 160), "hasScrolled: \(hasScrolled)")
+            tipSpace.isUserScrolling = false
+            XCTAssertEqual(tipSpace.placement(room: 160), .show, "hasScrolled: \(hasScrolled)")
+        }
+    }
+
     func testNothingIsPlacedBeforeTheHeaderIsMeasured() {
         XCTAssertNil(TipSpace().placement(room: 160))
         XCTAssertNil(TipSpace(viewport: viewport).placement(room: 160), "the week has not loaded")

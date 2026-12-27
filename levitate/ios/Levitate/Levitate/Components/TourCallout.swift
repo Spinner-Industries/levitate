@@ -55,8 +55,8 @@ struct TourCallout: View {
     }
 }
 
-/// The callout's arrow, pointing down.
-private struct TourCalloutPointer: Shape {
+/// A callout's arrow, pointing down.
+struct TourCalloutPointer: Shape {
     func path(in rect: CGRect) -> Path {
         Path { path in
             path.move(to: CGPoint(x: rect.minX, y: rect.minY))

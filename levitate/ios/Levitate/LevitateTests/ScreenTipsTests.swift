@@ -285,6 +285,36 @@ final class ScreenTipsTests: XCTestCase {
         XCTAssertLessThan(ContinuousClock.now - started, .seconds(30))
     }
 
+    func testHomesTipWaitsForTheHeaderToHoldStill() async {
+        var reads = 0
+        // Moves for its first five reads, then stays put.
+        await ScreenTips.settle(for: .milliseconds(200), atMost: .seconds(60)) {
+            reads += 1
+            return min(reads, 5)
+        }
+        XCTAssertGreaterThan(reads, 5, "it did not wait for the header to stop")
+    }
+
+    /// A header that never stops moving once kept the tip away for good.
+    func testHomesTipStopsWaitingForAHeaderThatNeverHoldsStill() async {
+        var reads = 0
+        let started = ContinuousClock.now
+        await ScreenTips.settle(for: .seconds(30), atMost: .milliseconds(300)) {
+            reads += 1
+            return reads
+        }
+        XCTAssertGreaterThanOrEqual(ContinuousClock.now - started, .milliseconds(300))
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(20))
+    }
+
+    func testHomesTipStopsSettlingWhenTheVisitEnds() async {
+        let started = ContinuousClock.now
+        let visit = Task { await ScreenTips.settle(for: .seconds(60), atMost: .seconds(60)) { 0 } }
+        visit.cancel()
+        await visit.value
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(30))
+    }
+
     func testTrainsTipIsOfferedUntilUsedAndAgainAfterShowAgain() async {
         // Ids TipKit's store on this simulator has never seen.
         defaults.set(Int.random(in: 1_000_000..<1_000_000_000), forKey: ScreenTips.generationKey)
