@@ -171,22 +171,16 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         app.launchEnvironment["UIAnimationDurationScale"] = nil
         app.launch()
 
-        let title = app.staticTexts["Plan your week"]
-        XCTAssertTrue(title.waitForExistence(timeout: 20), "no tip on the first visit to Home")
-        let add = app.buttons["Add to This Week"]
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(add.waitToSettle(above: tabBar.frame.minY), "Home did not scroll to its tip")
-        XCTAssertTrue(add.isHittable, "+ is not on screen")
-        app.buttons["Close"].firstMatch.tapWhenHittable()
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Close left the tip")
+        assertHomesTipIsWhollyOnScreenUntilClosed()
 
         // With the tip closed Home stays at its top, which shows where This Week starts.
         app.terminate()
         app.launchEnvironment["UI_TEST_KEEP_TIPS"] = "1"
         app.launch()
         XCTAssertTrue(app.buttons["Dismiss getting started"].waitForExistence(timeout: 10))
+        let add = app.buttons["Add to This Week"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
-        XCTAssertGreaterThanOrEqual(add.frame.minY, tabBar.frame.minY, "This Week starts on screen, so this test proves nothing")
+        XCTAssertGreaterThanOrEqual(add.frame.minY, app.tabBars.firstMatch.frame.minY, "This Week starts on screen, so this test proves nothing")
     }
 
     private func scrollUntilHittable(_ element: XCUIElement) {
