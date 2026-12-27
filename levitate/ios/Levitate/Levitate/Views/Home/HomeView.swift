@@ -137,6 +137,9 @@ struct HomeView: View {
     var body: some View {
         ScrollViewReader { proxy in
             home
+                .onScrollPhaseChange { _, phase in
+                    if phase == .interacting && placesTip && tipSpace.hasScrolled { tipSpace.userScrolled = true }
+                }
                 .background { ScreenDidAppearReader(perform: beginTipVisit) }
                 .task(id: tipVisit) { await offerTip() }
                 .task(id: tipSpace) { await placeTip(proxy) }
