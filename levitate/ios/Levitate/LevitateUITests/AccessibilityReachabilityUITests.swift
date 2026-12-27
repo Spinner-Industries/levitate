@@ -114,6 +114,21 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         app.launchEnvironment["UI_TEST_WITHOUT_TIPKIT"] = "1"
         app.launch()
 
+        assertHomesTipIsWhollyOnScreenUntilClosed()
+    }
+
+    /// The same over a week with workouts in it, two of them today, which
+    /// push This Week down.
+    func testHomesTipIsWhollyOnScreenOverAPopulatedWeek() throws {
+        app.launchArguments = ["--ui-testing-home-plan", "--ui-testing-tips"]
+        app.launchEnvironment["UI_TEST_HOME_TODAY"] = "two"
+        app.launchEnvironment["UI_TEST_WITHOUT_TIPKIT"] = "1"
+        app.launch()
+
+        assertHomesTipIsWhollyOnScreenUntilClosed()
+    }
+
+    private func assertHomesTipIsWhollyOnScreenUntilClosed() {
         let title = app.staticTexts["Plan your week"]
         XCTAssertTrue(title.waitForExistence(timeout: 20), "no tip on the first visit to Home")
         let message = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'A This Week entry takes'")).firstMatch
@@ -121,18 +136,24 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         XCTAssertTrue(message.exists, "no message")
         XCTAssertTrue(close.exists, "no Close")
 
+        // The tip is laid out before Home scrolls to it.
         let window = app.windows.firstMatch.frame
-        let addBottom = app.buttons["Add to This Week"].frame.maxY
-        let tabBarTop = app.tabBars.firstMatch.frame.minY
+        let tabBar = app.tabBars.firstMatch
+        let bottom = tabBar.exists ? tabBar.frame.minY : window.maxY
+        XCTAssertTrue(message.waitToSettle(above: bottom), "Home did not scroll to its tip")
+
+        let add = app.buttons["Add to This Week"]
+        let addBottom = add.frame.maxY
         for (name, part) in [("title", title), ("message", message), ("Close", close)] {
             let frame = part.frame
             XCTAssertGreaterThanOrEqual(frame.minX, window.minX, "the tip's \(name) is cut off")
             XCTAssertLessThanOrEqual(frame.maxX, window.maxX, "the tip's \(name) is cut off")
             XCTAssertGreaterThanOrEqual(frame.minY, addBottom, "the tip's \(name) is not under +")
-            XCTAssertLessThanOrEqual(frame.maxY, tabBarTop, "the tip's \(name) is behind the tab bar")
+            XCTAssertLessThanOrEqual(frame.maxY, bottom, "the tip's \(name) is behind the tab bar")
         }
         XCTAssertFalse(title.frame.intersects(close.frame), "Close covers the title")
         XCTAssertFalse(message.frame.intersects(close.frame), "Close covers the message")
+        XCTAssertTrue(add.isHittable, "the tip blocks the rest of Home")
 
         close.tapWhenHittable()
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Close left the tip")
@@ -154,7 +175,8 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 20), "no tip on the first visit to Home")
         let add = app.buttons["Add to This Week"]
         let tabBar = app.tabBars.firstMatch
-        XCTAssertLessThanOrEqual(add.frame.maxY, tabBar.frame.minY, "+ is not on screen")
+        XCTAssertTrue(add.waitToSettle(above: tabBar.frame.minY), "Home did not scroll to its tip")
+        XCTAssertTrue(add.isHittable, "+ is not on screen")
         app.buttons["Close"].firstMatch.tapWhenHittable()
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Close left the tip")
 
