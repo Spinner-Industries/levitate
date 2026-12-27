@@ -159,6 +159,36 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Close left the tip")
     }
 
+    /// The same visit with This Week wholly below the screen, as the QA
+    /// user's cards leave it, and the scroll to it animated.
+    func testHomesFirstVisitTipShowsWhenThisWeekStartsBelowTheScreen() throws {
+        app.launchArguments = [
+            "--ui-testing", "--ui-testing-onboarding", "--ui-testing-getting-started", "--ui-testing-tips",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM",
+        ]
+        app.launchEnvironment["UI_TEST_PROFILE"] = "accepted"
+        app.launchEnvironment["UI_TEST_WITHOUT_TIPKIT"] = "1"
+        app.launchEnvironment["UIAnimationDurationScale"] = nil
+        app.launch()
+
+        let title = app.staticTexts["Plan your week"]
+        XCTAssertTrue(title.waitForExistence(timeout: 20), "no tip on the first visit to Home")
+        let add = app.buttons["Add to This Week"]
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(add.waitToSettle(above: tabBar.frame.minY), "Home did not scroll to its tip")
+        XCTAssertTrue(add.isHittable, "+ is not on screen")
+        app.buttons["Close"].firstMatch.tapWhenHittable()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Close left the tip")
+
+        // With the tip closed Home stays at its top, which shows where This Week starts.
+        app.terminate()
+        app.launchEnvironment["UI_TEST_KEEP_TIPS"] = "1"
+        app.launch()
+        XCTAssertTrue(app.buttons["Dismiss getting started"].waitForExistence(timeout: 10))
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(add.frame.minY, tabBar.frame.minY, "This Week starts on screen, so this test proves nothing")
+    }
+
     private func scrollUntilHittable(_ element: XCUIElement) {
         for _ in 0..<6 where !(element.exists && element.isHittable) {
             app.swipeUp()
