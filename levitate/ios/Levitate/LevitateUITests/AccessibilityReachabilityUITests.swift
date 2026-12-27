@@ -171,16 +171,11 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         app.launchEnvironment["UIAnimationDurationScale"] = nil
         app.launch()
 
-        let title = app.staticTexts["Plan your week"]
-        XCTAssertTrue(title.waitForExistence(timeout: 20), "no tip on the first visit to Home")
-        let add = app.buttons["Add to This Week"]
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(add.waitToSettle(above: tabBar.frame.minY), "Home did not scroll to its tip")
-        XCTAssertTrue(add.isHittable, "+ is not on screen")
-        app.buttons["Close"].firstMatch.tapWhenHittable()
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Close left the tip")
+        assertHomesTipIsWhollyOnScreenUntilClosed()
 
         // With the tip closed Home stays at its top, which shows where This Week starts.
+        let add = app.buttons["Add to This Week"]
+        let tabBar = app.tabBars.firstMatch
         app.terminate()
         app.launchEnvironment["UI_TEST_KEEP_TIPS"] = "1"
         app.launch()
