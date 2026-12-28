@@ -611,6 +611,20 @@ var legByLegNames = []string{
 // nothing else between them, so "Single-Arm Row" is " single arm row".
 const dumbbellNameSQL = `(' ' || LTRIM(REGEXP_REPLACE(LOWER(r.name), '[^a-z0-9]+', ' ', 'g')))`
 
+// exerciseByNameSQL is column of the exercise that a workout exercise (aliased
+// we, logged in wl) names: a catalog exercise or one of the logger's own, the
+// one with the same equipment first. NULL for a slot, or when none matches.
+func exerciseByNameSQL(column string) string {
+	return `(SELECT x.` + column + ` FROM exercises x
+		          WHERE we.slot_kind = 'exercise'
+		            AND LOWER(x.name) = LOWER(we.exercise_name) AND x.deleted_at IS NULL
+		            AND (NOT x.is_custom OR x.created_by = wl.created_by)
+		          ORDER BY (x.resistance_type IS NOT DISTINCT FROM we.resistance_type
+		                AND x.weight_type IS NOT DISTINCT FROM we.weight_type) DESC,
+		                x.is_custom, x.created_at
+		          LIMIT 1)`
+}
+
 // twoDumbbellsSQL is whether a set log (aliased sl, its workout exercise we,
 // its workout log wl) was done with a dumbbell in each hand, so its two sides
 // are one set (E1RMSet.Joined). It reads the exercise the set chose, else its
@@ -622,14 +636,7 @@ var twoDumbbellsSQL = `COALESCE((SELECT r.weight_type = 'dumbbell'
 		              THEN COALESCE(f.pose, mv.pose) ELSE f.pose END) ->> 'load' IS DISTINCT FROM 'single'
 		  FROM (SELECT x.name, x.weight_type, x.family_id, x.movement_id FROM exercises x WHERE x.id = sl.chosen_exercise_id
 		        UNION ALL
-		        SELECT we.exercise_name, we.weight_type, COALESCE(we.family_id, (SELECT x.family_id FROM exercises x
-		          WHERE we.slot_kind = 'exercise'
-		            AND LOWER(x.name) = LOWER(we.exercise_name) AND x.deleted_at IS NULL
-		            AND (NOT x.is_custom OR x.created_by = wl.created_by)
-		          ORDER BY (x.resistance_type IS NOT DISTINCT FROM we.resistance_type
-		                AND x.weight_type IS NOT DISTINCT FROM we.weight_type) DESC,
-		                x.is_custom, x.created_at
-		          LIMIT 1)), we.movement_id
+		        SELECT we.exercise_name, we.weight_type, COALESCE(we.family_id, ` + exerciseByNameSQL("family_id") + `), we.movement_id
 		        WHERE sl.chosen_exercise_id IS NULL AND we.id IS NOT NULL) r
 		  LEFT JOIN exercise_families f ON f.id = r.family_id
 		  LEFT JOIN movements mv ON mv.id = r.movement_id

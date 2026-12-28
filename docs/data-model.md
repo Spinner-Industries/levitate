@@ -60,7 +60,9 @@ approval), `media_reviews` and `content_access_restrictions`.
 
 Equipment reference data: `resistance_types`, `weight_types`, `band_types`,
 `machine_types`, `equipment`, and `sports`. Gyms are `gyms`, with members in
-`user_gyms` and suggested equipment in `gym_inventory`.
+`user_gyms` and suggested equipment in `gym_inventory`. A gym's stats are
+computed from its members' `workout_logs` on each request and stored nowhere;
+`user_profiles.include_in_gym_stats` takes a member out of them.
 
 ## Workouts
 

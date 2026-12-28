@@ -9191,6 +9191,53 @@ paths:
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
+  /levitate/v1/gyms/{id}/stats:
+    get:
+      operationId: getGymStats
+      tags:
+      - Gyms
+      summary: Returns totals of what a gym's members do there.
+      description: |
+        For members of the gym; any other id is a 404, whether or not the gym
+        exists. A member who has opted out may still read it.
+
+        Counts the members who have not opted out (`include_in_gym_stats`) and
+        are not suspended, and their sessions at this gym in the 8 most recent
+        completed weeks (Monday to Monday, UTC). All of that is read at
+        request time, so opting out or leaving the gym also removes past
+        sessions.
+
+        Each figure is `ok` only when at least `minimum_members` different
+        members are behind it. Otherwise it is `insufficient` and carries no
+        value: `count` and `value` are left out, and `day_parts` and `items`
+        are empty.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The gym's id.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The gym's totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GymStats'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /levitate/v1/home:
     get:
       operationId: getHome
@@ -10494,6 +10541,10 @@ paths:
                   - boolean
                   - 'null'
                 board_opt_in:
+                  type:
+                  - boolean
+                  - 'null'
+                include_in_gym_stats:
                   type:
                   - boolean
                   - 'null'
@@ -23139,7 +23190,8 @@ components:
           description: The caller's own notes for this gym.
         member_count:
           type: integer
-          description: Filled by the gym catalog and admin routes; 0 elsewhere.
+          description: Filled by the gym catalog, which leaves out members who opted out of gym stats or are
+            suspended, and by admin routes, which count every member; 0 elsewhere.
         is_member:
           type: boolean
           description: Filled by the gym catalog; false elsewhere.
@@ -23289,6 +23341,144 @@ components:
           - string
           - 'null'
           description: The caller's own notes for the gym.
+    GymStats:
+      type: object
+      required:
+      - gym_id
+      - window
+      - minimum_members
+      - members
+      - sessions_per_week
+      - busiest_times
+      - top_exercises
+      - top_machines
+      properties:
+        gym_id:
+          type: string
+          format: uuid
+        window:
+          type: object
+          required:
+          - weeks
+          - from
+          - to
+          description: The completed weeks counted. The week in progress never is.
+          properties:
+            weeks:
+              type: integer
+              example: 8
+            from:
+              type: string
+              format: date
+              description: The first day, a Monday (UTC).
+            to:
+              type: string
+              format: date
+              description: The last day, a Sunday (UTC).
+        minimum_members:
+          type: integer
+          description: How many different members must be behind a figure for it to be `ok`.
+          example: 5
+        members:
+          type: object
+          required:
+          - state
+          description: The gym's members who are counted.
+          properties:
+            state:
+              $ref: '#/components/schemas/GymStatsState'
+            count:
+              type: integer
+              description: Left out when `insufficient`.
+        sessions_per_week:
+          type: object
+          required:
+          - state
+          description: Sessions logged at the gym, averaged over the window's weeks.
+          properties:
+            state:
+              $ref: '#/components/schemas/GymStatsState'
+            value:
+              type: number
+              description: To one decimal. Left out when `insufficient`.
+              example: 41.5
+        busiest_times:
+          type: object
+          required:
+          - state
+          - day_parts
+          description: |
+            Parts of the day by sessions, busiest first, without counts. A part
+            with too few members is left out. Read in the gym's local time as
+            its longitude gives it, so always `insufficient` for a gym without
+            one.
+          properties:
+            state:
+              $ref: '#/components/schemas/GymStatsState'
+            day_parts:
+              type: array
+              items:
+                type: string
+                description: '`morning` is 04:00–11:59, `afternoon` 12:00–16:59 and `evening` 17:00–03:59.'
+                enum:
+                - morning
+                - afternoon
+                - evening
+        top_exercises:
+          type: object
+          required:
+          - state
+          - items
+          description: Approved catalog exercises the most members logged, in order, without counts.
+          properties:
+            state:
+              $ref: '#/components/schemas/GymStatsState'
+            items:
+              type: array
+              maxItems: 5
+              items:
+                type: object
+                required:
+                - id
+                - name
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                    description: The exercise's id.
+                  name:
+                    type: string
+        top_machines:
+          type: object
+          required:
+          - state
+          - items
+          description: Machines in the gym's approved inventory the most members logged a catalog exercise on, in order,
+            without counts.
+          properties:
+            state:
+              $ref: '#/components/schemas/GymStatsState'
+            items:
+              type: array
+              maxItems: 5
+              items:
+                type: object
+                required:
+                - id
+                - name
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                    description: The machine type's id.
+                  name:
+                    type: string
+    GymStatsState:
+      type: string
+      description: '`insufficient` when too few members are behind the figure; it then carries no value.'
+      enum:
+      - ok
+      - insufficient
     HistoryReport:
       type: object
       required:
@@ -27601,6 +27791,7 @@ components:
       - share_workouts_by_default
       - public_cards
       - board_opt_in
+      - include_in_gym_stats
       properties:
         id:
           type: string
@@ -27688,6 +27879,9 @@ components:
         board_opt_in:
           type: boolean
           description: The user appears on their friends' weekly board.
+        include_in_gym_stats:
+          type: boolean
+          description: The user is counted in the totals of the gyms they belong to. On by default.
     UserReport:
       type: object
       required:
