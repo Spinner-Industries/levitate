@@ -11545,9 +11545,8 @@ paths:
       summary: Submits one of the caller's band types for catalog review.
       description: |
         Moves a custom band type the caller owns from `private` or `rejected`
-        to `pending`. The band type is then returned as stored; when it was not
-        eligible (not the caller's, or already pending/approved) it is returned
-        unchanged.
+        to `pending`. One that is not the caller's, or is already pending or
+        approved, is `404`.
       security:
       - bearer: []
       parameters:
@@ -12099,9 +12098,8 @@ paths:
       summary: Submits one of the caller's machine types for catalog review.
       description: |
         Moves a custom machine type the caller owns from `private` or
-        `rejected` to `pending`. The machine type is then returned as stored;
-        when it was not eligible (not the caller's, or already
-        pending/approved) it is returned unchanged.
+        `rejected` to `pending`. One that is not the caller's, or is already
+        pending or approved, is `404`.
       security:
       - bearer: []
       parameters:
@@ -15234,7 +15232,7 @@ paths:
       tags:
       - This week
       summary: Schedules one session of a This Week entry on a date.
-      description: Decrements the entry's times_per_week, deleting the entry when it reaches zero. A refused assign (409) leaves the entry as it was.
+      description: Decrements the entry's times_per_week, deleting the entry when it reaches zero. An assign that fails leaves the entry as it was.
       security:
       - bearer: []
       parameters:
@@ -26134,7 +26132,8 @@ components:
         date:
           type: string
           format: date
-          description: Required, YYYY-MM-DD.
+          description: Required, YYYY-MM-DD; anything that is not a date is 400. A full timestamp, as
+            `date` is returned, is also accepted and means its day.
         start_time:
           type:
           - string

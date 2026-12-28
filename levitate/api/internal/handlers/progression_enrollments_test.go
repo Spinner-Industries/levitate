@@ -96,6 +96,28 @@ func TestProgressionEnrollments_Create_MissingStartDate(t *testing.T) {
 	}
 }
 
+func TestProgressionEnrollments_Create_MalformedStartDate(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "scheduled_workouts", "progression_enrollments", "progressions", "users")
+	token := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+
+	r1 := doRequest(t, "POST", srv.URL+"/levitate/v1/my-progressions", token,
+		`{"name":"Test Progression"}`)
+	defer r1.Body.Close()
+	var prog map[string]any
+	json.NewDecoder(r1.Body).Decode(&prog)
+	progressionID := prog["id"].(string)
+
+	for _, date := range badDates {
+		wantBadDate(t, doRequest(t, "POST", srv.URL+"/levitate/v1/progression-enrollments", token,
+			fmt.Sprintf(`{"progression_id":%q,"start_date":%q}`, progressionID, date)), date, "start_date must be YYYY-MM-DD")
+	}
+	if n := countRows(t, pool, "progression_enrollments"); n != 0 {
+		t.Errorf("malformed start dates created %d enrollments", n)
+	}
+}
+
 func TestProgressionEnrollments_Create(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)

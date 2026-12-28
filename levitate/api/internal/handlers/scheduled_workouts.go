@@ -58,6 +58,18 @@ type scheduledWorkoutRequest struct {
 	FlagNote   *string        `json:"flag_note"`
 }
 
+// parseDay returns the day s names as "YYYY-MM-DD", false when it is not a
+// date. It also takes a full timestamp, whose own day it is: the API returns a
+// scheduled workout's date that way, and the app sends it back when flagging one.
+func parseDay(s string) (string, bool) {
+	for _, layout := range []string{"2006-01-02", time.RFC3339} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.Format("2006-01-02"), true
+		}
+	}
+	return "", false
+}
+
 // startTime returns the request's start time as "HH:MM", false when it is
 // not a time of day.
 func (req scheduledWorkoutRequest) startTime() (*string, bool) {
@@ -85,6 +97,11 @@ func (h *ScheduledWorkoutHandler) Create(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "date is required", http.StatusBadRequest)
 		return
 	}
+	date, ok := parseDay(req.Date)
+	if !ok {
+		http.Error(w, "date must be YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
 	startTime, ok := req.startTime()
 	if !ok {
 		http.Error(w, "start_time must be HH:MM", http.StatusBadRequest)
@@ -106,7 +123,7 @@ func (h *ScheduledWorkoutHandler) Create(w http.ResponseWriter, r *http.Request)
 			}
 		}
 	}
-	item, err := h.store.Create(r.Context(), userID, workoutID, req.Date, startTime, req.Notes)
+	item, err := h.store.Create(r.Context(), userID, workoutID, date, startTime, req.Notes)
 	if err != nil {
 		if writeWorkoutArchived(w, err) {
 			return
@@ -138,6 +155,11 @@ func (h *ScheduledWorkoutHandler) Update(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "date is required", http.StatusBadRequest)
 		return
 	}
+	date, ok := parseDay(req.Date)
+	if !ok {
+		http.Error(w, "date must be YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
 	startTime, ok := req.startTime()
 	if !ok {
 		http.Error(w, "start_time must be HH:MM", http.StatusBadRequest)
@@ -153,7 +175,7 @@ func (h *ScheduledWorkoutHandler) Update(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	item, err := h.store.Update(r.Context(), id, userID, req.Date, db.StartTimeChange{Set: req.StartTime.set, Value: startTime}, req.Notes, req.FlagReason, req.FlagNote)
+	item, err := h.store.Update(r.Context(), id, userID, date, db.StartTimeChange{Set: req.StartTime.set, Value: startTime}, req.Notes, req.FlagReason, req.FlagNote)
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return

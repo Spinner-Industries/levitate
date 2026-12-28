@@ -107,13 +107,39 @@ func TestMovementStore_SubmitMine_NotFound(t *testing.T) {
 	if m.ID != "" {
 		t.Errorf("another user's private movement was returned: %+v", m)
 	}
-	// Submitting twice returns the movement as it stands.
-	for range 2 {
-		m, err := store.SubmitMine(ctx, id, ownerID)
-		if err != nil || m.CatalogStatus != "pending" {
-			t.Fatalf("own movement: status %q, err %v", m.CatalogStatus, err)
-		}
+}
+
+func TestEquipmentTypeStores_MySubmit_OnlyOnce(t *testing.T) {
+	pool := testutil.Connect(t)
+	testutil.Truncate(t, pool, "band_types", "machine_types", "users")
+	ctx := context.Background()
+	ownerID, otherID := testutil.User(t, pool), testutil.User(t, pool)
+
+	bands := db.NewBandTypeStore(pool)
+	band, err := bands.MyCreate(ctx, ownerID, "Rogue", "green", "heavy", nil)
+	if err != nil {
+		t.Fatal(err)
 	}
+	_, err = bands.MySubmit(ctx, band.ID, otherID)
+	wantNoRows(t, "another user's band type", err)
+	if band, err = bands.MySubmit(ctx, band.ID, ownerID); err != nil || band.CatalogStatus != "pending" {
+		t.Fatalf("own band type: %+v, err %v", band, err)
+	}
+	_, err = bands.MySubmit(ctx, band.ID, ownerID)
+	wantNoRows(t, "band type already pending", err)
+
+	machines := db.NewMachineTypeStore(pool)
+	machine, err := machines.MyCreate(ctx, ownerID, "Leg Press", nil, nil, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = machines.MySubmit(ctx, machine.ID, otherID)
+	wantNoRows(t, "another user's machine type", err)
+	if machine, err = machines.MySubmit(ctx, machine.ID, ownerID); err != nil || machine.CatalogStatus != "pending" {
+		t.Fatalf("own machine type: %+v, err %v", machine, err)
+	}
+	_, err = machines.MySubmit(ctx, machine.ID, ownerID)
+	wantNoRows(t, "machine type already pending", err)
 }
 
 func TestExerciseStore_UpdateMine_NotFound(t *testing.T) {

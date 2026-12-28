@@ -98,6 +98,11 @@ func (h *WeeklyQueueHandler) AssignDate(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "date is required", http.StatusBadRequest)
 		return
 	}
+	date, ok := parseDay(req.Date)
+	if !ok {
+		http.Error(w, "date must be YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
 
 	workoutID, err := h.store.GetWorkoutID(r.Context(), id, userID)
 	if err != nil {
@@ -105,7 +110,7 @@ func (h *WeeklyQueueHandler) AssignDate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	sw, err := h.swStore.Create(r.Context(), userID, workoutID, req.Date, nil, nil)
+	sw, err := h.swStore.Create(r.Context(), userID, workoutID, date, nil, nil)
 	if err != nil {
 		if writeWorkoutArchived(w, err) {
 			return

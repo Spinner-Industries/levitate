@@ -1031,8 +1031,9 @@ func (s *MovementStore) UpdateMine(ctx context.Context, id, userID, name, catego
 }
 
 // SubmitMine sets catalog_status to 'pending' for a movement owned by userID.
+// Returns pgx.ErrNoRows unless it is theirs and 'private' or 'rejected'.
 func (s *MovementStore) SubmitMine(ctx context.Context, id, userID string) (Movement, error) {
-	_, err := s.pool.Exec(ctx,
+	tag, err := s.pool.Exec(ctx,
 		`UPDATE movements SET catalog_status='pending', updated_at=now()
 		 WHERE id=$1 AND created_by=$2 AND is_custom=true AND catalog_status IN ('private','rejected')`,
 		id, userID,
@@ -1040,13 +1041,10 @@ func (s *MovementStore) SubmitMine(ctx context.Context, id, userID string) (Move
 	if err != nil {
 		return Movement{}, err
 	}
-	var m Movement
-	// Read back the caller's own row only: the update above is scoped to it,
-	// and another user's private movement must read as not found.
-	err = scanMovement(ctx, s.pool.QueryRow(ctx,
-		movementSelect+` WHERE m.id = $1 AND m.created_by = $2 AND m.deleted_at IS NULL`, id, userID,
-	), &m)
-	return m, err
+	if tag.RowsAffected() == 0 {
+		return Movement{}, pgx.ErrNoRows
+	}
+	return s.fetchByID(ctx, id)
 }
 
 // AdminApprove promotes a movement to the approved catalog.

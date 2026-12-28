@@ -59,6 +59,11 @@ func (h *ProgressionEnrollmentHandler) Create(w http.ResponseWriter, r *http.Req
 		http.Error(w, "start_date is required", http.StatusBadRequest)
 		return
 	}
+	startDate, ok := parseDay(req.StartDate)
+	if !ok {
+		http.Error(w, "start_date must be YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
 	if h.ugcValidator != nil {
 		if err := h.ugcValidator.ValidateProgression(r.Context(), req.ProgressionID); err != nil {
 			if errors.Is(err, db.ErrObjectionableUGC) {
@@ -71,7 +76,7 @@ func (h *ProgressionEnrollmentHandler) Create(w http.ResponseWriter, r *http.Req
 		}
 	}
 
-	e, created, err := h.store.Create(r.Context(), userID, req.ProgressionID, req.StartDate)
+	e, created, err := h.store.Create(r.Context(), userID, req.ProgressionID, startDate)
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.Error(w, "progression not found", http.StatusNotFound)
 		return
