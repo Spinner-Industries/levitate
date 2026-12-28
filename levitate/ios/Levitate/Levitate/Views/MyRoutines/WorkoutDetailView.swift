@@ -213,6 +213,11 @@ struct WorkoutDetailView: View {
     @State private var showDeleteConfirm = false
     @State private var archiveRequest: ArchiveRequest?
     @State private var restoreError: Error?
+    @State private var removeExerciseError: Error?
+    @State private var removeGroupError: Error?
+    /// Groups whose delete is still running, so a second tap doesn't fail on
+    /// one that is already gone.
+    @State private var removingGroupIDs: Set<String> = []
     @State private var exerciseToEdit: WorkoutExercise?
     @State private var sessionLaunch: WorkoutSessionLaunch?
     @State private var showModeSelection = false
@@ -442,6 +447,8 @@ struct WorkoutDetailView: View {
                 dismiss()
             }
             .errorAlert("Couldn't Restore Workout", error: $restoreError)
+            .errorAlert("Couldn't Remove Exercise", error: $removeExerciseError)
+            .errorAlert("Couldn't Remove Group", error: $removeGroupError)
             .confirmationDialog("Prepend Rotator Cuff Warm-Up?", isPresented: $showPrependWarmupConfirm, titleVisibility: .visible) {
                 Button("Prepend Warm-Up") { prependWarmup() }
                 Button("Cancel", role: .cancel) {}
@@ -1634,22 +1641,50 @@ struct WorkoutDetailView: View {
         }
     }
 
+    /// The exercise goes at once, and comes back where it was if the API
+    /// doesn't delete it.
     private func deleteExercise(_ exercise: WorkoutExercise) {
-        detail?.exercises.removeAll { $0.id == exercise.id }
+        let workoutId = currentWorkoutId
+        guard var remaining = detail?.exercises,
+              let removal = WorkoutExerciseRemoval(of: exercise.id, from: &remaining) else { return }
+        detail?.exercises = remaining
         Task {
-            try? await APIClient.shared.deleteWorkoutExercise(
-                workoutId: currentWorkoutId, exerciseId: exercise.id
-            )
+            do {
+                try await APIClient.shared.deleteWorkoutExercise(workoutId: workoutId, exerciseId: exercise.id)
+            } catch {
+                // Another version's exercises have ids of their own.
+                if detail?.id == workoutId, var exercises = detail?.exercises {
+                    removal.undo(in: &exercises)
+                    detail?.exercises = exercises
+                }
+                if await loadedReplacement(of: workoutId, after: error) { return }
+                removeExerciseError = error
+            }
         }
     }
 
     private func deleteSuperset(_ superset: Superset) {
+        let workoutId = currentWorkoutId
+        guard removingGroupIDs.insert(superset.id).inserted else { return }
         Task {
-            try? await APIClient.shared.deleteSuperset(
-                workoutId: currentWorkoutId, supersetId: superset.id
-            )
-            await load()
+            defer { removingGroupIDs.remove(superset.id) }
+            do {
+                try await APIClient.shared.deleteSuperset(workoutId: workoutId, supersetId: superset.id)
+                await load()
+            } catch {
+                if await loadedReplacement(of: workoutId, after: error) { return }
+                removeGroupError = error
+            }
         }
+    }
+
+    /// Whether `error` is a delete refused because a newer version replaced
+    /// the workout; if so the newest is loaded, with the notice saying so.
+    private func loadedReplacement(of workoutId: String, after error: Error) async -> Bool {
+        guard let latest = await APIClient.shared.replacedWorkoutVersion(of: workoutId, after: error) else { return false }
+        workoutReplaced(latest)
+        reloadReplacedVersion()
+        return true
     }
 
     private func cloneWorkout() {
@@ -1773,7 +1808,8 @@ struct WorkoutDetailView: View {
         let sessions: [Bool] = [sessionLaunch != nil, showTogether]
         let dialogs: [Bool] = [showModeSelection, showDeleteConfirm, showPrependWarmupConfirm, showAdaptiveConfirm,
                                archiveRequest != nil]
-        let alerts: [Bool] = [restoreError != nil, cloneSuccess, showVersionReplaced, cloneError != nil,
+        let alerts: [Bool] = [restoreError != nil, removeExerciseError != nil, removeGroupError != nil,
+                              cloneSuccess, showVersionReplaced, cloneError != nil,
                               supersetActionError != nil, combineError != nil, prependWarmupError != nil,
                               adaptiveCopyCreated, adaptiveError != nil, flagSuccess]
         return (sheets + sessions + dialogs + alerts).contains(true)

@@ -1470,3 +1470,32 @@ func TestMachineTypes_MyUpdate_WithStats(t *testing.T) {
 		t.Errorf("machine_category: got %v, want selectorized", item["machine_category"])
 	}
 }
+
+// ─── unknown ids ─────────────────────────────────────────────────────────────
+
+func TestReferenceTypes_UnknownID_NotFound(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "band_types", "user_profiles", "users")
+
+	token := testutil.SignedToken(t, testutil.UserWithProfile(t, pool, "admin"), testSecret)
+	othersBand := insertPrivateBandType(t, pool, testutil.User(t, pool))
+	const unknown = "00000000-0000-0000-0000-000000000000"
+
+	for _, tc := range []struct{ method, path, body string }{
+		{"PUT", "/admin/band-types/" + unknown + "/soft-delete", ""},
+		{"PUT", "/admin/machine-types/" + unknown + "/soft-delete", ""},
+		{"DELETE", "/my-band-types/" + unknown, ""},
+		{"DELETE", "/my-band-types/" + othersBand, ""},
+		{"PUT", "/admin/resistance-types/" + unknown, `{"name":"x","label":"X"}`},
+		{"DELETE", "/admin/resistance-types/" + unknown, ""},
+		{"PUT", "/admin/weight-types/" + unknown, `{"name":"x","label":"X"}`},
+		{"DELETE", "/admin/weight-types/" + unknown, ""},
+	} {
+		resp := doRequest(t, tc.method, srv.URL+"/levitate/v1"+tc.path, token, tc.body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusNotFound {
+			t.Errorf("%s %s: got %d, want 404", tc.method, tc.path, resp.StatusCode)
+		}
+	}
+}

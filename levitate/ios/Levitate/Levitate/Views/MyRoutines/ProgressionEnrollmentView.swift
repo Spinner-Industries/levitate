@@ -11,6 +11,7 @@ struct ProgressionEnrollmentView: View {
     @State private var scheduledWorkouts: [ScheduledWorkout] = []
     @State private var showDeleteConfirm = false
     @State private var isDeleting = false
+    @State private var deleteError: Error?
     @State private var scheduleWeekTarget: ScheduleWeekTarget? = nil
     @State private var reportContext: ContentReportContext?
 
@@ -63,6 +64,7 @@ struct ProgressionEnrollmentView: View {
         } message: {
             Text("Your enrollment and progress will be removed.")
         }
+        .errorAlert("Couldn't Leave Program", error: $deleteError)
     }
 
     // MARK: - Week Status
@@ -212,11 +214,13 @@ struct ProgressionEnrollmentView: View {
     private func unenroll() {
         isDeleting = true
         Task {
-            try? await APIClient.shared.deleteProgressionEnrollment(id: enrollment.id)
-            await MainActor.run {
+            deleteError = await ItemDeletion.run {
+                try await APIClient.shared.deleteProgressionEnrollment(id: enrollment.id)
+            } onDeleted: {
                 onDeleted?(enrollment.id)
                 dismiss()
             }
+            if deleteError != nil { isDeleting = false }
         }
     }
 }

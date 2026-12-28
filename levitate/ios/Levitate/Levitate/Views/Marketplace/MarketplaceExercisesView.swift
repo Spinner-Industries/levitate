@@ -10,6 +10,9 @@ struct MarketplaceExercisesView: View {
     @State private var searchText = ""
     @State private var selectedType = "All"
     @State private var showAddExercise = false
+    @State private var deleteError: Error?
+    // Bumped when a delete fails: rebuilds the List, whose swipe already took the row away.
+    @State private var listVersion = 0
 
     private let typeFilters = ["All", "Sets & Reps", "Timer", "Distance"]
 
@@ -63,6 +66,7 @@ struct MarketplaceExercisesView: View {
                 }
             )
         }
+        .errorAlert("Couldn't Delete Exercise", error: $deleteError)
         .task { await load() }
         .refreshable { await load() }
     }
@@ -96,6 +100,7 @@ struct MarketplaceExercisesView: View {
                     if userSession.isAdmin { deleteExercises(at: offsets) }
                 }
             }
+            .id(listVersion)
             .listStyle(.plain)
         }
     }
@@ -123,17 +128,14 @@ struct MarketplaceExercisesView: View {
         }
     }
 
+    /// Rows go only once the API has deleted them; a failure leaves the row.
     private func deleteExercises(at offsets: IndexSet) {
         let toDelete = offsets.map { filtered[$0] }
         Task {
-            for exercise in toDelete {
-                do {
-                    try await APIClient.shared.adminDeleteExercise(id: exercise.id)
-                    await MainActor.run {
-                        exercises.removeAll { $0.id == exercise.id }
-                    }
-                } catch {}
-            }
+            let result = await ListDeletion.run(toDelete) { try await APIClient.shared.adminDeleteExercise(id: $0.id) }
+            exercises.removeAll { result.deleted.contains($0.id) }
+            deleteError = result.error
+            if result.error != nil { listVersion += 1 }
         }
     }
 }

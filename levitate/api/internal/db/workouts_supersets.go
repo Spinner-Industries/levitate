@@ -194,7 +194,7 @@ func (s *WorkoutStore) CreateSupersetWithExercisesSectionAndKind(ctx context.Con
 		var oldGroupID *string
 		var exerciseIsOptional bool
 		if err := tx.QueryRow(ctx, `SELECT superset_id, is_optional FROM workout_exercises WHERE id=$1 AND workout_id=$2 FOR UPDATE`, exerciseID, workoutID).Scan(&oldGroupID, &exerciseIsOptional); err != nil {
-			return WorkoutDetail{}, err
+			return WorkoutDetail{}, missingReference(err)
 		}
 		if oldGroupID != nil && *oldGroupID != sup.ID {
 			if err := ensureChoiceCanLoseMember(ctx, tx, oldGroupID); err != nil {

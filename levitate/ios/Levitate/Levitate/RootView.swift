@@ -1108,6 +1108,17 @@ private struct LoadFailureUITestHost: View {
                     onDeleted: {}
                 )
             }
+        case .addMarketExercise:
+            AddMarketExerciseView(
+                fetchLists: {
+                    try await LoadFailureUITestStub.failOnce(then: EquipmentLists(
+                        resistanceTypes: [ResistanceType(id: "fixture-weight", name: "weight", label: "Weight", sortOrder: 1, isActive: true)],
+                        weightTypes: [WeightType(id: "fixture-barbell", name: "barbell", label: "Barbell", sortOrder: 1, isActive: true)],
+                        bandTypes: [], machineTypes: []
+                    ))
+                },
+                onAdded: { _ in }
+            )
         }
     }
 }

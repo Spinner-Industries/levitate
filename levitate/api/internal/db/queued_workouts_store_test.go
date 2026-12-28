@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -238,6 +239,123 @@ func TestQueuedWorkoutStore_AssignOne_NotFound(t *testing.T) {
 	_, err := store.AssignOne(ctx, "00000000-0000-0000-0000-000000000000", userID)
 	if err != pgx.ErrNoRows {
 		t.Errorf("AssignOne nonexistent: got %v, want pgx.ErrNoRows", err)
+	}
+}
+
+func TestQueuedWorkoutStore_AssignToDate_FailureLeavesTheQueue(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := testutil.User(t, pool)
+	t.Cleanup(func() {
+		pool.Exec(ctx, `DELETE FROM queued_workouts WHERE user_id=$1`, userID)
+		pool.Exec(ctx, `DELETE FROM scheduled_workouts WHERE user_id=$1`, userID)
+		pool.Exec(ctx, `DELETE FROM workouts WHERE created_by=$1`, userID)
+		pool.Exec(ctx, `DELETE FROM users WHERE id=$1`, userID)
+	})
+	workouts := db.NewWorkoutStore(pool)
+	store := db.NewQueuedWorkoutStore(pool)
+	weekStart := thisSundayTest(time.Now())
+
+	for _, times := range []int{1, 3} {
+		w, err := workouts.Create(ctx, userID, "Push "+strconv.Itoa(times), "personalized", "youLead", "full", 60, 0, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		q, err := store.Create(ctx, userID, &w.ID, w.Name, false, times, nil, weekStart)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.AssignToDate(ctx, q.ID, userID, "not-a-date"); err == nil {
+			t.Error("AssignToDate with a malformed date: got no error")
+		}
+		if _, err := pool.Exec(ctx, `UPDATE workouts SET archived_at = now() WHERE id = $1`, w.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.AssignToDate(ctx, q.ID, userID, "2026-12-30"); !errors.Is(err, db.ErrWorkoutArchived) {
+			t.Errorf("AssignToDate of an archived workout: got %v, want ErrWorkoutArchived", err)
+		}
+
+		var left int
+		if err := pool.QueryRow(ctx, `SELECT times_per_week FROM queued_workouts WHERE id = $1`, q.ID).Scan(&left); err != nil || left != times {
+			t.Errorf("queued workout after the failed assigns: times_per_week %d, err %v, want %d", left, err, times)
+		}
+	}
+	var scheduled int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM scheduled_workouts WHERE user_id = $1`, userID).Scan(&scheduled); err != nil || scheduled != 0 {
+		t.Errorf("scheduled workouts after the failed assigns: %d, err %v, want 0", scheduled, err)
+	}
+}
+
+func TestQueuedWorkoutStore_AssignToDate(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID, otherID := testutil.User(t, pool), testutil.User(t, pool)
+	t.Cleanup(func() {
+		pool.Exec(ctx, `DELETE FROM queued_workouts WHERE user_id=$1`, userID)
+		pool.Exec(ctx, `DELETE FROM scheduled_workouts WHERE user_id=$1`, userID)
+		pool.Exec(ctx, `DELETE FROM workouts WHERE created_by=$1`, userID)
+		pool.Exec(ctx, `DELETE FROM users WHERE id = ANY($1::uuid[])`, []string{userID, otherID})
+	})
+	w, err := db.NewWorkoutStore(pool).Create(ctx, userID, "Pull", "personalized", "youLead", "full", 60, 0, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := db.NewQueuedWorkoutStore(pool)
+	weekStart := thisSundayTest(time.Now())
+	q, err := store.Create(ctx, userID, &w.ID, "Pull", false, 2, nil, weekStart)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.AssignToDate(ctx, q.ID, otherID, "2026-12-29"); !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("AssignToDate of another user's entry: got %v, want pgx.ErrNoRows", err)
+	}
+
+	for i, date := range []string{"2026-12-29", "2026-12-31"} {
+		sw, err := store.AssignToDate(ctx, q.ID, userID, date)
+		if err != nil {
+			t.Fatalf("AssignToDate %s: %v", date, err)
+		}
+		if sw.WorkoutID == nil || *sw.WorkoutID != w.ID || sw.WorkoutName != "Pull" || sw.Date.Format("2006-01-02") != date {
+			t.Errorf("AssignToDate %s: got %+v", date, sw)
+		}
+		var stored int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM scheduled_workouts WHERE user_id = $1 AND workout_id = $2`, userID, w.ID).Scan(&stored); err != nil || stored != i+1 {
+			t.Errorf("scheduled workouts after %s: %d, err %v, want %d", date, stored, err, i+1)
+		}
+		items, err := store.List(ctx, userID, weekStart)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 && (len(items) != 1 || items[0].TimesPerWeek != 1) {
+			t.Errorf("queue after the first of two sessions: %+v, want one entry with one session left", items)
+		}
+		if i == 1 && len(items) != 0 {
+			t.Errorf("queue after the last session: %+v, want it empty", items)
+		}
+	}
+	if _, err := store.AssignToDate(ctx, q.ID, userID, "2026-12-31"); !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("AssignToDate with no sessions left: got %v, want pgx.ErrNoRows", err)
+	}
+}
+
+func TestQueuedWorkoutStore_AssignToDate_RefusesPinned(t *testing.T) {
+	pool := testutil.Connect(t)
+	ctx := context.Background()
+	userID := testutil.User(t, pool)
+	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM users WHERE id=$1`, userID) })
+
+	store := db.NewQueuedWorkoutStore(pool)
+	weekStart := thisSundayTest(time.Now())
+	q, err := store.Create(ctx, userID, nil, "Upper", false, 1, []int{2}, weekStart)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.AssignToDate(ctx, q.ID, userID, "2026-12-29"); !errors.Is(err, db.ErrQueuedWorkoutPinned) {
+		t.Errorf("AssignToDate pinned: got %v, want ErrQueuedWorkoutPinned", err)
+	}
+	if items, _ := store.List(ctx, userID, weekStart); len(items) != 1 {
+		t.Errorf("after a refused assign: got %d items, want 1", len(items))
 	}
 }
 

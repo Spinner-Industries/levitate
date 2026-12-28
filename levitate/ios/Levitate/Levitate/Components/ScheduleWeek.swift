@@ -13,6 +13,15 @@ enum ScheduleWeek {
         return Set((0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: sunday) }.map(dayKey))
     }
 
+    /// The seven days, Sunday to Saturday, of the week containing `date`,
+    /// whatever day the calendar's own week starts on.
+    static func days(containing date: Date, calendar: Calendar) -> [Date] {
+        var cal = calendar
+        cal.firstWeekday = 1
+        guard let sunday = cal.dateInterval(of: .weekOfYear, for: date)?.start else { return [] }
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: sunday) }
+    }
+
     /// yyyy-MM-dd key for a date in the local calendar.
     static func dayKey(_ date: Date) -> String {
         formatter.string(from: date)

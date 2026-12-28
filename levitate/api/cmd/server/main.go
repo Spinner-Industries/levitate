@@ -431,7 +431,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 	fitnessGoalHandler := handlers.NewFitnessGoalHandler(fitnessGoalStore)
 	entitlementHandler := handlers.NewEntitlementHandler(db.NewEntitlementStore(pool))
 	queuedWorkoutStore := db.NewQueuedWorkoutStore(pool)
-	queuedWorkoutHandler := handlers.NewQueuedWorkoutHandler(queuedWorkoutStore, db.NewScheduledWorkoutStore(pool))
+	queuedWorkoutHandler := handlers.NewQueuedWorkoutHandler(queuedWorkoutStore)
 	userDocumentStore := db.NewUserDocumentStore(pool)
 	userDocumentHandler := handlers.NewUserDocumentHandler(userDocumentStore)
 	recurringWorkoutStore := db.NewRecurringWorkoutStore(pool)

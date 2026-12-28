@@ -364,4 +364,27 @@ final class LoadStateUITests: XCTestCase {
         assertFailsThenRecovers(failedTitle: "Couldn't Load Pain History", emptyText: "No pain logs yet.",
                                 recovered: app.staticTexts["No pain logs yet."])
     }
+
+    // MARK: - Catalog forms
+
+    func testFailedEquipmentListsShowRetryAndBlockAddUntilThePickersAppear() throws {
+        launch("addMarketExercise")
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        // Return puts the keyboard away.
+        name.typeText("Fixture Exercise\n")
+        let add = app.navigationBars["Add Exercise"].buttons["Add"]
+        XCTAssertTrue(app.staticTexts["Couldn't Load Equipment Lists"].waitForExistence(timeout: 10))
+        XCTAssertFalse(add.isEnabled, "Add is offered without the equipment lists")
+
+        assertFailsThenRecovers(
+            failedTitle: "Couldn't Load Equipment Lists",
+            emptyText: "No bands in catalog yet.",
+            // A form's picker merges its title and value into one label.
+            recovered: app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Resistance type")).firstMatch
+        )
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Weight type")).firstMatch.exists)
+        XCTAssertTrue(add.isEnabled)
+    }
 }

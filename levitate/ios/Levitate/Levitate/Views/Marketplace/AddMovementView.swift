@@ -9,8 +9,7 @@ struct AddMovementView: View {
     @State private var name = ""
     @State private var category = "Push"
     @State private var selectedMuscles: [SelectedMuscle] = []
-    @State private var allMuscles: [Muscle] = []
-    @State private var musclesLoading = false
+    @State private var muscles = LoadState<[Muscle]>()
     @State private var showMusclePicker = false
     @State private var icon = "figure.strengthtraining.traditional"
     @State private var notes = ""
@@ -48,20 +47,10 @@ struct AddMovementView: View {
                     }
                     .onDelete { selectedMuscles.remove(atOffsets: $0) }
 
-                    if musclesLoading {
-                        HStack {
-                            ProgressView()
-                            Text("Loading muscles…")
-                                .foregroundStyle(.secondary)
-                                .font(.subheadline)
-                        }
-                    } else {
-                        Button {
-                            showMusclePicker = true
-                        } label: {
-                            Label("Add Muscle", systemImage: "plus")
-                        }
-                        .disabled(allMuscles.isEmpty)
+                    LoadStateView(muscles, failedTitle: "Couldn't Load Muscles", retry: loadMuscles) { _ in
+                        addMuscleButton
+                    } empty: {
+                        addMuscleButton.disabled(true)
                     }
                 } header: {
                     Text("Muscles Targeted")
@@ -109,7 +98,7 @@ struct AddMovementView: View {
             }
             .sheet(isPresented: $showMusclePicker) {
                 MuscleSelectorSheet(
-                    muscles: allMuscles,
+                    muscles: muscles.value ?? [],
                     selected: selectedNames
                 ) { muscle in
                     selectedMuscles.append(SelectedMuscle(name: muscle.name, isPrimary: true))
@@ -124,10 +113,21 @@ struct AddMovementView: View {
         }
     }
 
+    private var addMuscleButton: some View {
+        Button {
+            showMusclePicker = true
+        } label: {
+            Label("Add Muscle", systemImage: "plus")
+        }
+    }
+
     private func loadMuscles() async {
-        musclesLoading = true
-        defer { musclesLoading = false }
-        allMuscles = (try? await APIClient.shared.fetchMuscles()) ?? []
+        muscles.begin()
+        do {
+            muscles.finish(.success(try await APIClient.shared.fetchMuscles()))
+        } catch {
+            muscles.finish(.failure(error))
+        }
     }
 
     private func submit() {

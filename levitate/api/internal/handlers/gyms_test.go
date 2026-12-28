@@ -265,6 +265,36 @@ func TestGyms_Delete_Unauthorized(t *testing.T) {
 	}
 }
 
+func TestGyms_Delete_NotTheirs(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "user_gyms", "gyms", "users")
+
+	ownerToken := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+	otherToken := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+
+	r1 := doRequest(t, "POST", srv.URL+"/levitate/v1/my-gyms", ownerToken,
+		`{"name":"Iron Den"}`)
+	defer r1.Body.Close()
+	var created map[string]any
+	json.NewDecoder(r1.Body).Decode(&created)
+	id := created["id"].(string)
+
+	r2 := doRequest(t, "DELETE", srv.URL+"/levitate/v1/my-gyms/"+id, otherToken, "")
+	defer r2.Body.Close()
+	if r2.StatusCode != http.StatusNotFound {
+		t.Fatalf("DELETE other user's gym: got %d, want 404", r2.StatusCode)
+	}
+
+	r3 := doRequest(t, "GET", srv.URL+"/levitate/v1/gyms", ownerToken, "")
+	defer r3.Body.Close()
+	var items []map[string]any
+	json.NewDecoder(r3.Body).Decode(&items)
+	if len(items) != 1 {
+		t.Errorf("owner's gyms after another user's delete: got %d, want 1", len(items))
+	}
+}
+
 func TestGyms_Delete(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)

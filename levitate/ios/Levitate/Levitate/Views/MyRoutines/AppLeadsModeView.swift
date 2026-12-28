@@ -136,8 +136,9 @@ struct AppLeadsModeView: View {
     @State private var bandPickerExerciseId: String = ""
 
     // Exercise countdown (timer-type exercises)
-    @State private var exerciseSecondsRemaining = 0
+    @State private var exerciseCountdown = SessionCountdown()
     @State private var exerciseSecondsCounted = 0   // stopwatch for a timed exercise with no target
+    @State private var stopwatchStartedAt: Date?
     @State private var isExerciseCounting = false
     @State private var exerciseCountdownTask: Task<Void, Never>? = nil
 
@@ -156,7 +157,7 @@ struct AppLeadsModeView: View {
 
     // Setup timer
     @State private var isInSetup = false
-    @State private var setupSecondsRemaining = 0
+    @State private var setupCountdown = SessionCountdown()
 
     // Background compensation
     @State private var backgroundedAt: Date?
@@ -186,6 +187,14 @@ struct AppLeadsModeView: View {
     }
 
     // MARK: - Derived State
+
+    /// Setting it runs the exercise countdown from that many seconds.
+    private var exerciseSecondsRemaining: Int {
+        get { exerciseCountdown.secondsRemaining }
+        nonmutating set { exerciseCountdown.start(seconds: newValue, now: Date(), isPaused: isPaused) }
+    }
+
+    private var setupSecondsRemaining: Int { setupCountdown.secondsRemaining }
 
     private var currentSlot: WorkoutSlot? {
         slots.indices.contains(currentSlotIndex) ? slots[currentSlotIndex] : nil
@@ -835,6 +844,7 @@ struct AppLeadsModeView: View {
             }
             .onChange(of: isPaused) { _, paused in
                 paused ? videoPlayer?.pause() : syncVideoPlayback()
+                holdCountdowns(paused)
                 guard isResting else { return }
                 if paused {
                     restEndDate = nil
@@ -860,13 +870,10 @@ struct AppLeadsModeView: View {
                     backgroundedAt = Date()
                 case .active:
                     if let bg = backgroundedAt, !isPaused {
-                        let elapsed = Int(Date().timeIntervalSince(bg))
-                        if elapsed > 0 { elapsedSeconds += elapsed }
-                        if elapsed > 0, isExerciseCounting, current?.isTimed == true, current?.timedTarget == nil {
-                            exerciseSecondsCounted += elapsed
-                        }
+                        addTimeAway(since: bg)
                         backgroundedAt = nil
                     }
+                    resyncCountdowns()
                     // Resync the rest with the wall clock; the countdown
                     // finishes it on its next tick if it ran out meanwhile.
                     if isResting, !isPaused, let restEndDate {
@@ -2781,17 +2788,7 @@ struct AppLeadsModeView: View {
             startStopwatch()
             return
         }
-        exerciseSecondsRemaining = duration
-        isExerciseCounting = true
-        exerciseCountdownTask = Task {
-            while exerciseSecondsRemaining > 0 && !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled else { return }
-                if !isPaused { await MainActor.run { exerciseSecondsRemaining -= 1 } }
-            }
-            guard !Task.isCancelled else { return }
-            await MainActor.run { autoLogTimerSet() }
-        }
+        runExerciseCountdown(from: duration)
     }
 
     private func startRightSideCountdown() {
@@ -2804,16 +2801,61 @@ struct AppLeadsModeView: View {
             startStopwatch()
             return
         }
+        runExerciseCountdown(from: duration)
+    }
+
+    private func runExerciseCountdown(from duration: Int) {
         exerciseSecondsRemaining = duration
         isExerciseCounting = true
         exerciseCountdownTask = Task {
             while exerciseSecondsRemaining > 0 && !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
-                if !isPaused { await MainActor.run { exerciseSecondsRemaining -= 1 } }
+                await MainActor.run { exerciseCountdown.tick(now: Date()) }
             }
             guard !Task.isCancelled else { return }
             await MainActor.run { autoLogTimerSet() }
+        }
+    }
+
+    /// Whether the exercise on screen is counting down, not up.
+    private var isExerciseCountingDown: Bool { isExerciseCounting && current?.timedTarget != nil }
+
+    /// Pausing keeps what is left of the running countdown; resuming runs it
+    /// from there.
+    private func holdCountdowns(_ paused: Bool) {
+        let now = Date()
+        if isExerciseCountingDown {
+            paused ? exerciseCountdown.pause(now: now) : exerciseCountdown.resume(now: now)
+        }
+        if isInSetup {
+            paused ? setupCountdown.pause(now: now) : setupCountdown.resume(now: now)
+        }
+    }
+
+    /// Resyncs the countdowns with the wall clock when the app returns. An
+    /// exercise that ran out meanwhile is logged by its countdown's next tick;
+    /// a setup that did is over, without its sound.
+    private func resyncCountdowns() {
+        let now = Date()
+        if isExerciseCountingDown { exerciseCountdown.tick(now: now) }
+        // No end date yet while the check-in is still up.
+        if isInSetup, setupCountdown.endDate != nil {
+            setupCountdown.tick(now: now)
+            if setupSecondsRemaining == 0 { isInSetup = false }
+        }
+    }
+
+    /// Adds the time in the background to the session clock, which starts
+    /// after setup, and to a running stopwatch. A countdown that ran out
+    /// meanwhile can start the stopwatch just before this runs, so it gets
+    /// only the time since it started.
+    private func addTimeAway(since backgroundedAt: Date) {
+        let now = Date()
+        elapsedSeconds += setupCountdown.secondsAfterEnd(from: backgroundedAt, to: now)
+        if isExerciseCounting, current?.isTimed == true, current?.timedTarget == nil {
+            let countedFrom = max(backgroundedAt, stopwatchStartedAt ?? backgroundedAt)
+            exerciseSecondsCounted += max(0, Int(now.timeIntervalSince(countedFrom)))
         }
     }
 
@@ -2824,6 +2866,7 @@ struct AppLeadsModeView: View {
     private func startStopwatch() {
         if let id = current?.id { inputState[id]?.durationText = "" }
         exerciseSecondsCounted = 0
+        stopwatchStartedAt = Date()
         isExerciseCounting = true
         exerciseCountdownTask = Task {
             while !Task.isCancelled {
@@ -2894,25 +2937,26 @@ struct AppLeadsModeView: View {
 
     private func runSetupTimer() async {
         await MainActor.run {
-            setupSecondsRemaining = workout.setupDuration
+            setupCountdown.start(seconds: workout.setupDuration, now: Date(), isPaused: isPaused)
             isInSetup = true
         }
         while setupSecondsRemaining > 0 && !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
-            if !isPaused {
-                await MainActor.run { setupSecondsRemaining -= 1 }
-            }
+            await MainActor.run { setupCountdown.tick(now: Date()) }
         }
         await MainActor.run {
             // Only when it runs out: skipSetup has already cleared isInSetup.
-            if isInSetup && !Task.isCancelled { WorkoutSoundPlayer.shared.playRestComplete() }
+            // Not late, for one that ran out while the app was away.
+            if isInSetup && !Task.isCancelled && !setupCountdown.ranOutAway(now: Date()) {
+                WorkoutSoundPlayer.shared.playRestComplete()
+            }
             isInSetup = false
         }
     }
 
     private func skipSetup() {
-        setupSecondsRemaining = 0
+        setupCountdown.start(seconds: 0, now: Date(), isPaused: isPaused)
         isInSetup = false
     }
 
@@ -3583,15 +3627,11 @@ struct AppLeadsModeView: View {
                 desc = set.durationSeconds.map { "\($0)s" } ?? "—"
             }
         case "distance":
-            if set.isUnilateral, let dr = set.distanceRight {
-                let unit = set.distanceUnit ?? exercise.distanceUnit ?? "m"
-                let ls = set.distance.map { "\($0) \(unit)" } ?? "—"
-                desc = "L \(ls) · R \(dr) \(unit)"
-            } else if let d = set.distance {
-                desc = "\(d) \(set.distanceUnit ?? exercise.distanceUnit ?? "m")"
-            } else {
-                desc = "—"
-            }
+            desc = SetSummary.distance(
+                set.distance,
+                right: set.isUnilateral ? set.distanceRight : nil,
+                unit: set.distanceUnit ?? exercise.distanceUnit ?? "m"
+            )
         default:
             if isBand {
                 let band = set.bandColor.isEmpty ? "—" : set.bandColor

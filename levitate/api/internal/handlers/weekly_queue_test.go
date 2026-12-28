@@ -345,3 +345,24 @@ func TestWeeklyQueue_AssignDate_NotFound(t *testing.T) {
 		t.Fatalf("assign non-existent item: got %d, want 404", resp.StatusCode)
 	}
 }
+
+func TestWeeklyQueue_AssignDate_MalformedDate(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "scheduled_workouts", "weekly_queue_seeded", "weekly_queue_items", "recurring_workouts", "users")
+	token := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+
+	r1 := doRequest(t, "POST", srv.URL+"/levitate/v1/weekly-queue", token, `{}`)
+	defer r1.Body.Close()
+	var added map[string]any
+	json.NewDecoder(r1.Body).Decode(&added)
+	id := added["id"].(string)
+
+	for _, date := range badDates {
+		wantBadDate(t, doRequest(t, "POST", srv.URL+"/levitate/v1/weekly-queue/"+id+"/assign", token,
+			`{"date":"`+date+`"}`), date, "date must be YYYY-MM-DD")
+	}
+	if queued, scheduled := countRows(t, pool, "weekly_queue_items"), countRows(t, pool, "scheduled_workouts"); queued != 1 || scheduled != 0 {
+		t.Errorf("after malformed dates: %d queued, %d scheduled, want 1 and 0", queued, scheduled)
+	}
+}

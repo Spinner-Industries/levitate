@@ -170,11 +170,15 @@ func (s *ScheduledWorkoutStore) ListByEnrollment(ctx context.Context, enrollment
 // workoutID may be nil when scheduling a plan session that has no associated workout;
 // startTime ("HH:MM") is nil for the day as a whole.
 func (s *ScheduledWorkoutStore) Create(ctx context.Context, userID string, workoutID *string, date string, startTime, notes *string) (*ScheduledWorkout, error) {
-	if err := requireNotArchived(ctx, s.pool, workoutID); err != nil {
+	return createScheduledWorkout(ctx, s.pool, userID, workoutID, date, startTime, notes)
+}
+
+func createScheduledWorkout(ctx context.Context, q queryRower, userID string, workoutID *string, date string, startTime, notes *string) (*ScheduledWorkout, error) {
+	if err := requireNotArchived(ctx, q, workoutID); err != nil {
 		return nil, err
 	}
 	var sw ScheduledWorkout
-	err := scanScheduledWorkout(s.pool.QueryRow(ctx,
+	err := scanScheduledWorkout(q.QueryRow(ctx,
 		`WITH allowed AS (SELECT w.id FROM workouts w WHERE w.id=$2::uuid AND NOT EXISTS
 		     (SELECT 1 FROM content_access_restrictions car WHERE car.content_type='workout' AND car.root_id=w.root_id AND car.owner_user_id <> $1::uuid) AND `+workoutVisibleTo("$1")+`), inserted AS (
 		     INSERT INTO scheduled_workouts (user_id, workout_id, date, notes, start_time)

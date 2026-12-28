@@ -121,14 +121,13 @@ struct HomeView: View {
         self.dismissGettingStarted = dismissGettingStarted
     }
 
-    private static let greeting: String = {
-        let hour = Calendar.current.component(.hour, from: Date())
+    static func greeting(hour: Int) -> String {
         switch hour {
         case 0..<12: return "Good morning"
         case 12..<17: return "Good afternoon"
         default: return "Good evening"
         }
-    }()
+    }
 
     private static let thisWeekHeaderID = "thisWeekHeader"
 
@@ -315,12 +314,13 @@ struct HomeView: View {
 
     @ViewBuilder
     private var greetingCard: some View {
+        let greeting = Self.greeting(hour: Calendar.current.component(.hour, from: Date()))
         VStack(alignment: .leading, spacing: 6) {
             if let name = userSession.profile?.name.components(separatedBy: " ").first, !name.isEmpty {
-                Text("\(Self.greeting), \(name)!")
+                Text("\(greeting), \(name)!")
                     .font(.title2.bold())
             } else {
-                Text("\(Self.greeting)!")
+                Text("\(greeting)!")
                     .font(.title2.bold())
             }
         }

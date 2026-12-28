@@ -272,13 +272,14 @@ func resolveExerciseLaterality(ctx context.Context, tx pgx.Tx, id string, latera
 }
 
 // UpdateMine updates a user's own custom exercise.
-// Fails if not owned by userID or already approved.
+// Returns pgx.ErrNoRows if it is not owned by userID or already approved, or
+// if the movement or equipment it names is missing.
 func (s *ExerciseStore) UpdateMine(ctx context.Context, id, userID, name string, movementID *string, movementName, exerciseType string,
 	suggestedSets, suggestedReps *int, resistanceType, weightType, bandTypeID, machineTypeID, equipmentID *string, laterality *string, isBilateral *bool,
 	suggestedDuration *int, suggestedDistance *float64, distanceUnit *string,
 	section string, notes *string) (Exercise, error) {
 
-	return s.writeExercise(ctx, func(tx pgx.Tx) (string, error) {
+	e, err := s.writeExercise(ctx, func(tx pgx.Tx) (string, error) {
 		resolved, err := resolveExerciseLaterality(ctx, tx, id, laterality, isBilateral)
 		if err != nil {
 			return "", err
@@ -299,6 +300,10 @@ func (s *ExerciseStore) UpdateMine(ctx context.Context, id, userID, name string,
 		).Scan(&updatedID)
 		return updatedID, err
 	})
+	if errors.Is(err, ErrExerciseMovementInTrash) {
+		return Exercise{}, pgx.ErrNoRows
+	}
+	return e, missingReference(err)
 }
 
 // SubmitMine sets catalog_status to 'pending' for an exercise owned by userID.

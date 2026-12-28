@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
@@ -493,5 +495,86 @@ func TestScheduledWorkouts_Create_OtherUsersWorkoutNotFound(t *testing.T) {
 	json.NewDecoder(list.Body).Decode(&items)
 	if len(items) != 0 {
 		t.Fatalf("other user's list: got %d items, want 0", len(items))
+	}
+}
+
+// ─── Dates ────────────────────────────────────────────────────────────────────
+
+// badDates are dates the scheduling routes answer with a 400.
+var badDates = []string{"2026-13-45", "2026-02-30", "tomorrow", "2026-6-1", "06/01/2026", "2026-06-01T25:00:00Z"}
+
+// wantBadDate checks resp is a 400 with message.
+func wantBadDate(t *testing.T, resp *http.Response, date, message string) {
+	t.Helper()
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusBadRequest || strings.TrimSpace(string(body)) != message {
+		t.Errorf("date %q: got %d %q, want 400 %q", date, resp.StatusCode, body, message)
+	}
+}
+
+func countRows(t *testing.T, db testutil.DBTX, table string) int {
+	t.Helper()
+	var n int
+	if err := db.QueryRow(context.Background(), `SELECT count(*) FROM `+table).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestScheduledWorkouts_MalformedDate(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "scheduled_workouts", "users")
+	token := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+
+	for _, date := range badDates {
+		wantBadDate(t, doRequest(t, "POST", srv.URL+"/levitate/v1/scheduled-workouts", token,
+			`{"date":"`+date+`"}`), date, "date must be YYYY-MM-DD")
+	}
+	if n := countRows(t, pool, "scheduled_workouts"); n != 0 {
+		t.Fatalf("malformed dates scheduled %d workouts", n)
+	}
+
+	r1 := doRequest(t, "POST", srv.URL+"/levitate/v1/scheduled-workouts", token, `{"date":"2026-06-01","notes":"gym"}`)
+	defer r1.Body.Close()
+	var sw map[string]any
+	json.NewDecoder(r1.Body).Decode(&sw)
+	id := sw["id"].(string)
+	for _, date := range badDates {
+		wantBadDate(t, doRequest(t, "PUT", srv.URL+"/levitate/v1/scheduled-workouts/"+id, token,
+			`{"date":"`+date+`","notes":"changed"}`), date, "date must be YYYY-MM-DD")
+	}
+	var stored string
+	if err := pool.QueryRow(context.Background(),
+		`SELECT date::text || ' ' || notes FROM scheduled_workouts WHERE id = $1`, id).Scan(&stored); err != nil || stored != "2026-06-01 gym" {
+		t.Errorf("after malformed updates: %q, err %v, want 2026-06-01 gym", stored, err)
+	}
+}
+
+// The app's flag form sends back the date as the API returned it, a full
+// timestamp.
+func TestScheduledWorkouts_Update_AcceptsTheReturnedDate(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "scheduled_workouts", "users")
+	token := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+
+	r1 := doRequest(t, "POST", srv.URL+"/levitate/v1/scheduled-workouts", token, `{"date":"2026-06-01"}`)
+	defer r1.Body.Close()
+	var sw map[string]any
+	json.NewDecoder(r1.Body).Decode(&sw)
+	date := sw["date"].(string)
+	if date != "2026-06-01T00:00:00Z" {
+		t.Fatalf("returned date: got %q, want a full timestamp", date)
+	}
+
+	r2 := doRequest(t, "PUT", srv.URL+"/levitate/v1/scheduled-workouts/"+sw["id"].(string), token,
+		`{"date":"`+date+`","flag_reason":"missing_info"}`)
+	defer r2.Body.Close()
+	var updated map[string]any
+	json.NewDecoder(r2.Body).Decode(&updated)
+	if r2.StatusCode != http.StatusOK || updated["date"] != date || updated["flag_reason"] != "missing_info" {
+		t.Errorf("flag with the returned date: got %d %v", r2.StatusCode, updated)
 	}
 }

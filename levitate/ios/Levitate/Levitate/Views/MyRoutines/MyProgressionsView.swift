@@ -14,6 +14,12 @@ struct MyProgressionsLibrary {
 
     var isEmpty: Bool { custom.isEmpty && enrolled.isEmpty }
 
+    /// Starting a program again returns the enrollment that is already listed.
+    mutating func addEnrollment(_ item: EnrolledItem) {
+        guard !enrolled.contains(where: { $0.id == item.id }) else { return }
+        enrolled.insert(item, at: 0)
+    }
+
     /// Any fetch failing fails the load, so a missing enrollment is never
     /// quietly dropped from the list.
     static func fetch() async throws -> MyProgressionsLibrary {
@@ -127,6 +133,9 @@ struct MyProgressionsView: View {
                 },
                 onDeleted: { rootId in
                     editLibrary { $0.custom.removeAll { $0.rootId == rootId } }
+                },
+                onEnrolled: { item in
+                    editLibrary { $0.addEnrollment(item) }
                 }
             )
         }

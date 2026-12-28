@@ -252,7 +252,7 @@ func NewServerWithOptions(t *testing.T, pool *pgxpool.Pool, jwtSecret []byte, op
 	fitnessGoalHandler := handlers.NewFitnessGoalHandler(fitnessGoalStore)
 	entitlementHandler := handlers.NewEntitlementHandler(db.NewEntitlementStore(pool))
 	queuedWorkoutStore := db.NewQueuedWorkoutStore(pool)
-	queuedWorkoutHandler := handlers.NewQueuedWorkoutHandler(queuedWorkoutStore, db.NewScheduledWorkoutStore(pool))
+	queuedWorkoutHandler := handlers.NewQueuedWorkoutHandler(queuedWorkoutStore)
 	recurringWorkoutStore := db.NewRecurringWorkoutStore(pool)
 	recurringWorkoutHandler := handlers.NewRecurringWorkoutHandler(recurringWorkoutStore)
 	weeklyQueueStore := db.NewWeeklyQueueStore(pool)

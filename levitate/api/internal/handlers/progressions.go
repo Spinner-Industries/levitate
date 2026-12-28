@@ -56,7 +56,7 @@ func (h *ProgressionHandler) MyGet(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	p, err := h.store.Get(r.Context(), id, userID)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "ProgressionHandler.MyGet", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -68,7 +68,7 @@ func (h *ProgressionHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	p, err := h.store.GetByID(r.Context(), id, userID)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "ProgressionHandler.GetByID", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -154,7 +154,7 @@ func (h *ProgressionHandler) MyUpdate(w http.ResponseWriter, r *http.Request) {
 	p, err := h.store.Update(r.Context(), id, userID, req.Name, req.Description, req.Goal,
 		req.Category, req.Difficulty, req.TotalWeeks, req.WorkoutsPerWeek, req.Structure, req.Icon)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "ProgressionHandler.MyUpdate", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -165,7 +165,7 @@ func (h *ProgressionHandler) MyDelete(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)
 	id := chi.URLParam(r, "id")
 	if err := h.store.Delete(r.Context(), id, userID); err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "ProgressionHandler.MyDelete", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

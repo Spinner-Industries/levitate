@@ -317,9 +317,7 @@ struct CalendarView: View {
 
     /// 7 dates for the week containing referenceDate (Sunday-anchored).
     private var weekDays: [Date] {
-        let comps = cal.dateComponents([.yearForWeekOfYear, .weekOfYear], from: referenceDate)
-        guard let startOfWeek = cal.date(from: comps) else { return [] }
-        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: startOfWeek) }
+        ScheduleWeek.days(containing: referenceDate, calendar: cal)
     }
 
     private func isInCurrentMonth(_ date: Date) -> Bool {

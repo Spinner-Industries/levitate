@@ -901,15 +901,11 @@ struct ExerciseCard: View {
                 desc = set.durationSeconds.map { "\($0)s" } ?? "—"
             }
         case "distance":
-            if set.isUnilateral, let dr = set.distanceRight {
-                let unit = set.distanceUnit ?? exercise.distanceUnit ?? "m"
-                let ls = set.distance.map { "\($0) \(unit)" } ?? "—"
-                desc = "L \(ls) · R \(dr) \(unit)"
-            } else if let d = set.distance {
-                desc = "\(d) \(set.distanceUnit ?? exercise.distanceUnit ?? "m")"
-            } else {
-                desc = "—"
-            }
+            desc = SetSummary.distance(
+                set.distance,
+                right: set.isUnilateral ? set.distanceRight : nil,
+                unit: set.distanceUnit ?? exercise.distanceUnit ?? "m"
+            )
         default:
             if isBand {
                 let band = set.bandColor.isEmpty ? "—" : set.bandColor

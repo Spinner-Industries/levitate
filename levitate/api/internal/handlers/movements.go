@@ -62,7 +62,7 @@ func (h *MovementHandler) GetBySlug(w http.ResponseWriter, r *http.Request) {
 		movement, err = h.store.GetBySlug(r.Context(), slug)
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "MovementHandler.GetBySlug", "not found")
 		return
 	}
 
@@ -569,7 +569,7 @@ func (h *MovementHandler) MyUpdate(w http.ResponseWriter, r *http.Request) {
 		if writeUnknownMuscles(w, err) {
 			return
 		}
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "MovementHandler.MyUpdate", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -583,7 +583,7 @@ func (h *MovementHandler) MySubmit(w http.ResponseWriter, r *http.Request) {
 
 	movement, err := h.store.SubmitMine(r.Context(), id, userID)
 	if err != nil {
-		http.Error(w, "not found or already submitted", http.StatusNotFound)
+		writeStoreError(w, r, err, "MovementHandler.MySubmit", "not found or already submitted", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -596,7 +596,7 @@ func (h *MovementHandler) MyDelete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 
 	if err := h.store.DeleteMine(r.Context(), id, userID); err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "MovementHandler.MyDelete", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -10,13 +10,11 @@ struct EditMovementView: View {
     @State private var name: String
     @State private var category: String
     @State private var selectedMuscles: [SelectedMuscle]
-    @State private var allMuscles: [Muscle] = []
-    @State private var musclesLoading = false
+    @State private var muscles = LoadState<[Muscle]>()
     @State private var showMusclePicker = false
     @State private var icon: String
     @State private var notes: String
-    @State private var photoData: Data?
-    @State private var photoChanged = false
+    @State private var photo = EditedPhoto()
     @State private var showCamera = false
     @State private var isSubmitting = false
     @State private var errorMessage: String?
@@ -62,20 +60,10 @@ struct EditMovementView: View {
                     }
                     .onDelete { selectedMuscles.remove(atOffsets: $0) }
 
-                    if musclesLoading {
-                        HStack {
-                            ProgressView()
-                            Text("Loading muscles…")
-                                .foregroundStyle(.secondary)
-                                .font(.subheadline)
-                        }
-                    } else {
-                        Button {
-                            showMusclePicker = true
-                        } label: {
-                            Label("Add Muscle", systemImage: "plus")
-                        }
-                        .disabled(allMuscles.isEmpty)
+                    LoadStateView(muscles, failedTitle: "Couldn't Load Muscles", retry: loadMuscles) { _ in
+                        addMuscleButton
+                    } empty: {
+                        addMuscleButton.disabled(true)
                     }
                 } header: {
                     Text("Muscles Targeted")
@@ -90,8 +78,13 @@ struct EditMovementView: View {
                 }
 
                 Section("Photo") {
+                    if photo.loadFailed && photo.data == nil {
+                        Text("The current photo couldn't be loaded. It stays unless you choose another.")
+                            .foregroundStyle(.secondary)
+                            .font(.subheadline)
+                    }
                     PhotoPickerView(
-                        photoData: $photoData,
+                        photoData: $photo.data,
                         searchQuery: name,
                         onRequestCamera: { showCamera = true }
                     )
@@ -122,7 +115,7 @@ struct EditMovementView: View {
             }
             .sheet(isPresented: $showMusclePicker) {
                 MuscleSelectorSheet(
-                    muscles: allMuscles,
+                    muscles: muscles.value ?? [],
                     selected: selectedNames
                 ) { muscle in
                     selectedMuscles.append(SelectedMuscle(name: muscle.name, isPrimary: true))
@@ -130,29 +123,38 @@ struct EditMovementView: View {
             }
             .fullScreenCover(isPresented: $showCamera) {
                 CameraPickerView { image in
-                    photoData = image.jpegData(compressionQuality: 0.7)
-                    photoChanged = true
+                    photo.data = image.jpegData(compressionQuality: 0.7)
                 }
             }
             .task { await loadMuscles() }
             .task { await loadCurrentPhoto() }
-            .onChange(of: photoData) { _, _ in photoChanged = true }
+        }
+    }
+
+    private var addMuscleButton: some View {
+        Button {
+            showMusclePicker = true
+        } label: {
+            Label("Add Muscle", systemImage: "plus")
         }
     }
 
     private func loadMuscles() async {
-        musclesLoading = true
-        defer { musclesLoading = false }
-        allMuscles = (try? await APIClient.shared.fetchMuscles()) ?? []
+        muscles.begin()
+        do {
+            muscles.finish(.success(try await APIClient.shared.fetchMuscles()))
+        } catch {
+            muscles.finish(.failure(error))
+        }
     }
 
     private func loadCurrentPhoto() async {
-        guard movement.hasPhoto, photoData == nil else { return }
-        guard let url = URL(string: AuthKit.config.apiBaseURL + "/movements/\(movement.id)/photo"),
-              let (data, _) = try? await URLSession.shared.data(from: url) else { return }
-        await MainActor.run {
-            photoData = data
-            photoChanged = false
+        guard movement.hasPhoto, photo.data == nil,
+              let url = URL(string: AuthKit.config.apiBaseURL + "/movements/\(movement.id)/photo") else { return }
+        do {
+            photo.finishLoad(.success(try await EditedPhoto.fetch(from: url)))
+        } catch {
+            photo.finishLoad(.failure(error))
         }
     }
 
@@ -171,8 +173,8 @@ struct EditMovementView: View {
                     muscleLinks: muscleLinks,
                     icon: icon.trimmingCharacters(in: .whitespaces),
                     notes: notesValue.isEmpty ? nil : notesValue,
-                    photoData: photoData,
-                    updatePhoto: photoChanged
+                    photoData: photo.data,
+                    updatePhoto: photo.isChanged
                 )
                 await MainActor.run {
                     onSaved(updated)

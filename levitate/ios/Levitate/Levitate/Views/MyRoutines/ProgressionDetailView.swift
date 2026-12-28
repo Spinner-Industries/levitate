@@ -7,19 +7,28 @@ struct ProgressionDetailView: View {
     var progression: Progression
     var onUpdated: (Progression) -> Void
     var onDeleted: (String) -> Void
+    var onEnrolled: (EnrolledItem) -> Void
     var reportContext: ContentReportContext?
 
     @State private var current: Progression
     @State private var showEdit = false
     @State private var showDeleteConfirm = false
+    @State private var deleteError: Error?
     @State private var weekToAddWorkout: WeekSelection?
+    /// The picker's choice, saved once its sheet has gone so a failure's alert
+    /// isn't lost to the dismissal.
+    @State private var pickedWorkout: (workout: Workout, weekNumber: Int)?
     @State private var isSavingStructure = false
+    @State private var saveError: Error?
+    // Bumped when a save fails: rebuilds the List, whose swipe already took the row away.
+    @State private var listVersion = 0
     @State private var showStartProgression = false
 
-    init(progression: Progression, reportContext: ContentReportContext? = nil, onUpdated: @escaping (Progression) -> Void, onDeleted: @escaping (String) -> Void) {
+    init(progression: Progression, reportContext: ContentReportContext? = nil, onUpdated: @escaping (Progression) -> Void, onDeleted: @escaping (String) -> Void, onEnrolled: @escaping (EnrolledItem) -> Void) {
         self.progression = progression
         self.onUpdated = onUpdated
         self.onDeleted = onDeleted
+        self.onEnrolled = onEnrolled
         self.reportContext = reportContext
         _current = State(initialValue: progression)
     }
@@ -34,6 +43,7 @@ struct ProgressionDetailView: View {
             weeksSection
             deleteSection
         }
+        .id(listVersion)
         .listStyle(.insetGrouped)
         .navigationTitle(current.name)
         .bugReportToolbarItem()
@@ -56,7 +66,9 @@ struct ProgressionDetailView: View {
             }
         }
         .sheet(isPresented: $showStartProgression) {
-            StartProgressionSheet(progression: current) { _ in }
+            StartProgressionSheet(progression: current) { enrollment in
+                onEnrolled(EnrolledItem(progression: current, enrollment: enrollment))
+            }
         }
         .sheet(isPresented: $showEdit) {
             EditProgressionView(progression: current) { updated in
@@ -64,9 +76,9 @@ struct ProgressionDetailView: View {
                 onUpdated(updated)
             }
         }
-        .sheet(item: $weekToAddWorkout) { selection in
+        .sheet(item: $weekToAddWorkout, onDismiss: addPickedWorkout) { selection in
             WorkoutPickerSheet { workout in
-                addWorkout(workout, toWeek: selection.weekNumber)
+                pickedWorkout = (workout, selection.weekNumber)
             }
         }
         .confirmationDialog(
@@ -78,6 +90,8 @@ struct ProgressionDetailView: View {
         } message: {
             Text("This cannot be undone.")
         }
+        .errorAlert("Couldn't Delete Progression", error: $deleteError)
+        .errorAlert("Couldn't Save Progression", error: $saveError)
     }
 
     // MARK: - Sections
@@ -156,6 +170,12 @@ struct ProgressionDetailView: View {
 
     // MARK: - Actions
 
+    private func addPickedWorkout() {
+        guard let picked = pickedWorkout else { return }
+        pickedWorkout = nil
+        addWorkout(picked.workout, toWeek: picked.weekNumber)
+    }
+
     private func addWorkout(_ workout: Workout, toWeek weekNumber: Int) {
         var structure = current.weeklyWorkouts
         let entry = ProgressionWorkoutEntry(
@@ -200,15 +220,20 @@ struct ProgressionDetailView: View {
                     isSavingStructure = false
                 }
             } catch {
-                await MainActor.run { isSavingStructure = false }
+                await MainActor.run {
+                    isSavingStructure = false
+                    saveError = error
+                    listVersion += 1
+                }
             }
         }
     }
 
     private func deleteProgression() {
         Task {
-            try? await APIClient.shared.deleteProgression(id: current.id)
-            await MainActor.run {
+            deleteError = await ItemDeletion.run {
+                try await APIClient.shared.deleteProgression(id: current.id)
+            } onDeleted: {
                 onDeleted(current.rootId)
                 dismiss()
             }
