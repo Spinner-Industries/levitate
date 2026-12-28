@@ -2540,7 +2540,7 @@ struct WorkoutModeView: View {
         let set = LoggedSet(
             reps: nil,
             weight: nil,
-            weightUnit: "lb",
+            weightUnit: weightUnit,
             durationSeconds: elapsed,
             distance: nil,
             distanceUnit: nil,
@@ -2575,7 +2575,7 @@ struct WorkoutModeView: View {
         let set = LoggedSet(
             reps: nil,
             weight: nil,
-            weightUnit: "lb",
+            weightUnit: weightUnit,
             durationSeconds: fullDuration,
             distance: nil,
             distanceUnit: nil,
