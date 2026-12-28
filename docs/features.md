@@ -133,6 +133,12 @@ submit any of them to the shared catalog for review. A gym's members can
 suggest the equipment it has. Anyone can flag a catalog movement, exercise,
 band type or machine type as wrong.
 
+In the iOS app a gym from the shared catalog also shows its members **gym
+stats**: how many members it has, sessions a week, busiest times, and top
+exercises and machines. They are totals with no names, each shown only with at
+least five members behind it, and a switch in Public Profile leaves a user's
+activity out.
+
 ## Social
 
 - Public profiles with a handle, photo and bio; follows, with approval if the

@@ -225,7 +225,12 @@ struct SettingsView: View {
     private var equipmentSection: some View {
         Section("Equipment") {
             NavigationLink {
-                GymManagementView()
+                if GymStatsUITestStub.isEnabled {
+                    GymManagementView(fetchGyms: { GymStatsUITestStub.shared.fetchGyms() },
+                                      fetchStats: { _ in try GymStatsUITestStub.shared.fetchStats() })
+                } else {
+                    GymManagementView()
+                }
             } label: {
                 Label("My Gyms", systemImage: AppIcon.gym.systemImage)
             }

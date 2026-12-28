@@ -156,6 +156,7 @@ final class SocialUITestStub: PublicProfileSource, SocialSource {
         if let share = update.shareWorkoutsByDefault { signedInProfile.shareWorkoutsByDefault = share }
         if let cards = update.publicCards { signedInProfile.publicCards = cards }
         if let board = update.boardOptIn { signedInProfile.boardOptIn = board }
+        if let gymStats = update.includeInGymStats { signedInProfile.includeInGymStats = gymStats }
         return signedInProfile
     }
 

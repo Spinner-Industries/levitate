@@ -305,7 +305,8 @@ final class PublicProfileTests: XCTestCase {
 
     func testPrivacyFooterExplainsEveryControl() {
         let footer = EditPublicProfileView.privacyFooter
-        for control in ["Approve Followers", "Who Can See My Activity", "Share Workouts by Default", "Public Share Cards", "Weekly Board"] {
+        for control in ["Approve Followers", "Who Can See My Activity", "Share Workouts by Default", "Public Share Cards", "Weekly Board",
+                        "Include My Activity in Gym Stats"] {
             XCTAssertTrue(footer.contains(control), "the footer explains \(control)")
         }
         for visibility in ActivityVisibility.allCases {
