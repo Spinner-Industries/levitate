@@ -70,7 +70,7 @@ struct ThisWeekSection: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.secondary)
                     }
                     .accessibilityLabel("Edit \(workout.workoutName)")
                 }

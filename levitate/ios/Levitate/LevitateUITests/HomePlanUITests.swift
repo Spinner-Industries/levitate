@@ -26,33 +26,36 @@ final class HomePlanUITests: XCTestCase {
     }
 
     func testRepeatWeeklyToggleFlipsOnHome() throws {
-        let repeatButton = app.buttons["Repeat weekly"]
-        XCTAssertTrue(repeatButton.waitForExistence(timeout: 10))
-        repeatButton.tap()
-        XCTAssertTrue(app.buttons["Stop repeating weekly"].waitForExistence(timeout: 5))
+        XCTAssertTrue(mobilityFlow.waitForExistence(timeout: 10))
+        XCTAssertFalse(labelled(containing: "Repeats weekly").exists)
+        chooseFromMenu("Repeat Weekly")
+        XCTAssertTrue(labelled(containing: "Repeats weekly").waitForExistence(timeout: 5))
+    }
+
+    func testTheRowsMenuIsAFullSizeTarget() throws {
+        let menu = app.buttons["Edit Mobility Flow"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(menu.frame.width.rounded(), 44)
+        XCTAssertGreaterThanOrEqual(menu.frame.height.rounded(), 44)
     }
 
     func testRemoveTakesTheQueuedWorkoutOffHome() throws {
         let name = mobilityFlow
         XCTAssertTrue(name.waitForExistence(timeout: 10))
-        app.buttons["Remove"].tap()
+        chooseFromMenu("Remove")
 
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: name)
         wait(for: [gone], timeout: 5)
     }
 
     func testAssignToADayOpensTheAssignSheet() throws {
-        let assign = app.buttons["Assign to a day"]
-        XCTAssertTrue(assign.waitForExistence(timeout: 10))
-        assign.tap()
+        chooseFromMenu("Assign to a Day…")
         XCTAssertTrue(app.navigationBars["Assign a Day"].waitForExistence(timeout: 5))
     }
 
     /// The entry editor chooses the weekdays a queued workout is pinned to.
     func testEditDaysOpensTheWeekdayChoice() throws {
-        let edit = app.buttons["Edit days"]
-        XCTAssertTrue(edit.waitForExistence(timeout: 10))
-        edit.tap()
+        chooseFromMenu("Edit Days…")
         XCTAssertTrue(app.navigationBars["Edit Days"].waitForExistence(timeout: 5))
         let monday = app.buttons["weekday-1"]
         XCTAssertTrue(monday.waitForExistence(timeout: 5))
@@ -121,6 +124,16 @@ final class HomePlanUITests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// Opens the queued row's menu and taps one of its items.
+    private func chooseFromMenu(_ title: String) {
+        let menu = app.buttons["Edit Mobility Flow"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        menu.tap()
+        let item = app.buttons[title]
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "no \(title) in the menu")
+        item.tap()
+    }
 
     private var hero: XCUIElement {
         app.descendants(matching: .any)["homeHeroCard"]
