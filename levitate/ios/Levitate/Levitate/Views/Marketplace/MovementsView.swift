@@ -12,6 +12,9 @@ struct MovementsView: View {
     /// The `body_region` tapped on the map.
     @State private var selectedMuscle: String? = nil
     @State private var showAddMovement = false
+    @State private var deleteError: Error?
+    // Bumped when a delete fails: rebuilds the List, whose swipe already took the row away.
+    @State private var listVersion = 0
     @State private var showMusclePicker = false
 
     private let categories = ["All", "Push", "Pull", "Legs", "Core", "Cardio", "Olympic", "Other"]
@@ -68,6 +71,7 @@ struct MovementsView: View {
                 }
             )
         }
+        .errorAlert("Couldn't Delete Movement", error: $deleteError)
         .task { await load() }
         .refreshable { await load() }
     }
@@ -104,6 +108,7 @@ struct MovementsView: View {
                         .textCase(nil)
                 }
             }
+            .id(listVersion)
             .listStyle(.plain)
             .overlay {
                 if filtered.isEmpty {
@@ -150,17 +155,14 @@ struct MovementsView: View {
         }
     }
 
+    /// Rows go only once the API has deleted them; a failure leaves the row.
     private func deleteMovements(at offsets: IndexSet) {
         let toDelete = offsets.map { filtered[$0] }
         Task {
-            for movement in toDelete {
-                do {
-                    try await APIClient.shared.adminDeleteMovement(id: movement.id)
-                    await MainActor.run {
-                        movements.removeAll { $0.id == movement.id }
-                    }
-                } catch {}
-            }
+            let result = await ListDeletion.run(toDelete) { try await APIClient.shared.adminDeleteMovement(id: $0.id) }
+            movements.removeAll { result.deleted.contains($0.id) }
+            deleteError = result.error
+            if result.error != nil { listVersion += 1 }
         }
     }
 }

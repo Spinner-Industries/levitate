@@ -172,6 +172,21 @@ enum ListDeletion {
     }
 }
 
+/// Deletes a detail screen's item. `onDeleted` (tell the list, close the
+/// screen) runs only once the API has deleted it; otherwise the error is
+/// returned, for an `errorAlert`.
+enum ItemDeletion {
+    static func run(delete: () async throws -> Void, onDeleted: () -> Void) async -> Error? {
+        do {
+            try await delete()
+        } catch {
+            return error
+        }
+        onDeleted()
+        return nil
+    }
+}
+
 /// An alert for a one-off action (delete, submit) that failed. Set `error`
 /// to show it; dismissing clears it.
 private struct ErrorAlert: ViewModifier {

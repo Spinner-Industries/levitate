@@ -12,6 +12,7 @@ struct ProgressionDetailView: View {
     @State private var current: Progression
     @State private var showEdit = false
     @State private var showDeleteConfirm = false
+    @State private var deleteError: Error?
     @State private var weekToAddWorkout: WeekSelection?
     @State private var isSavingStructure = false
     @State private var showStartProgression = false
@@ -78,6 +79,7 @@ struct ProgressionDetailView: View {
         } message: {
             Text("This cannot be undone.")
         }
+        .errorAlert("Couldn't Delete Progression", error: $deleteError)
     }
 
     // MARK: - Sections
@@ -207,8 +209,9 @@ struct ProgressionDetailView: View {
 
     private func deleteProgression() {
         Task {
-            try? await APIClient.shared.deleteProgression(id: current.id)
-            await MainActor.run {
+            deleteError = await ItemDeletion.run {
+                try await APIClient.shared.deleteProgression(id: current.id)
+            } onDeleted: {
                 onDeleted(current.rootId)
                 dismiss()
             }

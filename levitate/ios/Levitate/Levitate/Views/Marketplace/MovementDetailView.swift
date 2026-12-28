@@ -11,6 +11,7 @@ struct MovementDetailView: View {
 
     @State private var showEdit = false
     @State private var showDeleteConfirm = false
+    @State private var deleteError: Error?
     @State private var showFlag = false
     @State private var current: Movement
 
@@ -168,12 +169,14 @@ struct MovementDetailView: View {
         } message: {
             Text("This cannot be undone.")
         }
+        .errorAlert("Couldn't Delete Movement", error: $deleteError)
     }
 
     private func deleteMovement() {
         Task {
-            try? await APIClient.shared.adminDeleteMovement(id: current.id)
-            await MainActor.run {
+            deleteError = await ItemDeletion.run {
+                try await APIClient.shared.adminDeleteMovement(id: current.id)
+            } onDeleted: {
                 onDeleted()
                 dismiss()
             }

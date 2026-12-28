@@ -12,6 +12,7 @@ struct ExerciseMarketDetailView: View {
     @State private var current: Exercise
     @State private var showEdit = false
     @State private var showDeleteConfirm = false
+    @State private var deleteError: Error?
     @State private var isCloning = false
     @State private var cloneSuccess = false
     @State private var cloneError: String?
@@ -193,6 +194,7 @@ struct ExerciseMarketDetailView: View {
         } message: {
             Text("This cannot be undone.")
         }
+        .errorAlert("Couldn't Delete Exercise", error: $deleteError)
     }
 
     private func clone() {
@@ -212,8 +214,9 @@ struct ExerciseMarketDetailView: View {
 
     private func deleteExercise() {
         Task {
-            try? await APIClient.shared.adminDeleteExercise(id: current.id)
-            await MainActor.run {
+            deleteError = await ItemDeletion.run {
+                try await APIClient.shared.adminDeleteExercise(id: current.id)
+            } onDeleted: {
                 onDeleted()
                 dismiss()
             }
