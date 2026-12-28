@@ -174,6 +174,20 @@ final class GymStatsTests: XCTestCase {
         XCTAssertEqual(body?["include_in_gym_stats"] as? Bool, false)
     }
 
+    /// Leaving gym stats doesn't take a public handle.
+    func testTheSwitchCanBeTurnedOffWithoutAHandle() throws {
+        var profile = try self.profile()
+        profile.handle = nil
+        let model = EditPublicProfileModel(profile: profile)
+        model.includeInGymStats = false
+        XCTAssertTrue(model.canSave)
+        XCTAssertNil(model.formMessage)
+        XCTAssertEqual(model.update, PublicProfileUpdate(includeInGymStats: false))
+
+        model.handle = "a!"
+        XCTAssertFalse(model.canSave, "a handle typed in still has to be a valid one")
+    }
+
     func testTheSwitchFollowsTheSavedProfile() throws {
         let model = EditPublicProfileModel(profile: try profile(#","include_in_gym_stats":false"#))
         XCTAssertFalse(model.includeInGymStats)

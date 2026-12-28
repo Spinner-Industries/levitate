@@ -88,9 +88,10 @@ final class EditPublicProfileModel: ObservableObject {
         return update
     }
 
-    /// Why the form cannot be saved, or nil when it can.
+    /// Why the form cannot be saved, or nil when it can. Only a changed handle
+    /// is checked, so the privacy settings save for a user who has none.
     var validationMessage: String? {
-        if let problem = HandleRules.problem(with: handle) {
+        if update.handle != nil, let problem = HandleRules.problem(with: handle) {
             return "Handle: \(problem)"
         }
         return otherFieldsValidationMessage

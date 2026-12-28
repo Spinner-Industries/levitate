@@ -137,7 +137,8 @@ In the iOS app a gym from the shared catalog also shows its members **gym
 stats**: how many members it has, sessions a week, busiest times, and top
 exercises and machines. They are totals with no names, each shown only with at
 least five members behind it, and a switch in Public Profile leaves a user's
-activity out.
+activity out. A gym's member count in the shared catalog leaves out the same
+users.
 
 ## Social
 

@@ -154,8 +154,10 @@ final class GymStatsUITests: XCTestCase {
         XCTAssertFalse(element("gymStatsNotice").exists)
     }
 
+    /// As the stub's default user, who has no handle: leaving gym stats
+    /// doesn't take one.
     func testTheSwitchIsOnAndStaysOffOnceSaved() throws {
-        app.launchArguments = ["--ui-testing", "--ui-testing-social", "--ui-testing-social-user=basic"]
+        app.launchArguments = ["--ui-testing", "--ui-testing-social"]
         app.launch()
         app.tabBars.buttons["Profile"].tapWhenHittable()
 

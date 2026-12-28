@@ -24,7 +24,7 @@ struct GymManagementView: View {
 
     var body: some View {
         LoadStateView(gyms, failedTitle: "Couldn't Load Gyms", retry: load) { gyms in
-            List { if showsStatsNotice { statsNotice }; Section { ForEach(gyms) { gym in Button { editing = gym } label: { GymRow(gym: gym) }.buttonStyle(.plain)
+            List { if showsStatsNotice && userSession.profile != nil { statsNotice }; Section { ForEach(gyms) { gym in Button { editing = gym } label: { GymRow(gym: gym) }.buttonStyle(.plain)
                 // No destructive role: that animates the row away before the confirmation is answered.
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) { Button { gymToLeave = gym } label: { Label("Leave Gym", systemImage: "rectangle.portrait.and.arrow.right") }.tint(Color.Theme.danger) }
             } } footer: { Text("Personal notes stay private and are never shown in the public gym catalog.") } }
