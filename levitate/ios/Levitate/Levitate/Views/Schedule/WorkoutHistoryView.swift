@@ -167,6 +167,8 @@ struct WorkoutHistoryView: View {
             }
         }
         .padding(.vertical, 2)
+        // A plain button takes taps only where its label draws, not in a Spacer.
+        .contentShape(Rectangle())
     }
 
     private func formatDuration(_ seconds: Int) -> String {
