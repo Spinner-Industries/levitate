@@ -811,6 +811,7 @@ func newServer(pool *pgxpool.Pool, cfg serverConfig) *server {
 				r.Delete("/my-gyms/{id}", gymHandler.Delete)
 				r.Get("/gyms/{id}/inventory", gymInventoryHandler.List)
 				r.Post("/gyms/{id}/inventory", gymInventoryHandler.Suggest)
+				r.Get("/gyms/{id}/stats", gymHandler.Stats)
 
 				// Scheduled workouts
 				r.Get("/scheduled-workouts", scheduledWorkoutHandler.List)

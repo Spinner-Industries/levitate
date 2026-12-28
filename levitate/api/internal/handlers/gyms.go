@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -103,6 +104,28 @@ func (h *GymHandler) Catalog(w http.ResponseWriter, r *http.Request) {
 	if items == nil { items = []db.Gym{} }
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(items)
+}
+
+// Stats handles GET /gyms/{id}/stats: the gym's totals, for its members. A gym
+// the caller has not joined is a 404, whether or not it exists.
+func (h *GymHandler) Stats(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	if !uuidRE.MatchString(id) {
+		http.Error(w, "invalid gym id", http.StatusBadRequest)
+		return
+	}
+	stats, err := h.store.Stats(r.Context(), id, authmiddleware.GetUserID(r), time.Now())
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		telemetry.Logf(r.Context(), "GymHandler.Stats: %v", err)
+		http.Error(w, "database error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(stats)
 }
 
 func (h *GymHandler) Submit(w http.ResponseWriter, r *http.Request) {

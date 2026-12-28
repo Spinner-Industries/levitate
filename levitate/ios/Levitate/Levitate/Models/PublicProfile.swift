@@ -99,6 +99,7 @@ struct PublicProfileUpdate: Encodable, Equatable {
     var shareWorkoutsByDefault: Bool?
     var publicCards: Bool?
     var boardOptIn: Bool?
+    var includeInGymStats: Bool?
 
     var isEmpty: Bool { self == PublicProfileUpdate() }
 
@@ -110,6 +111,7 @@ struct PublicProfileUpdate: Encodable, Equatable {
         case shareWorkoutsByDefault = "share_workouts_by_default"
         case publicCards = "public_cards"
         case boardOptIn = "board_opt_in"
+        case includeInGymStats = "include_in_gym_stats"
     }
 }
 

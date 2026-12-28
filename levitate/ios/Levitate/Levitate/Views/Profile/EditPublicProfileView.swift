@@ -14,7 +14,7 @@ struct EditPublicProfileView: View {
     private let isPrompt: Bool
 
     /// Explains every control in the Privacy section, in the order they appear.
-    static let privacyFooter = "With Approve Followers on, someone who follows you waits until you accept. Turn it off to let anyone follow you. Who Can See My Activity decides who sees the workouts you share: Followers shows them in your followers' feeds; Only Me keeps them to yourself. Share Workouts by Default turns on 'Share to Followers' when you finish a workout. With Public Share Cards on, anyone with the link on a workout you share sees its summary on the web; off, the link shows only how to get Levitate. Weekly Board shows your sessions, volume and streak to friends who follow you back and have joined it too."
+    static let privacyFooter = "With Approve Followers on, someone who follows you waits until you accept. Turn it off to let anyone follow you. Who Can See My Activity decides who sees the workouts you share: Followers shows them in your followers' feeds; Only Me keeps them to yourself. Share Workouts by Default turns on 'Share to Followers' when you finish a workout. With Public Share Cards on, anyone with the link on a workout you share sees its summary on the web; off, the link shows only how to get Levitate. Weekly Board shows your sessions, volume and streak to friends who follow you back and have joined it too. Include My Activity in Gym Stats counts your sessions in the totals members see for the gyms you train at; the totals never show names. Turn it off to be left out of every gym's totals."
 
     init(profile: UserProfile, isPrompt: Bool = false) {
         _model = StateObject(wrappedValue: EditPublicProfileModel(profile: profile))
@@ -111,6 +111,8 @@ struct EditPublicProfileView: View {
                     .accessibilityIdentifier("publicCardsToggle")
                 Toggle("Weekly Board", isOn: $model.boardOptIn)
                     .accessibilityIdentifier("boardOptInToggle")
+                Toggle("Include My Activity in Gym Stats", isOn: $model.includeInGymStats)
+                    .accessibilityIdentifier("gymStatsToggle")
             } header: {
                 Text("Privacy")
             } footer: {

@@ -176,8 +176,6 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         assertHomesTipIsWhollyOnScreenUntilClosed()
 
         // With the tip closed Home stays at its top, which shows where This Week starts.
-        let add = app.buttons["Add to This Week"]
-        let tabBar = app.tabBars.firstMatch
         app.terminate()
         app.launchEnvironment["UI_TEST_KEEP_TIPS"] = "1"
         app.launch()
@@ -228,6 +226,67 @@ final class AccessibilityReachabilityUITests: XCTestCase {
         XCTAssertTrue(name.isHittable, "the name is not on screen", file: file, line: line)
         XCTAssertTrue(app.navigationBars.staticTexts["Pat's Push Day"].waitForNonExistence(timeout: 5),
                       "the navigation bar still shows the name", file: file, line: line)
+    }
+
+    /// Each Gym Stats row is one element reading its label and value.
+    func testGymStatsRowsAreEachOneElement() throws {
+        app.launchArguments = XCUIApplication.gymStatsArguments
+        app.launch()
+        app.openMyGyms()
+        app.openStatsGym()
+
+        for (id, start) in [("members", "Members: "), ("sessions", "Sessions a week: "), ("busiestTimes", "Busiest times: "),
+                            ("topExercises", "Top exercises: 1, "), ("topMachines", "Top machines: 1, ")] {
+            let row = app.gymStatsRow(id)
+            _ = row.waitForExistence(timeout: 5)
+            scrollUntilHittable(row)
+            XCTAssertTrue(row.exists, "no \(id) row")
+            XCTAssertTrue(row.isHittable, "the \(id) row isn't hittable")
+            XCTAssertTrue(row.label.hasPrefix(start), row.label)
+        }
+    }
+
+    func testGymStatsSwitchIsReachableAndReadsItsState() throws {
+        app.launchArguments = ["--ui-testing", "--ui-testing-social", "--ui-testing-social-user=basic"]
+        app.launch()
+        app.tabBars.buttons["Profile"].tapWhenHittable()
+        app.buttons["editPublicProfileLink"].tapWhenHittable()
+        XCTAssertTrue(app.navigationBars["Public Profile"].waitForExistence(timeout: 5))
+
+        let toggle = app.switches["gymStatsToggle"]
+        scrollUntilHittable(toggle)
+        XCTAssertTrue(toggle.isHittable)
+        XCTAssertEqual(toggle.label, "Include My Activity in Gym Stats")
+        XCTAssertEqual(toggle.value as? String, "1")
+    }
+
+    /// At the largest text size each row stacks its label over its value and
+    /// wraps, so the whole of it can be scrolled on screen.
+    func testGymStatsAreWholeAtTheLargestTextSize() throws {
+        app.launchArguments = XCUIApplication.gymStatsArguments
+            + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        app.openMyGyms()
+        app.openStatsGym()
+
+        // Body text is 53 points here. The machines' names are too long for
+        // one line each, so a row cut to one line a name would be shorter.
+        let window = app.windows.firstMatch.frame
+        for (id, lines) in [("members", 2), ("sessions", 2), ("busiestTimes", 3), ("topExercises", 4), ("topMachines", 5)] {
+            let row = app.gymStatsRow(id)
+            for _ in 0..<20 where !(row.exists && row.frame.maxY <= window.maxY) {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(
+                    forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)),
+                    withVelocity: .slow, thenHoldForDuration: 0.2)
+            }
+            XCTAssertTrue(row.exists, "no \(id) row")
+            let frame = row.frame
+            XCTAssertLessThanOrEqual(frame.maxY, window.maxY, "the \(id) value is below the screen")
+            XCTAssertGreaterThan(frame.maxY, app.navigationBars["Harbor Strength"].frame.maxY, "the \(id) value is above the screen")
+            XCTAssertGreaterThanOrEqual(frame.minX, window.minX, "the \(id) row is cut off")
+            XCTAssertLessThanOrEqual(frame.maxX, window.maxX, "the \(id) row is cut off")
+            XCTAssertGreaterThanOrEqual(frame.height, CGFloat(lines) * 53, "the \(id) row is cut short")
+        }
     }
 
     private func scrollUntilHittable(_ element: XCUIElement) {
