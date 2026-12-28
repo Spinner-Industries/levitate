@@ -16,15 +16,11 @@ struct AddMarketExerciseView: View {
     @State private var resistanceType = "weight"
     @State private var weightType = "barbell"
     // Reference data
-    @State private var allResistanceTypes: [ResistanceType] = []
-    @State private var allWeightTypes: [WeightType] = []
+    @State private var lists = LoadState<EquipmentLists>()
     // Band fields
-    @State private var allBandTypes: [BandType] = []
     @State private var selectedBandTypeId: String? = nil
     // Machine fields
-    @State private var allMachineTypes: [MachineType] = []
     @State private var selectedMachineTypeId: String? = nil
-    @State private var referenceLoading = false
     // Timer fields
     @State private var suggestedDurationText = ""
     // Distance fields
@@ -38,6 +34,15 @@ struct AddMarketExerciseView: View {
 
     private let exerciseTypes = [("set", "Sets & Reps"), ("timer", "Timer"), ("distance", "Distance")]
     private let distanceUnits = ["m", "km", "miles"]
+    private let fetchLists: () async throws -> EquipmentLists
+
+    init(
+        fetchLists: @escaping () async throws -> EquipmentLists = { try await EquipmentLists.fetch() },
+        onAdded: @escaping (Exercise) -> Void
+    ) {
+        self.fetchLists = fetchLists
+        self.onAdded = onAdded
+    }
 
     var body: some View {
         NavigationStack {
@@ -100,6 +105,8 @@ struct AddMarketExerciseView: View {
                         Picker("Unit", selection: $distanceUnit) {
                             ForEach(distanceUnits, id: \.self) { Text($0) }
                         }
+                        // No pickers here, but saving still waits for the lists.
+                        equipmentLists { _ in EmptyView() }
                     }
                 }
 
@@ -131,54 +138,54 @@ struct AddMarketExerciseView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Add") { submit() }
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || isSubmitting)
+                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || isSubmitting || lists.value == nil)
                 }
             }
             .task { await loadReferenceData() }
         }
     }
 
-    @ViewBuilder
     private var resistanceAndWeightPickers: some View {
-        if allResistanceTypes.isEmpty {
-            EmptyView()
-        } else {
-            Picker("Resistance type", selection: $resistanceType) {
-                ForEach(allResistanceTypes) { rt in
-                    Text(rt.label).tag(rt.name)
-                }
-            }
-            if resistanceType == "weight" {
-                Picker("Weight type", selection: $weightType) {
-                    ForEach(allWeightTypes) { wt in
-                        Text(wt.label).tag(wt.name)
+        equipmentLists { lists in
+            if !lists.resistanceTypes.isEmpty {
+                Picker("Resistance type", selection: $resistanceType) {
+                    ForEach(lists.resistanceTypes) { rt in
+                        Text(rt.label).tag(rt.name)
                     }
                 }
-            }
-            if resistanceType == "band" {
-                bandPicker
-            }
-            if resistanceType == "machine" {
-                machinePicker
+                if resistanceType == "weight" {
+                    Picker("Weight type", selection: $weightType) {
+                        ForEach(lists.weightTypes) { wt in
+                            Text(wt.label).tag(wt.name)
+                        }
+                    }
+                }
+                if resistanceType == "band" {
+                    bandPicker(lists.bandTypes)
+                }
+                if resistanceType == "machine" {
+                    machinePicker(lists.machineTypes)
+                }
             }
         }
     }
 
+    private func equipmentLists<Content: View>(@ViewBuilder content: @escaping (EquipmentLists) -> Content) -> some View {
+        LoadStateView(lists, failedTitle: "Couldn't Load Equipment Lists", retry: loadReferenceData, content: content) {
+            EmptyView()
+        }
+    }
+
     @ViewBuilder
-    private var bandPicker: some View {
-        if referenceLoading {
-            HStack {
-                ProgressView()
-                Text("Loading bands…").foregroundStyle(.secondary).font(.subheadline)
-            }
-        } else if allBandTypes.isEmpty {
+    private func bandPicker(_ bands: [BandType]) -> some View {
+        if bands.isEmpty {
             Text("No bands in catalog yet.")
                 .foregroundStyle(.secondary)
                 .font(.subheadline)
         } else {
             Picker("Band", selection: $selectedBandTypeId) {
                 Text("None").tag(String?.none)
-                ForEach(allBandTypes) { band in
+                ForEach(bands) { band in
                     Text("\(band.company) · \(band.color) · \(band.resistanceLevel)")
                         .tag(Optional(band.id))
                 }
@@ -187,36 +194,24 @@ struct AddMarketExerciseView: View {
     }
 
     @ViewBuilder
-    private var machinePicker: some View {
-        if referenceLoading {
-            HStack {
-                ProgressView()
-                Text("Loading machines…").foregroundStyle(.secondary).font(.subheadline)
-            }
-        } else if allMachineTypes.isEmpty {
+    private func machinePicker(_ machines: [MachineType]) -> some View {
+        if machines.isEmpty {
             Text("No machines in catalog yet.")
                 .foregroundStyle(.secondary)
                 .font(.subheadline)
         } else {
-            MachineTypePickerRow(machines: allMachineTypes, selection: $selectedMachineTypeId)
-            MachineProductLink(machine: allMachineTypes.first { $0.id == selectedMachineTypeId })
+            MachineTypePickerRow(machines: machines, selection: $selectedMachineTypeId)
+            MachineProductLink(machine: machines.first { $0.id == selectedMachineTypeId })
         }
     }
 
     private func loadReferenceData() async {
-        referenceLoading = true
-        defer { referenceLoading = false }
-        async let resistanceTypes  = try? APIClient.shared.fetchResistanceTypes()
-        async let weightTypes      = try? APIClient.shared.fetchWeightTypes()
-        async let bandCatalog      = try? APIClient.shared.fetchBandTypes()
-        async let bandMine         = try? APIClient.shared.fetchMyBandTypes()
-        async let machineCatalog   = try? APIClient.shared.fetchMachineTypes()
-        async let machineMine      = try? APIClient.shared.fetchMyMachineTypes()
-        let (rt, wt, bc, bm, mc, mm) = await (resistanceTypes, weightTypes, bandCatalog, bandMine, machineCatalog, machineMine)
-        allResistanceTypes = rt ?? []
-        allWeightTypes     = wt ?? []
-        allBandTypes       = (bc ?? []) + (bm ?? [])
-        allMachineTypes    = (mc ?? []) + (mm ?? [])
+        lists.begin()
+        do {
+            lists.finish(.success(try await fetchLists()), isEmpty: { _ in false })
+        } catch {
+            lists.finish(.failure(error), isEmpty: { _ in false })
+        }
     }
 
     private func submit() {

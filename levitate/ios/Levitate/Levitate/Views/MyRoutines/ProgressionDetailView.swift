@@ -7,6 +7,7 @@ struct ProgressionDetailView: View {
     var progression: Progression
     var onUpdated: (Progression) -> Void
     var onDeleted: (String) -> Void
+    var onEnrolled: (EnrolledItem) -> Void
     var reportContext: ContentReportContext?
 
     @State private var current: Progression
@@ -23,10 +24,11 @@ struct ProgressionDetailView: View {
     @State private var listVersion = 0
     @State private var showStartProgression = false
 
-    init(progression: Progression, reportContext: ContentReportContext? = nil, onUpdated: @escaping (Progression) -> Void, onDeleted: @escaping (String) -> Void) {
+    init(progression: Progression, reportContext: ContentReportContext? = nil, onUpdated: @escaping (Progression) -> Void, onDeleted: @escaping (String) -> Void, onEnrolled: @escaping (EnrolledItem) -> Void) {
         self.progression = progression
         self.onUpdated = onUpdated
         self.onDeleted = onDeleted
+        self.onEnrolled = onEnrolled
         self.reportContext = reportContext
         _current = State(initialValue: progression)
     }
@@ -64,7 +66,9 @@ struct ProgressionDetailView: View {
             }
         }
         .sheet(isPresented: $showStartProgression) {
-            StartProgressionSheet(progression: current) { _ in }
+            StartProgressionSheet(progression: current) { enrollment in
+                onEnrolled(EnrolledItem(progression: current, enrollment: enrollment))
+            }
         }
         .sheet(isPresented: $showEdit) {
             EditProgressionView(progression: current) { updated in

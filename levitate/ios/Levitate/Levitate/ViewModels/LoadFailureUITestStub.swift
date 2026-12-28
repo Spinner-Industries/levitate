@@ -14,6 +14,7 @@ enum LoadFailureUITestStub {
         case myExercisesList, myMovementsList
         case marketplaceWorkouts, marketplaceDetail, exercisePicker, movementPicker, gymPicker
         case goals, gyms, bandTypes, machineTypes, documents, injuries, injuryDetail
+        case addMarketExercise
     }
 
     static var screen: Screen? {
