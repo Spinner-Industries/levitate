@@ -241,34 +241,9 @@ struct EditMarketExerciseView: View {
         isSubmitting = true
         errorMessage = nil
 
-        let trimmedName = name.trimmingCharacters(in: .whitespaces)
-        let trimmedNotes = notes.trimmingCharacters(in: .whitespaces)
-        let sets = Int(suggestedSetsText)
-        let reps = Int(suggestedRepsText)
-        let duration = Int(suggestedDurationText)
-        let distance = Double(suggestedDistanceText)
-
         Task {
             do {
-                let updated = try await APIClient.shared.adminUpdateExercise(
-                    id: exercise.id,
-                    name: trimmedName,
-                    movementId: selectedMovementId,
-                    movementName: selectedMovementName,
-                    exerciseType: exerciseType,
-                    suggestedSets: sets,
-                    suggestedReps: exerciseType == "set" ? reps : nil,
-                    resistanceType: (exerciseType == "set" || exerciseType == "timer") ? resistanceType : nil,
-                    weightType: (exerciseType == "set" || exerciseType == "timer") && resistanceType == "weight" ? weightType : nil,
-                    bandTypeId: (exerciseType == "set" || exerciseType == "timer") && resistanceType == "band" ? selectedBandTypeId : nil,
-                    machineTypeId: (exerciseType == "set" || exerciseType == "timer") && resistanceType == "machine" ? selectedMachineTypeId : nil,
-                    equipmentId: nil,
-                    laterality: (exerciseType == "set" || exerciseType == "timer") ? laterality : .unilateral,
-                    suggestedDuration: exerciseType == "timer" ? duration : nil,
-                    suggestedDistance: exerciseType == "distance" ? distance : nil,
-                    distanceUnit: exerciseType == "distance" ? distanceUnit : nil,
-                    notes: trimmedNotes.isEmpty ? nil : trimmedNotes
-                )
+                let updated = try await save(with: .shared)
                 await MainActor.run { onSaved(updated); dismiss() }
             } catch {
                 await MainActor.run {
@@ -277,5 +252,35 @@ struct EditMarketExerciseView: View {
                 }
             }
         }
+    }
+
+    func save(with client: APIClient) async throws -> Exercise {
+        let trimmedName = name.trimmingCharacters(in: .whitespaces)
+        let trimmedNotes = notes.trimmingCharacters(in: .whitespaces)
+        let sets = Int(suggestedSetsText)
+        let reps = Int(suggestedRepsText)
+        let duration = Int(suggestedDurationText)
+        let distance = Double(suggestedDistanceText)
+
+        return try await client.adminUpdateExercise(
+            id: exercise.id,
+            name: trimmedName,
+            movementId: selectedMovementId,
+            movementName: selectedMovementName,
+            exerciseType: exerciseType,
+            suggestedSets: sets,
+            suggestedReps: exerciseType == "set" ? reps : nil,
+            resistanceType: (exerciseType == "set" || exerciseType == "timer") ? resistanceType : nil,
+            weightType: (exerciseType == "set" || exerciseType == "timer") && resistanceType == "weight" ? weightType : nil,
+            bandTypeId: (exerciseType == "set" || exerciseType == "timer") && resistanceType == "band" ? selectedBandTypeId : nil,
+            machineTypeId: (exerciseType == "set" || exerciseType == "timer") && resistanceType == "machine" ? selectedMachineTypeId : nil,
+            // Not editable here, and the API clears it when it isn't sent.
+            equipmentId: exercise.equipmentId,
+            laterality: (exerciseType == "set" || exerciseType == "timer") ? laterality : .unilateral,
+            suggestedDuration: exerciseType == "timer" ? duration : nil,
+            suggestedDistance: exerciseType == "distance" ? distance : nil,
+            distanceUnit: exerciseType == "distance" ? distanceUnit : nil,
+            notes: trimmedNotes.isEmpty ? nil : trimmedNotes
+        )
     }
 }

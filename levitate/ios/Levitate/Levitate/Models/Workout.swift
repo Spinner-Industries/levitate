@@ -558,7 +558,7 @@ struct WorkoutExercise: Identifiable, Codable {
     let sets: [WorkoutExerciseSet]?         // nil when the endpoint doesn't populate sets
     var alternatives: [WorkoutExerciseAlternative]?  // nil when the endpoint doesn't populate alternatives
     let interval: WorkoutExerciseInterval?  // non-nil only for exercise_type == "interval"
-    let cardio: WorkoutExerciseCardio?      // non-nil only for exercise_type == "cardio"
+    var cardio: WorkoutExerciseCardio?      // non-nil only for exercise_type == "cardio"
     /// "exercise"; "movement" for a slot shown as "Any <movement>" whose
     /// exercise the trainee picks at workout time; or "family" for a
     /// slot shown as "<Exercise> — any equipment" whose equipment the trainee
