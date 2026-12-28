@@ -356,17 +356,15 @@ struct WorkoutModeView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            let planned = max(1, sessionExercises.reduce(0) {
-                $0 + (ExerciseExpansion.plannedSetCount($1, superset: supersetGroup(for: $1)) ?? 0)
-            })
+            let progress = setsProgress
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("\(totalSetsLogged) of \(planned) sets").font(.subheadline.weight(.semibold))
+                    Text(progress.label).font(.subheadline.weight(.semibold))
                         .accessibilityIdentifier("sessionSetsProgress")
                     Spacer()
                     Text("^[\(sessionExercises.count) exercise](inflect: true)").font(.subheadline).foregroundStyle(.secondary)
                 }
-                ProgressView(value: Double(min(totalSetsLogged, planned)), total: Double(planned))
+                ProgressView(value: progress.fraction)
                     .tint(Color.Theme.accent)
             }
             .padding(.horizontal, 20)
@@ -833,6 +831,13 @@ struct WorkoutModeView: View {
 
     private var totalSetsLogged: Int {
         logs.values.reduce(0) { $0 + $1.count }
+    }
+
+    private var setsProgress: SessionSetsProgress {
+        SessionSetsProgress(exercises: sessionExercises.map {
+            .init(loggedCount: logs[$0.id]?.count ?? 0,
+                  plannedCount: ExerciseExpansion.plannedSetCount($0, superset: supersetGroup(for: $0)))
+        })
     }
 
     // MARK: - Sections
