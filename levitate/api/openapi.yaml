@@ -8200,7 +8200,8 @@ paths:
       description: |
         The token is lower-cased. Registering a token another account holds
         moves it to the caller. The body is optional; `environment` defaults
-        to `production`.
+        to `production`. Registering a token again replaces its `environment`
+        and `bundle_id`, clearing a `bundle_id` that is left out.
       security:
       - bearer: []
       parameters:
@@ -8224,6 +8225,13 @@ paths:
                   - production
                   - sandbox
                   default: production
+                bundle_id:
+                  type:
+                  - string
+                  - 'null'
+                  description: The bundle identifier of the app registering the
+                    token. Pushes go to that app if the deployment allows it as
+                    a topic, and to the deployment's default app otherwise.
       responses:
         '200':
           description: The registered token.
@@ -22086,6 +22094,7 @@ components:
       required:
       - token
       - environment
+      - bundle_id
       - updated_at
       properties:
         token:
@@ -22095,6 +22104,11 @@ components:
           enum:
           - production
           - sandbox
+        bundle_id:
+          type:
+          - string
+          - 'null'
+          description: The app the token was registered from, as the client gave it.
         updated_at:
           type: string
           format: date-time

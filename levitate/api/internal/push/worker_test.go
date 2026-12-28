@@ -93,6 +93,24 @@ func TestDrain_SendsToEveryDeviceAndCompletes(t *testing.T) {
 	}
 }
 
+func TestDrain_SendsEachDevicesBundleID(t *testing.T) {
+	store := &memStore{
+		pending: []db.PendingNotification{{ID: "n1", UserID: "u1", Kind: db.NotificationFistBump}},
+		devices: map[string][]db.DeviceToken{"u1": {
+			{Token: "fork", BundleID: strp("com.example.fork")},
+			{Token: "old"},
+		}},
+	}
+	sender := &apns.Fake{}
+	if _, err := NewWorker(store, sender, time.Second).Drain(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	sent := sender.Sent()
+	if len(sent) != 2 || sent[0].BundleID != "com.example.fork" || sent[1].BundleID != "" {
+		t.Fatalf("sent: %+v; want the fork's bundle ID, then none", sent)
+	}
+}
+
 func TestDrain_ForgetsUnregisteredTokens(t *testing.T) {
 	store := &memStore{
 		pending: []db.PendingNotification{{ID: "n1", UserID: "u1", Kind: db.NotificationComment}},

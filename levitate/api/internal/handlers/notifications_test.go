@@ -134,6 +134,43 @@ func TestDevices_RegisterMoveAndDelete(t *testing.T) {
 	}
 }
 
+func TestDevices_BundleID(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	truncateNotifications(t, pool)
+	_, token := socialUser(t, pool)
+
+	// The same token each time: a registration replaces what the last stored.
+	for _, tc := range []struct{ body, want string }{
+		{`{"environment":"production","bundle_id":"ScotSpinner.Levitate"}`, "ScotSpinner.Levitate"},
+		{`{"bundle_id":"com.example.not-on-any-list"}`, "com.example.not-on-any-list"},
+		{`{"environment":"production"}`, ""},
+		{`{"bundle_id":"ScotSpinner.Levitate"}`, "ScotSpinner.Levitate"},
+		{`{"bundle_id":""}`, ""},
+		{"", ""},
+	} {
+		resp := doRequest(t, http.MethodPut, srv.URL+"/levitate/v1/devices/"+pushTokenA, token, tc.body)
+		var d struct {
+			BundleID *string `json:"bundle_id"`
+		}
+		err := json.NewDecoder(resp.Body).Decode(&d)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || err != nil {
+			t.Fatalf("PUT /devices %s: got %d, %v; want 200", tc.body, resp.StatusCode, err)
+		}
+		var stored *string
+		if err := pool.QueryRow(context.Background(),
+			`SELECT bundle_id FROM device_tokens WHERE token = $1`, pushTokenA).Scan(&stored); err != nil {
+			t.Fatal(err)
+		}
+		for name, got := range map[string]*string{"response": d.BundleID, "stored": stored} {
+			if (got == nil) != (tc.want == "") || (got != nil && *got != tc.want) {
+				t.Errorf("PUT /devices %s: %s bundle ID %v, want %q", tc.body, name, got, tc.want)
+			}
+		}
+	}
+}
+
 func TestDevices_InvalidInput(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)
@@ -144,6 +181,7 @@ func TestDevices_InvalidInput(t *testing.T) {
 	putDevice(t, srv.URL, token, "abc", "", http.StatusBadRequest)
 	putDevice(t, srv.URL, token, pushTokenA, `{"environment":"staging"}`, http.StatusBadRequest)
 	putDevice(t, srv.URL, token, pushTokenA, `not json`, http.StatusBadRequest)
+	putDevice(t, srv.URL, token, pushTokenA, `{"bundle_id":7}`, http.StatusBadRequest)
 	resp := doRequest(t, http.MethodDelete, srv.URL+"/levitate/v1/devices/not-a-token", token, "")
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusBadRequest {
