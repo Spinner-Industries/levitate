@@ -48,9 +48,13 @@ func (h *UserProfileHandler) Get(w http.ResponseWriter, r *http.Request) {
 		}
 		// No profile yet — look up email from users table and create a default profile.
 		var email string
-		_ = h.pool.QueryRow(r.Context(),
+		if err := h.pool.QueryRow(r.Context(),
 			`SELECT email FROM users WHERE id = $1`, userID,
-		).Scan(&email)
+		).Scan(&email); err != nil {
+			telemetry.Logf(r.Context(), "UserProfileHandler.Get: %v", err)
+			http.Error(w, "database error", http.StatusInternalServerError)
+			return
+		}
 
 		profile, err = h.store.Upsert(r.Context(), userID, "", email)
 		if err != nil {

@@ -94,8 +94,7 @@ func (h *BandTypeHandler) AdminSoftDelete(w http.ResponseWriter, r *http.Request
 	}
 	band, err := h.store.SoftDelete(r.Context(), id)
 	if err != nil {
-		telemetry.Logf(r.Context(), "BandTypeHandler.AdminSoftDelete: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
+		writeStoreError(w, r, err, "BandTypeHandler.AdminSoftDelete", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -202,8 +201,7 @@ func (h *BandTypeHandler) MyDelete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	userID := authmiddleware.GetUserID(r)
 	if err := h.store.MyDelete(r.Context(), id, userID); err != nil {
-		telemetry.Logf(r.Context(), "BandTypeHandler.MyDelete: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
+		writeStoreError(w, r, err, "BandTypeHandler.MyDelete", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -214,7 +212,7 @@ func (h *BandTypeHandler) MySubmit(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)
 	item, err := h.store.MySubmit(r.Context(), id, userID)
 	if err != nil {
-		http.Error(w, "not found or already submitted", http.StatusNotFound)
+		writeStoreError(w, r, err, "BandTypeHandler.MySubmit", "not found or already submitted", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -315,8 +313,7 @@ func (h *MachineTypeHandler) AdminSoftDelete(w http.ResponseWriter, r *http.Requ
 	}
 	machine, err := h.store.SoftDelete(r.Context(), id)
 	if err != nil {
-		telemetry.Logf(r.Context(), "MachineTypeHandler.AdminSoftDelete: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
+		writeStoreError(w, r, err, "MachineTypeHandler.AdminSoftDelete", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -445,7 +442,7 @@ func (h *MachineTypeHandler) MySubmit(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)
 	item, err := h.store.MySubmit(r.Context(), id, userID)
 	if err != nil {
-		http.Error(w, "not found or already submitted", http.StatusNotFound)
+		writeStoreError(w, r, err, "MachineTypeHandler.MySubmit", "not found or already submitted", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

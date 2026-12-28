@@ -74,7 +74,7 @@ func (h *WeeklyQueueHandler) Remove(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	userID := authmiddleware.GetUserID(r)
 	if err := h.store.Remove(r.Context(), id, userID); err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WeeklyQueueHandler.Remove", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -101,7 +101,7 @@ func (h *WeeklyQueueHandler) AssignDate(w http.ResponseWriter, r *http.Request) 
 
 	workoutID, err := h.store.GetWorkoutID(r.Context(), id, userID)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WeeklyQueueHandler.AssignDate", "not found", id)
 		return
 	}
 

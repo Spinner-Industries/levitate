@@ -143,7 +143,7 @@ func (s *WorkoutStore) Update(ctx context.Context, id, userID, name, defaultSess
 		rootID, currentVersion+1, editPermission, id,
 	), &w)
 	if err != nil {
-		return Workout{}, err
+		return Workout{}, missingReference(err)
 	}
 
 	if _, err := copyWorkoutContent(ctx, tx, id, w.ID); err != nil {

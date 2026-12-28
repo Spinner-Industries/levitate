@@ -126,7 +126,7 @@ func (h *GymHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := h.store.Update(r.Context(), id, userID, req.Name, req.Address, req.Notes)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "GymHandler.Update", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -137,8 +137,7 @@ func (h *GymHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	userID := authmiddleware.GetUserID(r)
 	if err := h.store.Delete(r.Context(), id, userID); err != nil {
-		telemetry.Logf(r.Context(), "GymHandler.Delete: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
+		writeStoreError(w, r, err, "GymHandler.Delete", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -173,7 +173,7 @@ func (h *ScheduledWorkoutHandler) Delete(w http.ResponseWriter, r *http.Request)
 	userID := authmiddleware.GetUserID(r)
 
 	if err := h.store.Delete(r.Context(), id, userID); err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "ScheduledWorkoutHandler.Delete", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -135,8 +135,11 @@ func (s *GymStore) Delete(ctx context.Context, id, userID string) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil { return err }
 	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, `DELETE FROM user_gyms WHERE gym_id=$1 AND user_id=$2`, id, userID); err != nil { return err }
-	if _, err := tx.Exec(ctx, `DELETE FROM gyms g WHERE g.id=$1 AND g.created_by=$2 AND g.catalog_status IN ('private','rejected') AND NOT EXISTS (SELECT 1 FROM user_gyms ug WHERE ug.gym_id=g.id)`, id, userID); err != nil { return err }
+	left, err := tx.Exec(ctx, `DELETE FROM user_gyms WHERE gym_id=$1 AND user_id=$2`, id, userID)
+	if err != nil { return err }
+	deleted, err := tx.Exec(ctx, `DELETE FROM gyms g WHERE g.id=$1 AND g.created_by=$2 AND g.catalog_status IN ('private','rejected') AND NOT EXISTS (SELECT 1 FROM user_gyms ug WHERE ug.gym_id=g.id)`, id, userID)
+	if err != nil { return err }
+	if left.RowsAffected() == 0 && deleted.RowsAffected() == 0 { return pgx.ErrNoRows }
 	return tx.Commit(ctx)
 }
 

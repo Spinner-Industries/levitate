@@ -78,8 +78,7 @@ func (h *ResistanceTypeHandler) AdminUpdate(w http.ResponseWriter, r *http.Reque
 	}
 	item, err := h.store.Update(r.Context(), id, req.Name, req.Label, req.SortOrder, isActive)
 	if err != nil {
-		telemetry.Logf(r.Context(), "ResistanceTypeHandler.AdminUpdate: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
+		writeStoreError(w, r, err, "ResistanceTypeHandler.AdminUpdate", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -89,8 +88,7 @@ func (h *ResistanceTypeHandler) AdminUpdate(w http.ResponseWriter, r *http.Reque
 func (h *ResistanceTypeHandler) AdminDelete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	if err := h.store.Delete(r.Context(), id); err != nil {
-		telemetry.Logf(r.Context(), "ResistanceTypeHandler.AdminDelete: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
+		writeStoreError(w, r, err, "ResistanceTypeHandler.AdminDelete", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -179,8 +177,7 @@ func (h *WeightTypeHandler) AdminUpdate(w http.ResponseWriter, r *http.Request) 
 	}
 	item, err := h.store.Update(r.Context(), id, req.Name, req.Label, req.SortOrder, isActive)
 	if err != nil {
-		telemetry.Logf(r.Context(), "WeightTypeHandler.AdminUpdate: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
+		writeStoreError(w, r, err, "WeightTypeHandler.AdminUpdate", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -190,8 +187,7 @@ func (h *WeightTypeHandler) AdminUpdate(w http.ResponseWriter, r *http.Request) 
 func (h *WeightTypeHandler) AdminDelete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	if err := h.store.Delete(r.Context(), id); err != nil {
-		telemetry.Logf(r.Context(), "WeightTypeHandler.AdminDelete: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
+		writeStoreError(w, r, err, "WeightTypeHandler.AdminDelete", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

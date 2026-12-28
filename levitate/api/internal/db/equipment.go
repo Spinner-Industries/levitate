@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -197,10 +198,16 @@ func (s *BandTypeStore) AdminReject(ctx context.Context, id, note string) (*Band
 }
 
 func (s *BandTypeStore) MyDelete(ctx context.Context, id, userID string) error {
-	_, err := s.pool.Exec(ctx, `WITH inventory AS (
+	tag, err := s.pool.Exec(ctx, `WITH inventory AS (
 		DELETE FROM gym_inventory WHERE kind='band_type' AND item_id IN (SELECT id FROM band_types WHERE id=$1 AND created_by=$2)
 	) DELETE FROM band_types WHERE id=$1 AND created_by=$2`, id, userID)
-	return err
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return nil
 }
 
 // Approve sets a band type's catalog_status to 'approved' and clears is_custom.

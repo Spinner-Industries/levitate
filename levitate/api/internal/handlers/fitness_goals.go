@@ -123,7 +123,7 @@ func (h *FitnessGoalHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	goal, err := h.store.Update(r.Context(), id, userID, req.Title, req.Category, notes, targetDate)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "FitnessGoalHandler.Update", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -135,7 +135,7 @@ func (h *FitnessGoalHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)
 
 	if err := h.store.Delete(r.Context(), id, userID); err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "FitnessGoalHandler.Delete", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -147,7 +147,7 @@ func (h *FitnessGoalHandler) Complete(w http.ResponseWriter, r *http.Request) {
 
 	goal, err := h.store.Complete(r.Context(), id, userID)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "FitnessGoalHandler.Complete", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -160,7 +160,7 @@ func (h *FitnessGoalHandler) Abandon(w http.ResponseWriter, r *http.Request) {
 
 	goal, err := h.store.Abandon(r.Context(), id, userID)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "FitnessGoalHandler.Abandon", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

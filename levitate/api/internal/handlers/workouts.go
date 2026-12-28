@@ -313,7 +313,7 @@ func (h *WorkoutHandler) Get(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	detail, err := h.store.GetPublic(r.Context(), id, userID)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.Get", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -351,7 +351,7 @@ func (h *WorkoutHandler) MyGet(w http.ResponseWriter, r *http.Request) {
 
 	detail, err := h.store.GetWithExercises(r.Context(), id, userID)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.MyGet", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -475,7 +475,7 @@ func (h *WorkoutHandler) MyUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.MyUpdate", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -493,7 +493,7 @@ func (h *WorkoutHandler) Clone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.Clone", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -638,7 +638,7 @@ func (h *WorkoutHandler) MyDelete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 
 	if err := h.store.Delete(r.Context(), id, userID); err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.MyDelete", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -900,7 +900,7 @@ func (h *WorkoutHandler) AddExercise(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, db.ErrChoiceGroupOptionalExercise) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		} else {
-			http.Error(w, "not found", http.StatusNotFound)
+			writeStoreError(w, r, err, "WorkoutHandler.AddExercise", "not found", workoutID)
 		}
 		return
 	}
@@ -997,7 +997,7 @@ func (h *WorkoutHandler) UpdateExercise(w http.ResponseWriter, r *http.Request) 
 		if errors.Is(err, db.ErrChoiceGroupInvariant) || errors.Is(err, db.ErrChoiceGroupOptionalExercise) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		} else {
-			http.Error(w, "not found", http.StatusNotFound)
+			writeStoreError(w, r, err, "WorkoutHandler.UpdateExercise", "not found", workoutID, exerciseID)
 		}
 		return
 	}
@@ -1073,7 +1073,7 @@ func (h *WorkoutHandler) ReorderExercises(w http.ResponseWriter, r *http.Request
 		if writeStaleVersion(w, err) {
 			return
 		}
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.ReorderExercises", "not found", workoutID)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1170,7 +1170,7 @@ func writeStaleVersion(w http.ResponseWriter, err error) bool {
 	return true
 }
 
-func writeSupersetMutationError(w http.ResponseWriter, err error) {
+func writeSupersetMutationError(w http.ResponseWriter, r *http.Request, err error, op string, ids ...string) {
 	if writeStaleVersion(w, err) || writeSlotRuleError(w, err) {
 		return
 	}
@@ -1182,7 +1182,7 @@ func writeSupersetMutationError(w http.ResponseWriter, err error) {
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 		return
 	}
-	http.Error(w, "not found", http.StatusNotFound)
+	writeStoreError(w, r, err, op, "not found", ids...)
 }
 
 // CreateSuperset adds a new superset to a workout owned by the authenticated user.
@@ -1219,7 +1219,7 @@ func (h *WorkoutHandler) CreateSuperset(w http.ResponseWriter, r *http.Request) 
 
 	superset, err := h.store.CreateSupersetWithSectionAndKind(r.Context(), workoutID, userID, req.Name, req.Section, req.SectionID, req.GroupKind, req.Rounds, req.IsOptional, req.RestBetweenExercisesSec, req.RestAfterRoundSec, valueOrZero(req.SetupSec), stringOrEmpty(req.SideOrder))
 	if err != nil {
-		writeSupersetMutationError(w, err)
+		writeSupersetMutationError(w, r, err, "WorkoutHandler.CreateSuperset", workoutID)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1260,7 +1260,7 @@ func (h *WorkoutHandler) UpdateSuperset(w http.ResponseWriter, r *http.Request) 
 
 	superset, err := h.store.UpdateSupersetWithSectionAndKind(r.Context(), supersetID, workoutID, userID, req.Name, req.Section, req.SectionID, req.GroupKind, req.Rounds, req.IsOptional, req.RestBetweenExercisesSec, req.RestAfterRoundSec, req.SetupSec, req.SideOrder)
 	if err != nil {
-		writeSupersetMutationError(w, err)
+		writeSupersetMutationError(w, r, err, "WorkoutHandler.UpdateSuperset", workoutID, supersetID)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1318,7 +1318,7 @@ func (h *WorkoutHandler) CreateSupersetWithExercises(w http.ResponseWriter, r *h
 
 	detail, err := h.store.CreateSupersetWithExercisesSectionAndKind(r.Context(), workoutID, userID, req.Name, req.Section, req.SectionID, req.GroupKind, req.Rounds, req.IsOptional, req.RestBetweenExercisesSec, req.RestAfterRoundSec, valueOrZero(req.SetupSec), stringOrEmpty(req.SideOrder), req.ExerciseIDs)
 	if err != nil {
-		writeSupersetMutationError(w, err)
+		writeSupersetMutationError(w, r, err, "WorkoutHandler.CreateSupersetWithExercises", workoutID)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1337,7 +1337,7 @@ func (h *WorkoutHandler) DeleteSuperset(w http.ResponseWriter, r *http.Request) 
 		if writeStaleVersion(w, err) {
 			return
 		}
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.DeleteSuperset", "not found", workoutID, supersetID)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -1374,7 +1374,7 @@ func (h *WorkoutHandler) CreateSection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.CreateSection", "not found", workoutID)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1404,7 +1404,7 @@ func (h *WorkoutHandler) UpdateSection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.UpdateSection", "not found", workoutID, sectionID)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1431,7 +1431,7 @@ func (h *WorkoutHandler) DeleteSection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.DeleteSection", "not found", workoutID, sectionID)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -1458,7 +1458,7 @@ func (h *WorkoutHandler) ReorderSections(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.ReorderSections", "not found", workoutID)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1486,7 +1486,7 @@ func (h *WorkoutHandler) SetExerciseAlternatives(w http.ResponseWriter, r *http.
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.SetExerciseAlternatives", "not found", workoutID, exerciseID)
 		return
 	}
 
@@ -1579,7 +1579,7 @@ func (h *WorkoutHandler) SetExerciseSets(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.SetExerciseSets", "not found", workoutID, exerciseID)
 		return
 	}
 
@@ -1615,7 +1615,7 @@ func (h *WorkoutHandler) SetExerciseInterval(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.SetExerciseInterval", "not found", workoutID, exerciseID)
 		return
 	}
 
@@ -1645,7 +1645,7 @@ func (h *WorkoutHandler) SetExerciseCardio(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.SetExerciseCardio", "not found", workoutID, exerciseID)
 		return
 	}
 
@@ -1664,7 +1664,7 @@ func (h *WorkoutHandler) PrependRotatorCuffWarmup(w http.ResponseWriter, r *http
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.PrependRotatorCuffWarmup", "not found", workoutID)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1708,7 +1708,7 @@ func (h *WorkoutHandler) LibraryAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.LibraryAdd", "not found", req.WorkoutID)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -1722,7 +1722,7 @@ func (h *WorkoutHandler) LibraryRemove(w http.ResponseWriter, r *http.Request) {
 	workoutID := chi.URLParam(r, "workoutId")
 
 	if err := h.store.RemoveFromLibrary(r.Context(), userID, workoutID); err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "WorkoutHandler.LibraryRemove", "not found", workoutID)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

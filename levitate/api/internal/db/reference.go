@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -76,8 +77,14 @@ func (s *ResistanceTypeStore) Update(ctx context.Context, id, name, label string
 }
 
 func (s *ResistanceTypeStore) Delete(ctx context.Context, id string) error {
-	_, err := s.pool.Exec(ctx, `DELETE FROM resistance_types WHERE id=$1`, id)
-	return err
+	tag, err := s.pool.Exec(ctx, `DELETE FROM resistance_types WHERE id=$1`, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return nil
 }
 
 // WeightType --------------------------------------------------------------------
@@ -150,8 +157,14 @@ func (s *WeightTypeStore) Update(ctx context.Context, id, name, label string, so
 }
 
 func (s *WeightTypeStore) Delete(ctx context.Context, id string) error {
-	_, err := s.pool.Exec(ctx, `DELETE FROM weight_types WHERE id=$1`, id)
-	return err
+	tag, err := s.pool.Exec(ctx, `DELETE FROM weight_types WHERE id=$1`, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return nil
 }
 
 // Sport -------------------------------------------------------------------------

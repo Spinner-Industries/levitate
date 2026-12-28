@@ -78,7 +78,7 @@ func (s *WorkoutStore) AddExerciseWithSlot(ctx context.Context, workoutID, userI
 		notes, supersetID, isOptional, videoURL, photo,
 	), &e)
 	if err != nil {
-		return WorkoutExercise{}, err
+		return WorkoutExercise{}, missingReference(err)
 	}
 	if err := finishExerciseWrite(ctx, tx, &e, slot, sets); err != nil {
 		return WorkoutExercise{}, err
@@ -224,7 +224,7 @@ func (s *WorkoutStore) UpdateExerciseWithSlot(ctx context.Context, exerciseID, w
 		videoURL, updatePhoto, photo, exerciseID, workoutID,
 	), &e)
 	if err != nil {
-		return WorkoutExercise{}, err
+		return WorkoutExercise{}, missingReference(err)
 	}
 	if err := finishExerciseWrite(ctx, tx, &e, slot, sets); err != nil {
 		return WorkoutExercise{}, err
@@ -265,7 +265,7 @@ func (s *WorkoutStore) ReorderExercises(ctx context.Context, workoutID, userID s
 			`UPDATE workout_exercises SET sort_order=$1, updated_at=now() WHERE id=$2 AND workout_id=$3`,
 			i, id, workoutID,
 		); err != nil {
-			return nil, err
+			return nil, missingReference(err)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {

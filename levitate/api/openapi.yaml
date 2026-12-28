@@ -681,6 +681,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/admin/bug-reports:
@@ -3215,6 +3217,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/admin/media:
@@ -4634,7 +4638,7 @@ paths:
       - Reference
       summary: Replaces a resistance type.
       description: Every field is replaced; an omitted `sort_order` is 0 and an omitted `is_active` is
-        true. An unknown id is answered with a server error rather than 404.
+        true.
       security:
       - session: []
       x-role: admin
@@ -4664,6 +4668,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
@@ -4676,7 +4682,7 @@ paths:
       - Reference
       summary: Deletes a resistance type.
       description: Does not check whether exercises use it (`DELETE /admin/reference-lists/resistance-types/{id}`
-        does). An unknown id still answers 204.
+        does).
       security:
       - session: []
       x-role: admin
@@ -4689,11 +4695,13 @@ paths:
           format: uuid
       responses:
         '204':
-          description: Deleted (or nothing to delete).
+          description: Deleted.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/admin/revisions:
@@ -5897,7 +5905,7 @@ paths:
       - Reference
       summary: Replaces a weight type.
       description: Every field is replaced; an omitted `sort_order` is 0 and an omitted `is_active` is
-        true. An unknown id is answered with a server error rather than 404.
+        true.
       security:
       - session: []
       x-role: admin
@@ -5927,6 +5935,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
@@ -5939,7 +5949,7 @@ paths:
       - Reference
       summary: Deletes a weight type.
       description: Does not check whether exercises use it (`DELETE /admin/reference-lists/weight-types/{id}`
-        does). An unknown id still answers 204.
+        does).
       security:
       - session: []
       x-role: admin
@@ -5952,11 +5962,13 @@ paths:
           format: uuid
       responses:
         '204':
-          description: Deleted (or nothing to delete).
+          description: Deleted.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/admin/workouts:
@@ -11504,8 +11516,7 @@ paths:
       tags:
       - Band types
       summary: Deletes one of the caller's band types.
-      description: Also removes the band type from every gym's inventory. Deleting an id the caller does
-        not own is a no-op and still answers 204.
+      description: Also removes the band type from every gym's inventory.
       security:
       - bearer: []
       parameters:
@@ -11517,11 +11528,13 @@ paths:
           format: uuid
       responses:
         '204':
-          description: Deleted (or nothing to delete).
+          description: Deleted.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/my-band-types/{id}/submit:
@@ -11893,7 +11906,8 @@ paths:
       description: |
         Removes the caller's membership. If the caller created the gym, it is
         still `private` or `rejected`, and it has no members left, the gym
-        itself is deleted. Answers 204 even when the caller was not a member.
+        itself is deleted. Answers 404 when the caller was not a member and
+        there was no such gym to delete.
       security:
       - bearer: []
       parameters:
@@ -11910,6 +11924,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/my-gyms/{id}/submit:

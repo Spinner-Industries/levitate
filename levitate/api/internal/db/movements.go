@@ -1040,7 +1040,13 @@ func (s *MovementStore) SubmitMine(ctx context.Context, id, userID string) (Move
 	if err != nil {
 		return Movement{}, err
 	}
-	return s.fetchByID(ctx, id)
+	var m Movement
+	// Read back the caller's own row only: the update above is scoped to it,
+	// and another user's private movement must read as not found.
+	err = scanMovement(ctx, s.pool.QueryRow(ctx,
+		movementSelect+` WHERE m.id = $1 AND m.created_by = $2 AND m.deleted_at IS NULL`, id, userID,
+	), &m)
+	return m, err
 }
 
 // AdminApprove promotes a movement to the approved catalog.

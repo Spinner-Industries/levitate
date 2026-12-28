@@ -107,7 +107,7 @@ func (h *ProgressionEnrollmentHandler) Update(w http.ResponseWriter, r *http.Req
 
 	e, err := h.store.Update(r.Context(), id, userID, req.Status, req.LastScheduledWeek)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "ProgressionEnrollmentHandler.Update", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -118,7 +118,7 @@ func (h *ProgressionEnrollmentHandler) Delete(w http.ResponseWriter, r *http.Req
 	id := chi.URLParam(r, "id")
 	userID := authmiddleware.GetUserID(r)
 	if err := h.store.Delete(r.Context(), id, userID); err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "ProgressionEnrollmentHandler.Delete", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -237,7 +237,7 @@ func (h *ProgressionEnrollmentHandler) ScheduleWeek(w http.ResponseWriter, r *ht
 
 	enrollment, err := h.store.Get(r.Context(), id, userID)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "ProgressionEnrollmentHandler.ScheduleWeek", "not found", id)
 		return
 	}
 

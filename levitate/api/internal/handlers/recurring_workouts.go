@@ -100,7 +100,7 @@ func (h *RecurringWorkoutHandler) Delete(w http.ResponseWriter, r *http.Request)
 	id := chi.URLParam(r, "id")
 	userID := authmiddleware.GetUserID(r)
 	if err := h.store.Archive(r.Context(), id, userID); err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "RecurringWorkoutHandler.Delete", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
