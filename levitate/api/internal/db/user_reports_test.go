@@ -296,7 +296,7 @@ func TestUserReportStore_CreateNotifiesAdminsAndCountsBlocks(t *testing.T) {
 	otherID := testutil.UserWithProfile(t, pool, "user")
 	adminID := testutil.UserWithProfile(t, pool, "admin")
 	if _, err := db.NewNotificationStore(pool).RegisterDevice(ctx, adminID,
-		"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", db.DeviceEnvironmentProduction); err != nil {
+		"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", db.DeviceEnvironmentProduction, nil); err != nil {
 		t.Fatal(err)
 	}
 	blocks := db.NewUserBlockStore(pool)

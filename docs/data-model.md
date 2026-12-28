@@ -17,7 +17,7 @@ Every id is a UUID. Times are `timestamptz`.
 | `user_profiles` | Name, email, role (`user` or `admin`), terms acceptance, suspension, onboarding, the public profile (handle, bio, visibility settings) and notification preferences |
 | `personal_access_tokens` | Hashed long-lived tokens that the `bearer` routes accept in place of a JWT |
 | `user_avatars`, `user_documents` | Uploaded files, stored in the database |
-| `device_tokens`, `notification_outbox` | Push: each device's APNs token, and the queue the push worker drains |
+| `device_tokens`, `notification_outbox` | Push: each device's APNs token with the app it was registered from (`bundle_id`), and the queue the push worker drains |
 
 ## The catalog: movements, exercises and families
 

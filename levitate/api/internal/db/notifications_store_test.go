@@ -45,12 +45,12 @@ func TestNotificationStore_Devices(t *testing.T) {
 	aliceID := notificationUser(t, pool)
 	bobID := notificationUser(t, pool)
 
-	d, err := store.RegisterDevice(ctx, aliceID, testDeviceA, db.DeviceEnvironmentSandbox)
+	d, err := store.RegisterDevice(ctx, aliceID, testDeviceA, db.DeviceEnvironmentSandbox, nil)
 	if err != nil || d.Token != testDeviceA || d.Environment != db.DeviceEnvironmentSandbox {
 		t.Fatalf("RegisterDevice: %+v, %v", d, err)
 	}
 	// Signing in as Bob on the same phone moves the token to him.
-	if _, err := store.RegisterDevice(ctx, bobID, testDeviceA, db.DeviceEnvironmentProduction); err != nil {
+	if _, err := store.RegisterDevice(ctx, bobID, testDeviceA, db.DeviceEnvironmentProduction, nil); err != nil {
 		t.Fatal(err)
 	}
 	if devices, _ := store.Devices(ctx, aliceID); len(devices) != 0 {
@@ -74,7 +74,7 @@ func TestNotificationStore_Devices(t *testing.T) {
 		t.Errorf("Bob's devices after unregister: %+v", devices)
 	}
 
-	if _, err := store.RegisterDevice(ctx, bobID, testDeviceB, db.DeviceEnvironmentProduction); err != nil {
+	if _, err := store.RegisterDevice(ctx, bobID, testDeviceB, db.DeviceEnvironmentProduction, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.DeleteDevice(ctx, testDeviceB); err != nil {
@@ -86,8 +86,34 @@ func TestNotificationStore_Devices(t *testing.T) {
 
 	noProfile := testutil.User(t, pool)
 	t.Cleanup(func() { pool.Exec(ctx, `DELETE FROM users WHERE id=$1`, noProfile) })
-	if _, err := store.RegisterDevice(ctx, noProfile, testDeviceB, db.DeviceEnvironmentProduction); !errors.Is(err, pgx.ErrNoRows) {
+	if _, err := store.RegisterDevice(ctx, noProfile, testDeviceB, db.DeviceEnvironmentProduction, nil); !errors.Is(err, pgx.ErrNoRows) {
 		t.Errorf("RegisterDevice without a profile: got %v, want pgx.ErrNoRows", err)
+	}
+}
+
+func TestNotificationStore_DeviceBundleID(t *testing.T) {
+	ctx := context.Background()
+	pool := testutil.Connect(t)
+	store := db.NewNotificationStore(pool)
+	userID := notificationUser(t, pool)
+
+	// Each registration of the same token replaces the bundle ID, none
+	// included.
+	first, second := "ScotSpinner.Levitate", "com.example.fork"
+	for _, want := range []*string{nil, &first, &second, nil} {
+		d, err := store.RegisterDevice(ctx, userID, testDeviceA, db.DeviceEnvironmentProduction, want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		devices, err := store.Devices(ctx, userID)
+		if err != nil || len(devices) != 1 {
+			t.Fatalf("Devices: %+v, %v; want one", devices, err)
+		}
+		for name, got := range map[string]*string{"RegisterDevice": d.BundleID, "Devices": devices[0].BundleID} {
+			if (got == nil) != (want == nil) || (got != nil && *got != *want) {
+				t.Errorf("%s bundle ID: got %v, want %v", name, got, want)
+			}
+		}
 	}
 }
 
@@ -141,7 +167,7 @@ func TestEnqueueNotification_RespectsPrefsSelfAndDevices(t *testing.T) {
 		t.Fatalf("enqueued without a device: %v", kinds)
 	}
 
-	if _, err := store.RegisterDevice(ctx, recipientID, testDeviceA, db.DeviceEnvironmentProduction); err != nil {
+	if _, err := store.RegisterDevice(ctx, recipientID, testDeviceA, db.DeviceEnvironmentProduction, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.UpdatePrefs(ctx, recipientID, map[string]bool{"comments": false}); err != nil {
@@ -174,7 +200,7 @@ func TestNotificationStore_ClaimRetryCompletePrune(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE user_profiles SET handle = $2 WHERE id = $1`, actorID, handle); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RegisterDevice(ctx, recipientID, testDeviceB, db.DeviceEnvironmentProduction); err != nil {
+	if _, err := store.RegisterDevice(ctx, recipientID, testDeviceB, db.DeviceEnvironmentProduction, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.EnqueueNotification(ctx, pool, recipientID, actorID, db.NotificationWorkoutShare, map[string]string{"share_id": "s1"}); err != nil {
@@ -243,10 +269,10 @@ func TestEnqueueAdminNotification_ReachesAdminsWithDevices(t *testing.T) {
 	t.Cleanup(func() { pool.Exec(context.Background(), `DELETE FROM users WHERE id=$1`, adminID) })
 	quietAdminID := testutil.UserWithProfile(t, pool, "admin")
 	t.Cleanup(func() { pool.Exec(context.Background(), `DELETE FROM users WHERE id=$1`, quietAdminID) })
-	if _, err := store.RegisterDevice(ctx, adminID, testDeviceA, db.DeviceEnvironmentProduction); err != nil {
+	if _, err := store.RegisterDevice(ctx, adminID, testDeviceA, db.DeviceEnvironmentProduction, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RegisterDevice(ctx, userID, testDeviceB, db.DeviceEnvironmentProduction); err != nil {
+	if _, err := store.RegisterDevice(ctx, userID, testDeviceB, db.DeviceEnvironmentProduction, nil); err != nil {
 		t.Fatal(err)
 	}
 	// Social preferences do not silence an admin notification.
