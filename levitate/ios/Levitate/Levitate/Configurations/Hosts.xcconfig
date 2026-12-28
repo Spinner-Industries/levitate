@@ -15,4 +15,15 @@ PRODUCTION_PREVIOUS_WEB_HOST = $(PRODUCTION_WEB_HOST)
 STAGING_PREVIOUS_WEB_HOST = $(STAGING_WEB_HOST)
 API_BASE_URL = http:/$()/localhost:8080/levitate/v1
 
+// The app's identity. The configurations and the widgets extension derive their
+// bundle identifiers, names and keychain service from these, so a fork sets its
+// own in Owner.xcconfig and leaves the project file alone. APP_ICON_NAME is an
+// icon set in Assets.xcassets.
+APP_BUNDLE_ID = ScotSpinner.Levitate
+APP_DISPLAY_NAME = Levitate
+APP_ICON_NAME = AppIcon
+
+// The class that provides a fork's extra tabs (AppExtensionProvider); none here.
+EXTENSION_PROVIDER =
+
 #include? "Owner.xcconfig"

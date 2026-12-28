@@ -60,4 +60,5 @@ which licence covers each directory, and [`NOTICE`](NOTICE) lists third-party
 attributions.
 
 The name "Levitate", the app icon and the Levitate mark are not licensed. A
-fork must use its own name and icon.
+fork must use its own name and icon; [`levitate/ios/README.md`](levitate/ios/README.md#forking-the-ios-app)
+says where the iOS app takes them from.

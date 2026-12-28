@@ -57,6 +57,10 @@ struct LevitateApp: App {
         // the last launch's diagnostics arrive promptly.
         CrashReporter.shared.start()
 
+        // Read a fork's extension tabs now, so a provider name that resolves to
+        // nothing is logged at launch.
+        _ = AppExtensions.tabs
+
         // UI tests start from a known draft, or none.
         WorkoutDraftUITestStub.prepare()
 

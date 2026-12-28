@@ -12,6 +12,8 @@
 	<string>$(WEB_HOST)</string>
 	<key>LevitateKeychainService</key>
 	<string>$(KEYCHAIN_SERVICE)</string>
+	<key>LevitateExtensionProvider</key>
+	<string>$(EXTENSION_PROVIDER)</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIBackgroundModes</key>
