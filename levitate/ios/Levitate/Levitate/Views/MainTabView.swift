@@ -14,7 +14,7 @@ struct MainTabView: View {
     @EnvironmentObject var postLinks: PostLinkModel
     @EnvironmentObject var push: PushNotifications
     @Environment(\.scenePhase) private var scenePhase
-    @State private var navigation = AppNavigation()
+    @State private var navigation = AppNavigation(extensionTabs: AppExtensions.tabs)
     /// A tapped push's screen that opens in a sheet.
     @State private var notificationSheet: NotificationRoute?
 
@@ -107,6 +107,15 @@ struct MainTabView: View {
             .tabItem { Label("Train", systemImage: AppIcon.train.systemImage) }
             .tag(AppNavigation.Tab.train)
 
+            ForEach(navigation.extensionTabs) { tab in
+                NavigationStack {
+                    tab.content()
+                        .diagnosticsScreen(tab.title)
+                }
+                .tabItem { Label(tab.title.description, systemImage: tab.systemImage) }
+                .tag(AppNavigation.Tab.extensionTab(tab.id))
+            }
+
             NavigationStack {
                 ProgressOverviewView(fetch: Self.progressFetch)
                     .diagnosticsScreen("Progress")
@@ -114,15 +123,17 @@ struct MainTabView: View {
             .tabItem { Label("Progress", systemImage: AppIcon.progress.systemImage) }
             .tag(AppNavigation.Tab.progress)
 
-            NavigationStack {
-                MarketplaceView()
-                    .diagnosticsScreen("Library")
-                    .navigationTitle("Library")
-                    .bugReportToolbarItem()
-                    .navigationBarTitleDisplayMode(Theme.TypeScale.screenTitle)
+            if navigation.libraryIsTab {
+                NavigationStack {
+                    MarketplaceView()
+                        .diagnosticsScreen("Library")
+                        .navigationTitle("Library")
+                        .bugReportToolbarItem()
+                        .navigationBarTitleDisplayMode(Theme.TypeScale.screenTitle)
+                }
+                .tabItem { Label("Library", systemImage: AppIcon.library.systemImage) }
+                .tag(AppNavigation.Tab.library)
             }
-            .tabItem { Label("Library", systemImage: AppIcon.library.systemImage) }
-            .tag(AppNavigation.Tab.library)
 
             NavigationStack {
                 ProfileView()
@@ -222,7 +233,7 @@ struct MainTabView: View {
 private struct ProfileView: View {
     /// A screen opened from the header card, the gear, or another tab.
     private enum Destination: Hashable {
-        case settings, editPublicProfile, integrations
+        case settings, editPublicProfile, integrations, library
         case follows(FollowListKind)
     }
 
@@ -286,6 +297,28 @@ private struct ProfileView: View {
                 }
 
                 Section("Training") {
+                    // A button, not a link: `browseLibrary` opens the same
+                    // destination, and must not stack a second Library on it.
+                    if navigation?.libraryIsTab == false {
+                        Button {
+                            destination = .library
+                        } label: {
+                            HStack {
+                                Label {
+                                    Text("Library")
+                                        .foregroundStyle(Color.primary)
+                                } icon: {
+                                    Image(systemName: AppIcon.library.systemImage)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption)
+                                    .foregroundStyle(.tertiary)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .accessibilityIdentifier("libraryLink")
+                    }
                     NavigationLink {
                         FitnessGoalsView()
                     } label: {
@@ -342,10 +375,19 @@ private struct ProfileView: View {
                 }
             case .integrations:
                 IntegrationsView()
+            case .library:
+                MarketplaceView()
+                    .diagnosticsScreen("Library")
+                    .navigationTitle("Library")
+                    .bugReportToolbarItem()
+                    .navigationBarTitleDisplayMode(.inline)
             }
         }
         .onChange(of: navigation?.showsIntegrations, initial: true) { _, _ in
             if navigation?.takeIntegrations() == true { destination = .integrations }
+        }
+        .onChange(of: navigation?.showsLibrary, initial: true) { _, _ in
+            if navigation?.takeLibrary() == true { destination = .library }
         }
         .onAppear { header.refreshWorkoutInProgress() }
         .task { await userSession.loadCoachRelationships() }
