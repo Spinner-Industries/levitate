@@ -57,6 +57,8 @@ struct ActivityHistoryRow: View {
             }
         }
         .padding(.vertical, 2)
+        // A plain button takes taps only where its label draws, not in a Spacer.
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

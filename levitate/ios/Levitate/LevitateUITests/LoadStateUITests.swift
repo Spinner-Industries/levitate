@@ -59,6 +59,11 @@ final class LoadStateUITests: XCTestCase {
         start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: dx, dy: 0)))
     }
 
+    /// Taps right of a history row's short last line, where it has no text.
+    private func tapEmptySpace(of row: XCUIElement) {
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.75)).tap()
+    }
+
     func testFailedHistoryLoadShowsRetryNotEmptyState() throws {
         launch("history")
         assertFailsThenRecovers(
@@ -67,6 +72,24 @@ final class LoadStateUITests: XCTestCase {
             // A NavigationLink in a List can surface as a cell or a button.
             recovered: app.descendants(matching: .any)["historyReportsRow"]
         )
+    }
+
+    /// A tap on the empty space beside a row's text opens it too: a title that
+    /// wraps leaves the middle of the row empty.
+    func testHistoryRowOpensFromItsEmptySpace() throws {
+        launch("history")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Upper Body")).firstMatch
+        assertFailsThenRecovers(failedTitle: "Couldn't Load History", emptyText: "No Workouts Yet", recovered: row)
+        tapEmptySpace(of: row)
+        XCTAssertTrue(app.navigationBars["Upper Body"].waitForExistence(timeout: 5), "the session didn't open")
+    }
+
+    func testSessionHistoryRowOpensFromItsEmptySpace() throws {
+        launch("sessionHistoryList")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "18 sets")).firstMatch
+        assertFailsThenRecovers(failedTitle: "Couldn't Load History", emptyText: "No Sessions Yet", recovered: row)
+        tapEmptySpace(of: row)
+        XCTAssertTrue(app.navigationBars["Upper Body"].waitForExistence(timeout: 5), "the session didn't open")
     }
 
     func testFailedHomeLoadShowsRetryNotAnEmptyWeek() throws {

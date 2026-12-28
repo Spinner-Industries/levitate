@@ -1044,6 +1044,12 @@ private struct LoadFailureUITestHost: View {
                     try await LoadFailureUITestStub.failOnce(then: [WorkoutHistorySummary]())
                 })
             }
+        case .sessionHistoryList:
+            NavigationStack {
+                WorkoutSessionHistoryView(workoutId: "fixture-workout", workoutName: "Upper Body", fetch: {
+                    try await LoadFailureUITestStub.failOnce(then: [WorkoutHistorySummary.uiTestFixture])
+                })
+            }
         case .marketplaceWorkouts:
             NavigationStack {
                 MarketplaceWorkoutsView(
@@ -1144,6 +1150,14 @@ extension Gym {
         id: "fixture-gym", name: "Fixture Gym", address: "1 Test Street", notes: nil,
         city: nil, region: nil, country: nil, catalogStatus: nil, catalogNote: nil, userID: nil,
         createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z"
+    )
+}
+
+extension WorkoutHistorySummary {
+    static let uiTestFixture = WorkoutHistorySummary(
+        id: "log-15", workoutID: "w-04", workoutName: "Upper Body", workoutVersion: 1, exerciseNames: ["Bench Press"],
+        date: "2026-01-02T09:30:00.000Z", durationSeconds: 3000, sessionMode: "appLeads", notes: nil, setCount: 18,
+        createdAt: "2026-01-02T10:20:00.000Z"
     )
 }
 
