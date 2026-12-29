@@ -156,31 +156,11 @@ struct WeightedSetInput: View {
 
     private func bigField(_ text: Binding<String>, unit: some View, noun: String, step: Double, side: String?,
                           field: SetInputFocus.Field, keyboard: UIKeyboardType, placeholder: String) -> some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 6) {
-                QuickStepButton(systemImage: "minus", label: QuickStepper.label("Decrease", noun: noun, side: side),
-                                identifier: QuickStepper.identifier("Minus", noun: noun, side: side), isLarge: true) {
-                    text.wrappedValue = SetQuickFill.stepped(text.wrappedValue, by: -step)
-                }
-                TextField(placeholder, text: text)
-                    .keyboardType(keyboard)
-                    .multilineTextAlignment(.center)
-                    .font(.title.bold().monospacedDigit())
-                    // Weight takes the room left over, so reps keeps only what its digits need.
-                    .frame(minWidth: noun == "reps" ? CGFloat(max(2, text.wrappedValue.count)) * digitWidth + Self.bigFieldPadding : 0,
-                           maxWidth: .infinity, minHeight: 52)
-                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
-                    .focused(focus, equals: SetInputFocus(exerciseID: exerciseID, field: field))
-                    .accessibilityLabel(side.map { "\($0 == "L" ? "Left" : "Right") \(noun)" } ?? noun.capitalized)
-                    .accessibilityIdentifier(Self.fieldIdentifier(field))
-                QuickStepButton(systemImage: "plus", label: QuickStepper.label("Increase", noun: noun, side: side),
-                                identifier: QuickStepper.identifier("Plus", noun: noun, side: side), isLarge: true) {
-                    text.wrappedValue = SetQuickFill.stepped(text.wrappedValue, by: step)
-                }
-            }
-            unit.font(.subheadline.weight(.semibold))
-        }
-        .frame(maxWidth: .infinity)
+        // Weight takes the room left over, so reps keeps only what its digits need.
+        BigSetField(text: text, noun: noun, step: step, side: side, keyboard: keyboard, placeholder: placeholder,
+                    minFieldWidth: noun == "reps" ? CGFloat(max(2, text.wrappedValue.count)) * digitWidth + Self.bigFieldPadding : 0,
+                    identifier: Self.fieldIdentifier(field), focus: focus,
+                    focusKey: SetInputFocus(exerciseID: exerciseID, field: field)) { unit }
     }
 
     /// The unit under the weight field. For a bar it opens the plate

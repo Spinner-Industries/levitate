@@ -519,6 +519,23 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertEqual(reps.value as? String, "9")
     }
 
+    /// A set logged in reps alone gets the weighted set's big stepper: − and +
+    /// at least 44 pt each way, on either side of the number.
+    func testRepsOnlySetHasBigSteppersAroundTheNumber() throws {
+        for (field, side) in [("repsField", "L"), ("repsRightField", "R")] {
+            let reps = app.textFields[field].firstMatch
+            XCTAssertTrue(reps.waitForExistence(timeout: 5), "no \(field)")
+            let minus = app.buttons["reps\(side)Minus"].firstMatch.frame
+            let plus = app.buttons["reps\(side)Plus"].firstMatch.frame
+            XCTAssertLessThanOrEqual(minus.maxX, reps.frame.minX, "− is not left of the \(side) number")
+            XCTAssertGreaterThanOrEqual(plus.minX, reps.frame.maxX, "+ is not right of the \(side) number")
+            for button in [minus, plus] {
+                XCTAssertGreaterThanOrEqual(button.width, 44)
+                XCTAssertGreaterThanOrEqual(button.height, 44)
+            }
+        }
+    }
+
     // MARK: - Editing a logged set
 
     /// Tapping a logged set opens it in place; a saved edit shows in its row.
@@ -703,7 +720,9 @@ final class WorkoutModeUITests: XCTestCase {
     /// Clears a field (an empty one reports its placeholder as its value) and types `text`.
     private func replaceText(in field: XCUIElement, with text: String) {
         let current = field.value as? String ?? ""
-        field.tap()
+        // Past the text, which is centred in the big fields: a tap on it can put the
+        // cursor before the digits, and the deletes would then remove nothing.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
     }
 }
