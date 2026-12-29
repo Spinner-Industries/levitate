@@ -58,6 +58,11 @@ final class WorkoutMuscleDiagramTests: XCTestCase {
         XCTAssertEqual(Movement.muscleDiagramLabel(links), hinge.muscleDiagramLabel)
     }
 
+    func testOnlyTheWorkoutsDiagramHasAHeader() throws {
+        XCTAssertEqual(MuscleDiagramSection(movements: [try squat(), try row()]).title, "Muscles Worked")
+        XCTAssertNil(MuscleDiagramSection(movement: try squat()).title)
+    }
+
     func testNoMovementsDrawNothing() {
         let regions = Movement.muscleRegions(Movement.combinedMuscleLinks([]))
         XCTAssertTrue(MuscleMapView(primary: regions.primary, secondary: regions.secondary).isHidden)

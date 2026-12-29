@@ -868,8 +868,6 @@ struct WorkoutDetailView: View {
                     }
                 } header: { Text("Details") }
 
-                MuscleDiagramSection(movements: movements)
-
                 if !EngineSuggestion.showable(suggestions).isEmpty {
                     Section {
                         ForEach(EngineSuggestion.showable(suggestions)) { suggestion in
@@ -929,6 +927,9 @@ struct WorkoutDetailView: View {
                         }
                     }
                 }
+
+                // Last, so the exercises are on screen when the workout opens.
+                MuscleDiagramSection(movements: movements)
             }
             .listStyle(.insetGrouped)
             .environment(\.editMode, isReordering ? .constant(.active) : .constant(.inactive))

@@ -2,31 +2,37 @@ import SwiftUI
 import AuthKit
 
 /// A list section with a muscle diagram: one movement's, or the union of a
-/// workout's movements. Adds nothing — no section, no space — when there is no
-/// movement or none has muscle regions.
+/// workout's movements under a "Muscles Worked" header. Adds nothing — no
+/// section, no space — when there is no movement or none has muscle regions.
 struct MuscleDiagramSection: View {
     let links: [MuscleLink]
+    let title: String?
 
     @AppStorage(MuscleMapView.Gender.storageKey) private var gender: MuscleMapView.Gender = .male
 
     init(movement: Movement?) {
         links = movement?.muscleLinks ?? []
+        title = nil
     }
 
     init(movements: [Movement]) {
         links = Movement.combinedMuscleLinks(movements)
+        title = "Muscles Worked"
     }
 
     var body: some View {
         let regions = Movement.muscleRegions(links)
         let diagram = MuscleMapView(primary: regions.primary, secondary: regions.secondary, gender: gender)
         if !diagram.isHidden {
-            Section {
-                diagram
-                    .frame(maxWidth: .infinity, maxHeight: 240)
-                    .padding(.vertical, 8)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Movement.muscleDiagramLabel(links))
+            let row = diagram
+                .frame(maxWidth: .infinity, maxHeight: 240)
+                .padding(.vertical, 8)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Movement.muscleDiagramLabel(links))
+            if let title {
+                Section { row } header: { Text(title) }
+            } else {
+                Section { row }
             }
         }
     }
