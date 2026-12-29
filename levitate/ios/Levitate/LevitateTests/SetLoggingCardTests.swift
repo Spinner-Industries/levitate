@@ -49,7 +49,27 @@ final class SetLoggingCardTests: XCTestCase {
     func testTimedRowsShowTheirDuration() throws {
         let ex = try exercise(type: "timer", sets: [(nil, nil, nil)], duration: 45)
         XCTAssertEqual(target(ex), "45s")
-        XCTAssertNil(target(try exercise(type: "timer", sets: nil)), "the card falls back to the suggestion")
+        XCTAssertEqual(target(try exercise(type: "timer", sets: nil, duration: 30)), "30s")
+    }
+
+    func testADistanceExercisesTargetIsItsSuggestedDistance() throws {
+        XCTAssertEqual(target(try exercise(type: "distance", sets: nil, distance: 400)), "400 m")
+        XCTAssertEqual(target(try exercise(type: "distance", sets: nil, distance: 2.5)), "2.5 m")
+    }
+
+    /// The card leaves its Target row out when there is no target.
+    func testASetWithNothingPlannedHasNoTarget() throws {
+        let last = lastSet(weight: 135, reps: 5)
+        XCTAssertNil(target(try exercise(sets: nil, suggestedReps: nil)))
+        XCTAssertNil(target(try exercise(sets: nil, suggestedReps: nil), lastTime: last), "last time's weight is no target")
+        XCTAssertNil(target(try exercise(sets: [(nil, nil, nil)]), lastTime: last))
+        XCTAssertNil(target(try exercise(sets: [(nil, nil, 135)]), isAlternative: true, lastTime: last))
+        XCTAssertNil(target(try exercise(type: "timer", sets: nil)))
+        XCTAssertNil(target(try exercise(type: "distance", sets: nil)))
+    }
+
+    func testAPlannedWeightWithoutRepsIsStillATarget() throws {
+        XCTAssertEqual(target(try exercise(sets: [(nil, nil, 135)])), "135 lb")
     }
 
     // MARK: - Big fields
@@ -135,7 +155,8 @@ final class SetLoggingCardTests: XCTestCase {
 
     /// Rows are (reps low, reps high, target weight in lb).
     private func exercise(type: String = "set", sets: [(Int?, Int?, Double?)]?, suggestedSets: Int? = 3,
-                          duration: Int? = nil) throws -> WorkoutExercise {
+                          suggestedReps: Int? = 10, duration: Int? = nil,
+                          distance: Double? = nil) throws -> WorkoutExercise {
         let rows = sets.map { rows in
             rows.enumerated().map { index, row -> String in
                 #"""
@@ -149,8 +170,10 @@ final class SetLoggingCardTests: XCTestCase {
         let json = #"""
         {"id": "we-1", "workout_id": "workout-1", "movement_id": null, "movement_name": "Squat",
          "exercise_name": "Back Squat", "exercise_type": "\#(type)", "section": "main", "section_id": null,
-         "sort_order": 0, "suggested_sets": \#(suggestedSets.map(String.init) ?? "null"), "suggested_reps": 10,
-         "suggested_duration": \#(duration.map(String.init) ?? "null"), "resistance_type": "weight",
+         "sort_order": 0, "suggested_sets": \#(suggestedSets.map(String.init) ?? "null"),
+         "suggested_reps": \#(suggestedReps.map(String.init) ?? "null"),
+         "suggested_duration": \#(duration.map(String.init) ?? "null"),
+         "suggested_distance": \#(distance.map { String($0) } ?? "null"), "resistance_type": "weight",
          "rest_duration": null, "has_photo": false, "laterality": "bilateral",
          "is_bilateral": true, "sets": \#(rows.map { "[\($0)]" } ?? "null")}
         """#

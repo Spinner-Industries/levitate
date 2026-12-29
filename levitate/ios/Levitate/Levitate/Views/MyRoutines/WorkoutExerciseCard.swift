@@ -255,7 +255,10 @@ struct ExerciseCard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             }
 
-            targetBlock
+            // Left out when empty: an empty block would still take the card's spacing.
+            if targetText != nil || !recentSets.isEmpty {
+                targetBlock
+            }
 
             // Logged sets: tap one to edit it in place, swipe it away to delete.
             if !logs.isEmpty {
@@ -735,14 +738,13 @@ struct ExerciseCard: View {
         return n > planned ? "Extra set · \(planned) planned" : "Set \(n) of \(planned)"
     }
 
-    private var targetText: String {
+    private var targetText: String? {
         Self.target(for: exercise, loggedCount: logs.count, isAlternative: selectedMovementName != nil,
                     lastTime: lastTimeSet, weightUnit: weightUnit)
-            ?? simpleSuggestionDescription()
     }
 
-    /// The set about to be logged's target, e.g. "8 reps @ 135 lb"; nil for an
-    /// exercise that isn't counted in reps and has no per-set rows. An
+    /// The set about to be logged's target, e.g. "8 reps @ 135 lb"; nil when
+    /// nothing is planned for it. Last time's weight alone is no target. An
     /// alternative has no target of its own: the planned reps stand, and the
     /// weight is what was last lifted on it (`lastTime`), else left out.
     static func target(for exercise: WorkoutExercise, loggedCount: Int, isAlternative: Bool,
@@ -759,15 +761,25 @@ struct ExerciseCard: View {
                 parts.append("\(seconds)s")
             }
             if isAlternative {
-                if let lastWeight { parts.append(lastWeight) }
+                if let lastWeight, !parts.isEmpty { parts.append(lastWeight) }
             } else if let w = row.targetWeight {
                 parts.append("\(SetSummary.formatWeight(w)) \(row.targetWeightUnit ?? weightUnit)")
             }
-            return parts.isEmpty ? "—" : parts.joined(separator: " @ ")
+            return parts.isEmpty ? nil : parts.joined(separator: " @ ")
         }
-        guard exercise.exerciseType == "set" else { return nil }
-        let reps = exercise.suggestedReps.map { "\($0) reps" } ?? "—"
-        return lastWeight.map { "\(reps) @ \($0)" } ?? reps
+        switch exercise.exerciseType {
+        case "set":
+            guard let reps = exercise.suggestedReps.map({ "\($0) reps" }) else { return nil }
+            return lastWeight.map { "\(reps) @ \($0)" } ?? reps
+        case "timer":
+            return exercise.suggestedDuration.map { "\($0)s" }
+        case "distance":
+            guard let dist = exercise.suggestedDistance else { return nil }
+            let dStr = dist.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(dist)) : String(dist)
+            return "\(dStr) \(exercise.distanceUnit ?? "m")"
+        default:
+            return exercise.suggestedReps.map { "\($0) reps" }
+        }
     }
 
     /// Last session's set at this position, else its last.
@@ -791,11 +803,13 @@ struct ExerciseCard: View {
         let line = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         VStack(alignment: .leading, spacing: 6) {
-            line {
-                Text("Target").font(Theme.TypeScale.supporting.weight(.semibold)).foregroundStyle(.secondary)
-                Text(targetText)
-                    .font(.title2.bold().monospacedDigit())
-                    .accessibilityIdentifier("setTarget")
+            if let targetText {
+                line {
+                    Text("Target").font(Theme.TypeScale.supporting.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(targetText)
+                        .font(.title2.bold().monospacedDigit())
+                        .accessibilityIdentifier("setTarget")
+                }
             }
             if !recentSets.isEmpty {
                 let line = HStack(spacing: 6) {
@@ -828,19 +842,6 @@ struct ExerciseCard: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func simpleSuggestionDescription() -> String {
-        switch exercise.exerciseType {
-        case "timer":
-            return exercise.suggestedDuration.map { "\($0)s" } ?? "—"
-        case "distance":
-            guard let dist = exercise.suggestedDistance else { return "—" }
-            let dStr = dist.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(dist)) : String(dist)
-            return "\(dStr) \(exercise.distanceUnit ?? "m")"
-        default:
-            return exercise.suggestedReps.map { "\($0) reps" } ?? "—"
-        }
     }
 
     private func recentSetDescription(_ set: SetLog) -> String {
