@@ -78,6 +78,7 @@ final class AppLeadsSectionRunTests: XCTestCase {
         XCTAssertFalse(embedded.runsSetup)
         XCTAssertFalse(embedded.asksReadiness)
         XCTAssertEqual(embedded.finishTitle, "Back to list")
+        XCTAssertEqual(embedded.allDoneMessage, "Your sets are ready to go back to the list.")
     }
 
     func testWholeWorkoutRunIsUnchanged() {
@@ -89,6 +90,7 @@ final class AppLeadsSectionRunTests: XCTestCase {
         XCTAssertTrue(whole.runsSetup)
         XCTAssertTrue(whole.asksReadiness)
         XCTAssertEqual(whole.finishTitle, "Finish")
+        XCTAssertEqual(whole.allDoneMessage, "Your workout is ready to save.")
     }
 
     // MARK: - The list's play button
