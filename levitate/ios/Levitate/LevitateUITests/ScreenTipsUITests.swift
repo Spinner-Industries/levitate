@@ -64,6 +64,10 @@ final class ScreenTipsUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == 'Plan your week'")).count, 1, "more than one tip")
         let add = app.buttons["Add to This Week"]
         XCTAssertGreaterThanOrEqual(homeTip.frame.minY, add.frame.maxY, "the tip is not under its button")
+
+        closeTip()
+        XCTAssertTrue(homeTip.waitForNonExistence(timeout: 5), "Close left the tip")
+        XCTAssertFalse(homeTip.waitForExistence(timeout: 6), "the closed tip came back during the visit")
     }
 
     /// A Home as full as a long-time user's: cards above This Week, and
