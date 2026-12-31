@@ -143,7 +143,7 @@ struct TogetherLobbyView: View {
 
     private func participantRow(_ participant: TogetherParticipant, note: String?) -> some View {
         HStack(spacing: 12) {
-            ProfileAvatarView(userID: participant.user.id, version: participant.user.avatarUpdatedAt, size: 36)
+            ProfileAvatarView(userID: participant.user.id, version: participant.user.avatarUpdatedAt, size: .listRow)
             Text(participant.user.name)
             Spacer()
             if let note {

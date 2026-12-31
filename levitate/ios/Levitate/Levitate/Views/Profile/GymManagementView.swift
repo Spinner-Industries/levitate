@@ -2,20 +2,29 @@ import SwiftUI
 import AuthKit
 
 struct GymManagementView: View {
+    @EnvironmentObject var userSession: UserSession
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var gyms = LoadState<[Gym]>()
     @State private var showAdd = false
     @State private var editing: Gym?
     @State private var gymToLeave: Gym?
     @State private var leaveError: Error?
+    @State private var showsStatsNotice = false
+    @State private var showsPublicProfile = false
     private let fetchGyms: () async throws -> [Gym]
+    private let fetchStats: (String) async throws -> GymStats
 
-    init(fetchGyms: @escaping () async throws -> [Gym] = { try await APIClient.shared.fetchMyGyms() }) {
+    init(
+        fetchGyms: @escaping () async throws -> [Gym] = { try await APIClient.shared.fetchMyGyms() },
+        fetchStats: @escaping (String) async throws -> GymStats = { try await APIClient.shared.fetchGymStats(gymId: $0) }
+    ) {
         self.fetchGyms = fetchGyms
+        self.fetchStats = fetchStats
     }
 
     var body: some View {
         LoadStateView(gyms, failedTitle: "Couldn't Load Gyms", retry: load) { gyms in
-            List { Section { ForEach(gyms) { gym in Button { editing = gym } label: { GymRow(gym: gym) }.buttonStyle(.plain)
+            List { if showsStatsNotice && userSession.profile != nil { statsNotice }; Section { ForEach(gyms) { gym in Button { editing = gym } label: { GymRow(gym: gym) }.buttonStyle(.plain)
                 // No destructive role: that animates the row away before the confirmation is answered.
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) { Button { gymToLeave = gym } label: { Label("Leave Gym", systemImage: "rectangle.portrait.and.arrow.right") }.tint(Color.Theme.danger) }
             } } footer: { Text("Personal notes stay private and are never shown in the public gym catalog.") } }
@@ -27,7 +36,10 @@ struct GymManagementView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showAdd = true } label: { Image(systemName: "plus") } } }
         .sheet(isPresented: $showAdd) { AddGymSheet { _ in Task { await load() } } }
-        .sheet(item: $editing) { gym in GymNotesSheet(gym: gym) { _ in Task { await load() } } }
+        .sheet(item: $editing) { gym in GymNotesSheet(gym: gym, fetchStats: fetchStats) { _ in Task { await load() } } }
+        .navigationDestination(isPresented: $showsPublicProfile) {
+            if let profile = userSession.profile { EditPublicProfileView(profile: profile) }
+        }
         // An alert, not a confirmationDialog: on iOS 26 the dialog opens as a popover from the swipe action
         // and drops its Cancel button, leaving tap-outside as the only way back.
         .alert(
@@ -48,6 +60,37 @@ struct GymManagementView: View {
     private func load() async {
         gyms.begin()
         do { gyms.finish(.success(try await fetchGyms())) } catch { gyms.finish(.failure(error)) }
+        if let userID = userSession.profile?.id, GymStatsNotice.shouldShow(gyms: gyms.value ?? [], userID: userID) {
+            GymStatsNotice.markSeen(for: userID)
+            showsStatsNotice = true
+        }
+    }
+
+    private var statsNotice: some View {
+        let actions = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout())
+        return Section {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(GymStatsNotice.message)
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("gymStatsNotice")
+                // Styled, so each is its own target and not the whole row.
+                actions {
+                    Button("Got It") { showsStatsNotice = false }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("gymStatsNoticeGotIt")
+                    Button("Open Public Profile") {
+                        showsStatsNotice = false
+                        showsPublicProfile = true
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("gymStatsNoticeOpenProfile")
+                }
+                .controlSize(.small)
+            }
+        }
     }
 
     /// The row goes only once the API has removed it; a failure leaves the row.
@@ -80,8 +123,8 @@ private struct GymRow: View {
     }
     @ViewBuilder private var status: some View {
         switch gym.catalogStatus {
-        case "private": Text("Private").font(.caption2).padding(.horizontal, 6).background(Color.secondary.opacity(0.15), in: Capsule())
-        case "pending": Text("In review").font(.caption2).padding(.horizontal, 6).background(Color.Theme.warning.opacity(0.15), in: Capsule())
+        case "private": PillBadge(text: "Private", color: .secondary)
+        case "pending": PillBadge(text: "In review", color: Color.Theme.warning)
         case "rejected": VStack(alignment: .leading) { Text("Rejected").font(.caption2).foregroundStyle(Color.Theme.danger); if let note = gym.catalogNote { Text(note).font(.caption2).foregroundStyle(.secondary) } }
         default: EmptyView()
         }
@@ -90,6 +133,7 @@ private struct GymRow: View {
 
 private struct GymNotesSheet: View {
     let gym: Gym
+    let fetchStats: (String) async throws -> GymStats
     let onSaved: (Gym) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var notes: String
@@ -100,11 +144,13 @@ private struct GymNotesSheet: View {
 	@State private var inventoryError: String?
 	@State private var isSuggesting = false
 	@State private var saveError: Error?
-    init(gym: Gym, onSaved: @escaping (Gym) -> Void) { self.gym = gym; self.onSaved = onSaved; _notes = State(initialValue: gym.notes ?? "") }
+	@State private var stats = LoadState<GymStats>()
+    init(gym: Gym, fetchStats: @escaping (String) async throws -> GymStats, onSaved: @escaping (Gym) -> Void) { self.gym = gym; self.fetchStats = fetchStats; self.onSaved = onSaved; _notes = State(initialValue: gym.notes ?? "") }
     var body: some View {
 		NavigationStack {
 			Form {
-				Section("Personal notes") { TextField("Locker, access details, reminders", text: $notes, axis: .vertical); Text("Only you can see these notes.").font(.caption).foregroundStyle(.secondary) }
+				Section("Personal notes") { TextField("Locker, access details, reminders", text: $notes, axis: .vertical).accessibilityIdentifier("gymNotesField"); Text("Only you can see these notes.").font(.caption).foregroundStyle(.secondary) }
+				if GymStats.isShown(for: gym) { GymStatsSection(stats: stats, retry: loadStats) }
 				inventorySection("Machines", items: inventory.machineTypes)
 				inventorySection("Bands", items: inventory.bandTypes)
 				inventorySection("Equipment", items: inventory.equipment)
@@ -121,12 +167,13 @@ private struct GymNotesSheet: View {
 			.toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } } }
 			.errorAlert("Couldn't Save Gym", error: $saveError)
 			.task { await loadInventory() }
+			.task { if GymStats.isShown(for: gym) { await loadStats() } }
 		}
 	}
 
 	@ViewBuilder private func inventorySection(_ title: String, items: [GymInventoryItem]) -> some View {
 		if !items.isEmpty {
-			Section(title) { ForEach(items) { item in HStack { Text(item.name); Spacer(); if item.status == "pending" { Text("In review").font(.caption2).foregroundStyle(Color.Theme.warning).padding(.horizontal, 6).padding(.vertical, 2).background(Color.Theme.warning.opacity(0.12), in: Capsule()) } } } }
+			Section(title) { ForEach(items) { item in HStack { Text(item.name); Spacer(); if item.status == "pending" { PillBadge(text: "In review", color: Color.Theme.warning) } } } }
 		}
 	}
 
@@ -138,6 +185,11 @@ private struct GymNotesSheet: View {
 			async let equipmentRequest = APIClient.shared.fetchEquipment()
 			(inventory, machines, bands, equipment) = try await (inventoryRequest, machineRequest, bandRequest, equipmentRequest)
 		} catch { inventoryError = "Could not load gym inventory." }
+	}
+
+	private func loadStats() async {
+		stats.begin()
+		do { stats.finish(.success(try await fetchStats(gym.id)), isEmpty: \.isInsufficient) } catch { stats.finish(.failure(error), isEmpty: \.isInsufficient) }
 	}
 
 	private func save() {

@@ -5,11 +5,6 @@ import UIKit
 // MARK: - Main View
 
 struct WorkoutModeView: View {
-    /// The toolbar holds Cancel and the bug button, the elapsed timer and four trailing controls; past the
-    /// default size the trailing group covers the timer. Like system bar
-    /// buttons, they stay at this size and offer the large content viewer instead.
-    static let toolbarTypeSizeLimit: DynamicTypeSize = .large
-
     let workout: Workout
     var sections: [WorkoutSection] = [.freeFormMain]
     let initialExercises: [WorkoutExercise]
@@ -257,7 +252,7 @@ struct WorkoutModeView: View {
                             .padding(.horizontal, 20)
                             .padding(.vertical, 12)
                             .background(.ultraThinMaterial)
-                            .clipShape(Capsule())
+                            .clipShape(Capsule()) // capsule: exempt — a toast
                             .padding(.bottom, 32)
                     }
                     .transition(.opacity)
@@ -361,17 +356,15 @@ struct WorkoutModeView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            let planned = max(1, sessionExercises.reduce(0) {
-                $0 + (ExerciseExpansion.plannedSetCount($1, superset: supersetGroup(for: $1)) ?? 0)
-            })
+            let progress = setsProgress
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("\(totalSetsLogged) of \(planned) sets").font(.subheadline.weight(.semibold))
+                    Text(progress.label).font(.subheadline.weight(.semibold))
                         .accessibilityIdentifier("sessionSetsProgress")
                     Spacer()
                     Text("^[\(sessionExercises.count) exercise](inflect: true)").font(.subheadline).foregroundStyle(.secondary)
                 }
-                ProgressView(value: Double(min(totalSetsLogged, planned)), total: Double(planned))
+                ProgressView(value: progress.fraction)
                     .tint(Color.Theme.accent)
             }
             .padding(.horizontal, 20)
@@ -387,15 +380,7 @@ struct WorkoutModeView: View {
                 // Dialogs hang off their buttons, not the List: attached to the List,
                 // "End workout?" never presented while a free-form session was still
                 // empty, so Cancel did nothing.
-                // An icon, not "Cancel": with the bug button beside it the text
-                // pushed the trailing group over the timer.
-                Button { showCancelConfirm = true } label: {
-                    Image(systemName: "xmark")
-                }
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Cancel")
-                .dynamicTypeSize(...Self.toolbarTypeSizeLimit)
-                .accessibilityShowsLargeContentViewer { Label("Cancel", systemImage: "xmark") }
+                LeaveSessionButton { showCancelConfirm = true }
                 .confirmationDialog("End workout?", isPresented: $showCancelConfirm, titleVisibility: .visible) {
                     Button("End Without Saving", role: .destructive) {
                         WorkoutDraftStore.shared.remove()
@@ -414,7 +399,7 @@ struct WorkoutModeView: View {
                         .accessibilityIdentifier("elapsedTime")
                 }
                 .fixedSize()
-                .dynamicTypeSize(...Self.toolbarTypeSizeLimit)
+                .dynamicTypeSize(...SessionLayout.toolbarTypeSizeLimit)
                 .accessibilityShowsLargeContentViewer()
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -441,7 +426,7 @@ struct WorkoutModeView: View {
                         .disabled(isSaving)
                         .accessibilityShowsLargeContentViewer()
                 }
-                .dynamicTypeSize(...Self.toolbarTypeSizeLimit)
+                .dynamicTypeSize(...SessionLayout.toolbarTypeSizeLimit)
             }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -848,6 +833,13 @@ struct WorkoutModeView: View {
         logs.values.reduce(0) { $0 + $1.count }
     }
 
+    private var setsProgress: SessionSetsProgress {
+        SessionSetsProgress(exercises: sessionExercises.map {
+            .init(loggedCount: logs[$0.id]?.count ?? 0,
+                  plannedCount: ExerciseExpansion.plannedSetCount($0, superset: supersetGroup(for: $0)))
+        })
+    }
+
     // MARK: - Sections
 
     private var sessionList: SessionList {
@@ -1167,8 +1159,9 @@ struct WorkoutModeView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if let target {
                         Text(target)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(Theme.TypeScale.number)
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 0)
@@ -1321,12 +1314,7 @@ struct WorkoutModeView: View {
         return HStack(spacing: 6) {
             Text(section.name)
             if section.isOptional {
-                Text("Optional")
-                    .font(.caption)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Color.secondary.opacity(0.15))
-                    .foregroundStyle(.secondary)
-                    .clipShape(Capsule())
+                PillBadge(text: "Optional", color: .secondary)
             }
             Spacer()
             if sectionHasUnloggedSets(section),
@@ -1499,12 +1487,7 @@ struct WorkoutModeView: View {
 
     private func optionalSkipHeader(isSkipped: Bool, toggle: @escaping () -> Void) -> some View {
         HStack(spacing: 6) {
-            Text("Optional")
-                .font(.caption)
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Color.secondary.opacity(0.15))
-                .foregroundStyle(.secondary)
-                .clipShape(Capsule())
+            PillBadge(text: "Optional", color: .secondary)
             Spacer()
             Button(isSkipped ? "Unskip" : "Skip", action: toggle)
                 .font(.caption)
@@ -1516,87 +1499,76 @@ struct WorkoutModeView: View {
         .padding(.vertical, 10)
     }
 
-    private func restSecondsText(_ seconds: Int) -> some View {
-        Text("\(seconds)s")
-            .font(.title3.monospacedDigit().bold())
-            .foregroundStyle(Color.Theme.rest)
-            .contentTransition(.numericText())
-            .animation(.default, value: seconds)
-    }
-
     private func restPane(for exercise: WorkoutExercise) -> some View {
         restPane(duration: exercise.restDuration ?? workout.defaultRestDuration, restID: exercise.id)
     }
 
     private func restPane(duration planned: Int, restID: String) -> some View {
-        let duration = restAdjustments.duration(for: restID, planned: planned)
         let isActive = isResting && restingForExerciseID == restID
+        return Group {
+            if isActive {
+                RestTimerView(
+                    title: GroupSetup.isSetupRest(restID) ? GroupSetup.title : "Rest",
+                    remaining: restTimeRemaining,
+                    total: restTotalSeconds,
+                    placement: .pane,
+                    onAdjust: { adjustRest(by: $0, planned: planned) },
+                    onSkip: { skipRest() }
+                ) {
+                    EmptyView()
+                }
+            } else {
+                waitingRest(duration: restAdjustments.duration(for: restID, planned: planned),
+                            planned: planned, restID: restID)
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .cardStyle(isActive ? .emphasised(Color.Theme.rest) : .standard)
+    }
+
+    /// A rest that isn't running: its length, a pencil to edit it and a button
+    /// to start it. At accessibility sizes the buttons go under the length.
+    private func waitingRest(duration: Int, planned: Int, restID: String) -> some View {
         let isSetup = GroupSetup.isSetupRest(restID)
-        let seconds = isActive ? restTimeRemaining : duration
         // The pencil edits an exercise's own rest: a standalone one's, or a
         // Choose one member's, which rests on its own duration too. A
         // superset's rests get a pencil that edits them for the session.
-        let standaloneExercise = !isActive
-            ? sessionExercises.first(where: { $0.id == restID && SessionRest.restsOnOwnDuration($0, in: sessionSupersets) })
-            : nil
-        return HStack(spacing: 12) {
-            Image(systemName: "timer")
-                .foregroundStyle(Color.Theme.rest)
-            if isActive || isSetup {
-                Text(isSetup ? GroupSetup.title : "Rest")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(Color.Theme.rest)
-            }
-            if isActive {
-                RestRingView(remaining: seconds, total: restTotalSeconds, lineWidth: 4) {
-                    restSecondsText(seconds)
-                        .minimumScaleFactor(0.6)
-                        .lineLimit(1)
-                        .accessibilityIdentifier("restSecondsRemaining")
+        let standaloneExercise = sessionExercises
+            .first(where: { $0.id == restID && SessionRest.restsOnOwnDuration($0, in: sessionSupersets) })
+        let stacks = SessionLayout.stacksControls(typeSize: dynamicTypeSize)
+        let layout = stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            HStack(spacing: 12) {
+                Image(systemName: "timer")
+                if isSetup {
+                    Text(GroupSetup.title)
+                        .font(.headline)
                 }
-                .frame(width: 64, height: 64)
-            } else {
-                restSecondsText(seconds)
+                Text(RestTimer.digits(duration))
+                    .font(.system(.title3, design: .monospaced, weight: .bold))
+                    .contentTransition(.numericText())
+                    .animation(.default, value: duration)
             }
-            Spacer()
-            if isActive {
-                VStack(alignment: .trailing, spacing: 6) {
-                    HStack(spacing: 6) {
-                        Button("−15s") { adjustRest(by: -SessionRestAdjustments.step, planned: planned) }
-                            .accessibilityLabel("Subtract 15 seconds")
-                            .accessibilityIdentifier("restMinus15Button")
-                        Button("+15s") { adjustRest(by: SessionRestAdjustments.step, planned: planned) }
-                            .accessibilityLabel("Add 15 seconds")
-                            .accessibilityIdentifier("restPlus15Button")
-                    }
-                    Button("Skip Rest") { skipRest() }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .tint(Color.Theme.rest)
-            } else {
-                if standaloneExercise != nil {
-                    Button {
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .foregroundStyle(Color.Theme.rest)
+            if !stacks { Spacer() }
+            HStack(spacing: 12) {
+                Button {
+                    if let standaloneExercise {
                         editingRestExercise = standaloneExercise
-                    } label: {
-                        Image(systemName: "pencil")
-                    }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Edit rest duration")
-                    .accessibilityIdentifier("editRestDurationButton")
-                } else {
-                    // A superset's rest: edited for the session.
-                    Button {
+                    } else {
                         editingGroupRest = GroupRestEdit(restID: restID, planned: planned, current: duration)
-                    } label: {
-                        Image(systemName: "pencil")
                     }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Edit rest duration")
-                    .accessibilityIdentifier("editGroupRestDurationButton")
+                } label: {
+                    Image(systemName: "pencil")
                 }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Edit rest duration")
+                .accessibilityIdentifier(standaloneExercise == nil ? "editGroupRestDurationButton" : "editRestDurationButton")
                 Button(isSetup ? "Start" : "Rest") {
                     if activeTimerExerciseID == restID,
                        let exercise = sessionExercises.first(where: { $0.id == restID }) {
@@ -1610,9 +1582,6 @@ struct WorkoutModeView: View {
                 .tint(Color.Theme.rest)
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 10)
-        .cardStyle(isActive ? .emphasised(Color.Theme.rest) : .standard)
     }
 
     /// The group's setup countdown above its first exercise, while
@@ -1701,20 +1670,10 @@ struct WorkoutModeView: View {
                     .font(.subheadline.bold())
                     .foregroundStyle(Color.Theme.accent)
                 if superset.rounds > 1 {
-                    Text("\(min(completedRounds + 1, superset.rounds))/\(superset.rounds)")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.Theme.accent.opacity(0.15))
-                        .foregroundStyle(Color.Theme.accent)
-                        .clipShape(Capsule())
+                    PillBadge(text: "\(min(completedRounds + 1, superset.rounds))/\(superset.rounds)", color: Color.Theme.accent)
                 }
                 if superset.isOptional {
-                    Text("Optional")
-                        .font(.caption)
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.secondary.opacity(0.15))
-                        .foregroundStyle(.secondary)
-                        .clipShape(Capsule())
+                    PillBadge(text: "Optional", color: .secondary)
                 }
                 Spacer()
                 if superset.isOptional {
@@ -1845,7 +1804,7 @@ struct WorkoutModeView: View {
                 Text(names)
                     .font(.subheadline.bold())
                     .foregroundStyle(.primary)
-                    .lineLimit(2)
+                    .lineLimit(SessionLayout.previewLineLimit(2, typeSize: dynamicTypeSize))
                 Spacer()
                 if group.isFinished {
                     SetLoggedCheck(bounces: justFinished(members))
@@ -2586,7 +2545,7 @@ struct WorkoutModeView: View {
         let set = LoggedSet(
             reps: nil,
             weight: nil,
-            weightUnit: "lb",
+            weightUnit: weightUnit,
             durationSeconds: elapsed,
             distance: nil,
             distanceUnit: nil,
@@ -2621,7 +2580,7 @@ struct WorkoutModeView: View {
         let set = LoggedSet(
             reps: nil,
             weight: nil,
-            weightUnit: "lb",
+            weightUnit: weightUnit,
             durationSeconds: fullDuration,
             distance: nil,
             distanceUnit: nil,

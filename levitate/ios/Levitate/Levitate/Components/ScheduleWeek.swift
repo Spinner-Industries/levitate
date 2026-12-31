@@ -13,6 +13,15 @@ enum ScheduleWeek {
         return Set((0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: sunday) }.map(dayKey))
     }
 
+    /// The seven days, Sunday to Saturday, of the week containing `date`,
+    /// whatever day the calendar's own week starts on.
+    static func days(containing date: Date, calendar: Calendar) -> [Date] {
+        var cal = calendar
+        cal.firstWeekday = 1
+        guard let sunday = cal.dateInterval(of: .weekOfYear, for: date)?.start else { return [] }
+        return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: sunday) }
+    }
+
     /// yyyy-MM-dd key for a date in the local calendar.
     static func dayKey(_ date: Date) -> String {
         formatter.string(from: date)
@@ -109,6 +118,16 @@ extension ScheduleWeek {
     /// the API count them.
     static func weekday(_ date: Date) -> Int {
         Calendar(identifier: .gregorian).component(.weekday, from: date) - 1
+    }
+
+    /// The Mondays ("yyyy-MM-dd") of the API week plans that hold today's
+    /// workouts. This Week starts on Sunday and the week plan on Monday, so on
+    /// a Sunday today's scheduled workouts end one plan and its queued ones
+    /// begin the next.
+    static func weekPlanStarts(_ now: Date) -> [String] {
+        let today = weekday(now)
+        let offsets = today == 0 ? [-6, 1] : [1 - today]
+        return offsets.compactMap { Calendar(identifier: .gregorian).date(byAdding: .day, value: $0, to: now) }.map(dayKey)
     }
 
     /// Queued workouts pinned to today and neither done nor skipped today:

@@ -1031,14 +1031,18 @@ func (s *MovementStore) UpdateMine(ctx context.Context, id, userID, name, catego
 }
 
 // SubmitMine sets catalog_status to 'pending' for a movement owned by userID.
+// Returns pgx.ErrNoRows unless it is theirs and 'private' or 'rejected'.
 func (s *MovementStore) SubmitMine(ctx context.Context, id, userID string) (Movement, error) {
-	_, err := s.pool.Exec(ctx,
+	tag, err := s.pool.Exec(ctx,
 		`UPDATE movements SET catalog_status='pending', updated_at=now()
 		 WHERE id=$1 AND created_by=$2 AND is_custom=true AND catalog_status IN ('private','rejected')`,
 		id, userID,
 	)
 	if err != nil {
 		return Movement{}, err
+	}
+	if tag.RowsAffected() == 0 {
+		return Movement{}, pgx.ErrNoRows
 	}
 	return s.fetchByID(ctx, id)
 }

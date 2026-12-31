@@ -140,7 +140,7 @@ export default function TermsOfUse() {
       <Section heading="8. Termination">
         <P>
           You may stop using Levitate and delete your account at any time from{" "}
-          <strong>Profile → Delete Account</strong>. We may suspend or terminate
+          <strong>Profile → Settings → Delete Account</strong>. We may suspend or terminate
           your access if you breach these terms or if we discontinue the
           service.
         </P>

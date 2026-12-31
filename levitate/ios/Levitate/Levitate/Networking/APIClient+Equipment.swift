@@ -411,6 +411,10 @@ extension APIClient {
 		try await get("/gyms/\(gymId)/inventory")
 	}
 
+	func fetchGymStats(gymId: String) async throws -> GymStats {
+		try await get("/gyms/\(gymId)/stats")
+	}
+
 	func suggestGymInventory(gymId: String, kind: String, itemId: String) async throws -> GymInventoryItem {
 		struct Body: Encodable { let kind: String; let item_id: String }
 		return try await post("/gyms/\(gymId)/inventory", body: Body(kind: kind, item_id: itemId))

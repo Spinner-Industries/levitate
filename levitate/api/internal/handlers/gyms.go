@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -105,6 +106,28 @@ func (h *GymHandler) Catalog(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(items)
 }
 
+// Stats handles GET /gyms/{id}/stats: the gym's totals, for its members. A gym
+// the caller has not joined is a 404, whether or not it exists.
+func (h *GymHandler) Stats(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	if !uuidRE.MatchString(id) {
+		http.Error(w, "invalid gym id", http.StatusBadRequest)
+		return
+	}
+	stats, err := h.store.Stats(r.Context(), id, authmiddleware.GetUserID(r), time.Now())
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		telemetry.Logf(r.Context(), "GymHandler.Stats: %v", err)
+		http.Error(w, "database error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(stats)
+}
+
 func (h *GymHandler) Submit(w http.ResponseWriter, r *http.Request) {
 	item, err := h.store.Submit(r.Context(), chi.URLParam(r, "id"), authmiddleware.GetUserID(r))
 	if err != nil { http.Error(w, "not found or already submitted", http.StatusNotFound); return }
@@ -126,7 +149,7 @@ func (h *GymHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := h.store.Update(r.Context(), id, userID, req.Name, req.Address, req.Notes)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "GymHandler.Update", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -137,8 +160,7 @@ func (h *GymHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	userID := authmiddleware.GetUserID(r)
 	if err := h.store.Delete(r.Context(), id, userID); err != nil {
-		telemetry.Logf(r.Context(), "GymHandler.Delete: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
+		writeStoreError(w, r, err, "GymHandler.Delete", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

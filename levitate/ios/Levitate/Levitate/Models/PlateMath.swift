@@ -30,7 +30,7 @@ enum PlateMath {
         unit == "kg" ? [25, 20, 15, 10, 5, 2.5, 1.25] : [45, 35, 25, 10, 5, 2.5]
     }
 
-    /// Plates offered in Profile → Equipment, each switched on or off.
+    /// Plates offered in Settings → Equipment, each switched on or off.
     static func plateChoices(unit: String) -> [Double] {
         unit == "kg" ? [25, 20, 15, 10, 5, 2.5, 2, 1.5, 1.25, 1, 0.5] : [55, 45, 35, 25, 15, 10, 5, 2.5, 1.25]
     }

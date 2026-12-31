@@ -201,7 +201,7 @@ private struct UserReportDetailView: View {
             Section("Reported Profile") {
                 HStack(spacing: 12) {
                     if let reportedUUID {
-                        ProfileAvatarView(userID: reportedUUID, version: report.reportedAvatarUpdatedAt, size: 56)
+                        ProfileAvatarView(userID: reportedUUID, version: report.reportedAvatarUpdatedAt, size: .header)
                     }
                     Text(report.reportedAvatarUpdatedAt == nil ? "No profile photo" : "Profile photo")
                         .foregroundStyle(.secondary)

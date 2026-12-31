@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -34,7 +35,11 @@ type Notification struct {
 	// Sandbox sends through the development host, for a token from a
 	// development build.
 	Sandbox bool
-	Payload []byte
+	// BundleID is the app the device says it registered from, "" when it did
+	// not say. It is the client's word, so it only picks among the topics the
+	// Config allows.
+	BundleID string
+	Payload  []byte
 }
 
 // Sender delivers notifications. Client is the real one; Fake records them.
@@ -84,11 +89,23 @@ type Config struct {
 	PrivateKey string
 	// Topic is the app's bundle ID.
 	Topic string
+	// AllowedTopics are the bundle IDs a notification may be sent to instead
+	// of Topic, when its device registered from one of them.
+	AllowedTopics []string
+}
+
+// topicFor is bundleID if it is an allowed topic, and Topic otherwise.
+func (c Config) topicFor(bundleID string) string {
+	if slices.Contains(c.AllowedTopics, bundleID) {
+		return bundleID
+	}
+	return c.Topic
 }
 
 // ConfigFromEnv reads APNS_KEY_ID, APNS_PRIVATE_KEY (literal "\n" allowed
 // for newlines, as APPLE_PRIVATE_KEY is), APNS_TOPIC and APNS_TEAM_ID, which
-// falls back to APPLE_TEAM_ID. ok is false when any is missing.
+// falls back to APPLE_TEAM_ID. ok is false when any is missing. The optional
+// APNS_ALLOWED_TOPICS is a comma-separated list of other bundle IDs to send to.
 func ConfigFromEnv() (cfg Config, ok bool) {
 	cfg = Config{
 		TeamID:     os.Getenv("APNS_TEAM_ID"),
@@ -98,6 +115,11 @@ func ConfigFromEnv() (cfg Config, ok bool) {
 	}
 	if cfg.TeamID == "" {
 		cfg.TeamID = os.Getenv("APPLE_TEAM_ID")
+	}
+	for _, topic := range strings.Split(os.Getenv("APNS_ALLOWED_TOPICS"), ",") {
+		if topic = strings.TrimSpace(topic); topic != "" {
+			cfg.AllowedTopics = append(cfg.AllowedTopics, topic)
+		}
 	}
 	return cfg, cfg.TeamID != "" && cfg.KeyID != "" && cfg.PrivateKey != "" && cfg.Topic != ""
 }
@@ -163,7 +185,7 @@ func (c *Client) Send(ctx context.Context, n Notification) error {
 		return err
 	}
 	req.Header.Set("authorization", "bearer "+token)
-	req.Header.Set("apns-topic", c.cfg.Topic)
+	req.Header.Set("apns-topic", c.cfg.topicFor(n.BundleID))
 	req.Header.Set("apns-push-type", "alert")
 	req.Header.Set("apns-priority", "10")
 	req.Header.Set("content-type", "application/json")

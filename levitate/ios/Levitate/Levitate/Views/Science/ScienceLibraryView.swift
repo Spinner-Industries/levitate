@@ -20,6 +20,7 @@ struct ScienceLibraryView: View {
         .listStyle(.insetGrouped)
         .navigationTitle("Science")
         .bugReportToolbarItem()
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchText, prompt: "Search studies")
         .task { await model.loadTags() }
         // The server ranks matches, so search there; wait for typing to pause.

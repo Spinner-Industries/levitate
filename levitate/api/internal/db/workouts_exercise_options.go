@@ -179,7 +179,7 @@ func (s *WorkoutStore) SetExerciseAlternatives(ctx context.Context, exerciseID, 
 			VALUES ($1,$2,$3,$4,$5,$6)`,
 			exerciseID, alt.MovementID, alt.MovementName, alt.SortOrder, alt.Notes, alt.ExerciseID,
 		); err != nil {
-			return nil, err
+			return nil, missingReference(err)
 		}
 	}
 

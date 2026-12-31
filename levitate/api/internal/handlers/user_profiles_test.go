@@ -4,9 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	authmiddleware "github.com/Spinner-Industries/levitate/auth-kit/middleware"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/db"
+	"github.com/Spinner-Industries/levitate/levitate/api/internal/handlers"
 	"github.com/Spinner-Industries/levitate/levitate/api/internal/testutil"
 )
 
@@ -44,6 +48,31 @@ func TestGetUserProfile_NoProfile_CreatesDefaultPro(t *testing.T) {
 	}
 	if profile.Role != "user" {
 		t.Errorf("role: got %q, want %q (default)", profile.Role, "user")
+	}
+}
+
+// A failed email read is a 500, not a new profile with an empty email.
+func TestGetUserProfile_EmailReadFails(t *testing.T) {
+	pool := testutil.Connect(t)
+	testutil.Truncate(t, pool, "user_profiles", "users")
+	userID := testutil.User(t, pool)
+	closed := testutil.Connect(t)
+	closed.Close()
+
+	r := httptest.NewRequest("GET", "/levitate/v1/user-profile", nil)
+	w := httptest.NewRecorder()
+	handlers.NewUserProfileHandler(db.NewUserProfileStore(pool), closed).
+		Get(w, r.WithContext(authmiddleware.WithUserID(r.Context(), userID)))
+
+	if w.Code != http.StatusInternalServerError || strings.TrimSpace(w.Body.String()) != "database error" {
+		t.Errorf("got %d %q, want 500 database error", w.Code, w.Body.String())
+	}
+	var profiles int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM user_profiles WHERE id = $1`, userID).Scan(&profiles); err != nil {
+		t.Fatal(err)
+	}
+	if profiles != 0 {
+		t.Error("a profile was created without the account's email")
 	}
 }
 

@@ -23,7 +23,7 @@ struct MarketplaceCoachDetailView: View {
                     Section {
                         HStack {
                             Spacer()
-                            CoachProfilePhoto(coach: detail, size: 112)
+                            CoachProfilePhoto(coach: detail, size: .header)
                             Spacer()
                         }
                         .listRowBackground(Color.clear)

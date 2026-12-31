@@ -58,9 +58,12 @@ const (
 )
 
 type DeviceToken struct {
-	Token       string    `json:"token"`
-	Environment string    `json:"environment"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	Token       string `json:"token"`
+	Environment string `json:"environment"`
+	// BundleID is the app the token was registered from, as the client gave
+	// it; nil when it gave none.
+	BundleID  *string   `json:"bundle_id"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type notificationExecer interface {
@@ -145,17 +148,19 @@ func NewNotificationStore(pool *pgxpool.Pool) *NotificationStore {
 }
 
 // RegisterDevice records token as userID's, moving it from whoever had it
-// before. A user without a profile is pgx.ErrNoRows.
-func (s *NotificationStore) RegisterDevice(ctx context.Context, userID, token, environment string) (DeviceToken, error) {
+// before and replacing its environment and bundle ID. A user without a
+// profile is pgx.ErrNoRows.
+func (s *NotificationStore) RegisterDevice(ctx context.Context, userID, token, environment string, bundleID *string) (DeviceToken, error) {
 	var d DeviceToken
 	err := s.pool.QueryRow(ctx,
-		`INSERT INTO device_tokens (token, user_id, environment)
-		 SELECT $1, p.id, $3 FROM user_profiles p WHERE p.id = $2
+		`INSERT INTO device_tokens (token, user_id, environment, bundle_id)
+		 SELECT $1, p.id, $3, $4 FROM user_profiles p WHERE p.id = $2
 		 ON CONFLICT (token) DO UPDATE
-		   SET user_id = EXCLUDED.user_id, environment = EXCLUDED.environment, updated_at = now()
-		 RETURNING token, environment, updated_at`,
-		token, userID, environment,
-	).Scan(&d.Token, &d.Environment, &d.UpdatedAt)
+		   SET user_id = EXCLUDED.user_id, environment = EXCLUDED.environment,
+		       bundle_id = EXCLUDED.bundle_id, updated_at = now()
+		 RETURNING token, environment, bundle_id, updated_at`,
+		token, userID, environment, bundleID,
+	).Scan(&d.Token, &d.Environment, &d.BundleID, &d.UpdatedAt)
 	return d, err
 }
 
@@ -176,7 +181,7 @@ func (s *NotificationStore) DeleteDevice(ctx context.Context, token string) erro
 // Devices lists userID's device tokens.
 func (s *NotificationStore) Devices(ctx context.Context, userID string) ([]DeviceToken, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT token, environment, updated_at FROM device_tokens WHERE user_id = $1 ORDER BY updated_at DESC`,
+		`SELECT token, environment, bundle_id, updated_at FROM device_tokens WHERE user_id = $1 ORDER BY updated_at DESC`,
 		userID,
 	)
 	if err != nil {
@@ -186,7 +191,7 @@ func (s *NotificationStore) Devices(ctx context.Context, userID string) ([]Devic
 	devices := []DeviceToken{}
 	for rows.Next() {
 		var d DeviceToken
-		if err := rows.Scan(&d.Token, &d.Environment, &d.UpdatedAt); err != nil {
+		if err := rows.Scan(&d.Token, &d.Environment, &d.BundleID, &d.UpdatedAt); err != nil {
 			return nil, err
 		}
 		devices = append(devices, d)

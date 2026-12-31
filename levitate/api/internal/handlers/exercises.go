@@ -177,7 +177,7 @@ func (h *ExerciseHandler) MyUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "ExerciseHandler.MyUpdate", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -195,7 +195,7 @@ func (h *ExerciseHandler) Clone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "ExerciseHandler.Clone", "not found", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -210,7 +210,7 @@ func (h *ExerciseHandler) MySubmit(w http.ResponseWriter, r *http.Request) {
 
 	exercise, err := h.store.SubmitMine(r.Context(), id, userID)
 	if err != nil {
-		http.Error(w, "not found or already submitted", http.StatusNotFound)
+		writeStoreError(w, r, err, "ExerciseHandler.MySubmit", "not found or already submitted", id)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -544,7 +544,7 @@ func (h *ExerciseHandler) MyDelete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 
 	if err := h.store.DeleteMine(r.Context(), id, userID); err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		writeStoreError(w, r, err, "ExerciseHandler.MyDelete", "not found", id)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

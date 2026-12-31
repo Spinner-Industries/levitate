@@ -48,9 +48,13 @@ func (h *UserProfileHandler) Get(w http.ResponseWriter, r *http.Request) {
 		}
 		// No profile yet — look up email from users table and create a default profile.
 		var email string
-		_ = h.pool.QueryRow(r.Context(),
+		if err := h.pool.QueryRow(r.Context(),
 			`SELECT email FROM users WHERE id = $1`, userID,
-		).Scan(&email)
+		).Scan(&email); err != nil {
+			telemetry.Logf(r.Context(), "UserProfileHandler.Get: %v", err)
+			http.Error(w, "database error", http.StatusInternalServerError)
+			return
+		}
 
 		profile, err = h.store.Upsert(r.Context(), userID, "", email)
 		if err != nil {
@@ -181,8 +185,9 @@ func (h *UserProfileHandler) SetOnboarding(w http.ResponseWriter, r *http.Reques
 
 // Patch handles PATCH /me: a partial update of the public identity fields
 // (handle, display_name, bio, follow_approval, activity_visibility,
-// share_workouts_by_default, public_cards, board_opt_in). A field left out or
-// null is unchanged; an empty display_name or bio clears it. The handle is lower-cased, and one another
+// share_workouts_by_default, public_cards, board_opt_in,
+// include_in_gym_stats). A field left out or null is unchanged; an empty
+// display_name or bio clears it. The handle is lower-cased, and one another
 // user holds is a 409.
 func (h *UserProfileHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	userID := authmiddleware.GetUserID(r)
@@ -196,13 +201,14 @@ func (h *UserProfileHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		ShareWorkoutsByDefault *bool   `json:"share_workouts_by_default"`
 		PublicCards            *bool   `json:"public_cards"`
 		BoardOptIn             *bool   `json:"board_opt_in"`
+		IncludeInGymStats      *bool   `json:"include_in_gym_stats"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
 	update := db.IdentityUpdate{FollowApproval: req.FollowApproval, ShareWorkoutsByDefault: req.ShareWorkoutsByDefault, PublicCards: req.PublicCards,
-		BoardOptIn: req.BoardOptIn}
+		BoardOptIn: req.BoardOptIn, IncludeInGymStats: req.IncludeInGymStats}
 	if req.Handle != nil {
 		handle, ok := db.NormalizeHandle(*req.Handle)
 		if !ok {

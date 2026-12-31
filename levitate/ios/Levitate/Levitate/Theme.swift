@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app's spacing and corner radii. Colours are in
+/// The app's spacing, corner radii and type scale. Colours are in
 /// `Color.Theme`.
 enum Theme {
     enum Spacing {
@@ -15,6 +15,21 @@ enum Theme {
         static let small: CGFloat = 8
         static let medium: CGFloat = 12
         static let large: CGFloat = 16
+    }
+
+    /// The text style for each role. All are system styles, so they follow
+    /// Dynamic Type; never set a point size for these.
+    enum TypeScale {
+        /// A tab root's title: large, collapsing as the tab scrolls. The
+        /// navigation bar draws it. Pushed screens and sheets stay `.inline`.
+        static let screenTitle = NavigationBarItem.TitleDisplayMode.large
+        /// A section's title.
+        static let sectionHeader = Font.headline
+        /// A number to act on — last session's sets, a target — in the
+        /// primary text colour.
+        static let number = Font.body
+        /// Text around those: labels, column headers, notes. Usually secondary.
+        static let supporting = Font.subheadline
     }
 }
 

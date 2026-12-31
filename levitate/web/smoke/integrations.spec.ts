@@ -259,7 +259,7 @@ test("Apple Health, never synced, says to set it up in the iPhone app", async ({
   await open(page, () => [strava, google, appleHealth]);
   const card = page.getByRole("region", { name: "Apple Health" });
   await expect(card.locator("[data-integration-state]")).toHaveText("Set up in the Levitate iPhone app");
-  await expect(card.getByText(/open Profile → Integrations and connect Apple Health/)).toBeVisible();
+  await expect(card.getByText(/open Profile → Settings → Integrations and connect Apple Health/)).toBeVisible();
   await expect(card.getByText(/synced/)).toHaveCount(0);
   await expect(card.getByRole("button")).toHaveCount(0);
   await expect(card.getByRole("link")).toHaveCount(0);

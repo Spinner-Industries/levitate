@@ -144,12 +144,7 @@ private struct CatalogMachineRow: View {
                             .foregroundStyle(.secondary)
                     }
                     if let category = machine.machineCategory, !category.isEmpty {
-                        Text(category.replacingOccurrences(of: "_", with: " ").capitalized)
-                            .font(.caption2)
-                            .foregroundStyle(Color.Theme.onTint)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(.tint, in: Capsule())
+                        PillBadge(text: category.replacingOccurrences(of: "_", with: " ").capitalized, color: Color.Theme.accent)
                     }
                 }
                 if let stack = machine.weightStackKg {

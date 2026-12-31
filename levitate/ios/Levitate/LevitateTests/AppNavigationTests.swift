@@ -1,8 +1,10 @@
+import SwiftUI
 import XCTest
 @testable import Levitate
 
 /// The empty states' buttons switch tabs and leave a one-shot request for the
 /// tab they open.
+@MainActor
 final class AppNavigationTests: XCTestCase {
     func testStartsOnHomeWithNothingPending() {
         let navigation = AppNavigation()
@@ -50,6 +52,28 @@ final class AppNavigationTests: XCTestCase {
         XCTAssertTrue(navigation.takeIntegrations())
         XCTAssertFalse(navigation.showsIntegrations, "the request stayed after Profile took it")
         XCTAssertFalse(navigation.takeIntegrations())
+    }
+
+    // With no extension tabs, Library is a tab and Profile gets no request.
+    func testBrowseLibraryLeavesProfileAloneWithoutExtensionTabs() {
+        let navigation = AppNavigation()
+        XCTAssertTrue(navigation.libraryIsTab)
+        navigation.browseLibrary(.workouts)
+        XCTAssertEqual(navigation.selectedTab, .library)
+        XCTAssertFalse(navigation.showsLibrary)
+    }
+
+    func testBrowseLibraryOpensProfilesLibraryWithAnExtensionTab() {
+        let tab = ExtensionTab(id: "test", title: "Test", systemImage: "star") { Text("Test") }
+        let navigation = AppNavigation(extensionTabs: [tab])
+        XCTAssertFalse(navigation.libraryIsTab)
+        navigation.browseLibrary(.workouts)
+        XCTAssertEqual(navigation.selectedTab, .profile)
+        XCTAssertEqual(navigation.libraryTab, .workouts)
+        XCTAssertTrue(navigation.takeLibrary())
+        XCTAssertFalse(navigation.showsLibrary, "the request stayed after Profile took it")
+        XCTAssertFalse(navigation.takeLibrary())
+        XCTAssertEqual(navigation.libraryTab, .workouts, "Library takes its own sub-tab request")
     }
 
     func testTrainHoldsTheSchedule() {

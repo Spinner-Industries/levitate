@@ -57,13 +57,7 @@ struct WorkoutVersionHistoryView: View {
     private func versionRow(_ version: WorkoutVersion) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text("v\(version.version)")
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.Theme.accent.opacity(0.12))
-                    .foregroundStyle(Color.Theme.accent)
-                    .clipShape(Capsule())
+                PillBadge(text: "v\(version.version)", color: Color.Theme.accent)
                 Label(version.authorLabel,
                       systemImage: version.isEngineChange ? "wand.and.stars" : "person")
                     .font(.subheadline.weight(.semibold))

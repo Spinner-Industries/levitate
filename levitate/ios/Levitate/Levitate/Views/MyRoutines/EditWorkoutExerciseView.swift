@@ -392,6 +392,19 @@ struct EditWorkoutExerciseView: View {
             .font(.caption).foregroundStyle(.tertiary)
     }
 
+    /// Saves the exercise, then a cardio exercise's details, which the API
+    /// takes in a call of their own. Throws if either fails; saving again
+    /// repeats both.
+    static func save(
+        exerciseType: String,
+        update: () async throws -> WorkoutExercise,
+        setCardio: (WorkoutExercise) async throws -> WorkoutExerciseCardio
+    ) async throws -> WorkoutExercise {
+        var updated = try await update()
+        if exerciseType == "cardio" { updated.cardio = try await setCardio(updated) }
+        return updated
+    }
+
     private func submit() {
         if let mismatch = alternatives.mismatch(exerciseType: exerciseType) {
             errorMessage = mismatch
@@ -414,65 +427,44 @@ struct EditWorkoutExerciseView: View {
         Task {
             do {
                 let trimmedVideoURL = videoURLText.trimmingCharacters(in: .whitespaces)
-                var updated = try await APIClient.shared.updateWorkoutExercise(
-                    workoutId: workoutId,
-                    exerciseId: exercise.id,
-                    movementId: movementId,
-                    movementName: movementName,
-                    exerciseName: exercise.exerciseName,
-                    exerciseType: exerciseType,
-                    section: selectedSection?.name ?? exercise.section,
-                    sectionId: sectionId,
-                    suggestedSets: sets,
-                    suggestedReps: exerciseType == "set" ? reps : nil,
-                    resistanceType: exerciseType == "set" ? resistanceType : nil,
-                    weightType: (exerciseType == "set" && resistanceType == "weight") ? weightType : nil,
-                    laterality: (exerciseType == "set" || exerciseType == "timer") ? laterality : laterality.settingIsBilateral(false),
-                    suggestedDuration: (exerciseType == "timer" || exerciseType == "cardio") ? duration : nil,
-                    suggestedDistance: exerciseType == "distance" ? distance : nil,
-                    distanceUnit: exerciseType == "distance" ? distanceUnit : nil,
-                    restDuration: restOverride,
-                    interSideRestSec: (exerciseType == "timer" && laterality.isBilateral) ? interSideRestOverride : nil,
-                    notes: trimmedNotes.isEmpty ? nil : trimmedNotes,
-                    supersetId: exercise.supersetId,
-                    photoData: newPhotoData,
-                    clearPhoto: removeExistingPhoto,
-                    videoURL: trimmedVideoURL.isEmpty ? nil : trimmedVideoURL,
-                    isOptional: groupKind == .choice ? false : isOptional,
-                    alternatives: alternativesBody
-                )
-                // The response lists none when they weren't sent; they are
-                // still the ones this screen opened with.
-                if alternativesBody == nil { updated.alternatives = exercise.alternatives }
-                if exerciseType == "cardio" {
-                    if let cardioResult = try? await APIClient.shared.setExerciseCardio(
+                let updated = try await Self.save(exerciseType: exerciseType) {
+                    var updated = try await APIClient.shared.updateWorkoutExercise(
+                        workoutId: workoutId,
+                        exerciseId: exercise.id,
+                        movementId: movementId,
+                        movementName: movementName,
+                        exerciseName: exercise.exerciseName,
+                        exerciseType: exerciseType,
+                        section: selectedSection?.name ?? exercise.section,
+                        sectionId: sectionId,
+                        suggestedSets: sets,
+                        suggestedReps: exerciseType == "set" ? reps : nil,
+                        resistanceType: exerciseType == "set" ? resistanceType : nil,
+                        weightType: (exerciseType == "set" && resistanceType == "weight") ? weightType : nil,
+                        laterality: (exerciseType == "set" || exerciseType == "timer") ? laterality : laterality.settingIsBilateral(false),
+                        suggestedDuration: (exerciseType == "timer" || exerciseType == "cardio") ? duration : nil,
+                        suggestedDistance: exerciseType == "distance" ? distance : nil,
+                        distanceUnit: exerciseType == "distance" ? distanceUnit : nil,
+                        restDuration: restOverride,
+                        interSideRestSec: (exerciseType == "timer" && laterality.isBilateral) ? interSideRestOverride : nil,
+                        notes: trimmedNotes.isEmpty ? nil : trimmedNotes,
+                        supersetId: exercise.supersetId,
+                        photoData: newPhotoData,
+                        clearPhoto: removeExistingPhoto,
+                        videoURL: trimmedVideoURL.isEmpty ? nil : trimmedVideoURL,
+                        isOptional: groupKind == .choice ? false : isOptional,
+                        alternatives: alternativesBody
+                    )
+                    // The response lists none when they weren't sent; they are
+                    // still the ones this screen opened with.
+                    if alternativesBody == nil { updated.alternatives = exercise.alternatives }
+                    return updated
+                } setCardio: { updated in
+                    try await APIClient.shared.setExerciseCardio(
                         workoutId: workoutId,
                         exerciseId: updated.id,
                         body: WorkoutExerciseCardioBody(modality: modality, notes: nil)
-                    ) {
-                        updated = WorkoutExercise(
-                            id: updated.id, workoutId: updated.workoutId,
-                            movementId: updated.movementId, movementName: updated.movementName,
-                            exerciseName: updated.exerciseName, exerciseType: updated.exerciseType,
-                            section: updated.section, sectionId: updated.sectionId,
-                            sortOrder: updated.sortOrder,
-                            suggestedSets: updated.suggestedSets, suggestedReps: updated.suggestedReps,
-                            resistanceType: updated.resistanceType, weightType: updated.weightType,
-                            laterality: updated.laterality,
-                            suggestedDuration: updated.suggestedDuration,
-                            suggestedDistance: updated.suggestedDistance,
-                            distanceUnit: updated.distanceUnit, restDuration: updated.restDuration,
-                            interSideRestSec: updated.interSideRestSec,
-                            notes: updated.notes, supersetId: updated.supersetId,
-                            isOptional: updated.isOptional,
-                            movementNotes: updated.movementNotes, videoURL: updated.videoURL,
-                            hasPhoto: updated.hasPhoto,
-                            movementInstructions: updated.movementInstructions,
-                            exerciseCatalogId: updated.exerciseCatalogId,
-                            sets: updated.sets, alternatives: updated.alternatives,
-                            interval: updated.interval, cardio: cardioResult, pose: updated.pose
-                        )
-                    }
+                    )
                 }
                 await MainActor.run {
                     if updated.laterality != exercise.laterality {

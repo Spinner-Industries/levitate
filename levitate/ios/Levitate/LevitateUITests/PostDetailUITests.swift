@@ -89,8 +89,10 @@ final class PostDetailUITests: XCTestCase {
                       "the sent comment shows in the sheet (it scrolls to the newest)")
         let field = element("commentField")
         let cleared = NSPredicate(format: "value == '' OR value == 'Add a comment'")
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: cleared, object: field)], timeout: 5), .completed,
-                       "the composer clears once the comment is in")
+        // Generous, as for the count below; the message says what the field
+        // held, to tell a slow runner from a draft that never cleared.
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: cleared, object: field)], timeout: 15), .completed,
+                       "the composer clears once the comment is in; it holds \"\(field.value as? String ?? "nothing")\"")
         XCTAssertFalse(element("commentError").exists)
 
         app.navigationBars["Comments"].buttons["Done"].tap()

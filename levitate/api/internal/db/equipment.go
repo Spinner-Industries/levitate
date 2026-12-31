@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -197,10 +198,16 @@ func (s *BandTypeStore) AdminReject(ctx context.Context, id, note string) (*Band
 }
 
 func (s *BandTypeStore) MyDelete(ctx context.Context, id, userID string) error {
-	_, err := s.pool.Exec(ctx, `WITH inventory AS (
+	tag, err := s.pool.Exec(ctx, `WITH inventory AS (
 		DELETE FROM gym_inventory WHERE kind='band_type' AND item_id IN (SELECT id FROM band_types WHERE id=$1 AND created_by=$2)
 	) DELETE FROM band_types WHERE id=$1 AND created_by=$2`, id, userID)
-	return err
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return nil
 }
 
 // Approve sets a band type's catalog_status to 'approved' and clears is_custom.
@@ -230,19 +237,14 @@ func (s *BandTypeStore) Reject(ctx context.Context, id, note string) (*BandType,
 }
 
 // MySubmit sets catalog_status to 'pending' for a band type owned by userID.
+// Returns pgx.ErrNoRows unless it is theirs and 'private' or 'rejected'.
 func (s *BandTypeStore) MySubmit(ctx context.Context, id, userID string) (*BandType, error) {
-	_, err := s.pool.Exec(ctx,
-		`UPDATE band_types SET catalog_status='pending', updated_at=now()
-		 WHERE id=$1 AND created_by=$2 AND is_custom=true AND catalog_status IN ('private','rejected')`,
-		id, userID,
-	)
-	if err != nil {
-		return nil, err
-	}
 	var b BandType
-	// Read back the caller's own row only: the update above is scoped to it,
-	// and another user's private item must read as not found.
-	row := s.pool.QueryRow(ctx, `SELECT `+bandTypeCols+` FROM band_types WHERE id=$1 AND created_by=$2`, id, userID)
+	row := s.pool.QueryRow(ctx,
+		`UPDATE band_types SET catalog_status='pending', updated_at=now()
+		 WHERE id=$1 AND created_by=$2 AND is_custom=true AND catalog_status IN ('private','rejected')
+		 RETURNING `+bandTypeCols,
+		id, userID)
 	if err := scanBandType(row, &b); err != nil {
 		return nil, err
 	}
@@ -511,19 +513,14 @@ func (s *MachineTypeStore) AdminGetByID(ctx context.Context, id string) (*Machin
 }
 
 // MySubmit sets catalog_status to 'pending' for a machine type owned by userID.
+// Returns pgx.ErrNoRows unless it is theirs and 'private' or 'rejected'.
 func (s *MachineTypeStore) MySubmit(ctx context.Context, id, userID string) (*MachineType, error) {
-	_, err := s.pool.Exec(ctx,
-		`UPDATE machine_types SET catalog_status='pending', updated_at=now()
-		 WHERE id=$1 AND created_by=$2 AND is_custom=true AND catalog_status IN ('private','rejected')`,
-		id, userID,
-	)
-	if err != nil {
-		return nil, err
-	}
 	var m MachineType
-	// Read back the caller's own row only: the update above is scoped to it,
-	// and another user's private item must read as not found.
-	row := s.pool.QueryRow(ctx, `SELECT `+machineTypeCols+` FROM machine_types WHERE id=$1 AND created_by=$2`, id, userID)
+	row := s.pool.QueryRow(ctx,
+		`UPDATE machine_types SET catalog_status='pending', updated_at=now()
+		 WHERE id=$1 AND created_by=$2 AND is_custom=true AND catalog_status IN ('private','rejected')
+		 RETURNING `+machineTypeCols,
+		id, userID)
 	if err := scanMachineType(row, &m); err != nil {
 		return nil, err
 	}

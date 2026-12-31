@@ -10,6 +10,7 @@ struct PlateSettingsView: View {
             .id(weightUnit)
             .navigationTitle("Bar & Plates")
             .bugReportToolbarItem()
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -60,7 +61,7 @@ private struct PlateSetEditor: View {
             } header: {
                 Text("Plates")
             } footer: {
-                Text("Plates you have pairs of. Switch Weight Units in Profile to set up the \(unit == "kg" ? "lb" : "kg") bar and plates.")
+                Text("Plates you have pairs of. Switch Weight Units in Settings to set up the \(unit == "kg" ? "lb" : "kg") bar and plates.")
             }
             Section {
                 Button("Reset to Defaults") {

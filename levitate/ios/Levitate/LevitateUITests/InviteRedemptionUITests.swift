@@ -40,12 +40,12 @@ final class InviteRedemptionUITests: XCTestCase {
         XCTAssertTrue(element("person-persona_admin").waitForExistence(timeout: 5))
     }
 
-    func testCodeEnteredInProfileIsRedeemed() throws {
+    func testCodeEnteredInSettingsIsRedeemed() throws {
         app.launchArguments = ["--ui-testing", "--ui-testing-social", "--ui-testing-social-user=pro"]
         app.launch()
         XCTAssertFalse(element("inviteRedeemedTitle").waitForExistence(timeout: 2), "nothing is pending")
 
-        app.tabBars.buttons["Profile"].tap()
+        app.openSettings()
         let haveCode = element("profileInviteCodeButton")
         XCTAssertTrue(haveCode.waitForExistence(timeout: 5))
         haveCode.tap()

@@ -681,6 +681,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/admin/bug-reports:
@@ -3215,6 +3217,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/admin/media:
@@ -4634,7 +4638,7 @@ paths:
       - Reference
       summary: Replaces a resistance type.
       description: Every field is replaced; an omitted `sort_order` is 0 and an omitted `is_active` is
-        true. An unknown id is answered with a server error rather than 404.
+        true.
       security:
       - session: []
       x-role: admin
@@ -4664,6 +4668,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
@@ -4676,7 +4682,7 @@ paths:
       - Reference
       summary: Deletes a resistance type.
       description: Does not check whether exercises use it (`DELETE /admin/reference-lists/resistance-types/{id}`
-        does). An unknown id still answers 204.
+        does).
       security:
       - session: []
       x-role: admin
@@ -4689,11 +4695,13 @@ paths:
           format: uuid
       responses:
         '204':
-          description: Deleted (or nothing to delete).
+          description: Deleted.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/admin/revisions:
@@ -5897,7 +5905,7 @@ paths:
       - Reference
       summary: Replaces a weight type.
       description: Every field is replaced; an omitted `sort_order` is 0 and an omitted `is_active` is
-        true. An unknown id is answered with a server error rather than 404.
+        true.
       security:
       - session: []
       x-role: admin
@@ -5927,6 +5935,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
@@ -5939,7 +5949,7 @@ paths:
       - Reference
       summary: Deletes a weight type.
       description: Does not check whether exercises use it (`DELETE /admin/reference-lists/weight-types/{id}`
-        does). An unknown id still answers 204.
+        does).
       security:
       - session: []
       x-role: admin
@@ -5952,11 +5962,13 @@ paths:
           format: uuid
       responses:
         '204':
-          description: Deleted (or nothing to delete).
+          description: Deleted.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/admin/workouts:
@@ -8188,7 +8200,8 @@ paths:
       description: |
         The token is lower-cased. Registering a token another account holds
         moves it to the caller. The body is optional; `environment` defaults
-        to `production`.
+        to `production`. Registering a token again replaces its `environment`
+        and `bundle_id`, clearing a `bundle_id` that is left out.
       security:
       - bearer: []
       parameters:
@@ -8212,6 +8225,13 @@ paths:
                   - production
                   - sandbox
                   default: production
+                bundle_id:
+                  type:
+                  - string
+                  - 'null'
+                  description: The bundle identifier of the app registering the
+                    token. Pushes go to that app if the deployment allows it as
+                    a topic, and to the deployment's default app otherwise.
       responses:
         '200':
           description: The registered token.
@@ -9189,6 +9209,53 @@ paths:
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /levitate/v1/gyms/{id}/stats:
+    get:
+      operationId: getGymStats
+      tags:
+      - Gyms
+      summary: Returns totals of what a gym's members do there.
+      description: |
+        For members of the gym; any other id is a 404, whether or not the gym
+        exists. A member who has opted out may still read it.
+
+        Counts the members who have not opted out (`include_in_gym_stats`) and
+        are not suspended, and their sessions at this gym in the 8 most recent
+        completed weeks (Monday to Monday, UTC). All of that is read at
+        request time, so opting out or leaving the gym also removes past
+        sessions.
+
+        Each figure is `ok` only when at least `minimum_members` different
+        members are behind it. Otherwise it is `insufficient` and carries no
+        value: `count` and `value` are left out, and `day_parts` and `items`
+        are empty.
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The gym's id.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: The gym's totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GymStats'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/home:
@@ -10497,6 +10564,10 @@ paths:
                   type:
                   - boolean
                   - 'null'
+                include_in_gym_stats:
+                  type:
+                  - boolean
+                  - 'null'
       responses:
         '200':
           description: The caller's updated profile.
@@ -11504,8 +11575,7 @@ paths:
       tags:
       - Band types
       summary: Deletes one of the caller's band types.
-      description: Also removes the band type from every gym's inventory. Deleting an id the caller does
-        not own is a no-op and still answers 204.
+      description: Also removes the band type from every gym's inventory.
       security:
       - bearer: []
       parameters:
@@ -11517,11 +11587,13 @@ paths:
           format: uuid
       responses:
         '204':
-          description: Deleted (or nothing to delete).
+          description: Deleted.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/my-band-types/{id}/submit:
@@ -11532,9 +11604,8 @@ paths:
       summary: Submits one of the caller's band types for catalog review.
       description: |
         Moves a custom band type the caller owns from `private` or `rejected`
-        to `pending`. The band type is then returned as stored; when it was not
-        eligible (not the caller's, or already pending/approved) it is returned
-        unchanged.
+        to `pending`. One that is not the caller's, or is already pending or
+        approved, is `404`.
       security:
       - bearer: []
       parameters:
@@ -11893,7 +11964,8 @@ paths:
       description: |
         Removes the caller's membership. If the caller created the gym, it is
         still `private` or `rejected`, and it has no members left, the gym
-        itself is deleted. Answers 204 even when the caller was not a member.
+        itself is deleted. Answers 404 when the caller was not a member and
+        there was no such gym to delete.
       security:
       - bearer: []
       parameters:
@@ -11910,6 +11982,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /levitate/v1/my-gyms/{id}/submit:
@@ -12083,9 +12157,8 @@ paths:
       summary: Submits one of the caller's machine types for catalog review.
       description: |
         Moves a custom machine type the caller owns from `private` or
-        `rejected` to `pending`. The machine type is then returned as stored;
-        when it was not eligible (not the caller's, or already
-        pending/approved) it is returned unchanged.
+        `rejected` to `pending`. One that is not the caller's, or is already
+        pending or approved, is `404`.
       security:
       - bearer: []
       parameters:
@@ -15218,7 +15291,7 @@ paths:
       tags:
       - This week
       summary: Schedules one session of a This Week entry on a date.
-      description: Decrements the entry's times_per_week, deleting the entry when it reaches zero. A refused assign (409) leaves the entry as it was.
+      description: Decrements the entry's times_per_week, deleting the entry when it reaches zero. An assign that fails leaves the entry as it was.
       security:
       - bearer: []
       parameters:
@@ -22021,6 +22094,7 @@ components:
       required:
       - token
       - environment
+      - bundle_id
       - updated_at
       properties:
         token:
@@ -22030,6 +22104,11 @@ components:
           enum:
           - production
           - sandbox
+        bundle_id:
+          type:
+          - string
+          - 'null'
+          description: The app the token was registered from, as the client gave it.
         updated_at:
           type: string
           format: date-time
@@ -23139,7 +23218,8 @@ components:
           description: The caller's own notes for this gym.
         member_count:
           type: integer
-          description: Filled by the gym catalog and admin routes; 0 elsewhere.
+          description: Filled by the gym catalog, which leaves out members who opted out of gym stats or are
+            suspended, and by admin routes, which count every member; 0 elsewhere.
         is_member:
           type: boolean
           description: Filled by the gym catalog; false elsewhere.
@@ -23289,6 +23369,144 @@ components:
           - string
           - 'null'
           description: The caller's own notes for the gym.
+    GymStats:
+      type: object
+      required:
+      - gym_id
+      - window
+      - minimum_members
+      - members
+      - sessions_per_week
+      - busiest_times
+      - top_exercises
+      - top_machines
+      properties:
+        gym_id:
+          type: string
+          format: uuid
+        window:
+          type: object
+          required:
+          - weeks
+          - from
+          - to
+          description: The completed weeks counted. The week in progress never is.
+          properties:
+            weeks:
+              type: integer
+              example: 8
+            from:
+              type: string
+              format: date
+              description: The first day, a Monday (UTC).
+            to:
+              type: string
+              format: date
+              description: The last day, a Sunday (UTC).
+        minimum_members:
+          type: integer
+          description: How many different members must be behind a figure for it to be `ok`.
+          example: 5
+        members:
+          type: object
+          required:
+          - state
+          description: The gym's members who are counted.
+          properties:
+            state:
+              $ref: '#/components/schemas/GymStatsState'
+            count:
+              type: integer
+              description: Left out when `insufficient`.
+        sessions_per_week:
+          type: object
+          required:
+          - state
+          description: Sessions logged at the gym, averaged over the window's weeks.
+          properties:
+            state:
+              $ref: '#/components/schemas/GymStatsState'
+            value:
+              type: number
+              description: To one decimal. Left out when `insufficient`.
+              example: 41.5
+        busiest_times:
+          type: object
+          required:
+          - state
+          - day_parts
+          description: |
+            Parts of the day by sessions, busiest first, without counts. A part
+            with too few members is left out. Read in the gym's local time as
+            its longitude gives it, so always `insufficient` for a gym without
+            one.
+          properties:
+            state:
+              $ref: '#/components/schemas/GymStatsState'
+            day_parts:
+              type: array
+              items:
+                type: string
+                description: '`morning` is 04:00–11:59, `afternoon` 12:00–16:59 and `evening` 17:00–03:59.'
+                enum:
+                - morning
+                - afternoon
+                - evening
+        top_exercises:
+          type: object
+          required:
+          - state
+          - items
+          description: Approved catalog exercises the most members logged, in order, without counts.
+          properties:
+            state:
+              $ref: '#/components/schemas/GymStatsState'
+            items:
+              type: array
+              maxItems: 5
+              items:
+                type: object
+                required:
+                - id
+                - name
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                    description: The exercise's id.
+                  name:
+                    type: string
+        top_machines:
+          type: object
+          required:
+          - state
+          - items
+          description: Machines in the gym's approved inventory the most members logged a catalog exercise on, in order,
+            without counts.
+          properties:
+            state:
+              $ref: '#/components/schemas/GymStatsState'
+            items:
+              type: array
+              maxItems: 5
+              items:
+                type: object
+                required:
+                - id
+                - name
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                    description: The machine type's id.
+                  name:
+                    type: string
+    GymStatsState:
+      type: string
+      description: '`insufficient` when too few members are behind the figure; it then carries no value.'
+      enum:
+      - ok
+      - insufficient
     HistoryReport:
       type: object
       required:
@@ -26118,7 +26336,8 @@ components:
         date:
           type: string
           format: date
-          description: Required, YYYY-MM-DD.
+          description: Required, YYYY-MM-DD; anything that is not a date is 400. A full timestamp, as
+            `date` is returned, is also accepted and means its day.
         start_time:
           type:
           - string
@@ -27601,6 +27820,7 @@ components:
       - share_workouts_by_default
       - public_cards
       - board_opt_in
+      - include_in_gym_stats
       properties:
         id:
           type: string
@@ -27688,6 +27908,9 @@ components:
         board_opt_in:
           type: boolean
           description: The user appears on their friends' weekly board.
+        include_in_gym_stats:
+          type: boolean
+          description: The user is counted in the totals of the gyms they belong to. On by default.
     UserReport:
       type: object
       required:

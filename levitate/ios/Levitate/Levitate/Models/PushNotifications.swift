@@ -185,7 +185,7 @@ final class PushNotifications: ObservableObject {
         let hex = PushTokens.hex(deviceToken)
         token = hex
         guard isSignedIn() else { return }
-        try? await devices.register(token: hex, environment: PushTokens.environment)
+        try? await devices.register(token: hex, environment: PushTokens.environment, bundleID: Bundle.main.bundleIdentifier)
     }
 
     /// On sign-out, before the session goes: this device stops getting the

@@ -25,12 +25,6 @@ struct CatalogStatusBadge: View {
     }
 
     var body: some View {
-        Text(label)
-            .font(.caption2.weight(.medium))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(color.opacity(0.15))
-            .foregroundStyle(color)
-            .clipShape(Capsule())
+        PillBadge(text: label, color: color)
     }
 }

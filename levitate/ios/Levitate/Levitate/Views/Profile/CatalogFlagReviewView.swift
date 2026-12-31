@@ -78,12 +78,7 @@ private struct FlagRow: View {
                 Text(flag.itemName ?? flag.itemID)
                     .font(.body)
                 Spacer()
-                Text(itemTypeName)
-                    .font(.caption)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(.quaternary)
-                    .clipShape(Capsule())
+                PillBadge(text: itemTypeName, color: .secondary)
             }
             Text(flag.reason)
                 .font(.subheadline)

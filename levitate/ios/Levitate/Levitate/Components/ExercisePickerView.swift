@@ -244,7 +244,7 @@ struct ExercisePickerView: View {
                 } label: {
                     Label(selectedCategory ?? "Type", systemImage: "line.3.horizontal.decrease.circle")
                 }
-                .buttonStyle(.bordered)
+                .filterChipStyle(isSelected: selectedCategory != nil)
 
                 Menu {
                     Button("All Movements") { selectedMovement = nil }
@@ -254,15 +254,14 @@ struct ExercisePickerView: View {
                 } label: {
                     Label(selectedMovement ?? "Movement", systemImage: AppIcon.movement.systemImage)
                 }
-                .buttonStyle(.bordered)
+                .filterChipStyle(isSelected: selectedMovement != nil)
                 .disabled(movements.isEmpty)
 
                 if selectedCategory != nil || selectedMovement != nil {
-                    Button("Clear") {
+                    FilterChip(title: "Clear", isSelected: false) {
                         selectedCategory = nil
                         selectedMovement = nil
                     }
-                    .buttonStyle(.bordered)
                 }
             }
             .padding(.horizontal)
@@ -274,33 +273,7 @@ struct ExercisePickerView: View {
         Button {
             select(exercise)
         } label: {
-            HStack(spacing: 12) {
-                ExerciseIconView(exercise: exercise)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(exercise.displayName)
-                            .foregroundStyle(.primary)
-                        ExerciseWeightIcon(exercise: exercise)
-                    }
-                    if let alias = exercise.matchedAlias(searchText) {
-                        Text(ExerciseAliasCopy.alsoCalled(alias))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    if !exercise.movementName.isEmpty {
-                        Text(exercise.movementName)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    if !exercise.summaryLine.isEmpty {
-                        Text(exercise.summaryLine)
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-                Spacer()
-            }
+            ExerciseRow(exercise: exercise, matchedAlias: exercise.matchedAlias(searchText))
         }
     }
 

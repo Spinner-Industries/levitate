@@ -20,19 +20,77 @@ final class WorkoutDetailLayoutTests: XCTestCase {
         }
     }
 
-    /// Exercise row tags are capsules at standard sizes and square off at
-    /// accessibility sizes, where a wrapped tag's letters ran under the round
+    /// Badges are capsules at standard sizes and square off at
+    /// accessibility sizes, where a wrapped badge's letters ran under the round
     /// ends. A two-line-tall rect tells the two shapes apart.
-    func testRowTagsSquareOffAtAccessibilitySizes() {
+    func testBadgesSquareOffAtAccessibilitySizes() {
         let rect = CGRect(x: 0, y: 0, width: 80, height: 40)
         let capsule = Capsule().path(in: rect)
         let rounded = RoundedRectangle(cornerRadius: 8, style: .continuous).path(in: rect)
         for size in standardSizes {
-            XCTAssertEqual(WorkoutDetailView.tagShape(at: size).path(in: rect), capsule, "\(size)")
+            XCTAssertEqual(PillBadge.shape(at: size).path(in: rect), capsule, "\(size)")
         }
         for size in accessibilitySizes {
-            XCTAssertEqual(WorkoutDetailView.tagShape(at: size).path(in: rect), rounded, "\(size)")
+            XCTAssertEqual(PillBadge.shape(at: size).path(in: rect), rounded, "\(size)")
         }
+    }
+
+    /// A rest chip too long for one line wraps, and keeps every line when its row
+    /// offers less height than that; it was cut to "60s rest (def…" (#265).
+    @MainActor
+    func testRestChipWrapsInsteadOfTruncating() {
+        // About the width a list row leaves the chip on an iPhone 13.
+        let rowWidth: CGFloat = 320
+        for size in accessibilitySizes {
+            for label in ["default", "setup", nil] {
+                let chip = WorkoutDetailView.restTimerChipView(seconds: 60, label: label).dynamicTypeSize(size)
+                XCTAssertEqual(renderedHeight(of: chip, width: rowWidth, height: 20),
+                               renderedHeight(of: chip, width: rowWidth, height: nil),
+                               accuracy: 0.5, "\(label ?? "no label") at \(size)")
+            }
+        }
+        let largest = WorkoutDetailView.restTimerChipView(seconds: 60, label: "default").dynamicTypeSize(.accessibility5)
+        XCTAssertGreaterThan(renderedHeight(of: largest, width: rowWidth, height: 20),
+                             renderedHeight(of: largest, width: 1000, height: nil) * 1.5,
+                             "the chip should need a second line at this width")
+    }
+
+    /// The navigation bar keeps its title to one line, which cut a workout's name
+    /// to "QA 17 Worko…" at the largest text size (#285): at accessibility sizes
+    /// the page itself shows the name.
+    func testNameMovesIntoThePageOnlyAtAccessibilitySizes() {
+        for size in standardSizes {
+            XCTAssertFalse(WorkoutDetailView.showsNameInPage(at: size), "\(size)")
+        }
+        for size in accessibilitySizes {
+            XCTAssertTrue(WorkoutDetailView.showsNameInPage(at: size), "\(size)")
+        }
+    }
+
+    /// The name in the page wraps, and keeps every line when offered less height.
+    @MainActor
+    func testNameInThePageWrapsInsteadOfTruncating() {
+        let rowWidth: CGFloat = 320
+        for size in accessibilitySizes {
+            let name = WorkoutDetailView.nameHeader("QA 17 Workout page large text").dynamicTypeSize(size)
+            XCTAssertEqual(renderedHeight(of: name, width: rowWidth, height: 20),
+                           renderedHeight(of: name, width: rowWidth, height: nil),
+                           accuracy: 0.5, "\(size)")
+        }
+        let largest = WorkoutDetailView.nameHeader("QA 17 Workout page large text").dynamicTypeSize(.accessibility5)
+        XCTAssertGreaterThan(renderedHeight(of: largest, width: rowWidth, height: 20),
+                             renderedHeight(of: largest, width: 2000, height: nil) * 1.5,
+                             "the name should need a second line at this width")
+    }
+
+    /// The height `view` takes when offered `width` by `height`.
+    @MainActor
+    private func renderedHeight(of view: some View, width: CGFloat, height: CGFloat?) -> CGFloat {
+        let renderer = ImageRenderer(content: view)
+        renderer.proposedSize = ProposedViewSize(width: width, height: height)
+        var rendered = CGSize.zero
+        renderer.render { size, _ in rendered = size }
+        return rendered.height
     }
 
     /// Every laterality the row can show has an icon in the asset catalog, so

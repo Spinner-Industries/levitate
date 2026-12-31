@@ -212,7 +212,7 @@ test("Apple Health, until the app has synced, says to set it up in the iPhone ap
     disconnect: false,
   });
   assert.deepEqual(integrationNotes(health), [
-    "Apple Health is read on your iPhone. In the Levitate app, open Profile → Integrations and connect Apple Health; its workouts then show here.",
+    "Apple Health is read on your iPhone. In the Levitate app, open Profile → Settings → Integrations and connect Apple Health; its workouts then show here.",
   ]);
 });
 

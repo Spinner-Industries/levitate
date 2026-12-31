@@ -36,6 +36,8 @@ struct UserProfile: Codable, Sendable {
     var publicCards: Bool? = nil
     /// Whether the user is on their friends' weekly board.
     var boardOptIn: Bool? = nil
+    /// Whether the user's sessions count in their gyms' stats; on when absent.
+    var includeInGymStats: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, name, email, role, handle, bio
@@ -53,6 +55,7 @@ struct UserProfile: Codable, Sendable {
         case shareWorkoutsByDefault = "share_workouts_by_default"
         case publicCards = "public_cards"
         case boardOptIn = "board_opt_in"
+        case includeInGymStats = "include_in_gym_stats"
     }
 }
 

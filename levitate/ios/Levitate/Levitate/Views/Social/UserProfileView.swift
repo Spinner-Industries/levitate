@@ -95,7 +95,7 @@ struct UserProfileView: View {
         List {
             Section {
                 VStack(spacing: 8) {
-                    ProfileAvatarView(userID: profile.id, version: profile.avatarUpdatedAt, size: 88)
+                    ProfileAvatarView(userID: profile.id, version: profile.avatarUpdatedAt, size: .header)
                     if let name = profile.displayName {
                         Text(name)
                             .font(.title2.bold())
@@ -184,7 +184,7 @@ struct PersonRow: View {
             : AnyLayout(HStackLayout(spacing: 12))
         layout {
             // The name says who this is; announcing the photo first buries it.
-            ProfileAvatarView(userID: profile.id, version: profile.avatarUpdatedAt, size: 40)
+            ProfileAvatarView(userID: profile.id, version: profile.avatarUpdatedAt, size: .listRow)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 if let displayName = profile.displayName {

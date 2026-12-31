@@ -346,7 +346,7 @@ struct MovementSlotEditorView: View {
                     set: { _ in draft.toggleHidden(exercise.id) }
                 )) {
                     HStack(spacing: 12) {
-                        PoseFigureIcon(pose: exercise.pose)
+                        PoseFigureIcon(pose: exercise.pose, placeholder: .exercise)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(exercise.name)
                             // A family's versions are already named by their equipment.

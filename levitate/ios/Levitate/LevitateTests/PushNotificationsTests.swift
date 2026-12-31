@@ -1,3 +1,4 @@
+import AuthKit
 import XCTest
 import UserNotifications
 @testable import Levitate
@@ -22,11 +23,11 @@ final class PushNotificationsTests: XCTestCase {
     }
 
     private final class FakeDevices: PushDeviceSource {
-        var registered: [(token: String, environment: String)] = []
+        var registered: [(token: String, environment: String, bundleID: String?)] = []
         var unregistered: [String] = []
 
-        func register(token: String, environment: String) async throws {
-            registered.append((token, environment))
+        func register(token: String, environment: String, bundleID: String?) async throws {
+            registered.append((token, environment, bundleID))
         }
         func unregister(token: String) async throws {
             unregistered.append(token)
@@ -117,6 +118,52 @@ final class PushNotificationsTests: XCTestCase {
         XCTAssertEqual(devices.registered.count, 1)
         XCTAssertEqual(devices.registered.first?.token, "0aff0042")
         XCTAssertEqual(devices.registered.first?.environment, PushTokens.environment)
+        XCTAssertNotNil(Bundle.main.bundleIdentifier)
+        XCTAssertEqual(devices.registered.first?.bundleID, Bundle.main.bundleIdentifier)
+    }
+
+    func testTheRegistrationRequestCarriesTheBundleIdentifier() async throws {
+        let body = try await registrationBody(bundleID: "com.example.fork")
+        XCTAssertEqual(body, ["environment": "sandbox", "bundle_id": "com.example.fork"])
+    }
+
+    func testARegistrationWithoutABundleIdentifierSendsNone() async throws {
+        let body = try await registrationBody(bundleID: nil)
+        XCTAssertEqual(body, ["environment": "sandbox"])
+    }
+
+    /// The body `registerDevice` sends.
+    private func registrationBody(bundleID: String?) async throws -> [String: String] {
+        var body: [String: String] = [:]
+        defer { PushNotificationsURLProtocolMock.requestHandler = nil }
+        PushNotificationsURLProtocolMock.requestHandler = { request in
+            XCTAssertEqual(request.httpMethod, "PUT")
+            XCTAssertEqual(request.url?.path, "/devices/0aff")
+            body = try Self.jsonBody(from: request)
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
+                                           headerFields: ["Content-Type": "application/json"])!
+            return (response, Data(#"{"token": "0aff", "environment": "sandbox"}"#.utf8))
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [PushNotificationsURLProtocolMock.self]
+        let client = APIClient(baseURL: "https://example.test", session: URLSession(configuration: configuration))
+        try await client.registerDevice(token: "0aff", environment: "sandbox", bundleID: bundleID)
+        return body
+    }
+
+    private static func jsonBody(from request: URLRequest) throws -> [String: String] {
+        var data = request.httpBody ?? Data()
+        if data.isEmpty, let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while stream.hasBytesAvailable {
+                let n = stream.read(&buffer, maxLength: buffer.count)
+                if n <= 0 { break }
+                data.append(buffer, count: n)
+            }
+        }
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: String])
     }
 
     func testTheTokenWaitsWhileSignedOut() async {
@@ -236,4 +283,24 @@ final class PushNotificationsTests: XCTestCase {
         XCTAssertEqual(model.prefs?.follows, true, "put back after a failure")
         XCTAssertNotNil(model.errorMessage)
     }
+}
+
+private final class PushNotificationsURLProtocolMock: URLProtocol {
+    static var requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        do {
+            let (response, data) = try XCTUnwrap(Self.requestHandler)(request)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
 }

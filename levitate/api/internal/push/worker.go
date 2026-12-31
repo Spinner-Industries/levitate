@@ -102,10 +102,15 @@ func (w *Worker) deliver(ctx context.Context, n db.PendingNotification) (bool, e
 	sent := false
 	var retryErr error
 	for _, d := range devices {
+		var bundleID string
+		if d.BundleID != nil {
+			bundleID = *d.BundleID
+		}
 		err := w.sender.Send(ctx, apns.Notification{
-			Token:   d.Token,
-			Sandbox: d.Environment == db.DeviceEnvironmentSandbox,
-			Payload: payload,
+			Token:    d.Token,
+			Sandbox:  d.Environment == db.DeviceEnvironmentSandbox,
+			BundleID: bundleID,
+			Payload:  payload,
 		})
 		switch {
 		case err == nil:

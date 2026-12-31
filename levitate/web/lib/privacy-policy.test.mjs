@@ -103,3 +103,25 @@ test("privacy policy describes profiles, social activity and push notifications"
   assert.doesNotMatch(copy, /Your private workouts, logs, injuries/);
   assert.match(copy, /your device&rsquo;s push token\./);
 });
+
+test("privacy policy describes gym stats and how to opt out", () => {
+  const paragraph = copy.split(/<P>/).find((text) => /Gym stats\.<\/strong>/.test(text));
+  assert.ok(paragraph, "no Gym stats paragraph");
+  for (const expected of [
+    /They are totals only\./,
+    /They never show names, a list of members, or who is at the gym\./,
+    /the last eight full weeks and never the current week/,
+    /at least five different members are behind it/,
+    /Not enough activity yet/,
+    /<strong>Include My Activity in Gym Stats<\/strong>/,
+    /<strong>Profile → Settings → Public Profile<\/strong>/,
+  ]) {
+    assert.match(paragraph, expected);
+  }
+  assert.doesNotMatch(paragraph, /anonym/i);
+  assert.match(copy, /The gyms you add to My Gyms, and the gym you pick when you log a session/);
+  assert.match(copy, /The one exception is gym stats, described above/);
+  assert.match(copy, /whether your activity counts toward gym stats/);
+  assert.doesNotMatch(copy, /Equipment you own, such as gyms/);
+  assert.doesNotMatch(copy, /Workouts and logs you have not shared, and your injuries/);
+});

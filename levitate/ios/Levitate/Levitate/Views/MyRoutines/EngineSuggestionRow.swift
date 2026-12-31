@@ -69,9 +69,8 @@ struct EngineSuggestionRow: View {
     }
 
     private var currentValue: some View {
-        Text("Now \(suggestion.label(suggestion.currentValue))")
-            .font(.caption)
-            .foregroundStyle(.secondary)
+        Text("\(Text("Now").font(Theme.TypeScale.supporting).foregroundStyle(.secondary)) \(suggestion.label(suggestion.currentValue))")
+            .font(Theme.TypeScale.number)
     }
 
     private var valueField: some View {
@@ -84,7 +83,7 @@ struct EngineSuggestionRow: View {
     @ViewBuilder
     private var unitAndAccept: some View {
         if !suggestion.isWorkingSets, let unit = suggestion.unit {
-            Text(unit).font(.caption)
+            Text(unit).font(Theme.TypeScale.supporting).fixedSize()
         }
         Button(pending.map { $0 == .accept ? "Accept" : "Use this" } ?? "Accept") {
             if let pending { submit(pending) }

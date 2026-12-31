@@ -154,42 +154,10 @@ struct MovementPickerView: View {
             onSelected(movement)
             dismiss()
         } label: {
-            HStack(spacing: 12) {
-                movementThumbnail(movement)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(movement.name)
-                        .foregroundStyle(.primary)
-                    let subtitle = ([movement.category] + movement.muscleTargeted)
-                        .filter { !$0.isEmpty }.joined(separator: " · ")
-                    if !subtitle.isEmpty {
-                        Text(subtitle).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
+            ListRow(movement.name, secondary: ListRowLayout.secondary([movement.category] + movement.muscleTargeted)) {
+                MovementPictureView(movement: movement)
             }
         }
-    }
-
-    @ViewBuilder
-    private func movementThumbnail(_ movement: Movement) -> some View {
-        if movement.hasPhoto,
-           let url = URL(string: AuthKit.config.apiBaseURL + "/movements/\(movement.id)/photo") {
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .success(let image): image.resizable().scaledToFill()
-                default: iconView(movement)
-                }
-            }
-            .frame(width: 40, height: 40)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-        } else {
-            iconView(movement).frame(width: 40)
-        }
-    }
-
-    private func iconView(_ movement: Movement) -> some View {
-        MovementIconView(icon: movement.icon, pose: movement.pose)
     }
 
     private func load() async {

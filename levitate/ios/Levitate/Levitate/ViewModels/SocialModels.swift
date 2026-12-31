@@ -127,7 +127,7 @@ final class FollowRequestsModel: ObservableObject {
     }
 }
 
-/// Profile → Blocked: the people the user has blocked, to unblock.
+/// Settings → Blocked: the people the user has blocked, to unblock.
 @MainActor
 final class BlockedUsersModel: ObservableObject {
     @Published private(set) var blocked: [BlockedUser] = []

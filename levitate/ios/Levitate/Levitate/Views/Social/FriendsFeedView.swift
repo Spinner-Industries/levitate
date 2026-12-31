@@ -132,7 +132,7 @@ struct PostCell: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            ProfileAvatarView(userID: post.author.id, version: post.author.avatarUpdatedAt, size: 40)
+            ProfileAvatarView(userID: post.author.id, version: post.author.avatarUpdatedAt, size: .listRow)
             VStack(alignment: .leading, spacing: 1) {
                 Text(post.author.name)
                     .font(.subheadline.bold())
@@ -204,11 +204,9 @@ struct PostCell: View {
             HStack(spacing: 6) {
                 ForEach(Array(post.summary.records.enumerated()), id: \.offset) { _, record in
                     let value = PostFormat.recordValue(record, weightUnit: weightUnit)
-                    Label("\(record.movementName) · \(value)", systemImage: "trophy.fill")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(Color.Theme.record.opacity(0.15)))
+                    PillBadge(text: "\(record.movementName) · \(value)", color: Color.Theme.record,
+                              textColor: .primary, systemImage: "trophy.fill")
+                        .accessibilityElement(children: .ignore)
                         .accessibilityLabel("\(PostFormat.recordTitle(record.kind)), \(record.movementName), \(value)")
                 }
             }
@@ -241,7 +239,7 @@ struct PostCell: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(Capsule().fill(post.hasFistBumped ? Color.Theme.accent.opacity(0.2) : Color(.systemGray6)))
+                .background(Capsule().fill(post.hasFistBumped ? Color.Theme.accent.opacity(0.2) : Color(.systemGray6))) // capsule: exempt — a button
             }
             .buttonStyle(.borderless)
             .sensoryFeedback(.selection, trigger: post.hasFistBumped)

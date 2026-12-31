@@ -62,7 +62,9 @@ calls per area, and `UserSession` holds the signed-in user's profile and role.
   at a time with timers). The `LevitateWidgets` extension shows the running
   session as a Live Activity.
 - **Hosts** come from `Configurations/Hosts.xcconfig`, which defaults to the
-  local stack ([local-stack.md](local-stack.md)).
+  local stack ([local-stack.md](local-stack.md)). The app's bundle identifier,
+  name and icon come from there too, and a fork can add a tab of its own
+  ([Forking the iOS app](../levitate/ios/README.md#forking-the-ios-app)).
 
 ## `levitate/web`: the web app
 

@@ -11,9 +11,10 @@ enum LoadFailureUITestStub {
     enum Screen: String {
         case history, home, calendar, logDetail, scheduleSheet
         case myWorkouts, myProgressions, myExercises, myMovements, sessionHistory
-        case myExercisesList, myMovementsList
+        case myExercisesList, myMovementsList, sessionHistoryList
         case marketplaceWorkouts, marketplaceDetail, exercisePicker, movementPicker, gymPicker
         case goals, gyms, bandTypes, machineTypes, documents, injuries, injuryDetail
+        case addMarketExercise
     }
 
     static var screen: Screen? {

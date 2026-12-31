@@ -1,6 +1,6 @@
 import Foundation
 
-/// Stands in for the admin user endpoints when UI tests drive Profile → Admin
+/// Stands in for the admin user endpoints when UI tests drive Settings → Admin
 /// → Users. `--ui-testing-admin-users` also signs the UI-test session in as an
 /// admin (see `UserSession`), so the Admin section shows.
 ///

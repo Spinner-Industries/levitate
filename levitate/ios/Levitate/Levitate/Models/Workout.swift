@@ -483,6 +483,13 @@ struct Workout: Identifiable, Codable, Hashable {
         defaultSessionMode == "appLeads" ? "App Leads" : "You Lead"
     }
 
+    var exerciseCountText: String { "\(exerciseCount) exercise\(exerciseCount == 1 ? "" : "s")" }
+
+    /// A list row's secondary line: "You Lead · 5 exercises · Climbing".
+    var listDetail: String {
+        ListRowLayout.secondary([sessionModeLabel, exerciseCountText, sportName])
+    }
+
     /// True when the user may reorder exercises during a You Lead session.
     var canReorderExercises: Bool {
         editPermission == "full" || editPermission == "reorder"
@@ -551,7 +558,7 @@ struct WorkoutExercise: Identifiable, Codable {
     let sets: [WorkoutExerciseSet]?         // nil when the endpoint doesn't populate sets
     var alternatives: [WorkoutExerciseAlternative]?  // nil when the endpoint doesn't populate alternatives
     let interval: WorkoutExerciseInterval?  // non-nil only for exercise_type == "interval"
-    let cardio: WorkoutExerciseCardio?      // non-nil only for exercise_type == "cardio"
+    var cardio: WorkoutExerciseCardio?      // non-nil only for exercise_type == "cardio"
     /// "exercise"; "movement" for a slot shown as "Any <movement>" whose
     /// exercise the trainee picks at workout time; or "family" for a
     /// slot shown as "<Exercise> — any equipment" whose equipment the trainee

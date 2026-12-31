@@ -6,10 +6,20 @@ import Observation
 /// its request once, then clears it.
 @Observable
 final class AppNavigation {
-    /// The tab bar, in display order.
     enum Tab: Hashable, CaseIterable {
         case home, train, progress, library, profile
+        /// A fork's tab, by its `ExtensionTab.id`.
+        case extensionTab(String)
+
+        /// The tab bar without extension tabs, in display order.
+        static let allCases: [Tab] = [.home, .train, .progress, .library, .profile]
     }
+
+    /// A fork's tabs, shown after Train.
+    let extensionTabs: [ExtensionTab]
+    /// Five tabs fit on an iPhone, so an extension tab takes Library's place in
+    /// the bar and Profile opens Library instead.
+    var libraryIsTab: Bool { extensionTabs.isEmpty }
 
     var selectedTab: Tab = .home
     var libraryTab: MarketplaceView.Tab?
@@ -20,10 +30,21 @@ final class AppNavigation {
     /// Set to open Profile on Integrations (the getting started card's
     /// Connect a service).
     var showsIntegrations = false
+    /// Set to open Profile on Library, when Library is not a tab.
+    var showsLibrary = false
+
+    init(extensionTabs: [ExtensionTab] = []) {
+        self.extensionTabs = extensionTabs
+    }
 
     func browseLibrary(_ tab: MarketplaceView.Tab) {
         libraryTab = tab
-        selectedTab = .library
+        if libraryIsTab {
+            selectedTab = .library
+        } else {
+            showsLibrary = true
+            selectedTab = .profile
+        }
     }
 
     func showFriendsFeed() {
@@ -58,5 +79,11 @@ final class AppNavigation {
     func takeIntegrations() -> Bool {
         defer { showsIntegrations = false }
         return showsIntegrations
+    }
+
+    /// Whether Profile was asked to open Library, cleared as it is taken.
+    func takeLibrary() -> Bool {
+        defer { showsLibrary = false }
+        return showsLibrary
     }
 }

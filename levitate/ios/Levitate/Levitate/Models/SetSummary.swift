@@ -27,6 +27,13 @@ enum SetSummary {
         }
     }
 
+    /// "400 m"; "L 40 m · R 37.5 m" with a right side.
+    static func distance(_ distance: Double?, right: Double? = nil, unit: String) -> String {
+        let left = distance.map { "\(SetQuickFill.format($0)) \(unit)" } ?? "—"
+        guard let right else { return left }
+        return "L \(left) · R \(SetQuickFill.format(right)) \(unit)"
+    }
+
     static func formatWeight(_ w: Double) -> String {
         w.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(w)) : String(format: "%.1f", w)
     }

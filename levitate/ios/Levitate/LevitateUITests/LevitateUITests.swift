@@ -32,6 +32,48 @@ extension XCUIElement {
         _ = XCTWaiter().wait(for: [hittable], timeout: timeout)
         tap()
     }
+
+    /// Waits up to `timeout` for the element to stop moving with its bottom
+    /// edge no lower than `bottom`, as after its screen scrolls to it.
+    func waitToSettle(above bottom: CGFloat, timeout: TimeInterval = 10) -> Bool {
+        var last = CGRect.null
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let frame = self.frame
+            defer { last = frame }
+            return frame == last && frame.maxY <= bottom
+        }, object: nil)
+        return XCTWaiter().wait(for: [settled], timeout: timeout) == .completed
+    }
+}
+
+extension XCUIApplication {
+    /// Opens Settings: the Profile tab, then the gear in its navigation bar.
+    /// Does nothing when Settings is already showing.
+    func openSettings(file: StaticString = #filePath, line: UInt = #line) {
+        let profileTab = tabBars.buttons["Profile"]
+        XCTAssertTrue(profileTab.waitForExistence(timeout: 5), "the tab bar", file: file, line: line)
+        // Tapping the selected tab would pop Settings.
+        if !profileTab.isSelected { profileTab.tap() }
+        let settings = navigationBars["Settings"]
+        let gear = buttons["settingsButton"]
+        let either = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            settings.exists || gear.exists
+        }, object: nil)
+        _ = XCTWaiter().wait(for: [either], timeout: 5)
+        if !settings.exists { gear.tapWhenHittable() }
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "the gear did not open Settings", file: file, line: line)
+    }
+
+    /// Scrolls a lazy list until `element` can be tapped: down it, then back
+    /// up in case a swipe carried the row past the top.
+    func scrollToRow(_ element: XCUIElement) {
+        for _ in 0..<8 where !(element.exists && element.isHittable) {
+            swipeUp()
+        }
+        for _ in 0..<8 where !(element.exists && element.isHittable) {
+            swipeDown(velocity: .slow)
+        }
+    }
 }
 
 final class LevitateUITests: XCTestCase {
@@ -174,6 +216,7 @@ final class LevitateUITests: XCTestCase {
         }
         XCTAssertTrue(injuriesButton.exists)
 
+        app.openSettings()
         let signOutButton = app.buttons["Sign Out"]
         for _ in 0..<8 where !signOutButton.exists {
             app.swipeUp()
@@ -219,7 +262,8 @@ final class LevitateUITests: XCTestCase {
     }
 
     func testGoalsTabLoads() throws {
-        app.launchArguments = ["--ui-testing"]
+        // Profile's sections only render with a profile.
+        app.launchArguments = ["--ui-testing", "--ui-testing-free-tier"]
         app.launch()
 
         let tabBar = app.tabBars.firstMatch
@@ -246,7 +290,7 @@ final class LevitateUITests: XCTestCase {
 
         let coaches = app.buttons["My Coaches"]
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
-        // Coaching sits below Account, Preferences and Training; bring it on screen.
+        // Coaching sits below the header card, Friends and Training; bring it on screen.
         for _ in 0..<4 where !(coaches.exists && coaches.isHittable) {
             app.swipeUp()
         }
@@ -267,8 +311,7 @@ final class LevitateUITests: XCTestCase {
 
         let coaches = app.buttons["My Coaches"]
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
-        // Coaching sits below Account, Preferences, Training and Health
-        // Documents; bring it on screen.
+        // Coaching sits below the header card, Friends and Training; bring it on screen.
         for _ in 0..<6 where !(coaches.exists && coaches.isHittable) {
             app.swipeUp()
         }

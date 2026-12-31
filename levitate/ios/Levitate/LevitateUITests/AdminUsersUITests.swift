@@ -1,6 +1,6 @@
 import XCTest
 
-/// Profile → Admin → Users against `AdminUsersUITestStub`: find a
+/// Settings → Admin → Users against `AdminUsersUITestStub`: find a
 /// user, grant features=plus, and the list shows it.
 final class AdminUsersUITests: XCTestCase {
     var app: XCUIApplication!
@@ -31,20 +31,13 @@ final class AdminUsersUITests: XCTestCase {
         }
     }
 
-    private func openProfile() {
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
-        tabBar.buttons["Profile"].tap()
-        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
-    }
-
     func testFindAUserGrantFeaturesPlusAndTheListShowsIt() throws {
         app.launchArguments = ["--ui-testing", "--ui-testing-admin-users"]
         app.launch()
-        openProfile()
+        app.openSettings()
 
         let usersLink = app.buttons["admin-users-link"]
-        scrollUntilHittable(usersLink)
+        app.scrollToRow(usersLink)
         XCTAssertTrue(usersLink.exists, "Admin → Users is missing for an admin")
         usersLink.tap()
         XCTAssertTrue(app.navigationBars["Users"].waitForExistence(timeout: 5))
@@ -94,9 +87,9 @@ final class AdminUsersUITests: XCTestCase {
     private func openAda() {
         app.launchArguments = ["--ui-testing", "--ui-testing-admin-users"]
         app.launch()
-        openProfile()
+        app.openSettings()
         let usersLink = app.buttons["admin-users-link"]
-        scrollUntilHittable(usersLink)
+        app.scrollToRow(usersLink)
         usersLink.tap()
         XCTAssertTrue(app.navigationBars["Users"].waitForExistence(timeout: 5))
         let ada = app.buttons["admin-user-ui-ada"]
@@ -120,7 +113,7 @@ final class AdminUsersUITests: XCTestCase {
     func testUsersIsHiddenForANonAdmin() throws {
         app.launchArguments = ["--ui-testing", "--ui-testing-free-tier"]
         app.launch()
-        openProfile()
+        app.openSettings()
         for _ in 0..<8 { app.swipeUp() }
         XCTAssertFalse(app.buttons["admin-users-link"].exists)
     }

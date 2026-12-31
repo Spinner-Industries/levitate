@@ -6,6 +6,7 @@ struct PersonalBestBanner: View {
     let event: PersonalRecordEvent
     let onDismiss: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// How long the card stays up, or nil to hold it until the next set is
     /// logged or it's tapped. A QA session holds it: the simulator takes longer
@@ -27,7 +28,7 @@ struct PersonalBestBanner: View {
                     Text(event.exerciseName)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(SessionLayout.previewLineLimit(2, typeSize: dynamicTypeSize))
                     if let more = event.moreText {
                         Text(more)
                             .font(.footnote)

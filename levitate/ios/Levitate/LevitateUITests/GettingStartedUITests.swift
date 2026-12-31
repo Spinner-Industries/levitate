@@ -35,7 +35,7 @@ final class GettingStartedUITests: XCTestCase {
         XCTAssertTrue(app.buttons["gettingStartedRow-add_activity"].exists)
         XCTAssertTrue(app.buttons["Dismiss getting started"].exists)
 
-        // The empty week stays, under the card.
+        // The empty week stays, above the card.
         XCTAssertTrue(app.buttons["Browse programs"].exists)
     }
 

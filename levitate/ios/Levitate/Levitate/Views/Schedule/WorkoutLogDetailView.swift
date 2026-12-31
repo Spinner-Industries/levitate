@@ -127,7 +127,7 @@ struct WorkoutLogDetailView: View {
             } else if let d = set.durationSeconds {
                 Text("\(d)s").font(.subheadline)
             } else if let dist = set.distance {
-                Text("\(dist) \(set.distanceUnit ?? "m")").font(.subheadline)
+                Text(SetSummary.distance(dist, unit: set.distanceUnit ?? "m")).font(.subheadline)
             } else {
                 Text(SetSummary.describe(reps: set.reps, weight: set.weight, unit: set.weightUnit))
                     .font(.subheadline)
@@ -159,9 +159,7 @@ struct WorkoutLogDetailView: View {
             return "L \(ls) · R \(dr)s"
         }
         if set.distance != nil, let distR = set.distanceRight {
-            let unit = set.distanceUnit ?? "m"
-            let ls = set.distance.map { "\(formatWeight($0)) \(unit)" } ?? "—"
-            return "L \(ls) · R \(formatWeight(distR)) \(unit)"
+            return SetSummary.distance(set.distance, right: distR, unit: set.distanceUnit ?? "m")
         }
         let lLabel = sideSummary(weight: set.weight, reps: set.reps, unit: set.weightUnit)
         // A one-side set stores 0 for every right value; SetSummary.side reads a
@@ -172,10 +170,6 @@ struct WorkoutLogDetailView: View {
 
     private static func sideSummary(weight: Double?, reps: Int?, unit: String) -> String {
         SetSummary.side(reps: reps, weight: weight, unit: unit)
-    }
-
-    private static func formatWeight(_ w: Double) -> String {
-        SetSummary.formatWeight(w)
     }
 
     private func formatDuration(_ seconds: Int) -> String {

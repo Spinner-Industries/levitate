@@ -14,7 +14,7 @@ const IMPORTS = new Set(["strava", "wahoo"]);
 const NOTES = {
   apple_health: {
     notConnected: [
-      "Apple Health is read on your iPhone. In the Levitate app, open Profile → Integrations and connect Apple Health; its workouts then show here.",
+      "Apple Health is read on your iPhone. In the Levitate app, open Profile → Settings → Integrations and connect Apple Health; its workouts then show here.",
     ],
   },
   google_calendar: {

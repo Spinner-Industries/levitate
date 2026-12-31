@@ -5,11 +5,20 @@ import Foundation
 
 extension APIClient {
     /// `PUT /devices/{token}`: this device gets the signed-in user's pushes,
-    /// moving the token from any account that had it.
-    func registerDevice(token: String, environment: String) async throws {
-        struct Body: Encodable { let environment: String }
+    /// moving the token from any account that had it, sent to the app with
+    /// `bundleID`.
+    func registerDevice(token: String, environment: String, bundleID: String?) async throws {
+        struct Body: Encodable {
+            let environment: String
+            let bundleID: String?
+
+            enum CodingKeys: String, CodingKey {
+                case environment
+                case bundleID = "bundle_id"
+            }
+        }
         struct Device: Decodable { let token: String }
-        let _: Device = try await put("/devices/\(token)", body: Body(environment: environment))
+        let _: Device = try await put("/devices/\(token)", body: Body(environment: environment, bundleID: bundleID))
     }
 
     func unregisterDevice(token: String) async throws {
@@ -30,13 +39,13 @@ extension APIClient {
 
 /// Where `PushNotifications` sends the device token.
 protocol PushDeviceSource {
-    func register(token: String, environment: String) async throws
+    func register(token: String, environment: String, bundleID: String?) async throws
     func unregister(token: String) async throws
 }
 
 struct APIPushDeviceSource: PushDeviceSource {
-    func register(token: String, environment: String) async throws {
-        try await APIClient.shared.registerDevice(token: token, environment: environment)
+    func register(token: String, environment: String, bundleID: String?) async throws {
+        try await APIClient.shared.registerDevice(token: token, environment: environment, bundleID: bundleID)
     }
 
     func unregister(token: String) async throws {
@@ -44,7 +53,7 @@ struct APIPushDeviceSource: PushDeviceSource {
     }
 }
 
-/// What Profile → Notifications reads and writes, so UI tests can run it
+/// What Settings → Notifications reads and writes, so UI tests can run it
 /// against `NotificationPrefsUITestStub`.
 protocol NotificationPrefsSource {
     func fetch() async throws -> NotificationPrefs

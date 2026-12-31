@@ -59,6 +59,11 @@ final class LoadStateUITests: XCTestCase {
         start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: dx, dy: 0)))
     }
 
+    /// Taps right of a history row's short last line, where it has no text.
+    private func tapEmptySpace(of row: XCUIElement) {
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.75)).tap()
+    }
+
     func testFailedHistoryLoadShowsRetryNotEmptyState() throws {
         launch("history")
         assertFailsThenRecovers(
@@ -67,6 +72,24 @@ final class LoadStateUITests: XCTestCase {
             // A NavigationLink in a List can surface as a cell or a button.
             recovered: app.descendants(matching: .any)["historyReportsRow"]
         )
+    }
+
+    /// A tap on the empty space beside a row's text opens it too: a title that
+    /// wraps leaves the middle of the row empty.
+    func testHistoryRowOpensFromItsEmptySpace() throws {
+        launch("history")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Upper Body")).firstMatch
+        assertFailsThenRecovers(failedTitle: "Couldn't Load History", emptyText: "No Workouts Yet", recovered: row)
+        tapEmptySpace(of: row)
+        XCTAssertTrue(app.navigationBars["Upper Body"].waitForExistence(timeout: 5), "the session didn't open")
+    }
+
+    func testSessionHistoryRowOpensFromItsEmptySpace() throws {
+        launch("sessionHistoryList")
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "18 sets")).firstMatch
+        assertFailsThenRecovers(failedTitle: "Couldn't Load History", emptyText: "No Sessions Yet", recovered: row)
+        tapEmptySpace(of: row)
+        XCTAssertTrue(app.navigationBars["Upper Body"].waitForExistence(timeout: 5), "the session didn't open")
     }
 
     func testFailedHomeLoadShowsRetryNotAnEmptyWeek() throws {
@@ -337,7 +360,7 @@ final class LoadStateUITests: XCTestCase {
         tabBar.buttons["Profile"].tap()
         let coaches = app.buttons["My Coaches"]
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
-        // Coaching sits below Account, Preferences and Training; bring it on screen.
+        // Coaching sits below the header card, Friends and Training; bring it on screen.
         for _ in 0..<4 where !(coaches.exists && coaches.isHittable) {
             app.swipeUp()
         }
@@ -363,5 +386,28 @@ final class LoadStateUITests: XCTestCase {
         launch("injuryDetail")
         assertFailsThenRecovers(failedTitle: "Couldn't Load Pain History", emptyText: "No pain logs yet.",
                                 recovered: app.staticTexts["No pain logs yet."])
+    }
+
+    // MARK: - Catalog forms
+
+    func testFailedEquipmentListsShowRetryAndBlockAddUntilThePickersAppear() throws {
+        launch("addMarketExercise")
+        let name = app.textFields["Name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        // Return puts the keyboard away.
+        name.typeText("Fixture Exercise\n")
+        let add = app.navigationBars["Add Exercise"].buttons["Add"]
+        XCTAssertTrue(app.staticTexts["Couldn't Load Equipment Lists"].waitForExistence(timeout: 10))
+        XCTAssertFalse(add.isEnabled, "Add is offered without the equipment lists")
+
+        assertFailsThenRecovers(
+            failedTitle: "Couldn't Load Equipment Lists",
+            emptyText: "No bands in catalog yet.",
+            // A form's picker merges its title and value into one label.
+            recovered: app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Resistance type")).firstMatch
+        )
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Weight type")).firstMatch.exists)
+        XCTAssertTrue(add.isEnabled)
     }
 }

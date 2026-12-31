@@ -213,11 +213,7 @@ struct WeightedSetInput: View {
 
     @ViewBuilder
     private func sideLabel(_ label: String?) -> some View {
-        if let label {
-            Text(label).font(.caption.bold()).foregroundStyle(.secondary)
-                .fixedSize()
-                .frame(minWidth: sideLabelWidth)
-        }
+        if let label { SideLabel(label) }
     }
 
     private func repsField(_ reps: Binding<String>, field: SetInputFocus.Field) -> some View {
@@ -231,10 +227,11 @@ struct WeightedSetInput: View {
     @ViewBuilder
     private func weightFields(_ weight: Binding<String>, field: SetInputFocus.Field) -> some View {
         Text("@").foregroundStyle(.secondary).fixedSize()
-        TextField("Weight", text: weight)
+        TextField(SessionLayout.fieldPlaceholder("Weight", typeSize: dynamicTypeSize), text: weight)
             .keyboardType(.decimalPad)
             .textFieldStyle(.roundedBorder)
             .focused(focus, equals: SetInputFocus(exerciseID: exerciseID, field: field))
+            .accessibilityLabel(field == .weightRight ? "Right weight" : "Weight")
             .accessibilityIdentifier(field == .weight ? "weightField" : "weightRightField")
         if PlateMath.applies(to: weightType) {
             Button {

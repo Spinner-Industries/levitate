@@ -12,7 +12,7 @@ enum AppIcon: String, CaseIterable {
     case workout, progression, exercise, movement, muscle
     case gym, band, machine, weightType
     case bodyweight, strength, records, reports, checkpoints
-    case injuries, goals, reviewQueue, science, integrations
+    case injuries, goals, reviewQueue, science, integrations, settings
 
     var systemImage: String {
         switch self {
@@ -40,6 +40,7 @@ enum AppIcon: String, CaseIterable {
         case .reviewQueue: "tray.full"
         case .science:     "text.book.closed"
         case .integrations: "link"
+        case .settings:    "gearshape"
         }
     }
 }

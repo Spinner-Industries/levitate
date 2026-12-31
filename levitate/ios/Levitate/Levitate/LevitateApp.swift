@@ -57,6 +57,10 @@ struct LevitateApp: App {
         // the last launch's diagnostics arrive promptly.
         CrashReporter.shared.start()
 
+        // Read a fork's extension tabs now, so a provider name that resolves to
+        // nothing is logged at launch.
+        _ = AppExtensions.tabs
+
         // UI tests start from a known draft, or none.
         WorkoutDraftUITestStub.prepare()
 
@@ -65,8 +69,11 @@ struct LevitateApp: App {
         if ScreenTips.clearsStoreAtLaunch() {
             try? Tips.resetDatastore()
             UserDefaults.standard.removeObject(forKey: ScreenTips.enabledKey)
+            UserDefaults.standard.removeObject(forKey: ScreenTips.finishedHomeTipKey)
         }
-        try? Tips.configure([.displayFrequency(.immediate)])
+        if ScreenTips.configuresTipKit() {
+            try? Tips.configure([.displayFrequency(.immediate)])
+        }
 
         // Staging automated QA: start signed in with a token passed at launch.
         // Always nil outside the Staging build (see QALaunchToken).

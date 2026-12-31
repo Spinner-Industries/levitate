@@ -7,10 +7,18 @@ struct MarketplaceCoachesView: View {
     @State private var loadError: String?
 
     var body: some View {
-        Group {
+        // Always a list, with the other states over it: the large title goes
+        // with the scroll view when a change of state or sub-tab removes it.
+        List(loadError == nil ? coaches : []) { coach in
+            NavigationLink(value: coach) {
+                CoachMarketplaceRow(coach: coach)
+            }
+            .cardListRow()
+        }
+        .listStyle(.plain)
+        .overlay {
             if isLoading && coaches.isEmpty {
                 ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let loadError {
                 ContentUnavailableView(
                     "Couldn't Load",
@@ -23,14 +31,6 @@ struct MarketplaceCoachesView: View {
                     systemImage: "person.2",
                     description: Text("No coaches are available yet.")
                 )
-            } else {
-                List(coaches) { coach in
-                    NavigationLink(value: coach) {
-                        CoachMarketplaceRow(coach: coach)
-                    }
-                    .cardListRow()
-                }
-                .listStyle(.plain)
             }
         }
         .navigationDestination(for: CoachProfile.self) { coach in
@@ -56,26 +56,15 @@ private struct CoachMarketplaceRow: View {
     let coach: CoachProfile
 
     var body: some View {
-        HStack(spacing: 12) {
-            CoachProfilePhoto(coach: coach, size: 56)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(coach.name)
-                    .font(.headline)
-                if !coach.specialties.isEmpty {
-                    Text(coach.specialties.joined(separator: " · "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-            }
+        ListRow(coach.name, secondary: coach.specialties.joined(separator: " · ")) {
+            CoachProfilePhoto(coach: coach, size: .listRow)
         }
-        .padding(.vertical, 4)
     }
 }
 
 struct CoachProfilePhoto: View {
     let coach: CoachProfile
-    let size: CGFloat
+    let size: AvatarSize
 
     var body: some View {
         Group {
@@ -93,7 +82,7 @@ struct CoachProfilePhoto: View {
                 placeholder
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: size.points, height: size.points)
         .clipShape(Circle())
     }
 
@@ -102,7 +91,7 @@ struct CoachProfilePhoto: View {
             .fill(Color.secondary.opacity(0.15))
             .overlay {
                 Image(systemName: "person.fill")
-                    .font(.system(size: size * 0.4))
+                    .font(.system(size: size.points * 0.4))
                     .foregroundStyle(.secondary)
             }
     }

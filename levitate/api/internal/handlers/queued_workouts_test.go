@@ -288,6 +288,28 @@ func TestQueuedWorkouts_Assign_MissingDate(t *testing.T) {
 	}
 }
 
+func TestQueuedWorkouts_Assign_MalformedDate(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "scheduled_workouts", "queued_workouts", "users")
+	token := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+
+	cr := doRequest(t, "POST", srv.URL+"/levitate/v1/queued-workouts", token,
+		`{"workout_name":"Leg Day","times_per_week":1}`)
+	defer cr.Body.Close()
+	var qw map[string]any
+	json.NewDecoder(cr.Body).Decode(&qw)
+	id := qw["id"].(string)
+
+	for _, date := range badDates {
+		wantBadDate(t, doRequest(t, "POST", srv.URL+"/levitate/v1/queued-workouts/"+id+"/assign", token,
+			`{"date":"`+date+`"}`), date, "date must be YYYY-MM-DD")
+	}
+	if queued, scheduled := countRows(t, pool, "queued_workouts"), countRows(t, pool, "scheduled_workouts"); queued != 1 || scheduled != 0 {
+		t.Errorf("after malformed dates: %d queued, %d scheduled, want 1 and 0", queued, scheduled)
+	}
+}
+
 func TestQueuedWorkouts_Assign_NotFound(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)

@@ -13,6 +13,7 @@ import Foundation
 ///     onboarding not yet done), `accepted` (an existing account, onboarded
 ///     by the API's backfill), or `suspended`
 ///   * `UI_TEST_PROFILE_FAILURES` — profile loads that fail before one succeeds
+///   * `UI_TEST_PROFILE_DELAY` — seconds each profile load takes, none by default
 ///   * `UI_TEST_ACCEPT_TERMS_FAILURE=1` — accepting terms fails
 ///   * `UI_TEST_ONBOARDING_FAILURE=1` — saving onboarding answers fails
 ///   * `UI_TEST_KEEP_TOUR=1` — keep the first workout tour as an earlier
@@ -78,6 +79,9 @@ final class OnboardingUITestStub {
     }
 
     func fetchProfile() async throws -> UserProfile {
+        if let delay = Double(environment["UI_TEST_PROFILE_DELAY"] ?? "") {
+            try await Task.sleep(for: .seconds(delay))
+        }
         if remainingProfileFailures > 0 {
             remainingProfileFailures -= 1
             throw URLError(.cannotConnectToHost)

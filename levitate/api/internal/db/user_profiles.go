@@ -46,6 +46,9 @@ type UserProfile struct {
 	PublicCards bool `json:"public_cards"`
 	// BoardOptIn puts the user on their friends' weekly board.
 	BoardOptIn bool `json:"board_opt_in"`
+	// IncludeInGymStats counts the user in the totals of the gyms they belong
+	// to.
+	IncludeInGymStats bool `json:"include_in_gym_stats"`
 }
 
 // TrainingFocuses are the accepted values of UserProfile.TrainingFocus.
@@ -55,14 +58,14 @@ const userProfileCols = `id, name, email, role, created_at, updated_at, terms_ac
 	resistance_training_started_on::text, onboarding_completed_at, training_focus,
 	handle, display_name, bio, follow_approval, activity_visibility,
 	(SELECT a.updated_at FROM user_avatars a WHERE a.user_id = user_profiles.id),
-	share_workouts_by_default, public_cards, board_opt_in`
+	share_workouts_by_default, public_cards, board_opt_in, include_in_gym_stats`
 
 func scanUserProfile(row interface{ Scan(...any) error }, p *UserProfile) error {
 	return row.Scan(&p.ID, &p.Name, &p.Email, &p.Role, &p.CreatedAt, &p.UpdatedAt,
 		&p.TermsAcceptedAt, &p.SuspendedAt, &p.SuspensionReason, &p.ResistanceTrainingStartedOn,
 		&p.OnboardingCompletedAt, &p.TrainingFocus,
 		&p.Handle, &p.DisplayName, &p.Bio, &p.FollowApproval, &p.ActivityVisibility, &p.AvatarUpdatedAt,
-		&p.ShareWorkoutsByDefault, &p.PublicCards, &p.BoardOptIn)
+		&p.ShareWorkoutsByDefault, &p.PublicCards, &p.BoardOptIn, &p.IncludeInGymStats)
 }
 
 type UserProfileStore struct {
@@ -212,6 +215,7 @@ type IdentityUpdate struct {
 	ShareWorkoutsByDefault *bool
 	PublicCards            *bool
 	BoardOptIn             *bool
+	IncludeInGymStats      *bool
 }
 
 // UpdateIdentity applies u to the user's profile. The handle must already be
@@ -228,10 +232,11 @@ func (s *UserProfileStore) UpdateIdentity(ctx context.Context, userID string, u 
 		     share_workouts_by_default = COALESCE($7, share_workouts_by_default),
 		     public_cards        = COALESCE($8, public_cards),
 		     board_opt_in        = COALESCE($9, board_opt_in),
+		     include_in_gym_stats = COALESCE($10, include_in_gym_stats),
 		     updated_at          = now()
 		 WHERE id = $1
 		 RETURNING `+userProfileCols,
-		userID, u.Handle, u.DisplayName, u.Bio, u.FollowApproval, u.ActivityVisibility, u.ShareWorkoutsByDefault, u.PublicCards, u.BoardOptIn,
+		userID, u.Handle, u.DisplayName, u.Bio, u.FollowApproval, u.ActivityVisibility, u.ShareWorkoutsByDefault, u.PublicCards, u.BoardOptIn, u.IncludeInGymStats,
 	), &p)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "user_profiles_handle_lower_idx" {

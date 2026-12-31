@@ -28,9 +28,10 @@ func NewNotificationHandler(store *db.NotificationStore) *NotificationHandler {
 }
 
 // PutDevice handles PUT /devices/{token} with an optional {"environment":
-// "sandbox"|"production"} (production by default): registers the caller's
-// APNs token, taking it over from any other account that had it, and
-// returns it. A token that is not hex, or an unknown environment, is a 400.
+// "sandbox"|"production", "bundle_id": "…"} (production and no bundle ID by
+// default): registers the caller's APNs token, taking it over from any other
+// account that had it, and returns it. The bundle ID is stored as given; the
+// push sender decides whether to use it. A token that is not hex, or an unknown environment, is a 400.
 func (h *NotificationHandler) PutDevice(w http.ResponseWriter, r *http.Request) {
 	token := strings.ToLower(chi.URLParam(r, "token"))
 	if !deviceTokenPattern.MatchString(token) {
@@ -38,7 +39,8 @@ func (h *NotificationHandler) PutDevice(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var req struct {
-		Environment string `json:"environment"`
+		Environment string  `json:"environment"`
+		BundleID    *string `json:"bundle_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
@@ -52,7 +54,10 @@ func (h *NotificationHandler) PutDevice(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "environment must be production or sandbox", http.StatusBadRequest)
 		return
 	}
-	device, err := h.store.RegisterDevice(r.Context(), authmiddleware.GetUserID(r), token, req.Environment)
+	if req.BundleID != nil && *req.BundleID == "" {
+		req.BundleID = nil
+	}
+	device, err := h.store.RegisterDevice(r.Context(), authmiddleware.GetUserID(r), token, req.Environment, req.BundleID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.Error(w, "profile not found", http.StatusNotFound)

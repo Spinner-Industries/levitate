@@ -21,6 +21,7 @@ final class EditPublicProfileModel: ObservableObject {
     @Published var shareWorkoutsByDefault: Bool
     @Published var publicCards: Bool
     @Published var boardOptIn: Bool
+    @Published var includeInGymStats: Bool
     @Published var avatarChange: AvatarChange = .keep
     @Published private(set) var availability: HandleAvailability = .idle
     @Published private(set) var isSaving = false
@@ -40,6 +41,7 @@ final class EditPublicProfileModel: ObservableObject {
         shareWorkoutsByDefault = profile.shareWorkoutsByDefault ?? false
         publicCards = profile.publicCards ?? false
         boardOptIn = profile.boardOptIn ?? false
+        includeInGymStats = profile.includeInGymStats ?? true
     }
 
     var hasAvatar: Bool {
@@ -80,12 +82,16 @@ final class EditPublicProfileModel: ObservableObject {
         if boardOptIn != (original.boardOptIn ?? false) {
             update.boardOptIn = boardOptIn
         }
+        if includeInGymStats != (original.includeInGymStats ?? true) {
+            update.includeInGymStats = includeInGymStats
+        }
         return update
     }
 
-    /// Why the form cannot be saved, or nil when it can.
+    /// Why the form cannot be saved, or nil when it can. Only a changed handle
+    /// is checked, so the privacy settings save for a user who has none.
     var validationMessage: String? {
-        if let problem = HandleRules.problem(with: handle) {
+        if update.handle != nil, let problem = HandleRules.problem(with: handle) {
             return "Handle: \(problem)"
         }
         return otherFieldsValidationMessage

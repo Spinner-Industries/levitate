@@ -10,6 +10,9 @@ struct MarketplaceExercisesView: View {
     @State private var searchText = ""
     @State private var selectedType = "All"
     @State private var showAddExercise = false
+    @State private var deleteError: Error?
+    // Bumped when a delete fails: rebuilds the List, whose swipe already took the row away.
+    @State private var listVersion = 0
 
     private let typeFilters = ["All", "Sets & Reps", "Timer", "Distance"]
 
@@ -63,6 +66,7 @@ struct MarketplaceExercisesView: View {
                 }
             )
         }
+        .errorAlert("Couldn't Delete Exercise", error: $deleteError)
         .task { await load() }
         .refreshable { await load() }
     }
@@ -88,7 +92,7 @@ struct MarketplaceExercisesView: View {
             List {
                 ForEach(filtered) { exercise in
                     NavigationLink(value: exercise) {
-                        ExerciseMarketRow(exercise: exercise, matchedAlias: exercise.matchedAlias(searchText))
+                        ExerciseRow(exercise: exercise, matchedAlias: exercise.matchedAlias(searchText))
                     }
                     .cardListRow()
                 }
@@ -96,6 +100,7 @@ struct MarketplaceExercisesView: View {
                     if userSession.isAdmin { deleteExercises(at: offsets) }
                 }
             }
+            .id(listVersion)
             .listStyle(.plain)
         }
     }
@@ -123,59 +128,14 @@ struct MarketplaceExercisesView: View {
         }
     }
 
+    /// Rows go only once the API has deleted them; a failure leaves the row.
     private func deleteExercises(at offsets: IndexSet) {
         let toDelete = offsets.map { filtered[$0] }
         Task {
-            for exercise in toDelete {
-                do {
-                    try await APIClient.shared.adminDeleteExercise(id: exercise.id)
-                    await MainActor.run {
-                        exercises.removeAll { $0.id == exercise.id }
-                    }
-                } catch {}
-            }
+            let result = await ListDeletion.run(toDelete) { try await APIClient.shared.adminDeleteExercise(id: $0.id) }
+            exercises.removeAll { result.deleted.contains($0.id) }
+            deleteError = result.error
+            if result.error != nil { listVersion += 1 }
         }
-    }
-}
-
-// MARK: - Row
-
-struct ExerciseMarketRow: View {
-    let exercise: Exercise
-    /// The alias the search found this row through.
-    var matchedAlias: String? = nil
-
-    var body: some View {
-        HStack(spacing: 12) {
-            ExerciseIconView(exercise: exercise)
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(exercise.displayName)
-                        .font(.body)
-                    ExerciseWeightIcon(exercise: exercise)
-                }
-                if let matchedAlias {
-                    Text(ExerciseAliasCopy.alsoCalled(matchedAlias))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                HStack(spacing: 4) {
-                    if !exercise.movementName.isEmpty {
-                        Text(exercise.movementName)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    if !exercise.summaryLine.isEmpty {
-                        Text("·")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                        Text(exercise.summaryLine)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-        .padding(.vertical, 2)
     }
 }

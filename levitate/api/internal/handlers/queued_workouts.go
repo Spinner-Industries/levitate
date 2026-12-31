@@ -15,12 +15,11 @@ import (
 )
 
 type QueuedWorkoutHandler struct {
-	store   *db.QueuedWorkoutStore
-	swStore *db.ScheduledWorkoutStore
+	store *db.QueuedWorkoutStore
 }
 
-func NewQueuedWorkoutHandler(store *db.QueuedWorkoutStore, swStore *db.ScheduledWorkoutStore) *QueuedWorkoutHandler {
-	return &QueuedWorkoutHandler{store: store, swStore: swStore}
+func NewQueuedWorkoutHandler(store *db.QueuedWorkoutStore) *QueuedWorkoutHandler {
+	return &QueuedWorkoutHandler{store: store}
 }
 
 // thisSunday returns the most recent Sunday in UTC (Sunday-anchored week start).
@@ -186,8 +185,13 @@ func (h *QueuedWorkoutHandler) Assign(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "date is required", http.StatusBadRequest)
 		return
 	}
+	date, ok := parseDay(req.Date)
+	if !ok {
+		http.Error(w, "date must be YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
 
-	workoutID, err := h.store.AssignOne(r.Context(), id, userID)
+	sw, err := h.store.AssignToDate(r.Context(), id, userID, date)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.Error(w, "not found", http.StatusNotFound)
@@ -197,16 +201,6 @@ func (h *QueuedWorkoutHandler) Assign(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "pinned to weekdays: change its days instead", http.StatusConflict)
 			return
 		}
-		if writeWorkoutArchived(w, err) {
-			return
-		}
-		telemetry.Logf(r.Context(), "QueuedWorkoutHandler.Assign: %v", err)
-		http.Error(w, "database error", http.StatusInternalServerError)
-		return
-	}
-
-	sw, err := h.swStore.Create(r.Context(), userID, workoutID, req.Date, nil, nil)
-	if err != nil {
 		if writeWorkoutArchived(w, err) {
 			return
 		}

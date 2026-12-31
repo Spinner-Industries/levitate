@@ -257,13 +257,9 @@ struct SlotDrillDownView: View {
                     HStack(spacing: 8) {
                         ForEach(groups, id: \.self) { group in
                             let isOn = chipGroups.contains(group)
-                            Button(group) {
+                            FilterChip(title: group, isSelected: isOn) {
                                 if chipGroups.remove(group) == nil { chipGroups.insert(group) }
                             }
-                            .font(.subheadline)
-                            .buttonStyle(.bordered)
-                            .tint(isOn ? Color.Theme.accent : .secondary)
-                            .accessibilityAddTraits(isOn ? .isSelected : [])
                         }
                     }
                 }
@@ -281,7 +277,7 @@ struct SlotDrillDownView: View {
                              onAdd: { add(.slot(.movement(id: movement.id, name: movement.name))) },
                              onOpen: { path.append(.movement(id: movement.id, name: movement.name)) }) {
                         HStack(spacing: 12) {
-                            PoseFigureIcon(pose: movement.pose)
+                            PoseFigureIcon(pose: movement.pose, placeholder: .movement)
                             Text(movement.name)
                         }
                     }
@@ -330,7 +326,7 @@ struct SlotDrillDownView: View {
                                                               catalog: catalog, mine: mine)) },
                         onOpen: { path.append(.family(family, movementName: movementName)) }) {
             HStack(spacing: 12) {
-                PoseFigureIcon(pose: family.pose)
+                PoseFigureIcon(pose: family.pose, placeholder: .exercise)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(family.name)
                     if let alias = family.matchedAlias(searchText) {
@@ -451,7 +447,7 @@ private struct SlotDrillDownMovementStep: View {
                 ForEach(families) { family in
                     NavigationLink(value: SlotDrillDownView.Step.family(family, movementName: movementName)) {
                         HStack(spacing: 12) {
-                            PoseFigureIcon(pose: family.pose)
+                            PoseFigureIcon(pose: family.pose, placeholder: .exercise)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(family.name)
                                 Text(family.versions.map { MovementSlotEquipment.label($0.equipmentType.isEmpty ? "no_equipment" : $0.equipmentType) }

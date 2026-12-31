@@ -17,7 +17,7 @@ Every id is a UUID. Times are `timestamptz`.
 | `user_profiles` | Name, email, role (`user` or `admin`), terms acceptance, suspension, onboarding, the public profile (handle, bio, visibility settings) and notification preferences |
 | `personal_access_tokens` | Hashed long-lived tokens that the `bearer` routes accept in place of a JWT |
 | `user_avatars`, `user_documents` | Uploaded files, stored in the database |
-| `device_tokens`, `notification_outbox` | Push: each device's APNs token, and the queue the push worker drains |
+| `device_tokens`, `notification_outbox` | Push: each device's APNs token with the app it was registered from (`bundle_id`), and the queue the push worker drains |
 
 ## The catalog: movements, exercises and families
 
@@ -60,7 +60,9 @@ approval), `media_reviews` and `content_access_restrictions`.
 
 Equipment reference data: `resistance_types`, `weight_types`, `band_types`,
 `machine_types`, `equipment`, and `sports`. Gyms are `gyms`, with members in
-`user_gyms` and suggested equipment in `gym_inventory`.
+`user_gyms` and suggested equipment in `gym_inventory`. A gym's stats are
+computed from its members' `workout_logs` on each request and stored nowhere;
+`user_profiles.include_in_gym_stats` takes a member out of them.
 
 ## Workouts
 

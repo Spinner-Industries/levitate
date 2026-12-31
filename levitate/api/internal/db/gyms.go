@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type Gym struct {
@@ -31,7 +30,7 @@ type Gym struct {
 }
 
 type GymStore struct {
-	pool *pgxpool.Pool
+	pool querier
 }
 
 type AdminGym struct {
@@ -41,7 +40,7 @@ type AdminGym struct {
 	CreatorName     string `json:"creator_name"`
 }
 
-func NewGymStore(pool *pgxpool.Pool) *GymStore {
+func NewGymStore(pool querier) *GymStore {
 	return &GymStore{pool: pool}
 }
 
@@ -135,8 +134,11 @@ func (s *GymStore) Delete(ctx context.Context, id, userID string) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil { return err }
 	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, `DELETE FROM user_gyms WHERE gym_id=$1 AND user_id=$2`, id, userID); err != nil { return err }
-	if _, err := tx.Exec(ctx, `DELETE FROM gyms g WHERE g.id=$1 AND g.created_by=$2 AND g.catalog_status IN ('private','rejected') AND NOT EXISTS (SELECT 1 FROM user_gyms ug WHERE ug.gym_id=g.id)`, id, userID); err != nil { return err }
+	left, err := tx.Exec(ctx, `DELETE FROM user_gyms WHERE gym_id=$1 AND user_id=$2`, id, userID)
+	if err != nil { return err }
+	deleted, err := tx.Exec(ctx, `DELETE FROM gyms g WHERE g.id=$1 AND g.created_by=$2 AND g.catalog_status IN ('private','rejected') AND NOT EXISTS (SELECT 1 FROM user_gyms ug WHERE ug.gym_id=g.id)`, id, userID)
+	if err != nil { return err }
+	if left.RowsAffected() == 0 && deleted.RowsAffected() == 0 { return pgx.ErrNoRows }
 	return tx.Commit(ctx)
 }
 
@@ -164,7 +166,7 @@ func (s *GymStore) Submit(ctx context.Context, id, userID string) (*Gym, error) 
 func (s *GymStore) Catalog(ctx context.Context, userID, query string, nearLat, nearLng *float64, limit int) ([]Gym, error) {
 	rows, err := s.pool.Query(ctx, `SELECT g.id,g.name,g.address,g.city,g.region,g.country,g.latitude,g.longitude,g.website,
 		g.catalog_status,g.catalog_note,g.created_by,$1::text,NULL::text,g.created_at,g.updated_at,
-		(SELECT count(*)::int FROM user_gyms m WHERE m.gym_id=g.id),
+		(SELECT count(*)::int FROM (`+contributingMembersSQL("g.id")+`) m),
 		EXISTS(SELECT 1 FROM user_gyms m WHERE m.gym_id=g.id AND m.user_id=$1::uuid)
 		FROM gyms g WHERE (g.catalog_status='approved' OR g.created_by=$1::uuid)
 		AND ($2='' OR g.name ILIKE '%'||$2||'%' OR g.city ILIKE '%'||$2||'%')

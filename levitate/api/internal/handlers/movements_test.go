@@ -529,6 +529,66 @@ func TestMovements_MySubmit(t *testing.T) {
 	}
 }
 
+// Another user's private movement is neither submitted nor shown to them.
+func TestMovements_MySubmit_WrongUser(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "movement_muscles", "movements", "user_profiles", "users")
+
+	ownerToken := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+	otherToken := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+
+	r1 := doRequest(t, "POST", srv.URL+"/levitate/v1/my-movements", ownerToken,
+		`{"name":"Private Move","category":""}`)
+	defer r1.Body.Close()
+	var created map[string]any
+	json.NewDecoder(r1.Body).Decode(&created)
+	id := created["id"].(string)
+
+	r2 := doRequest(t, "PUT", srv.URL+"/levitate/v1/my-movements/"+id+"/submit", otherToken, "")
+	defer r2.Body.Close()
+	if r2.StatusCode != http.StatusNotFound {
+		t.Fatalf("PUT other user's movement submit: got %d, want 404", r2.StatusCode)
+	}
+	if status := movementStatus(t, pool, id); status != "private" {
+		t.Errorf("catalog_status after another user's submit: got %q, want private", status)
+	}
+}
+
+func movementStatus(t *testing.T, db testutil.DBTX, id string) string {
+	t.Helper()
+	var status string
+	if err := db.QueryRow(context.Background(), `SELECT catalog_status FROM movements WHERE id = $1`, id).Scan(&status); err != nil {
+		t.Fatal(err)
+	}
+	return status
+}
+
+func TestMovements_MySubmit_AlreadyPending(t *testing.T) {
+	pool := testutil.Connect(t)
+	srv := testutil.NewServer(t, pool, testSecret)
+	testutil.Truncate(t, pool, "movement_muscles", "movements", "user_profiles", "users")
+
+	token := testutil.SignedToken(t, testutil.User(t, pool), testSecret)
+	r1 := doRequest(t, "POST", srv.URL+"/levitate/v1/my-movements", token,
+		`{"name":"Submitted Twice","category":""}`)
+	defer r1.Body.Close()
+	var created map[string]any
+	json.NewDecoder(r1.Body).Decode(&created)
+	id := created["id"].(string)
+
+	for i, want := range []int{http.StatusOK, http.StatusNotFound} {
+		resp := doRequest(t, "PUT", srv.URL+"/levitate/v1/my-movements/"+id+"/submit", token, "")
+		resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Fatalf("submit %d: got %d, want %d", i+1, resp.StatusCode, want)
+		}
+		if status := movementStatus(t, pool, id); status != "pending" {
+			t.Errorf("catalog_status after submit %d: got %q, want pending", i+1, status)
+		}
+	}
+}
+
 func TestMovements_MyDelete(t *testing.T) {
 	pool := testutil.Connect(t)
 	srv := testutil.NewServer(t, pool, testSecret)

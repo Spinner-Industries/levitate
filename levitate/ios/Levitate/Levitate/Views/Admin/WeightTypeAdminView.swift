@@ -149,12 +149,7 @@ private struct WeightTypeRow: View {
             Spacer()
 
             if !weightType.isActive {
-                Text("Inactive")
-                    .font(.caption2)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(.quaternary)
-                    .clipShape(Capsule())
+                PillBadge(text: "Inactive", color: .secondary)
             }
 
             Text("#\(weightType.sortOrder)")

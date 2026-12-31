@@ -196,6 +196,17 @@ func isInvalidUUID(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "22P02"
 }
 
+// missingReference turns the error of a write or lookup that names a row that
+// does not exist, or an id that is not a UUID, into pgx.ErrNoRows. Not for a
+// delete, where a foreign key violation means the row is still in use.
+func missingReference(err error) error {
+	var pgErr *pgconn.PgError
+	if isInvalidUUID(err) || errors.As(err, &pgErr) && pgErr.Code == "23503" {
+		return pgx.ErrNoRows
+	}
+	return err
+}
+
 func translateReferenceErr(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {

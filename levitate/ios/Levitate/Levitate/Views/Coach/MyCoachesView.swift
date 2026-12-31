@@ -205,13 +205,7 @@ struct MyCoachesView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Text("Pending")
-                .font(.caption)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Color.Theme.warning.opacity(0.15))
-                .foregroundStyle(Color.Theme.warning)
-                .clipShape(Capsule())
+            PillBadge(text: "Pending", color: Color.Theme.warning)
         }
         .padding(.vertical, 2)
     }

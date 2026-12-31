@@ -145,6 +145,12 @@ struct Exercise: Identifiable, Codable, Hashable {
 }
 
 extension Exercise {
+    /// A list row's secondary line. The alias a search matched leads, so the
+    /// line never cuts off why the row is there.
+    func listDetail(matchedAlias: String?) -> String {
+        ListRowLayout.secondary([matchedAlias.map(ExerciseAliasCopy.alsoCalled), movementName, summaryLine])
+    }
+
     /// Decodes `laterality` with its `is_bilateral` fallback; the rest as
     /// synthesized decoding would.
     init(from decoder: Decoder) throws {

@@ -531,3 +531,43 @@ func TestMovements_InsertWithoutSlugGetsOneFromName(t *testing.T) {
 		t.Errorf("second slug got %q, want %q", slug, baseSlug+"-2")
 	}
 }
+
+func TestMovementStore_SubmitMine(t *testing.T) {
+	tx := testutil.WithTx(t, testutil.Connect(t))
+	ctx := context.Background()
+	ownerID, otherID := testutil.User(t, tx), testutil.User(t, tx)
+	store := db.NewMovementStore(tx)
+
+	for _, tc := range []struct {
+		name, status, as string
+		submitted        bool
+	}{
+		{"private", "private", ownerID, true},
+		{"rejected", "rejected", ownerID, true},
+		{"already pending", "pending", ownerID, false},
+		{"already approved", "approved", ownerID, false},
+		{"another user's", "private", otherID, false},
+	} {
+		var id string
+		if err := tx.QueryRow(ctx,
+			`INSERT INTO movements (name, is_custom, catalog_status, created_by) VALUES ($1, true, $2, $3) RETURNING id`,
+			"Submit "+tc.name, tc.status, ownerID,
+		).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		want := tc.status
+		m, err := store.SubmitMine(ctx, id, tc.as)
+		if tc.submitted {
+			want = "pending"
+			if err != nil || m.ID != id || m.CatalogStatus != "pending" {
+				t.Errorf("%s: got %q %q, err %v, want it pending", tc.name, m.ID, m.CatalogStatus, err)
+			}
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			t.Errorf("%s: err = %v, want pgx.ErrNoRows", tc.name, err)
+		}
+		var stored string
+		if err := tx.QueryRow(ctx, `SELECT catalog_status FROM movements WHERE id = $1`, id).Scan(&stored); err != nil || stored != want {
+			t.Errorf("%s: stored status %q, err %v, want %q", tc.name, stored, err, want)
+		}
+	}
+}

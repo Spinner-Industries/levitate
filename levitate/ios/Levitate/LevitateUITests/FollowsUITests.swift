@@ -137,10 +137,12 @@ final class FollowsUITests: XCTestCase {
 
         // Relaunching keeps the block and opens on the Profile root, which an
         // active Find People search (hiding the back button) makes awkward to
-        // navigate back to. Profile → Blocked: Ada is there.
+        // navigate back to. Settings → Blocked: Ada is there.
         launch(as: "basic", keep: true)
+        app.openSettings()
         let blockedLink = element("blockedUsersLink")
-        XCTAssertTrue(blockedLink.waitForExistence(timeout: 5))
+        app.scrollToRow(blockedLink)
+        XCTAssertTrue(blockedLink.exists)
         blockedLink.tap()
         let unblock = app.buttons["unblock-persona_admin"]
         XCTAssertTrue(unblock.waitForExistence(timeout: 5), "Ada is on the Blocked list")

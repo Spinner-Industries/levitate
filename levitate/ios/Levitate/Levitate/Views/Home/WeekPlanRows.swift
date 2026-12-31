@@ -48,8 +48,8 @@ struct CombinedQueueSource: Identifiable {
 
 // MARK: - Queued row
 
-/// A queued workout with its repeat-weekly, assign-to-a-day and remove actions,
-/// on Home's This Week section.
+/// A queued workout in This Week, on Home and in Train's Upcoming, with a menu
+/// to repeat it weekly, choose its days, assign it to a day or remove it.
 struct QueuedWorkoutRow: View {
     let item: QueuedWorkout
     let isSelecting: Bool
@@ -62,31 +62,24 @@ struct QueuedWorkoutRow: View {
     /// Opens the entry's editor, where its weekdays are chosen.
     var onEdit: (() -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// From the name's baseline up to the middle of its capitals.
+    @ScaledMetric(relativeTo: .body) private var nameMidline: CGFloat = 6
 
-    /// Accessibility sizes leave a queued row's name a sliver beside its three
-    /// buttons, where it breaks mid-word, so the row stacks instead: name and
-    /// status, then the caption, then the buttons on their own line.
+    /// Accessibility sizes leave the name no room beside its status, so the
+    /// status goes under it, and the menu sits at the name's first line
+    /// rather than halfway down a tall row.
     static func stacks(at size: DynamicTypeSize) -> Bool {
         size.isAccessibilitySize
     }
 
     var body: some View {
         let stacks = Self.stacks(at: dynamicTypeSize)
-        Group {
-            if stacks {
-                VStack(alignment: .leading, spacing: 8) {
-                    details(stacks: true)
-                    if !isSelecting {
-                        HStack(spacing: 20) { buttons }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                HStack(spacing: 12) {
-                    details(stacks: false)
-                    Spacer()
-                    if !isSelecting { buttons }
-                }
+        HStack(alignment: stacks ? .firstTextBaseline : .center, spacing: 0) {
+            details(stacks: stacks)
+            Spacer(minLength: 0)
+            if !isSelecting {
+                actionsMenu
+                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + nameMidline }
             }
         }
         .padding(.vertical, 4)
@@ -116,12 +109,7 @@ struct QueuedWorkoutRow: View {
                     .strikethrough(item.isComplete)
                     .foregroundStyle(item.isComplete ? .secondary : .primary)
                 if item.isMissed {
-                    Text("Missed")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Color.Theme.onTint)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(Color.Theme.danger.opacity(0.8), in: Capsule())
+                    PillBadge(text: "Missed", color: Color.Theme.danger, isFilled: true)
                         .fixedSize()
                 } else if item.isComplete {
                     Image(systemName: "checkmark.circle.fill")
@@ -129,10 +117,16 @@ struct QueuedWorkoutRow: View {
                         .foregroundStyle(Color.Theme.success)
                 }
             }
-            if !caption.isEmpty {
-                Text(caption)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            if item.repeatWeekly || !caption.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    if item.repeatWeekly {
+                        Image(systemName: "repeat")
+                            .accessibilityLabel("Repeats weekly")
+                    }
+                    if !caption.isEmpty { Text(caption) }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
         }
     }
@@ -143,44 +137,38 @@ struct QueuedWorkoutRow: View {
         return item.isPinned ? "\(item.pinnedDaysLabel()) · \(item.progressLabel)" : item.progressLabel
     }
 
-    @ViewBuilder
-    private var buttons: some View {
-        Button {
-            onToggleRepeat()
+    private var actionsMenu: some View {
+        Menu {
+            Toggle(isOn: Binding(get: { item.repeatWeekly }, set: { _ in onToggleRepeat() })) {
+                Label("Repeat Weekly", systemImage: "repeat")
+            }
+            if let onEdit {
+                Button(action: onEdit) {
+                    Label("Edit Days…", systemImage: "slider.horizontal.3")
+                }
+            }
+            // A pinned entry's days come from its pins, not one at a time.
+            if !item.isPinned {
+                Button(action: onAssign) {
+                    Label("Assign to a Day…", systemImage: "calendar.badge.plus")
+                }
+            }
+            Divider()
+            Button(role: .destructive, action: onDelete) {
+                Label("Remove", systemImage: "trash")
+            }
         } label: {
-            Image(systemName: item.repeatWeekly ? "repeat.circle.fill" : "repeat.circle")
-                .foregroundStyle(item.repeatWeekly ? Color.Theme.accent : Color.secondary)
+            // Drawn at the row's edge, under the header's +; the rest of the
+            // tap area is beside the name.
+            // `Color.secondary`: a menu's label draws `.secondary` in the tint.
+            Image(systemName: "ellipsis.circle")
+                .foregroundStyle(Color.secondary)
+                .frame(width: 44, height: 44, alignment: .trailing)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(item.repeatWeekly ? "Stop repeating weekly" : "Repeat weekly")
-        if let onEdit {
-            Button(action: onEdit) {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.subheadline)
-                    .foregroundStyle(item.isPinned ? Color.Theme.accent : Color.secondary)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Edit days")
-        }
-        // A pinned entry's days come from its pins, not one at a time.
-        if !item.isPinned {
-            Button {
-                onAssign()
-            } label: {
-                Image(systemName: "calendar.badge.plus")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Assign to a day")
-        }
-        Button(action: onDelete) {
-            Image(systemName: "trash")
-                .font(.subheadline)
-                .foregroundStyle(Color.Theme.danger.opacity(0.6))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Remove")
+        // Past this the symbol outgrows its frame and takes the name's width.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .accessibilityLabel("Edit \(item.workoutName)")
     }
 }
 

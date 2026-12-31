@@ -136,6 +136,77 @@ final class SocialTests: XCTestCase {
         XCTAssertEqual(Self.person(1, followers: 0, status: "active").applyingFollow(status: nil).followerCount, 0)
     }
 
+    // MARK: - Profile's header card
+
+    private func makeDraftStore() -> WorkoutDraftStore {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("profile-header-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        return WorkoutDraftStore(fileURL: directory.appendingPathComponent("workout-draft.json"))
+    }
+
+    func testHeaderCardShowsWithNoWorkoutInProgress() {
+        let model = ProfileHeaderModel(source: FakeSource(), draftStore: makeDraftStore())
+        XCTAssertTrue(model.showsCard)
+    }
+
+    func testHeaderCardIsHiddenForAWorkoutLeftUnfinishedBeforeLaunch() {
+        let store = makeDraftStore()
+        store.save(WorkoutDraftUITestStub.fixture)
+        let model = ProfileHeaderModel(source: FakeSource(), draftStore: store)
+        XCTAssertFalse(model.showsCard)
+    }
+
+    /// A session writes the draft as it goes, and finishing or cancelling it
+    /// removes the draft; the card follows without Profile appearing again.
+    func testHeaderCardFollowsAWorkoutStartingAndEnding() {
+        let store = makeDraftStore()
+        let model = ProfileHeaderModel(source: FakeSource(), draftStore: store)
+
+        store.save(WorkoutDraftUITestStub.fixture)
+        XCTAssertFalse(model.showsCard, "a workout started")
+        store.save(WorkoutDraftUITestStub.fixture)
+        XCTAssertFalse(model.showsCard, "another set logged")
+        store.remove()
+        XCTAssertTrue(model.showsCard, "finished or cancelled")
+    }
+
+    func testHeaderCardIgnoresADraftHomeWouldNotOffer() {
+        let store = makeDraftStore()
+        var old = WorkoutDraftUITestStub.fixture
+        old.version = WorkoutDraft.currentVersion + 1
+        store.save(old)
+        XCTAssertTrue(ProfileHeaderModel(source: FakeSource(), draftStore: store).showsCard)
+    }
+
+    func testHeaderCountsLoadAndSurviveAFailedReload() async {
+        let source = FakeSource()
+        let me = Self.person(1, followers: 3)
+        source.profiles = [me.id: me]
+        let model = ProfileHeaderModel(source: source, draftStore: makeDraftStore())
+        XCTAssertNil(model.count(.followers))
+
+        await model.loadCounts(userID: me.id)
+        XCTAssertEqual(model.count(.followers), 3)
+        XCTAssertEqual(model.count(.following), 0)
+
+        source.error = URLError(.notConnectedToInternet)
+        await model.loadCounts(userID: me.id)
+        XCTAssertEqual(model.count(.followers), 3)
+    }
+
+    func testHeaderCountsNeverCarryOverToAnotherAccount() async {
+        let source = FakeSource()
+        let me = Self.person(1, followers: 3)
+        source.profiles = [me.id: me]
+        let model = ProfileHeaderModel(source: source, draftStore: makeDraftStore())
+        await model.loadCounts(userID: me.id)
+
+        source.error = URLError(.notConnectedToInternet)
+        await model.loadCounts(userID: Self.person(2).id)
+        XCTAssertNil(model.count(.followers))
+    }
+
     // MARK: - Someone's profile
 
     func testFollowWithApprovalOnShowsRequested() async {

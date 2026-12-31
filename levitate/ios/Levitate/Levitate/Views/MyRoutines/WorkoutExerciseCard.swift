@@ -76,11 +76,14 @@ struct ExerciseCard: View {
     }
 
     private var durationPlaceholder: String {
-        exercise.suggestedDuration.map { String($0) } ?? "Duration (s)"
+        exercise.suggestedDuration.map { String($0) }
+            ?? SessionLayout.fieldPlaceholder("Duration (s)", typeSize: dynamicTypeSize)
     }
 
     private var distancePlaceholder: String {
-        guard let dist = exercise.suggestedDistance else { return "Distance" }
+        guard let dist = exercise.suggestedDistance else {
+            return SessionLayout.fieldPlaceholder("Distance", typeSize: dynamicTypeSize)
+        }
         return dist.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(dist)) : String(dist)
     }
 
@@ -125,85 +128,104 @@ struct ExerciseCard: View {
         }
     }
 
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ExerciseTitle(name: exercise.title(switchedTo: selectedMovementName))
+            Text(setProgressText)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.Theme.accent)
+                .accessibilityIdentifier("setProgress")
+            if let side = exercise.laterality.sideName {
+                Text(side)
+                    .font(.caption.bold())
+                    .foregroundStyle(Color.Theme.accent)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var headerButtons: some View {
+        // A curated video is one tap away beside the name.
+        if let link = reference.watchLink, link.isVideo {
+            Link(destination: link.url) {
+                Image(systemName: link.systemImage)
+                    .font(.title3)
+                    .foregroundStyle(Color.Theme.accent)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(link.title)
+            .accessibilityIdentifier("watchVideoButton")
+        }
+        Menu {
+            Button { showNote = true } label: {
+                Label(noteText.isEmpty ? "Add Note" : "Edit Note", systemImage: "note.text")
+            }
+            if let link = reference.watchLink {
+                Link(destination: link.url) {
+                    Label(link.title, systemImage: link.systemImage)
+                }
+            }
+            Button { withAnimation { showsDetails.toggle() } } label: {
+                Label(showsDetails ? "Hide Form Cues" : "Form Cues & Video", systemImage: "info.circle")
+            }
+            if reference.pose != nil {
+                Button { showPosePreview = true } label: {
+                    Label("Show Pose", systemImage: "figure.strengthtraining.traditional")
+                }
+            }
+            Picker(selection: Binding(get: { exercise.laterality }, set: { onSetLaterality($0) })) {
+                ForEach(Laterality.allCases, id: \.self) { Text($0.accessibilityLabel).tag($0) }
+            } label: { Label("Sides", systemImage: "arrow.left.and.right") }
+            .pickerStyle(.menu)
+            if !injuries.isEmpty {
+                Button { onLogPain() } label: { Label("Log Pain", systemImage: "bolt.heart") }
+            }
+            if let onFlag {
+                Button { onFlag() } label: {
+                    Label("Flag exercise", systemImage: "flag")
+                }
+            }
+            if let onRemoveFromGroup {
+                Button { onRemoveFromGroup() } label: {
+                    Label(WorkoutGroupAuthoring.removeFromGroupTitle, systemImage: "rectangle.stack.badge.minus")
+                }
+            }
+            // Away from Add Note: a tap meant for one mustn't fold the card.
+            if let onCollapse {
+                Button { onCollapse() } label: { Label("Collapse", systemImage: "chevron.up") }
+            }
+            if canRemove {
+                Button(role: .destructive) { onRemoveExercise() } label: {
+                    Label("Remove Exercise", systemImage: "trash")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .frame(width: 44, height: 44)
+        }
+        .accessibilityLabel("Exercise actions")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // Header
-            HStack(alignment: .top) {
+            // Header. At accessibility sizes the name drops below the buttons,
+            // as in App Leads; beside them a long word had no room.
+            if SessionLayout.stacksControls(typeSize: dynamicTypeSize) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(exercise.title(switchedTo: selectedMovementName))
-                        .font(.title3.bold())
-                    Text(setProgressText)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.Theme.accent)
-                        .accessibilityIdentifier("setProgress")
-                    if let side = exercise.laterality.sideName {
-                        Text(side)
-                            .font(.caption.bold())
-                            .foregroundStyle(Color.Theme.accent)
+                    HStack {
+                        Spacer()
+                        headerButtons
                     }
+                    titleBlock
                 }
-                Spacer()
-                // A curated video is one tap away beside the name.
-                if let link = reference.watchLink, link.isVideo {
-                    Link(destination: link.url) {
-                        Image(systemName: link.systemImage)
-                            .font(.title3)
-                            .foregroundStyle(Color.Theme.accent)
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel(link.title)
-                    .accessibilityIdentifier("watchVideoButton")
+            } else {
+                HStack(alignment: .top) {
+                    titleBlock
+                    Spacer()
+                    headerButtons
                 }
-                Menu {
-                    Button { showNote = true } label: {
-                        Label(noteText.isEmpty ? "Add Note" : "Edit Note", systemImage: "note.text")
-                    }
-                    if let link = reference.watchLink {
-                        Link(destination: link.url) {
-                            Label(link.title, systemImage: link.systemImage)
-                        }
-                    }
-                    Button { withAnimation { showsDetails.toggle() } } label: {
-                        Label(showsDetails ? "Hide Form Cues" : "Form Cues & Video", systemImage: "info.circle")
-                    }
-                    if reference.pose != nil {
-                        Button { showPosePreview = true } label: {
-                            Label("Show Pose", systemImage: "figure.strengthtraining.traditional")
-                        }
-                    }
-                    Picker(selection: Binding(get: { exercise.laterality }, set: { onSetLaterality($0) })) {
-                        ForEach(Laterality.allCases, id: \.self) { Text($0.accessibilityLabel).tag($0) }
-                    } label: { Label("Sides", systemImage: "arrow.left.and.right") }
-                    .pickerStyle(.menu)
-                    if !injuries.isEmpty {
-                        Button { onLogPain() } label: { Label("Log Pain", systemImage: "bolt.heart") }
-                    }
-                    if let onFlag {
-                        Button { onFlag() } label: {
-                            Label("Flag exercise", systemImage: "flag")
-                        }
-                    }
-                    if let onRemoveFromGroup {
-                        Button { onRemoveFromGroup() } label: {
-                            Label(WorkoutGroupAuthoring.removeFromGroupTitle, systemImage: "rectangle.stack.badge.minus")
-                        }
-                    }
-                    // Away from Add Note: a tap meant for one mustn't fold the card.
-                    if let onCollapse {
-                        Button { onCollapse() } label: { Label("Collapse", systemImage: "chevron.up") }
-                    }
-                    if canRemove {
-                        Button(role: .destructive) { onRemoveExercise() } label: {
-                            Label("Remove Exercise", systemImage: "trash")
-                        }
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Exercise actions")
             }
 
             // Above the target, so the lift is chosen before its numbers are read.
@@ -267,35 +289,12 @@ struct ExerciseCard: View {
             // Input row
             inputRow
 
-            // Primary action (Log Set / Stop Early). Rest lives in its own pane below.
-            let actions = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-            actions {
-                Group {
-                    if activeTimerSeconds != nil, exercise.timedTarget == nil {
-                        Button(action: onStopTimerEarly) {
-                            Label("Done", systemImage: "checkmark.circle.fill")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                    } else if activeTimerSeconds != nil {
-                        Button(action: onStopTimerEarly) {
-                            Label("Stop Early", systemImage: "stop.circle.fill")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(Color.Theme.warning)
-                    } else {
-                        Button(action: onAddSet) {
-                            Text("Log Set \(logs.count + 1)")
-                                .font(.title3.bold())
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                        .accessibilityIdentifier("logSetButton")
-                    }
-                }
+            // Primary action (Log Set / Log Time / Stop Early). Rest lives in its own pane below.
+            if activeTimerSeconds == nil {
+                LogSetButton(action: onAddSet)
+                    .accessibilityIdentifier("logSetButton")
+            } else {
+                LogSetButton(kind: exercise.timedTarget == nil ? .time : .stopEarly, action: onStopTimerEarly)
             }
 
             // The note is edited from the ellipsis menu; once written it shows
@@ -305,7 +304,7 @@ struct ExerciseCard: View {
                     Label(noteText, systemImage: "note.text")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(SessionLayout.previewLineLimit(2, typeSize: dynamicTypeSize))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.plain)
@@ -410,20 +409,22 @@ struct ExerciseCard: View {
         let unit = exercise.distanceUnit ?? "m"
         return VStack(spacing: 6) {
             HStack(spacing: 8) {
-                Text("L").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
+                SideLabel("L")
                 TextField(distancePlaceholder, text: $input.distanceText)
                     .keyboardType(.decimalPad)
                     .textFieldStyle(.roundedBorder)
                     .focused(focus, equals: focusKey(.distance))
-                Text(unit).foregroundStyle(.secondary).frame(width: 32)
+                    .accessibilityLabel("Distance")
+                Text(unit).foregroundStyle(.secondary).fixedSize().frame(minWidth: 32)
             }
             HStack(spacing: 8) {
-                Text("R").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
+                SideLabel("R")
                 TextField(distancePlaceholder, text: $input.distanceRightText)
                     .keyboardType(.decimalPad)
                     .textFieldStyle(.roundedBorder)
                     .focused(focus, equals: focusKey(.distanceRight))
-                Text(unit).foregroundStyle(.secondary).frame(width: 32)
+                    .accessibilityLabel("Distance")
+                Text(unit).foregroundStyle(.secondary).fixedSize().frame(minWidth: 32)
             }
         }
     }
@@ -516,25 +517,34 @@ struct ExerciseCard: View {
     @ViewBuilder
     private func repsOnlyInput(isUnilateral: Bool) -> some View {
         if isUnilateral {
+            // At accessibility sizes the stepper drops below each side's field,
+            // as in App Leads; beside it the target had no width left.
+            let sideLayout = SessionLayout.stacksControls(typeSize: dynamicTypeSize)
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                : AnyLayout(HStackLayout(spacing: 8))
             VStack(spacing: 6) {
-                HStack(spacing: 8) {
-                    Text("L").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
-                    TextField(repsPlaceholder, text: $input.leftRow(.reps))
-                        .keyboardType(.numberPad)
-                        .textFieldStyle(.roundedBorder)
-                        .focused(focus, equals: focusKey(.reps))
-                        .accessibilityIdentifier("repsField")
-                    Text("reps").foregroundStyle(.secondary)
+                sideLayout {
+                    HStack(spacing: 8) {
+                        SideLabel("L")
+                        TextField(repsPlaceholder, text: $input.leftRow(.reps))
+                            .keyboardType(.numberPad)
+                            .textFieldStyle(.roundedBorder)
+                            .focused(focus, equals: focusKey(.reps))
+                            .accessibilityIdentifier("repsField")
+                        Text("reps").foregroundStyle(.secondary).fixedSize()
+                    }
                     QuickStepper(text: $input.leftRow(.reps), noun: "reps",
                                  step: Double(SetQuickFill.repsStep), side: "L")
                 }
-                HStack(spacing: 8) {
-                    Text("R").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
-                    TextField(repsPlaceholder, text: $input.rightRow(.reps))
-                        .keyboardType(.numberPad)
-                        .textFieldStyle(.roundedBorder)
-                        .focused(focus, equals: focusKey(.repsRight))
-                    Text("reps").foregroundStyle(.secondary)
+                sideLayout {
+                    HStack(spacing: 8) {
+                        SideLabel("R")
+                        TextField(repsPlaceholder, text: $input.rightRow(.reps))
+                            .keyboardType(.numberPad)
+                            .textFieldStyle(.roundedBorder)
+                            .focused(focus, equals: focusKey(.repsRight))
+                        Text("reps").foregroundStyle(.secondary).fixedSize()
+                    }
                     QuickStepper(text: $input.rightRow(.reps), noun: "reps",
                                  step: Double(SetQuickFill.repsStep), side: "R")
                 }
@@ -579,20 +589,22 @@ struct ExerciseCard: View {
                     // and the set logs once both sides are timed.
                     VStack(spacing: 6) {
                         HStack(spacing: 8) {
-                            Text("L").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
+                            SideLabel("L")
                             TextField(durationPlaceholder, text: $input.durationText)
                                 .keyboardType(.numberPad)
                                 .textFieldStyle(.roundedBorder)
                                 .focused(focus, equals: focusKey(.duration))
+                                .accessibilityLabel("Duration in seconds")
                             Text("s").foregroundStyle(.secondary)
                             sideTimerButton(.left)
                         }
                         HStack(spacing: 8) {
-                            Text("R").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 14)
+                            SideLabel("R")
                             TextField(durationPlaceholder, text: $input.durationRightText)
                                 .keyboardType(.numberPad)
                                 .textFieldStyle(.roundedBorder)
                                 .focused(focus, equals: focusKey(.durationRight))
+                                .accessibilityLabel("Duration in seconds")
                             Text("s").foregroundStyle(.secondary)
                             sideTimerButton(.right)
                         }
@@ -603,6 +615,7 @@ struct ExerciseCard: View {
                             .keyboardType(.numberPad)
                             .textFieldStyle(.roundedBorder)
                             .focused(focus, equals: focusKey(.duration))
+                            .accessibilityLabel("Duration in seconds")
                         if exercise.isTimed {
                             Button { onStartTimer() } label: {
                                 Image(systemName: "timer")
@@ -617,19 +630,10 @@ struct ExerciseCard: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(cardioModalityOptions, id: \.0) { option in
-                                Button {
+                                FilterChip(title: option.1, isSelected: cardioModality == option.0) {
                                     cardioModality = option.0
                                     onSelectCardioModality?(option.0)
-                                } label: {
-                                    Text(option.1)
-                                        .font(.subheadline)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 6)
-                                        .background(cardioModality == option.0 ? Color.Theme.accent : Color(.tertiarySystemFill))
-                                        .foregroundStyle(cardioModality == option.0 ? Color.Theme.onTint : Color.primary)
-                                        .clipShape(Capsule())
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
                         .padding(.vertical, 2)
@@ -650,6 +654,7 @@ struct ExerciseCard: View {
                                 .keyboardType(.numberPad)
                                 .textFieldStyle(.roundedBorder)
                                 .focused(focus, equals: focusKey(.duration))
+                                .accessibilityLabel("Duration in seconds")
                             if exercise.isTimed {
                                 Button { onStartTimer() } label: {
                                     Image(systemName: "timer")
@@ -669,9 +674,11 @@ struct ExerciseCard: View {
                             .keyboardType(.decimalPad)
                             .textFieldStyle(.roundedBorder)
                             .focused(focus, equals: focusKey(.distance))
+                            .accessibilityLabel("Distance")
                         Text(exercise.distanceUnit ?? "m")
                             .foregroundStyle(.secondary)
-                            .frame(width: 32)
+                            .fixedSize()
+                            .frame(minWidth: 32)
                     }
                 }
             default: // "set"
@@ -785,17 +792,18 @@ struct ExerciseCard: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         VStack(alignment: .leading, spacing: 6) {
             line {
-                Text("Target").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Target").font(Theme.TypeScale.supporting.weight(.semibold)).foregroundStyle(.secondary)
                 Text(targetText)
                     .font(.title2.bold().monospacedDigit())
                     .accessibilityIdentifier("setTarget")
             }
             if !recentSets.isEmpty {
                 let line = HStack(spacing: 6) {
-                    Text("Last time: " + lastTimeSummary)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    Text("\(Text("Last time:").font(Theme.TypeScale.supporting).foregroundStyle(.secondary)) \(lastTimeSummary)")
+                        .font(Theme.TypeScale.number)
+                        .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     if isBand, let set = lastTimeSet, let color = set.bandColor, !color.isEmpty {
                         Circle()
                             .fill(bandSwatchColor(brand: set.bandBrand ?? "Theraband", color: color))
@@ -893,15 +901,11 @@ struct ExerciseCard: View {
                 desc = set.durationSeconds.map { "\($0)s" } ?? "—"
             }
         case "distance":
-            if set.isUnilateral, let dr = set.distanceRight {
-                let unit = set.distanceUnit ?? exercise.distanceUnit ?? "m"
-                let ls = set.distance.map { "\($0) \(unit)" } ?? "—"
-                desc = "L \(ls) · R \(dr) \(unit)"
-            } else if let d = set.distance {
-                desc = "\(d) \(set.distanceUnit ?? exercise.distanceUnit ?? "m")"
-            } else {
-                desc = "—"
-            }
+            desc = SetSummary.distance(
+                set.distance,
+                right: set.isUnilateral ? set.distanceRight : nil,
+                unit: set.distanceUnit ?? exercise.distanceUnit ?? "m"
+            )
         default:
             if isBand {
                 let band = set.bandColor.isEmpty ? "—" : set.bandColor

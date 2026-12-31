@@ -12,12 +12,7 @@ enum GymPickerSelection {
 struct GymAvailabilityBadge: View {
 	let gymName: String
 	var body: some View {
-		Text("Not at \(gymName)")
-			.font(.caption2)
-			.foregroundStyle(.secondary)
-			.padding(.horizontal, 7)
-			.padding(.vertical, 3)
-			.background(Color.secondary.opacity(0.12), in: Capsule())
+		PillBadge(text: "Not at \(gymName)", color: .secondary)
 	}
 }
 

@@ -80,7 +80,7 @@ func TestUserBlockStore_SecondBlockNotifiesAdminsAndListsForReview(t *testing.T)
 	onceBlockedID := testutil.UserWithProfile(t, pool, "user")
 	adminID := testutil.UserWithProfile(t, pool, "admin")
 	if _, err := db.NewNotificationStore(pool).RegisterDevice(ctx, adminID,
-		"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", db.DeviceEnvironmentProduction); err != nil {
+		"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", db.DeviceEnvironmentProduction, nil); err != nil {
 		t.Fatal(err)
 	}
 	adminOutbox := func() []map[string]string {

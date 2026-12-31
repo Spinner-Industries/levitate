@@ -48,13 +48,11 @@ struct WorkoutDetailView: View {
         size.isAccessibilitySize
     }
 
-    /// The shape behind an exercise row's type and alternatives tags. A tag can
-    /// wrap at accessibility sizes, and a capsule's round ends then cut off the
-    /// first and last letters of its lines ("Sets & Rep"), so it squares
-    /// off there.
-    static func tagShape(at size: DynamicTypeSize) -> AnyShape {
-        size.isAccessibilitySize ? AnyShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                 : AnyShape(Capsule())
+    /// The navigation bar keeps its title to one line, which cuts a workout's name
+    /// to "QA 17 Worko…" at accessibility sizes, so the page opens with the name
+    /// there and the bar leaves it out.
+    static func showsNameInPage(at size: DynamicTypeSize) -> Bool {
+        size.isAccessibilitySize
     }
 
     /// The Exercise Rest sheet's fixed height clips its field and footer at
@@ -182,6 +180,10 @@ struct WorkoutDetailView: View {
         editPermission == "full" && (detail?.isOwned(by: userSession.profile?.id) ?? true)
     }
     private var displayName: String { detail?.name ?? initialName }
+    /// Only the loaded page shows the name itself; until then the bar keeps it.
+    private var removedBarItem: ToolbarDefaultItemKind? {
+        detail != nil && Self.showsNameInPage(at: dynamicTypeSize) ? .title : nil
+    }
     private var sessionDefaultMode: String { detail?.defaultSessionMode ?? initialWorkout?.defaultSessionMode ?? "youLead" }
     private var detailRootId: String { detail?.rootId ?? initialWorkout?.rootId ?? "" }
     private var lastUsedChoice: StartChoice? { SessionModeMemory.lastUsed(rootId: detailRootId) }
@@ -211,6 +213,11 @@ struct WorkoutDetailView: View {
     @State private var showDeleteConfirm = false
     @State private var archiveRequest: ArchiveRequest?
     @State private var restoreError: Error?
+    @State private var removeExerciseError: Error?
+    @State private var removeGroupError: Error?
+    /// Groups whose delete is still running, so a second tap doesn't fail on
+    /// one that is already gone.
+    @State private var removingGroupIDs: Set<String> = []
     @State private var exerciseToEdit: WorkoutExercise?
     @State private var sessionLaunch: WorkoutSessionLaunch?
     @State private var showModeSelection = false
@@ -440,6 +447,8 @@ struct WorkoutDetailView: View {
                 dismiss()
             }
             .errorAlert("Couldn't Restore Workout", error: $restoreError)
+            .errorAlert("Couldn't Remove Exercise", error: $removeExerciseError)
+            .errorAlert("Couldn't Remove Group", error: $removeGroupError)
             .confirmationDialog("Prepend Rotator Cuff Warm-Up?", isPresented: $showPrependWarmupConfirm, titleVisibility: .visible) {
                 Button("Prepend Warm-Up") { prependWarmup() }
                 Button("Cancel", role: .cancel) {}
@@ -578,6 +587,7 @@ struct WorkoutDetailView: View {
         .navigationTitle(displayName)
         .bugReportToolbarItem()
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(removing: removedBarItem)
         .safeAreaInset(edge: .top) {
             if let guideUserID {
                 FirstWorkoutGuideStrip(userID: guideUserID, workoutRootID: detailRootId)
@@ -790,21 +800,32 @@ struct WorkoutDetailView: View {
     @ViewBuilder
     private func exerciseList(_ detail: WorkoutDetail) -> some View {
         if detail.exercises.isEmpty && detail.supersets.isEmpty {
-            VStack(spacing: 16) {
-                Spacer()
-                Image(systemName: "plus.circle")
-                    .resizable().scaledToFit()
-                    .frame(width: 48, height: 48)
-                    .foregroundStyle(.secondary)
-                Text("No exercises yet")
-                    .font(.title3.bold())
-                Text("Tap + to add your first exercise.")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                Spacer()
+            if Self.showsNameInPage(at: dynamicTypeSize) {
+                // Scrolls, so a long name can't squeeze the text below it.
+                ScrollView {
+                    VStack(spacing: 16) {
+                        Self.nameHeader(detail.name)
+                        noExercisesMessage
+                    }
+                    .padding()
+                }
+            } else {
+                VStack(spacing: 16) {
+                    Spacer()
+                    noExercisesMessage
+                    Spacer()
+                }
+                .padding()
             }
-            .padding()
         } else {
             List {
+                if Self.showsNameInPage(at: dynamicTypeSize) {
+                    Section {
+                        Self.nameHeader(detail.name)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
                 if scheduledWorkout != nil {
                     scheduledSection
                 }
@@ -846,8 +867,6 @@ struct WorkoutDetailView: View {
                             .foregroundStyle(.secondary)
                     }
                 } header: { Text("Details") }
-
-                MuscleDiagramSection(movements: movements)
 
                 if !EngineSuggestion.showable(suggestions).isEmpty {
                     Section {
@@ -908,6 +927,9 @@ struct WorkoutDetailView: View {
                         }
                     }
                 }
+
+                // Last, so the exercises are on screen when the workout opens.
+                MuscleDiagramSection(movements: movements)
             }
             .listStyle(.insetGrouped)
             .environment(\.editMode, isReordering ? .constant(.active) : .constant(.inactive))
@@ -916,6 +938,28 @@ struct WorkoutDetailView: View {
                 movements = Movement.ordered(await MovementCache.shared.movements(ids: Set(ids)), by: ids)
             }
         }
+    }
+
+    /// The workout's name in the page, wrapping to as many lines as it needs.
+    static func nameHeader(_ name: String) -> some View {
+        Text(name)
+            .font(.title2.bold())
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("workoutName")
+    }
+
+    @ViewBuilder
+    private var noExercisesMessage: some View {
+        Image(systemName: "plus.circle")
+            .resizable().scaledToFit()
+            .frame(width: 48, height: 48)
+            .foregroundStyle(.secondary)
+        Text("No exercises yet")
+            .font(.title3.bold())
+        Text("Tap + to add your first exercise.")
+            .font(.subheadline).foregroundStyle(.secondary)
     }
 
     // Schedule context header — date, week/day, notes, and completion status. Only
@@ -1036,7 +1080,7 @@ struct WorkoutDetailView: View {
                     restEditTarget = .exercise(exercise, defaultRest: defaultRest)
                 }
             } label: {
-                restTimerChipView(
+                Self.restTimerChipView(
                     seconds: exercise.restDuration ?? defaultRest,
                     label: exercise.restDuration != nil ? nil : "default"
                 )
@@ -1109,25 +1153,12 @@ struct WorkoutDetailView: View {
         }
     }
 
-    private func restTimerChipView(seconds: Int, label: String? = nil) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: "timer")
-                .font(.caption2)
-            if let label {
-                Text("\(seconds)s rest (\(label))")
-                    .font(.caption2.monospacedDigit())
-            } else {
-                Text("\(seconds)s rest")
-                    .font(.caption2.monospacedDigit())
-            }
-        }
-        // Secondary, not tertiary: tertiary on the chip's faint fill all but
-        // disappears in dark mode.
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(Color.secondary.opacity(0.08))
-        .clipShape(Capsule())
+    /// Takes the height its text needs, so at accessibility sizes the chip wraps
+    /// where the list row squeezed it to "60s rest (def…".
+    static func restTimerChipView(seconds: Int, label: String? = nil) -> some View {
+        PillBadge(text: "\(seconds)s rest" + (label.map { " (\($0))" } ?? ""), color: .secondary, systemImage: "timer")
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var afterRoundLabel: some View {
@@ -1197,7 +1228,7 @@ struct WorkoutDetailView: View {
             } else {
                 if superset.setupSec > 0 {
                     // The setup countdown before the first exercise (display only — edit via header).
-                    restTimerChipView(seconds: superset.setupSec, label: "setup")
+                    Self.restTimerChipView(seconds: superset.setupSec, label: "setup")
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 4)
                         .padding(.horizontal, 12)
@@ -1206,7 +1237,7 @@ struct WorkoutDetailView: View {
                 ForEach(Array(exercises.enumerated()), id: \.element.id) { index, exercise in
                     if index > 0 {
                         // Rest timer between exercises within the superset (display only — edit via header).
-                        restTimerChipView(seconds: superset.restBetweenExercisesSec)
+                        Self.restTimerChipView(seconds: superset.restBetweenExercisesSec)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4)
                             .padding(.horizontal, 12)
@@ -1266,13 +1297,13 @@ struct WorkoutDetailView: View {
             // fit at full width.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) {
-                    restTimerChipView(seconds: superset.restAfterRoundSec)
+                    Self.restTimerChipView(seconds: superset.restAfterRoundSec)
                         .fixedSize()
                     afterRoundLabel
                         .fixedSize()
                 }
                 VStack(spacing: 2) {
-                    restTimerChipView(seconds: superset.restAfterRoundSec)
+                    Self.restTimerChipView(seconds: superset.restAfterRoundSec)
                     afterRoundLabel
                 }
             }
@@ -1389,22 +1420,12 @@ struct WorkoutDetailView: View {
     @ViewBuilder
     private func supersetHeaderCapsules(_ superset: Superset) -> some View {
         if superset.rounds > 1 {
-            Text("\(superset.rounds) rounds")
-                .font(.caption)
+            PillBadge(text: "\(superset.rounds) rounds", color: Color.Theme.accent)
                 .fixedSize()
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Color.Theme.accent.opacity(0.15))
-                .foregroundStyle(Color.Theme.accent)
-                .clipShape(Capsule())
         }
         if superset.isOptional {
-            Text("Optional")
-                .font(.caption)
+            PillBadge(text: "Optional", color: .secondary)
                 .fixedSize()
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Color.secondary.opacity(0.15))
-                .foregroundStyle(.secondary)
-                .clipShape(Capsule())
         }
     }
 
@@ -1433,46 +1454,46 @@ struct WorkoutDetailView: View {
         .foregroundStyle(.secondary)
     }
 
+    /// The shared list row, with the exercise's alternatives, targets and slot
+    /// choices below it: the set table needs the row's full width, and a target
+    /// is a number to act on, not the row's secondary text.
     private func exerciseRow(_ exercise: WorkoutExercise) -> some View {
-        HStack(spacing: 10) {
-            if exercise.hasPhoto,
-               let url = URL(string: AuthKit.config.apiBaseURL + "/workout-exercises/\(exercise.id)/photo") {
-                AuthenticatedAsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Color.secondary.opacity(0.15)
-                        .overlay(Image(systemName: "photo").font(.caption).foregroundStyle(.secondary))
-                }
-                .frame(width: 44, height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+        VStack(alignment: .leading, spacing: 3) {
+            ListRow(exercise.displayName) {
+                exercisePicture(exercise)
+            } badges: {
+                lateralityIcon(exercise.laterality)
+                PillBadge(text: exercise.exerciseTypeLabel, color: Color.Theme.accent)
             }
+            if let alternativesTag = exercise.alternativesTag {
+                PillBadge(text: alternativesTag, color: .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let perSets = exercise.sets, !perSets.isEmpty {
+                SuggestedSetsView(sets: perSets, compact: true)
+            } else if !exercise.summaryLine.isEmpty {
+                Text(exercise.summaryLine).font(Theme.TypeScale.number)
+            }
+            if exercise.isSlot {
+                movementSlotSummary(exercise)
+            }
+        }
+    }
 
-            VStack(alignment: .leading, spacing: 3) {
-                // At accessibility sizes the capsules move below the name, which
-                // otherwise wraps a letter or two per line beside them.
-                if Self.stacksRowParts(at: dynamicTypeSize) {
-                    Text(exercise.displayName).font(.body)
-                    VStack(alignment: .leading, spacing: 4) {
-                        lateralityIcon(exercise.laterality)
-                        exerciseCapsules(exercise)
-                    }
-                } else {
-                    HStack {
-                        Text(exercise.displayName).font(.body)
-                        Spacer()
-                        lateralityIcon(exercise.laterality)
-                        exerciseCapsules(exercise)
-                    }
-                }
-                if let perSets = exercise.sets, !perSets.isEmpty {
-                    SuggestedSetsView(sets: perSets, compact: true)
-                } else if !exercise.summaryLine.isEmpty {
-                    Text(exercise.summaryLine).font(.caption).foregroundStyle(.secondary)
-                }
-                if exercise.isSlot {
-                    movementSlotSummary(exercise)
-                }
+    /// The exercise's photo, else its icon or figure.
+    @ViewBuilder
+    private func exercisePicture(_ exercise: WorkoutExercise) -> some View {
+        if exercise.hasPhoto,
+           let url = URL(string: AuthKit.config.apiBaseURL + "/workout-exercises/\(exercise.id)/photo") {
+            AuthenticatedAsyncImage(url: url) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                ExerciseIconView(exercise: exercise)
             }
+            .frame(width: AvatarSize.listRow.points, height: AvatarSize.listRow.points)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
+        } else {
+            ExerciseIconView(exercise: exercise)
         }
     }
 
@@ -1487,33 +1508,12 @@ struct WorkoutDetailView: View {
             .accessibilityIdentifier("exerciseRowLaterality")
     }
 
-    @ViewBuilder
-    private func exerciseCapsules(_ exercise: WorkoutExercise) -> some View {
-        Text(exercise.exerciseTypeLabel)
-            .font(.caption)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Color.Theme.accent.opacity(0.12))
-            .foregroundStyle(Color.Theme.accent)
-            .clipShape(Self.tagShape(at: dynamicTypeSize))
-        if let alternativesTag = exercise.alternativesTag {
-            Text(alternativesTag)
-                .font(.caption)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Color.secondary.opacity(0.12))
-                .foregroundStyle(Color.secondary)
-                .clipShape(Self.tagShape(at: dynamicTypeSize))
-        }
-    }
-
     /// A slot's per-equipment loads and how many exercises it hides.
     @ViewBuilder
     private func movementSlotSummary(_ exercise: WorkoutExercise) -> some View {
         if let loads = MovementSlotDisplay.loadsSummary(exercise.sets ?? []) {
             Label(loads, systemImage: "scalemass")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(Theme.TypeScale.number)
         }
         if let hidden = exercise.excludedExerciseIds, !hidden.isEmpty {
             Label(exercise.isFamilySlot ? FamilySlotCopy.hidden(hidden.count)
@@ -1642,22 +1642,50 @@ struct WorkoutDetailView: View {
         }
     }
 
+    /// The exercise goes at once, and comes back where it was if the API
+    /// doesn't delete it.
     private func deleteExercise(_ exercise: WorkoutExercise) {
-        detail?.exercises.removeAll { $0.id == exercise.id }
+        let workoutId = currentWorkoutId
+        guard var remaining = detail?.exercises,
+              let removal = WorkoutExerciseRemoval(of: exercise.id, from: &remaining) else { return }
+        detail?.exercises = remaining
         Task {
-            try? await APIClient.shared.deleteWorkoutExercise(
-                workoutId: currentWorkoutId, exerciseId: exercise.id
-            )
+            do {
+                try await APIClient.shared.deleteWorkoutExercise(workoutId: workoutId, exerciseId: exercise.id)
+            } catch {
+                // Another version's exercises have ids of their own.
+                if detail?.id == workoutId, var exercises = detail?.exercises {
+                    removal.undo(in: &exercises)
+                    detail?.exercises = exercises
+                }
+                if await loadedReplacement(of: workoutId, after: error) { return }
+                removeExerciseError = error
+            }
         }
     }
 
     private func deleteSuperset(_ superset: Superset) {
+        let workoutId = currentWorkoutId
+        guard removingGroupIDs.insert(superset.id).inserted else { return }
         Task {
-            try? await APIClient.shared.deleteSuperset(
-                workoutId: currentWorkoutId, supersetId: superset.id
-            )
-            await load()
+            defer { removingGroupIDs.remove(superset.id) }
+            do {
+                try await APIClient.shared.deleteSuperset(workoutId: workoutId, supersetId: superset.id)
+                await load()
+            } catch {
+                if await loadedReplacement(of: workoutId, after: error) { return }
+                removeGroupError = error
+            }
         }
+    }
+
+    /// Whether `error` is a delete refused because a newer version replaced
+    /// the workout; if so the newest is loaded, with the notice saying so.
+    private func loadedReplacement(of workoutId: String, after error: Error) async -> Bool {
+        guard let latest = await APIClient.shared.replacedWorkoutVersion(of: workoutId, after: error) else { return false }
+        workoutReplaced(latest)
+        reloadReplacedVersion()
+        return true
     }
 
     private func cloneWorkout() {
@@ -1781,7 +1809,8 @@ struct WorkoutDetailView: View {
         let sessions: [Bool] = [sessionLaunch != nil, showTogether]
         let dialogs: [Bool] = [showModeSelection, showDeleteConfirm, showPrependWarmupConfirm, showAdaptiveConfirm,
                                archiveRequest != nil]
-        let alerts: [Bool] = [restoreError != nil, cloneSuccess, showVersionReplaced, cloneError != nil,
+        let alerts: [Bool] = [restoreError != nil, removeExerciseError != nil, removeGroupError != nil,
+                              cloneSuccess, showVersionReplaced, cloneError != nil,
                               supersetActionError != nil, combineError != nil, prependWarmupError != nil,
                               adaptiveCopyCreated, adaptiveError != nil, flagSuccess]
         return (sheets + sessions + dialogs + alerts).contains(true)
@@ -2298,9 +2327,9 @@ struct SuggestedSetsView: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// The columns are fixed widths sized for standard text; at accessibility
-    /// sizes "Tempo" and a rep range no longer fit them, so each set becomes
-    /// one wrapping line instead.
+    /// The columns are as wide as their values. At accessibility sizes they
+    /// don't fit a phone, so each set becomes one wrapping line instead, as it
+    /// does at a standard size when a long value makes the table too wide.
     static func usesColumns(at size: DynamicTypeSize) -> Bool {
         !size.isAccessibilitySize
     }
@@ -2329,50 +2358,57 @@ struct SuggestedSetsView: View {
         VStack(alignment: .leading, spacing: 4) {
             if !compact {
                 Label("Suggested", systemImage: "sparkles")
-                    .font(.caption.bold())
+                    .font(Theme.TypeScale.supporting.bold())
                     .foregroundStyle(.secondary)
             }
 
             if Self.usesColumns(at: dynamicTypeSize) {
-                columns
-            } else {
-                ForEach(sets) { set in
-                    Text(Self.line(for: set, primaryHeader: primaryHeader))
-                        .font(.caption)
-                        .foregroundStyle(set.setType == "warmup" ? Color.Theme.warning : Color.primary)
+                ViewThatFits(in: .horizontal) {
+                    columns
+                    lines
                 }
+            } else {
+                lines
             }
         }
     }
 
-    @ViewBuilder
-    private var columns: some View {
-        HStack(spacing: 0) {
-            Text("Set").frame(width: 28, alignment: .leading)
-            Text(primaryHeader).frame(width: 56, alignment: .leading)
-            Text("Tempo").frame(width: 56, alignment: .leading)
-            Text("RIR").frame(width: 48, alignment: .leading)
-            Spacer()
-        }
-        .font(.caption2.bold())
-        .foregroundStyle(.secondary)
-
-        ForEach(sets) { set in
-            HStack(spacing: 0) {
-                Text("\(set.setIndex)").frame(width: 28, alignment: .leading)
-                Text(set.prescriptionLabel).frame(width: 56, alignment: .leading)
-                Text(set.tempo ?? "—").frame(width: 56, alignment: .leading)
-                Text(set.rirLabel).frame(width: 48, alignment: .leading)
-                if let load = set.targetWeightLabel {
-                    Text(load).padding(.trailing, 6)
-                }
-                if let hint = set.weightHint, !hint.isEmpty {
-                    Text(hint).foregroundStyle(.secondary)
-                }
-                Spacer()
+    private var lines: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(sets) { set in
+                Text(Self.line(for: set, primaryHeader: primaryHeader))
+                    .font(Theme.TypeScale.number)
+                    .foregroundStyle(set.setType == "warmup" ? Color.Theme.warning : Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .font(.caption)
-            .foregroundStyle(set.setType == "warmup" ? Color.Theme.warning : Color.primary)
+        }
+    }
+
+    private var columns: some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+            GridRow {
+                Text("Set")
+                Text(primaryHeader)
+                Text("Tempo")
+                Text("RIR")
+            }
+            .font(Theme.TypeScale.supporting.bold())
+            .foregroundStyle(.secondary)
+
+            ForEach(sets) { set in
+                GridRow {
+                    Text("\(set.setIndex)")
+                    Text(set.prescriptionLabel)
+                    Text(set.tempo ?? "—")
+                    Text(set.rirLabel)
+                    HStack(spacing: 6) {
+                        if let load = set.targetWeightLabel { Text(load) }
+                        if let hint = set.weightHint, !hint.isEmpty { Text(hint) }
+                    }
+                }
+                .font(Theme.TypeScale.number)
+                .foregroundStyle(set.setType == "warmup" ? Color.Theme.warning : Color.primary)
+            }
         }
     }
 

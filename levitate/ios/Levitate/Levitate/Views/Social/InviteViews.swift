@@ -61,7 +61,7 @@ struct InviteRedeemedView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
-                ProfileAvatarView(userID: redeemed.inviter.id, version: redeemed.inviter.avatarUpdatedAt, size: 96)
+                ProfileAvatarView(userID: redeemed.inviter.id, version: redeemed.inviter.avatarUpdatedAt, size: .header)
                 Text("You're connected")
                     .font(.title2.bold())
                     .accessibilityIdentifier("inviteRedeemedTitle")

@@ -212,6 +212,109 @@ final class ScreenTipsTests: XCTestCase {
         }
     }
 
+    func testHomesTipIsDueUnlessTipKitSettlesOnUsed() async {
+        let available = await HomeThisWeekTip.isDue(in: defaults) { .available }
+        XCTAssertTrue(available)
+        let used = await HomeThisWeekTip.isDue(in: defaults) { .invalidated(.actionPerformed) }
+        XCTAssertFalse(used)
+        let pending = await HomeThisWeekTip.isDue(in: defaults) { .pending }
+        XCTAssertTrue(pending, "a fresh install's tip can stay pending")
+    }
+
+    func testHomesTipWaitsForAPendingStatusToSettle() async {
+        // A dismissed tip early in a relaunch.
+        var reads = 0
+        let isDue = await HomeThisWeekTip.isDue(in: defaults) {
+            reads += 1
+            return reads < 5 ? .pending : .invalidated(.tipClosed)
+        }
+        XCTAssertFalse(isDue, "Home would scroll for a dismissed tip")
+        XCTAssertEqual(reads, 5)
+    }
+
+    /// On a fresh install's first launch TipKit may call the tip pending for
+    /// as long as the app runs, closed or not.
+    func testHomesTipIsNotDueOnceClosedOrUsedWhateverTipKitSays() async {
+        for closes in [true, false] {
+            // Ids TipKit's store on this simulator has never seen.
+            defaults.set(Int.random(in: 1_000_000..<1_000_000_000), forKey: ScreenTips.generationKey)
+            let before = await HomeThisWeekTip.isDue(in: defaults) { .available }
+            XCTAssertTrue(before)
+
+            if closes {
+                HomeThisWeekTip.closed(in: defaults)
+            } else {
+                HomeThisWeekTip.used(in: defaults)
+            }
+            for status in [Tips.Status.pending, .available] {
+                let after = await HomeThisWeekTip.isDue(in: defaults) { status }
+                XCTAssertFalse(after, "a finished tip is due while TipKit says \(status)")
+            }
+
+            ScreenTips.showAgain(in: defaults)
+            let again = await HomeThisWeekTip.isDue(in: defaults) { .available }
+            XCTAssertTrue(again, "Show Tips Again does not bring it back")
+        }
+    }
+
+    func testTipKitIsSetUpUnlessATestLeavesItOut() {
+        XCTAssertTrue(ScreenTips.configuresTipKit(environment: [:]))
+        XCTAssertFalse(ScreenTips.configuresTipKit(environment: [ScreenTips.withoutTipKitEnvironmentKey: "1"]))
+    }
+
+    func testHomesTipWaitsForItsCards() async {
+        var reads = 0
+        await ScreenTips.wait(atMost: .seconds(60)) {
+            reads += 1
+            return reads == 3
+        }
+        XCTAssertEqual(reads, 3)
+    }
+
+    func testHomesTipStopsWaitingForACardThatNeverLoads() async {
+        let started = ContinuousClock.now
+        await ScreenTips.wait(atMost: .milliseconds(300)) { false }
+        XCTAssertGreaterThanOrEqual(ContinuousClock.now - started, .milliseconds(300))
+    }
+
+    func testHomesTipStopsWaitingWhenTheVisitEnds() async {
+        let started = ContinuousClock.now
+        let visit = Task { await ScreenTips.wait(atMost: .seconds(60)) { false } }
+        visit.cancel()
+        await visit.value
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(30))
+    }
+
+    func testHomesScrollWaitsForTheTipToHoldStill() async {
+        var reads = 0
+        // Moves for its first five reads, then stays put.
+        await ScreenTips.settle(for: .milliseconds(200), atMost: .seconds(60)) {
+            reads += 1
+            return min(reads, 5)
+        }
+        XCTAssertGreaterThan(reads, 5, "it did not wait for the tip to stop")
+    }
+
+    /// A tip that never stops moving would otherwise hold the scroll off for good.
+    func testHomesScrollStopsWaitingForATipThatNeverHoldsStill() async {
+        var reads = 0
+        let started = ContinuousClock.now
+        await ScreenTips.settle(for: .seconds(30), atMost: .milliseconds(300)) {
+            reads += 1
+            return reads
+        }
+        XCTAssertGreaterThanOrEqual(ContinuousClock.now - started, .milliseconds(300))
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(20))
+    }
+
+    func testHomesScrollStopsWaitingWhenTheVisitEnds() async {
+        let started = ContinuousClock.now
+        let visit = Task { await ScreenTips.settle(for: .seconds(60), atMost: .seconds(60)) { 0 } }
+        visit.cancel()
+        await visit.value
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(30))
+    }
+
     func testTrainsTipIsOfferedUntilUsedAndAgainAfterShowAgain() async {
         // Ids TipKit's store on this simulator has never seen.
         defaults.set(Int.random(in: 1_000_000..<1_000_000_000), forKey: ScreenTips.generationKey)

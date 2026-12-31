@@ -30,6 +30,7 @@ struct StartProgressionSheet: View {
     @State private var errorMessage: String?
     @State private var createdEnrollment: ProgressionEnrollment?
     @State private var showEnrollmentView = false
+    @State private var hasLeftProgram = false
 
     private static let dateFormatter: DateFormatter = {
         let f = DateFormatter()
@@ -44,13 +45,7 @@ struct StartProgressionSheet: View {
                     Text(progression.name)
                         .foregroundStyle(.secondary)
                     HStack(spacing: 8) {
-                        Text(progression.categoryLabel)
-                            .font(.caption)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2)
-                            .background(Color.Theme.accent.opacity(0.1))
-                            .foregroundStyle(Color.Theme.accent)
-                            .clipShape(Capsule())
+                        PillBadge(text: progression.categoryLabel, color: Color.Theme.accent)
                         Text(progression.difficulty)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -97,17 +92,23 @@ struct StartProgressionSheet: View {
                     ProgressionEnrollmentView(
                         progression: progression,
                         enrollment: enrollment,
-                        onDeleted: { _ in dismiss() }
+                        onDeleted: { _ in
+                            hasLeftProgram = true
+                            dismiss()
+                        }
                     )
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
-                            Button("Done") {
-                                onEnrolled(enrollment)
-                                dismiss()
-                            }
+                            Button("Done") { dismiss() }
                         }
                     }
                 }
+            }
+        }
+        // Reported here, not from Done: swiping the sheet away keeps the program too.
+        .onDisappear {
+            if let createdEnrollment, scheduleFirstWeek == nil, !hasLeftProgram {
+                onEnrolled(createdEnrollment)
             }
         }
     }

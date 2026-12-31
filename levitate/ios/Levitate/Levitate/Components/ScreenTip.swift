@@ -2,7 +2,10 @@ import SwiftUI
 import TipKit
 import UIKit
 
-/// Home's tip, on the This Week header's + button.
+/// Home's tip, under the This Week header and its + button. Home lays it out
+/// as a card of its own (`HomeTipCard`) and keeps its dismissal in
+/// `ScreenTips`: on a fresh install's first launch TipKit can call it pending
+/// the whole time, and shows nothing until a tip is available.
 struct HomeThisWeekTip: Tip {
     let id: String
 
@@ -15,9 +18,39 @@ struct HomeThisWeekTip: Tip {
         Text("A This Week entry takes how many times a week to do a workout and, if you like, the weekdays to do it on.")
     }
 
+    /// Whether the tip has yet to be closed or used. TipKit alone knows of a
+    /// dismissal from before `ScreenTips` kept it. Early in a launch it can
+    /// call any tip pending, a dismissed one too, so this gives it three
+    /// seconds to settle. One still pending then is due: should an older
+    /// dismissal stay pending too, the tip shows once more, and closing it
+    /// then records it.
+    static func isDue(in defaults: UserDefaults = .standard,
+                      status: () -> Tips.Status = { HomeThisWeekTip().status }) async -> Bool {
+        guard defaults.string(forKey: ScreenTips.finishedHomeTipKey) != ScreenTips.tipID(.home, in: defaults) else { return false }
+        for _ in 0..<30 {
+            switch status() {
+            case .available: return true
+            case .invalidated: return false
+            default: try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        return true
+    }
+
     /// The user tapped + or an entry's Edit days: they don't need it.
-    static func used() {
-        HomeThisWeekTip().invalidate(reason: .actionPerformed)
+    static func used(in defaults: UserDefaults = .standard) {
+        finish(.actionPerformed, in: defaults)
+    }
+
+    /// The tip's Close was tapped.
+    static func closed(in defaults: UserDefaults = .standard) {
+        finish(.tipClosed, in: defaults)
+    }
+
+    private static func finish(_ reason: Tips.InvalidationReason, in defaults: UserDefaults) {
+        let tip = HomeThisWeekTip(defaults: defaults)
+        defaults.set(tip.id, forKey: ScreenTips.finishedHomeTipKey)
+        tip.invalidate(reason: reason)
     }
 }
 
@@ -124,29 +157,84 @@ struct IntegrationsConnectTip: Tip {
     }
 }
 
-/// The room Home's tip has under the This Week header. A tip's popover dims
-/// and blocks the screen, so the header has to be in place before it shows.
+/// Where the This Week header and Home's tip under it are on screen.
 struct TipSpace: Equatable {
     enum Placement: Equatable {
-        case show
+        case stay
         case scroll(to: UnitPoint)
     }
 
     /// The screen between the navigation bar and the tab bar.
     var viewport = CGRect.zero
-    /// The control's row, in the same coordinates; zero until it is laid out.
-    var header = CGRect.zero
-    var hasScrolled = false
+    /// The header and the tip, in the same coordinates; zero until they are laid out.
+    var tip = CGRect.zero
+    /// The user is scrolling now; Home doesn't move under their finger.
+    var isUserScrolling = false
 
-    /// Shows a tip that needs `room` under the header where it is, or else
-    /// scrolls once: to the middle, or to the top for a tip too tall for that.
-    func placement(room: CGFloat) -> Placement? {
-        guard viewport.height > 0, header.height > 0 else { return nil }
-        // Scrolled away again by the user: the tip waits for its button.
-        if hasScrolled { return viewport.intersects(header) ? .show : nil }
-        let isBelowTheTop = header.minY >= viewport.minY - 1
-        if isBelowTheTop && viewport.maxY - header.maxY >= room { return .show }
-        return .scroll(to: (viewport.height - header.height) / 2 >= room ? .center : .top)
+    /// Home stays put for a tip wholly on screen, or else scrolls it to the
+    /// middle, or its header to the top when it is taller than the screen.
+    var placement: Placement? {
+        guard viewport.height > 0, tip.height > 0, !isUserScrolling else { return nil }
+        if tip.minY >= viewport.minY - 1 && tip.maxY <= viewport.maxY { return .stay }
+        return .scroll(to: tip.height <= viewport.height ? .center : .top)
+    }
+}
+
+/// Home's tip as TipKit lays one out: the title, the message and Close, under
+/// an arrow that points up at the + at the trailing end of the row above.
+struct HomeTipCard: View {
+    let tip: HomeThisWeekTip
+    let onClose: () -> Void
+    /// From the card's trailing edge, so that the arrow is centred under +.
+    @ScaledMetric(relativeTo: .body) private var arrowInset: CGFloat = 10
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            TipArrow()
+                .fill(CardStyle.emphasised().stroke)
+                .frame(width: 16, height: 8)
+                .padding(.trailing, arrowInset)
+                .accessibilityHidden(true)
+            content
+                .cardStyle(.emphasised())
+        }
+        // Past the row's end, to leave the card's corner room beside the arrow.
+        .padding(.horizontal, -Theme.Spacing.small)
+    }
+
+    private var content: some View {
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                tip.title
+                    .font(.headline)
+                tip.message
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding([.vertical, .leading], 16)
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close")
+        }
+    }
+}
+
+private struct TipArrow: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
+        }
     }
 }
 
@@ -183,6 +271,10 @@ extension View {
 /// screen: `onAppear` comes before a tab's navigation bar is back in the
 /// window, too early for a tip on a bar button.
 struct ScreenDidAppearReader: UIViewControllerRepresentable {
+    /// `UI_TEST_WITHOUT_DID_APPEAR=1` never runs `perform`, for a test of what
+    /// a screen does without it.
+    static let isMissed = ProcessInfo.processInfo.environment["UI_TEST_WITHOUT_DID_APPEAR"] == "1"
+
     let perform: () -> Void
 
     func makeUIViewController(context: Context) -> ReaderController {
@@ -201,7 +293,7 @@ struct ScreenDidAppearReader: UIViewControllerRepresentable {
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-            perform?()
+            if !ScreenDidAppearReader.isMissed { perform?() }
         }
     }
 }

@@ -67,7 +67,7 @@ func validateChoiceAssignment(ctx context.Context, tx pgx.Tx, groupID *string, i
 	}
 	var kind string
 	if err := tx.QueryRow(ctx, `SELECT group_kind FROM workout_supersets WHERE id=$1 FOR UPDATE`, *groupID).Scan(&kind); err != nil {
-		return err
+		return missingReference(err)
 	}
 	if kind == "choice" && isOptional {
 		return ErrChoiceGroupOptionalExercise
@@ -544,7 +544,7 @@ func resolveWorkoutSection(ctx context.Context, tx pgx.Tx, workoutID, legacyName
 		err := tx.QueryRow(ctx, `
 			SELECT id, lower(name) FROM workout_sections
 			WHERE workout_id=$1 AND id=$2`, workoutID, *sectionID).Scan(&id, &canonicalName)
-		return id, canonicalName, err
+		return id, canonicalName, missingReference(err)
 	}
 	if legacyName == "" {
 		legacyName = "main"

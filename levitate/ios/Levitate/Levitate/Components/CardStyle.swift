@@ -90,7 +90,7 @@ struct SectionHeader: View {
 
     var body: some View {
         Label(title, systemImage: systemImage)
-            .font(.headline)
+            .font(Theme.TypeScale.sectionHeader)
             .foregroundStyle(.primary)
             .textCase(nil)
             .accessibilityAddTraits(.isHeader)

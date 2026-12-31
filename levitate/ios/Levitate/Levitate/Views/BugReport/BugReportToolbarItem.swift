@@ -24,7 +24,7 @@ private struct BugReportToolbarItem: ViewModifier {
                         Image(systemName: "ladybug")
                     }
                     // Held at the workout toolbar's cap so it can't crowd the timer there.
-                    .dynamicTypeSize(...WorkoutModeView.toolbarTypeSizeLimit)
+                    .dynamicTypeSize(...SessionLayout.toolbarTypeSizeLimit)
                     .accessibilityShowsLargeContentViewer { Label("Report a Problem", systemImage: "ladybug") }
                     .accessibilityLabel("Report a Problem")
                     .accessibilityHint("Sends a screenshot and a description of what went wrong.")

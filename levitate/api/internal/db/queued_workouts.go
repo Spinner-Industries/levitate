@@ -31,7 +31,7 @@ type QueuedWorkout struct {
 	UpdatedAt       time.Time `json:"updated_at"`
 }
 
-// ErrQueuedWorkoutPinned is AssignOne's error for an entry pinned to
+// ErrQueuedWorkoutPinned is AssignToDate's error for an entry pinned to
 // weekdays, whose days come from its pins rather than one at a time.
 var ErrQueuedWorkoutPinned = errors.New("queued workout is pinned to weekdays")
 
@@ -188,16 +188,40 @@ func (s *QueuedWorkoutStore) get(ctx context.Context, id, userID string) (Queued
 	return scanQueuedWorkoutRow(row)
 }
 
-// AssignOne decrements times_per_week by 1 and deletes the item when the last
-// session is assigned. Returns the workout_id (may be nil) so the caller can
-// create a ScheduledWorkout. Returns pgx.ErrNoRows if the item does not exist,
-// and ErrQueuedWorkoutPinned if it is pinned to weekdays.
-func (s *QueuedWorkoutStore) AssignOne(ctx context.Context, id, userID string) (*string, error) {
+// AssignToDate moves one session of an entry onto the calendar: it schedules
+// the workout on date ("YYYY-MM-DD") and takes one off times_per_week, deleting
+// the entry with its last session. Both happen or neither does. Returns
+// pgx.ErrNoRows if the entry, or its workout, is not there for userID,
+// ErrQueuedWorkoutPinned if it is pinned to weekdays, and ErrWorkoutArchived if
+// its workout is archived.
+func (s *QueuedWorkoutStore) AssignToDate(ctx context.Context, id, userID, date string) (*ScheduledWorkout, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	workoutID, err := takeQueuedSession(ctx, tx, id, userID)
+	if err != nil {
+		return nil, err
+	}
+	sw, err := createScheduledWorkout(ctx, tx, userID, workoutID, date, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return sw, nil
+}
+
+// takeQueuedSession takes one session off an entry inside tx, deleting the
+// entry with its last one, and returns its workout (nil when it has none).
+func takeQueuedSession(ctx context.Context, tx pgx.Tx, id, userID string) (*string, error) {
 	var workoutID *string
 	var timesPerWeek int
 	var pinned bool
-	err := s.pool.QueryRow(ctx,
-		`SELECT workout_id, times_per_week, cardinality(weekdays) > 0 FROM queued_workouts WHERE id=$1 AND user_id=$2`,
+	err := tx.QueryRow(ctx,
+		`SELECT workout_id, times_per_week, cardinality(weekdays) > 0 FROM queued_workouts WHERE id=$1 AND user_id=$2 FOR UPDATE`,
 		id, userID,
 	).Scan(&workoutID, &timesPerWeek, &pinned)
 	if err != nil {
@@ -206,23 +230,15 @@ func (s *QueuedWorkoutStore) AssignOne(ctx context.Context, id, userID string) (
 	if pinned {
 		return nil, ErrQueuedWorkoutPinned
 	}
-	// Refused before the queue changes: assigning creates a schedule, which an
-	// archived workout cannot have.
-	if err := requireNotArchived(ctx, s.pool, workoutID); err != nil {
-		return nil, err
-	}
 	if timesPerWeek <= 1 {
-		_, err = s.pool.Exec(ctx,
+		_, err = tx.Exec(ctx,
 			`DELETE FROM queued_workouts WHERE id=$1 AND user_id=$2`, id, userID)
 	} else {
-		_, err = s.pool.Exec(ctx,
+		_, err = tx.Exec(ctx,
 			`UPDATE queued_workouts SET times_per_week=times_per_week-1, updated_at=now()
 			 WHERE id=$1 AND user_id=$2`, id, userID)
 	}
-	if err != nil {
-		return nil, err
-	}
-	return workoutID, nil
+	return workoutID, err
 }
 
 // SkipDay skips this week's pinned weekday of an entry, leaving its other

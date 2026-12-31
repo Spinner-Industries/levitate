@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 
@@ -100,6 +101,39 @@ func TestClient_SendsSignedAlertOverHTTP2(t *testing.T) {
 	}
 }
 
+func TestClient_TopicPerToken(t *testing.T) {
+	const topic, fork = "ScotSpinner.Levitate", "com.example.fork"
+	for _, tc := range []struct {
+		name     string
+		allowed  []string
+		bundleID string
+		want     string
+	}{
+		{"on the list", []string{topic, fork}, fork, fork},
+		{"the default, left off the list", []string{fork}, topic, topic},
+		{"not on the list", []string{topic, fork}, "com.example.other", topic},
+		{"differs in case", []string{topic, fork}, "com.example.Fork", topic},
+		{"none recorded", []string{topic, fork}, "", topic},
+		{"no list", nil, fork, topic},
+		{"no list, the default", nil, topic, topic},
+		{"no list, none recorded", nil, "", topic},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			topics := make(chan string, 1)
+			c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+				topics <- r.Header.Get("apns-topic")
+			})
+			c.cfg.AllowedTopics = tc.allowed
+			if err := c.Send(context.Background(), Notification{Token: "abc123", BundleID: tc.bundleID, Payload: []byte(`{}`)}); err != nil {
+				t.Fatalf("Send: %v", err)
+			}
+			if got := <-topics; got != tc.want {
+				t.Errorf("apns-topic: got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestClient_ReturnsAPNsReason(t *testing.T) {
 	c, _ := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusGone)
@@ -168,6 +202,7 @@ func TestConfigFromEnv(t *testing.T) {
 	t.Setenv("APNS_TEAM_ID", "")
 	t.Setenv("APNS_PRIVATE_KEY", "")
 	t.Setenv("APNS_TOPIC", "")
+	t.Setenv("APNS_ALLOWED_TOPICS", "")
 	t.Setenv("APPLE_TEAM_ID", "")
 	if _, ok := ConfigFromEnv(); ok {
 		t.Fatal("ConfigFromEnv with nothing set: ok, want push disabled")
@@ -186,6 +221,15 @@ func TestConfigFromEnv(t *testing.T) {
 	}
 	if cfg.PrivateKey != "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----" {
 		t.Errorf("escaped newlines not expanded: %q", cfg.PrivateKey)
+	}
+	if len(cfg.AllowedTopics) != 0 {
+		t.Errorf("AllowedTopics unset: got %q, want none", cfg.AllowedTopics)
+	}
+
+	t.Setenv("APNS_ALLOWED_TOPICS", " ScotSpinner.Levitate.staging, com.example.fork ,,")
+	cfg, _ = ConfigFromEnv()
+	if want := []string{"ScotSpinner.Levitate.staging", "com.example.fork"}; !slices.Equal(cfg.AllowedTopics, want) {
+		t.Errorf("AllowedTopics: got %q, want %q", cfg.AllowedTopics, want)
 	}
 }
 

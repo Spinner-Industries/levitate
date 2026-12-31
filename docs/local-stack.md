@@ -237,6 +237,22 @@ keeps the Levitate calendar unless `?delete_calendar=true`. If you delete the
 calendar in Google Calendar yourself, the next sync marks the connection
 `needs_reconnect`, and connecting again makes a new one.
 
+## Push notifications are off
+
+The API sends no push until it has an Apple push key. To turn push on, set:
+
+| Variable | What it is |
+| --- | --- |
+| `APNS_TEAM_ID` | Your Apple developer team's ID. |
+| `APNS_KEY_ID`, `APNS_PRIVATE_KEY` | An APNs key of that team: its ID, and the `.p8` file's text (`\n` allowed for newlines). |
+| `APNS_TOPIC` | The app's bundle identifier, where every push goes by default. |
+| `APNS_ALLOWED_TOPICS` | Optional. A comma-separated list of other bundle identifiers the API may send to, for a second build of the app beside the first. The key must be able to send to each. |
+
+The app registers its bundle identifier with its device token. A push goes to
+that app when it is on `APNS_ALLOWED_TOPICS`, and to `APNS_TOPIC` when it is
+not, or when the token has none. With `APNS_ALLOWED_TOPICS` unset, every push
+goes to `APNS_TOPIC`.
+
 ## The legal pages are not yours
 
 The privacy policy (`/legal/privacy`), terms (`/legal/terms`) and support page

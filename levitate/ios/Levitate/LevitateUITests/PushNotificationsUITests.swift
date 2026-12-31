@@ -1,6 +1,6 @@
 import XCTest
 
-/// Push, as Bea Basic under `--ui-testing-social`: Profile →
+/// Push, as Bea Basic under `--ui-testing-social`: Settings →
 /// Notifications saves each toggle, and a push payload delivered at launch
 /// (`--ui-testing-push-payload=<json>`, as `xcrun simctl push` would deliver
 /// it) opens the screen its kind names.
@@ -35,19 +35,12 @@ final class PushNotificationsUITests: XCTestCase {
         app.descendants(matching: .any)[identifier]
     }
 
-    /// Profile → Notifications. The row sits below Public Profile and Account
+    /// Settings → Notifications. The row sits below Account and Public Profile
     /// in a lazy list, so it isn't in the tree until it is scrolled to.
     private func openNotificationSettings(file: StaticString = #filePath, line: UInt = #line) {
-        if !app.navigationBars["Profile"].exists {
-            let profileTab = app.tabBars.buttons["Profile"]
-            XCTAssertTrue(profileTab.waitForExistence(timeout: 5), "the tab bar", file: file, line: line)
-            profileTab.tap()
-            XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5), "Profile", file: file, line: line)
-        }
+        app.openSettings(file: file, line: line)
         let link = element("notificationSettingsLink")
-        for _ in 0..<8 where !(link.exists && link.isHittable) {
-            app.swipeUp()
-        }
+        app.scrollToRow(link)
         XCTAssertTrue(link.exists && link.isHittable, "the Notifications row", file: file, line: line)
         link.tap()
         XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 5), "Notifications opens", file: file, line: line)
@@ -77,7 +70,7 @@ final class PushNotificationsUITests: XCTestCase {
         let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: comments)
         XCTAssertEqual(XCTWaiter().wait(for: [off], timeout: 5), .completed, "comments turned off")
 
-        app.navigationBars["Notifications"].buttons["Profile"].tap()
+        app.navigationBars["Notifications"].buttons["Settings"].tap()
         openNotificationSettings()
         let reopened = app.switches["notificationPref-comments"]
         XCTAssertTrue(reopened.waitForExistence(timeout: 5), "the Comments toggle, reopened")

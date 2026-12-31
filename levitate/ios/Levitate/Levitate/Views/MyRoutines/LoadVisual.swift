@@ -17,7 +17,7 @@ enum LoadVisualKind {
 }
 
 /// The bar with its plates drawn to relative size, from the bar weight and
-/// plates saved in Profile → Equipment.
+/// plates saved in Settings → Equipment.
 struct BarLoadVisual: View {
     let target: Double
     let unit: String

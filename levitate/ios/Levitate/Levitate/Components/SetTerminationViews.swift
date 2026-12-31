@@ -28,7 +28,7 @@ struct WhyShortChipView: View {
                 .padding(.vertical, 4)
                 .background(set.terminationReason == nil ? Color.Theme.warning.opacity(0.15) : Color(.tertiarySystemFill))
                 .foregroundStyle(set.terminationReason == nil ? Color.Theme.warning : Color.secondary)
-                .clipShape(Capsule())
+                .clipShape(Capsule()) // capsule: exempt — a menu button
         }
         .accessibilityLabel(WhyShortChip.title(for: set))
         .accessibilityIdentifier("whyShortChip")

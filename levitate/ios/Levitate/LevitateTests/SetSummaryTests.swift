@@ -24,4 +24,20 @@ final class SetSummaryTests: XCTestCase {
         XCTAssertEqual(SetSummary.side(reps: 12, weight: 0, unit: "lb"), "12 reps")
         XCTAssertEqual(SetSummary.side(reps: nil, weight: 0, unit: "lb"), "—")
     }
+
+    func testDistanceHasNoTrailingZero() {
+        XCTAssertEqual(SetSummary.distance(10, unit: "m"), "10 m")
+        XCTAssertEqual(SetSummary.distance(2.5, unit: "km"), "2.5 km")
+        XCTAssertEqual(SetSummary.distance(nil, unit: "m"), "—")
+    }
+
+    /// A distance is not rounded to a weight's one decimal.
+    func testDistanceKeepsItsDecimals() {
+        XCTAssertEqual(SetSummary.distance(1.25, unit: "km"), "1.25 km")
+    }
+
+    func testDistanceShowsEachSide() {
+        XCTAssertEqual(SetSummary.distance(40, right: 37.5, unit: "m"), "L 40 m · R 37.5 m")
+        XCTAssertEqual(SetSummary.distance(nil, right: 40, unit: "m"), "L — · R 40 m")
+    }
 }

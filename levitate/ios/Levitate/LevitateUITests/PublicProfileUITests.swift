@@ -1,6 +1,6 @@
 import XCTest
 
-/// Profile → Public Profile against `SocialUITestStub`: a plus user
+/// Profile → Edit Profile against `SocialUITestStub`: a plus user
 /// with no handle and an uploaded avatar picks a handle, and the Profile
 /// header then shows `@handle` beside the avatar. "taken_handle" is the one
 /// handle the stub says someone else holds.
@@ -57,7 +57,7 @@ final class PublicProfileUITests: XCTestCase {
         XCTAssertEqual(handle.label, "@lift_queen")
         XCTAssertFalse(element("publicProfileNoHandle").exists)
         XCTAssertTrue(element("profileAvatar").waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["editPublicProfileLink"].label.contains("Edit Public Profile"))
+        XCTAssertTrue(app.buttons["editPublicProfileLink"].label.contains("Edit Profile"))
     }
 
     /// Social is for every level, so a free user sets up a public

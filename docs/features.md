@@ -43,8 +43,9 @@ grouped by the same areas as its tags.
 
 ## Planning (iOS: Home and Train)
 
-- **Home** shows today's workouts, this week's plan, and cards for due
-  checkpoints and the weekly weigh-in.
+- **Home** opens on a hero card: today's workout with a full-width Start, or
+  the workout in progress with Resume. Under it are today's other workouts,
+  cards for due checkpoints and the weekly weigh-in, and this week's plan.
 - **This Week:** a list of workouts to do this week, each with a target count
   and optional weekdays, repeating weekly if wanted. An entry can be put on a
   calendar day or skipped for a day.
@@ -87,9 +88,9 @@ grouped by the same areas as its tags.
   the web week planner. A manual one can be added, edited and deleted; one
   added offline waits on the device and is sent once, and history keeps the
   last list for offline use.
-- **Integrations** (Profile → Integrations; web `/settings/integrations`): the
-  services an account can connect, each with its state, Connect and
-  Disconnect. One a deployment is not configured for says "Not set up here".
+- **Integrations** (Profile → Settings → Integrations; web
+  `/settings/integrations`): the services an account can connect, each with
+  its state, Connect and Disconnect. One a deployment is not configured for says "Not set up here".
   A connected Google Calendar (Google's "Continue with Google" button) names
   the Google account, says workouts go on the Levitate calendar, and when it
   last synced.
@@ -132,6 +133,13 @@ submit any of them to the shared catalog for review. A gym's members can
 suggest the equipment it has. Anyone can flag a catalog movement, exercise,
 band type or machine type as wrong.
 
+In the iOS app a gym from the shared catalog also shows its members **gym
+stats**: how many members it has, sessions a week, busiest times, and top
+exercises and machines. They are totals with no names, each shown only with at
+least five members behind it, and a switch in Public Profile leaves a user's
+activity out. A gym's member count in the shared catalog leaves out the same
+users.
+
 ## Social
 
 - Public profiles with a handle, photo and bio; follows, with approval if the
@@ -154,6 +162,9 @@ assigned, which stay on their calendar.
 ## Account
 
 - **Sign in with Apple** on iOS and the web.
+- In the iOS app, **Profile** opens with a card of the user's public profile
+  and follow counts, hidden while a workout is in progress; the gear opens
+  **Settings**.
 - Profile and preferences, terms acceptance, and **account deletion**, which
   also revokes the Apple sign-in.
 - **Documents:** upload PDFs, images and text files to keep with the account.
@@ -162,8 +173,8 @@ assigned, which stay on their calendar.
 
 ## Admin
 
-Admins see extra tools in the iOS app (Profile → Admin) and on the web
-(`/admin`): editing the catalog and its figures, reviewing submissions,
+Admins see extra tools in the iOS app (Profile → Settings → Admin) and on the
+web (`/admin`): editing the catalog and its figures, reviewing submissions,
 revisions, flags, suggestions and media, archived and permanently deleted
 catalog items, users (role, suspension, deletion), user reports, bug and
 crash reports, coach listings, and the science library.
