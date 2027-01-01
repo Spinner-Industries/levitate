@@ -30,10 +30,10 @@ final class BadgeContrastTests: XCTestCase {
         return 0.2126 * linear(rgb.red) + 0.7152 * linear(rgb.green) + 0.0722 * linear(rgb.blue)
     }
 
-    private func contrast(text: Color, tint: Color, scheme: ColorScheme) -> Double {
+    private func contrast(text: Color, tint: Color, opacity: Double = 0.15, scheme: ColorScheme) -> Double {
         let values = environment(scheme)
         let row = composite(Color(uiColor: .secondarySystemGroupedBackground), over: (0, 0, 0), in: values)
-        let capsule = composite(tint.opacity(0.15), over: row, in: values)
+        let capsule = composite(tint.opacity(opacity), over: row, in: values)
         let foreground = composite(text, over: capsule, in: values)
         let (lighter, darker) = (max(luminance(foreground), luminance(capsule)), min(luminance(foreground), luminance(capsule)))
         return (lighter + 0.05) / (darker + 0.05)
@@ -61,6 +61,15 @@ final class BadgeContrastTests: XCTestCase {
                 let ratio = contrast(text: text, tint: tint, scheme: scheme)
                 XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(name) in \(scheme): \(ratio):1")
             }
+        }
+    }
+
+    /// App Leads' Finish button: its label on the solid accent (#364: white on
+    /// the dark accent was about 2.3:1).
+    func testOnTintIsReadableOnTheSolidAccent() {
+        for scheme in [ColorScheme.light, .dark] {
+            let ratio = contrast(text: Color.Theme.onTint, tint: Color.Theme.accent, opacity: 1, scheme: scheme)
+            XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(scheme): \(ratio):1")
         }
     }
 

@@ -2124,8 +2124,10 @@ struct AppLeadsModeView: View {
     /// The toolbar's Finish, full width.
     private var finishButton: some View {
         Button(action: finishTapped) {
+            // The style's own label is white, too faint on the dark accent.
             Text(policy.finishTitle)
                 .fontWeight(.semibold)
+                .foregroundStyle(isSaving ? Color.secondary : Color.Theme.onTint)
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
