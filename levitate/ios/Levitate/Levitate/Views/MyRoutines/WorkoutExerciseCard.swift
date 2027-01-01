@@ -512,53 +512,9 @@ struct ExerciseCard: View {
         }
     }
 
-    /// The reps fields of a set logged without a weight (bodyweight or a band):
-    /// an L and an R row when the exercise logs each side, one row otherwise.
-    @ViewBuilder
     private func repsOnlyInput(isUnilateral: Bool) -> some View {
-        if isUnilateral {
-            // At accessibility sizes the stepper drops below each side's field,
-            // as in App Leads; beside it the target had no width left.
-            let sideLayout = SessionLayout.stacksControls(typeSize: dynamicTypeSize)
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                : AnyLayout(HStackLayout(spacing: 8))
-            VStack(spacing: 6) {
-                sideLayout {
-                    HStack(spacing: 8) {
-                        SideLabel("L")
-                        TextField(repsPlaceholder, text: $input.leftRow(.reps))
-                            .keyboardType(.numberPad)
-                            .textFieldStyle(.roundedBorder)
-                            .focused(focus, equals: focusKey(.reps))
-                            .accessibilityIdentifier("repsField")
-                        Text("reps").foregroundStyle(.secondary).fixedSize()
-                    }
-                    QuickStepper(text: $input.leftRow(.reps), noun: "reps",
-                                 step: Double(SetQuickFill.repsStep), side: "L")
-                }
-                sideLayout {
-                    HStack(spacing: 8) {
-                        SideLabel("R")
-                        TextField(repsPlaceholder, text: $input.rightRow(.reps))
-                            .keyboardType(.numberPad)
-                            .textFieldStyle(.roundedBorder)
-                            .focused(focus, equals: focusKey(.repsRight))
-                        Text("reps").foregroundStyle(.secondary).fixedSize()
-                    }
-                    QuickStepper(text: $input.rightRow(.reps), noun: "reps",
-                                 step: Double(SetQuickFill.repsStep), side: "R")
-                }
-            }
-        } else {
-            HStack(spacing: 8) {
-                TextField(repsPlaceholder, text: $input.repsText)
-                    .keyboardType(.numberPad)
-                    .textFieldStyle(.roundedBorder)
-                    .focused(focus, equals: focusKey(.reps))
-                    .accessibilityIdentifier("repsField")
-                QuickStepper(text: $input.repsText, noun: "reps", step: Double(SetQuickFill.repsStep))
-            }
-        }
+        RepsSetInput(input: $input, isUnilateral: isUnilateral, repsPlaceholder: repsPlaceholder,
+                     exerciseID: exercise.id, focus: focus)
     }
 
     @ViewBuilder

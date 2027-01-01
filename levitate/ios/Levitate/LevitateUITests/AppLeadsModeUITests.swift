@@ -103,7 +103,8 @@ final class AppLeadsModeUITests: XCTestCase {
         let reps = app.textFields["repsField"].firstMatch
         XCTAssertTrue(reps.waitForExistence(timeout: 5))
         let current = reps.value as? String ?? ""
-        reps.tap()
+        // Past the centred digits, so the cursor lands after them.
+        reps.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         reps.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + "5")
         app.buttons["keyboardDone"].firstMatch.tapWhenHittable()
         app.buttons["Log Set"].tap()
@@ -438,7 +439,7 @@ final class AppLeadsModeUITests: XCTestCase {
     /// The reps typed for set 1 are still in the field when set 2 opens.
     func testNextSetKeepsThePreviousSetsReps() throws {
         XCTAssertTrue(app.buttons["Log Set"].waitForExistence(timeout: 5))
-        let reps = app.textFields["Reps"].firstMatch
+        let reps = app.textFields["repsField"].firstMatch
         XCTAssertTrue(reps.waitForExistence(timeout: 3))
         reps.tap()
         reps.typeText("12")
