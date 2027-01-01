@@ -48,6 +48,7 @@ final class AppLeadsModeUITests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        XCUIDevice.shared.appearance = .light
         app = nil
     }
 
@@ -260,6 +261,59 @@ final class AppLeadsModeUITests: XCTestCase {
             confirmation.buttons["Cancel"].tapWhenHittable()
             XCTAssertTrue(confirmation.waitForNonExistence(timeout: 5))
         }
+    }
+
+    /// In dark mode the large Finish button's label clears WCAG's 4.5:1 against
+    /// its fill, as drawn (#364).
+    func testAllDoneFinishButtonIsReadableInDarkMode() throws {
+        XCUIDevice.shared.appearance = .dark
+        XCTAssertTrue(app.staticTexts["Push-Up"].waitForExistence(timeout: 5))
+        app.buttons["Skip"].tapWhenHittable()
+        XCTAssertTrue(app.staticTexts["Plank Hold"].waitForExistence(timeout: 5))
+        app.buttons["Skip"].tapWhenHittable()
+
+        let finish = app.buttons["finishWorkoutButton"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
+        // The middle of the button: its label and fill, clear of its edges.
+        let middle = finish.frame.insetBy(dx: finish.frame.width * 0.3, dy: finish.frame.height * 0.2)
+        let deadline = Date().addingTimeInterval(5)
+        var screenshot = app.screenshot()
+        var ratio = try contrastRatio(of: screenshot, in: middle)
+        while ratio < 4.5, Date() < deadline {
+            screenshot = app.screenshot()
+            ratio = try contrastRatio(of: screenshot, in: middle)
+        }
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = "All done in dark mode"
+        add(attachment)
+        XCTAssertGreaterThanOrEqual(ratio, 4.5, "Finish's label is washed out: \(ratio):1")
+    }
+
+    /// The WCAG contrast ratio between the lightest and darkest pixel.
+    private func contrastRatio(of screenshot: XCUIScreenshot, in rect: CGRect) throws -> Double {
+        let image = try XCTUnwrap(screenshot.image.cgImage)
+        let scale = CGFloat(image.width) / app.frame.width
+        let pixels = CGRect(x: rect.minX * scale, y: rect.minY * scale,
+                            width: rect.width * scale, height: rect.height * scale).integral
+        let cropped = try XCTUnwrap(image.cropping(to: pixels))
+        let width = cropped.width, height = cropped.height
+        var data = [UInt8](repeating: 0, count: width * height * 4)
+        try data.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: width, height: height,
+                                                  bitsPerComponent: 8, bytesPerRow: width * 4,
+                                                  space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+                                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            context.draw(cropped, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        func linear(_ byte: UInt8) -> Double {
+            let channel = Double(byte) / 255
+            return channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
+        }
+        let luminances = stride(from: 0, to: data.count, by: 4).map { index in
+            0.2126 * linear(data[index]) + 0.7152 * linear(data[index + 1]) + 0.0722 * linear(data[index + 2])
+        }
+        let lightest = try XCTUnwrap(luminances.max()), darkest = try XCTUnwrap(luminances.min())
+        return (lightest + 0.05) / (darkest + 0.05)
     }
 
     // MARK: - Timer Tests
