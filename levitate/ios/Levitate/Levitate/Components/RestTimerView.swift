@@ -15,7 +15,14 @@ enum RestTimerPlacement {
 enum RestTimer {
     static var fullScreenRingSize: CGFloat { 220 }
     static var columnRingSize: CGFloat { 150 }
-    static var paneRingSize: CGFloat { 76 }
+    /// As tall as the two rows of buttons beside it.
+    static var paneRingSize: CGFloat { paneButtonSize.height * 2 + paneButtonSpacing }
+
+    /// The least a button measures in a pane's one-row layout.
+    static var paneButtonSize: CGSize { CGSize(width: 64, height: 44) }
+    static var paneButtonSpacing: CGFloat { 8 }
+    /// What `.bordered` adds on each side of a regular-size button's label.
+    static var borderedPadding: CGSize { CGSize(width: 12, height: 7) }
 
     static func lineWidth(ring: CGFloat) -> CGFloat { max(4, ring / 22) }
     static func digitSize(ring: CGFloat) -> CGFloat { ring * 72 / 220 }
@@ -77,11 +84,13 @@ struct RestTimerView<Details: View>: View {
             ring(size: RestTimer.paneRingSize)
             heading
             Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 8) {
-                adjustButtons
-                sessionButtons
+            VStack(spacing: RestTimer.paneButtonSpacing) {
+                adjustButtons(inPaneRow: true)
+                sessionButtons(inPaneRow: true)
             }
             .controlSize(.regular)
+            // As wide as the wider row, which the other then fills.
+            .fixedSize(horizontal: true, vertical: false)
         }
     }
 
@@ -96,8 +105,8 @@ struct RestTimerView<Details: View>: View {
             ring(size: ringSize)
             details
             Group {
-                adjustButtons
-                sessionButtons
+                adjustButtons()
+                sessionButtons()
             }
             .controlSize(.large)
             .padding(.horizontal, placement == .fullScreen ? Theme.Spacing.large : 0)
@@ -124,12 +133,12 @@ struct RestTimerView<Details: View>: View {
         .frame(width: size, height: size)
     }
 
-    private var adjustButtons: some View {
-        HStack(spacing: 8) {
-            Button { onAdjust(-SessionRestAdjustments.step) } label: { controlText("−15s") }
+    private func adjustButtons(inPaneRow: Bool = false) -> some View {
+        HStack(spacing: RestTimer.paneButtonSpacing) {
+            Button { onAdjust(-SessionRestAdjustments.step) } label: { controlText("−15s", inPaneRow: inPaneRow) }
                 .accessibilityLabel("Subtract 15 seconds")
                 .accessibilityIdentifier("restMinus15Button")
-            Button { onAdjust(SessionRestAdjustments.step) } label: { controlText("+15s") }
+            Button { onAdjust(SessionRestAdjustments.step) } label: { controlText("+15s", inPaneRow: inPaneRow) }
                 .accessibilityLabel("Add 15 seconds")
                 .accessibilityIdentifier("restPlus15Button")
         }
@@ -137,30 +146,36 @@ struct RestTimerView<Details: View>: View {
         .tint(Color.Theme.rest)
     }
 
-    private var sessionButtons: some View {
+    private func sessionButtons(inPaneRow: Bool = false) -> some View {
         let layout = stacksControls
             ? AnyLayout(VStackLayout(spacing: 12))
             : AnyLayout(HStackLayout(spacing: 16))
         return layout {
             if let onTogglePause {
                 Button(action: onTogglePause) {
-                    Label { controlText(isPaused ? "Resume" : "Pause") } icon: {
+                    Label { controlText(isPaused ? "Resume" : "Pause", inPaneRow: inPaneRow) } icon: {
                         Image(systemName: isPaused ? "play.fill" : "pause.fill")
                     }
                 }
                 .tint(isPaused ? Color.Theme.success : Color.Theme.rest)
             }
-            Button(action: onSkip) { controlText(skipTitle) }
+            Button(action: onSkip) { controlText(skipTitle, inPaneRow: inPaneRow) }
                 .tint(Color.Theme.rest)
                 .disabled(!canSkip)
         }
         .buttonStyle(.bordered)
     }
 
-    /// One line, shrinking before it would clip at the largest text sizes.
-    private func controlText(_ text: String) -> some View {
-        Text(text)
+    /// One line, shrinking before it would clip at the largest text sizes. In a
+    /// pane's one row it fills its button out to `RestTimer.paneButtonSize`.
+    private func controlText(_ text: String, inPaneRow: Bool) -> some View {
+        let size = RestTimer.paneButtonSize
+        let padding = RestTimer.borderedPadding
+        return Text(text)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
+            .frame(minWidth: inPaneRow ? size.width - padding.width * 2 : nil,
+                   maxWidth: inPaneRow ? .infinity : nil,
+                   minHeight: inPaneRow ? size.height - padding.height * 2 : nil)
     }
 }

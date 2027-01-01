@@ -215,6 +215,23 @@ final class WorkoutModeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Skip Rest"].exists)
     }
 
+    /// The rest pane's buttons are big enough for a tired thumb, and Skip Rest
+    /// is as wide as the two above it.
+    func testRestPaneButtonsAreFullSize() throws {
+        XCTAssertTrue(app.buttons["logSetButton"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["logSetButton"].firstMatch.tap()
+        assertRestTimerFits(in: app)
+
+        let minus = app.buttons["restMinus15Button"].firstMatch.frame
+        let plus = app.buttons["restPlus15Button"].firstMatch.frame
+        let skip = app.buttons["Skip Rest"].firstMatch.frame
+        for frame in [minus, plus, skip] {
+            XCTAssertEqual(frame.height, 44, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(frame.width, 63)
+        }
+        XCTAssertEqual(skip.width, plus.maxX - minus.minX, accuracy: 1)
+    }
+
     // MARK: - Play a section
 
     /// Main's play button runs it in App Leads; a set logged there and
